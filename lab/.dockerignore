@@ -1,0 +1,7 @@
+node_modules
+dist
+public/models
+public/wasm
+test-results
+playwright-report
+e2e/.generated

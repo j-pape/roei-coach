@@ -1,0 +1,74 @@
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1b1f24;
+  --muted: #5d6673;
+  --border: #d5dae1;
+  --grid: #e6e9ee;
+  --accent: #1c64d6;
+  --accent-text: #ffffff;
+  --c-catch: #0b8a5a;
+  --c-finish: #d9480f;
+  --c-cursor: #111111;
+  --c-knee: #1c64d6;
+  --c-hip: #9333ea;
+  --c-elbow: #c2410c;
+  --c-trunk: #0f766e;
+  --c-hand: #b45309;
+  --overlay-line: #22d3ee;
+  --overlay-secondary: #a3e635;
+  --overlay-point: #ffffff;
+  --overlay-hand: #facc15;
+  --overlay-low: #9ca3af;
+  --warn-bg: #fff4d6;
+  --warn-text: #5c4300;
+  --error: #b42318;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b;
+    --surface: #1d2127;
+    --text: #e8eaed;
+    --muted: #9aa3af;
+    --border: #353b44;
+    --grid: #2a2f37;
+    --accent: #5b9bff;
+    --accent-text: #0b1220;
+    --c-catch: #34d399;
+    --c-finish: #fb923c;
+    --c-cursor: #f5f5f5;
+    --c-knee: #6ea8ff;
+    --c-hip: #c084fc;
+    --c-elbow: #fb923c;
+    --c-trunk: #2dd4bf;
+    --c-hand: #fbbf24;
+    --warn-bg: #3b3012;
+    --warn-text: #ffe29a;
+    --error: #ff8a80;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+h1 { font-size: 1.3rem; margin: 0; }
+h2 { font-size: 1rem; margin: 0 0 8px; }
+p { margin: 4px 0; }
+.muted { color: var(--muted); }
+
+button, select, input[type='number'] {
+  font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 10px;
+}
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 0.88rem; }
+th, td { text-align: right; padding: 3px 8px; border-bottom: 1px solid var(--border); }
+th:first-child, td:first-child { text-align: left; }
+thead th { position: sticky; top: 0; background: var(--surface); }

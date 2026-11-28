@@ -1,0 +1,20 @@
+# afhankelijkheden en build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# gedownloade modellen en WASM (lab/scripts/fetch-models.mjs)
+lab/public/models/
+lab/public/wasm/
+
+# testrapporten
+lab/test-results/
+lab/playwright-report/
+lab/coverage/
+lab/e2e/.generated/
+
+# testvideo's en exports: alleen de README van testdata/ staat in git
+testdata/*
+!testdata/README.md
+
+.DS_Store
