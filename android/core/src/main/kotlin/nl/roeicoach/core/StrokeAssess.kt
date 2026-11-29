@@ -1,0 +1,167 @@
+// Correspondeert met lab/src/analysis/strokeAssess.ts
+// Plausibiliteit van het bootkader per slag: een onafhankelijke vertrouwensbron naast de eigen ok-vlag van het romp-volgen
+// (dat kan met overtuiging fout zitten). Per slag worden het hull-kader en het heupgemiddelde-kader beide getoetst; het hull-kader
+// wint als het slaagt, het heupgemiddelde als alleen dat slaagt, en anders is de slag onzeker.
+package nl.roeicoach.core
+
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.hypot
+
+/** Codes van de controles; de teksten staan in de UI (strings.xml). */
+enum class CheckCode(val id: String) {
+    SlideShort("slideShort"), SlideLong("slideLong"), LegsNotExtended("legsNotExtended"), CatchTooOpen("catchTooOpen"),
+    HipNotMonotonic("hipNotMonotonic"), AnchorMoves("anchorMoves"), FewMeasurements("fewMeasurements"), LegsUncertain("legsUncertain"),
+}
+
+class PlausibilityResult(val codes: MutableList<CheckCode>, val metrics: QualityMetrics)
+
+/** Mediaan met de bovenste middelste waarde (zoals in strokeAssess.ts); null bij een lege lijst. */
+private fun medianUpper(a: List<Double>): Double? = if (a.isEmpty()) null else a.sorted()[a.size shr 1]
+
+private fun kneeAngle(hip: Pt, knee: Pt, foot: Pt): Double {
+    val ax = hip.x - knee.x
+    val ay = hip.y - knee.y
+    val bx = foot.x - knee.x
+    val by = foot.y - knee.y
+    val denom = hypot(ax, ay) * hypot(bx, by)
+    val c = (ax * bx + ay * by) / (if (denom == 0.0 || denom.isNaN()) 1.0 else denom)
+    return (acos(maxOf(-1.0, minOf(1.0, c))) * 180) / Math.PI
+}
+
+/**
+ * Toetst één slag in één bootkader. Heupverplaatsing en -monotonie in bootcoördinaten (heup - kader), kniehoeken uit het been-IK-model
+ * met dat kader, en de spreiding van de zekere enkels in bootcoördinaten (het voetpunt moet stilstaan).
+ */
+fun strokePlausibility(
+    frames: List<Frame>, personIndex: Int, side: Side, direction: Direction, width: Double, height: Double,
+    boat: BoatFrame, lm: LegModel, cy: Cycle, p: BoatParams = DEFAULT_BOAT_PARAMS,
+): PlausibilityResult {
+    val idx = sideIndices(side)
+    val times = frames.map { it.timeSec }
+    val T = lm.torsoPx
+    fun inRange(t0: Double, t1: Double): List<Int> = times.indices.filter { times[it] >= t0 && times[it] < t1 }
+    fun hipAt(i: Int): Pt? {
+        val q = frames[i].persons.getOrNull(personIndex)?.smoothed
+        return if (q != null && q[idx.hip].v >= 0.1) Pt(q[idx.hip].x * width, q[idx.hip].y * height) else null
+    }
+    val drive = inRange(cy.catchSec, cy.finishSec + 1e-9)
+    val whole = inRange(cy.catchSec, cy.nextCatchSec)
+    var slideT: Double? = null
+    var finishKneeDeg: Double? = null
+    var catchKneeDeg: Double? = null
+    var monotonic: Double? = null
+    var ankleSpreadT: Double? = null
+    val codes = ArrayList<CheckCode>()
+    // voortgang in de driverichting (boot-x van de heup, positief = van de voeten af)
+    val prog = ArrayList<Sample>()
+    for (i in drive) { val h = hipAt(i); if (h != null) prog.add(Sample(times[i], (-direction * (h.x - boat.offset[i].x)) / T)) }
+    if (prog.size >= 5) {
+        val sm = gaussSmooth(prog, 0.1)
+        slideT = sm[sm.size - 1].v - sm[0].v
+        var up = 0
+        for (k in 1 until sm.size) if (sm[k].v - sm[k - 1].v >= -0.002) up++
+        monotonic = up.toDouble() / (sm.size - 1)
+        if (slideT < p.slideMinT) codes.add(CheckCode.SlideShort)
+        else if (slideT > p.slideMaxT) codes.add(CheckCode.SlideLong)
+        if (monotonic < p.monotonicMin) codes.add(CheckCode.HipNotMonotonic)
+    }
+    fun nearest(t: Double): Int {
+        var b = 0
+        for (i in times.indices) if (abs(times[i] - t) < abs(times[b] - t)) b = i
+        return b
+    }
+    fun angAt(t: Double): Double? {
+        val i = nearest(t)
+        val h = hipAt(i)
+        val k = lm.knee[i]
+        val f = lm.foot[i]
+        return if (h != null && k != null && f != null) kneeAngle(h, k, f) else null
+    }
+    finishKneeDeg = angAt(cy.finishSec)
+    catchKneeDeg = angAt(cy.catchSec)
+    if (finishKneeDeg != null && finishKneeDeg < p.finishKneeMinDeg) codes.add(CheckCode.LegsNotExtended)
+    if (catchKneeDeg != null && catchKneeDeg > p.catchKneeMaxDeg) codes.add(CheckCode.CatchTooOpen)
+    // voetanker: zekere enkels in bootcoördinaten (alleen als de enkel betrouwbaar is)
+    val ax = ArrayList<Double>()
+    for (i in whole) {
+        val q = frames[i].persons.getOrNull(personIndex)?.smoothed
+        if (q != null && q[idx.ankle].v >= 0.5) ax.add(q[idx.ankle].x * width - boat.offset[i].x)
+    }
+    if (ax.size >= p.minAnkleFrames) {
+        val med = medianUpper(ax)!!
+        val mad = medianUpper(ax.map { abs(it - med) })!!
+        ankleSpreadT = (1.4826 * mad) / T
+        if (ankleSpreadT > p.ankleSpreadMaxT) codes.add(CheckCode.AnchorMoves)
+    }
+    return PlausibilityResult(codes, QualityMetrics(slideT, finishKneeDeg, catchKneeDeg, monotonic, ankleSpreadT))
+}
+
+class AssessedStrokes(
+    val profiles: List<CycleProfile>,
+    /** Hull-kader (of de terugval daarvan) voor de hele clip en het heupgemiddelde-kader. */
+    val boat: BoatFrame,
+    val hipBoat: BoatFrame,
+    /** Het beenmodel zoals getoond: per slag hull-anker of terugval op het heupgemiddelde (zie Legs.kt). */
+    val legs: LegModel,
+)
+
+/**
+ * Profielen per slag met kwaliteit en gekozen bron. Per slag: hull-kader getoetst (ok-aandeel + plausibiliteit); faalt het maar
+ * slaagt het heupgemiddelde-kader op alle controles, dan wordt het profiel uit het heupgemiddelde genomen (bron 'hipMean');
+ * anders blijft het hull-profiel staan en is de slag onzeker (`reliable = false`) met de gefaalde controles in `checks`.
+ */
+fun assessedProfiles(
+    frames: List<Frame>, personIndex: Int, side: Side, direction: Direction, width: Double, height: Double, minVisibility: Double,
+    cycles: List<Cycle>, bp: BoatParams = DEFAULT_BOAT_PARAMS, segP: SegmentParams = DEFAULT_SEGMENT_PARAMS, legP: LegModelParams = DEFAULT_LEG_PARAMS,
+): AssessedStrokes {
+    val boat = buildBoatFrame(frames, personIndex, side, width, height, bp)
+    val hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height)
+    val times = frames.map { it.timeSec }
+    val catches = cycles.map { it.catchSec }
+    val serHull = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, boat)
+    val serHip = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, null)
+    // de hull-toets gebruikt het zuivere hull-anker (zonder terugval), anders zou de terugval de controle zelf maskeren
+    val lmHull = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat, false)
+    val lmShow = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat)
+    val lmHip = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, null)
+    val qual: (Cycle) -> StrokeQuality = { c -> strokeQuality(boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp) }
+    val pHull = cycleProfiles(serHull, cycles, segP, CYCLE_POINTS, qual)
+    val pHip = cycleProfiles(serHip, cycles, segP, CYCLE_POINTS, null)
+    // anker per slag (de voeten): gekozen referentie en onzekerheid, los van de bronkeuze voor de segmentprofielen
+    fun legsOf(cy: Cycle): LegsQuality? {
+        val st = lmShow.strokes.firstOrNull { abs(it.startSec - cy.catchSec) < 1e-6 }
+        return if (st != null) LegsQuality(st.source, st.uncertain) else null
+    }
+    val profiles = pHull.mapIndexed { k, ph ->
+        val cy = cycles[k]
+        val legs = legsOf(cy)
+        val q = ph.quality!!.copy(legs = legs)
+        // geen enkel bootkader geeft een mogelijk been (heup-voet-afstand buiten het bereik van het been): de slag is onzeker
+        fun finish(r: CycleProfile): CycleProfile {
+            if (legs?.uncertain != true || r.quality == null) return r
+            return r.copy(quality = r.quality.copy(reliable = false, checks = (r.quality.checks ?: emptyList()) + CheckCode.LegsUncertain.id))
+        }
+        if (boat.source != BoatKind.Hull) {
+            return@mapIndexed finish(ph.copy(quality = q.copy(source = BoatKind.HipMean, reliable = false)))
+        }
+        val rHull = strokePlausibility(frames, personIndex, side, direction, width, height, boat, lmHull, cy, bp)
+        if (!q.reliable) rHull.codes.add(CheckCode.FewMeasurements)
+        val hullCodes = rHull.codes.map { it.id }
+        val hullBad = rHull.codes.isNotEmpty()
+        if (!hullBad) return@mapIndexed finish(ph.copy(quality = q.copy(checks = emptyList(), hullChecks = emptyList(), metrics = rHull.metrics)))
+        val rHip = strokePlausibility(frames, personIndex, side, direction, width, height, hipBoat, lmHip, cy, bp)
+        if (rHip.codes.isEmpty() && k < pHip.size) {
+            return@mapIndexed finish(
+                pHip[k].copy(
+                    quality = StrokeQuality(
+                        okFraction = q.okFraction, nearEvents = q.nearEvents, reliable = true, source = BoatKind.HipMean,
+                        checks = emptyList(), hullChecks = hullCodes, metrics = rHip.metrics, legs = legs,
+                    ),
+                ),
+            )
+        }
+        finish(ph.copy(quality = q.copy(reliable = false, checks = hullCodes, hullChecks = hullCodes, metrics = rHull.metrics)))
+    }
+    return AssessedStrokes(profiles, boat, hipBoat, lmShow)
+}

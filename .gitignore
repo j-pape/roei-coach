@@ -24,3 +24,12 @@ testdata/*
 # Python
 __pycache__/
 *.pyc
+
+# Android / Gradle
+android/.gradle/
+android/.kotlin/
+android/build/
+android/**/build/
+android/local.properties
+*.apk
+!android/release/*.apk

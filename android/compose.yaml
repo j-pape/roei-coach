@@ -1,0 +1,30 @@
+name: roei-coach-android
+# Reproduceerbare Android-build zonder Android Studio. Eerste keer: image bouwen en Gradle/SDK-afhankelijkheden downloaden (duurt lang;
+# daarna in het volume `gradle-cache`).
+#   docker compose run --rm core-test      # JVM-unittests van :core (incl. golden data)
+#   docker compose run --rm app-build      # debug-APK: app/build/outputs/apk/debug/app-debug.apk
+#   docker compose run --rm gradle <taken> # willekeurige Gradle-opdracht, bijv. `gradle :core:test --tests '*Golden*'`
+services:
+  gradle:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+    image: roei-coach-android-build
+    working_dir: /workspace
+    entrypoint: ["./gradlew", "--no-daemon", "--console=plain"]
+    volumes:
+      - .:/workspace
+      - gradle-cache:/home/dev/.gradle
+    profiles: ["tools"]
+    init: true
+  core-test:
+    extends: gradle
+    command: [":core:test"]
+    profiles: ["test"]
+  app-build:
+    extends: gradle
+    command: [":app:assembleDebug"]
+    profiles: ["build"]
+volumes:
+  gradle-cache:

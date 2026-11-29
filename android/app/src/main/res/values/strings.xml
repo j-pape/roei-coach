@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Alle teksten staan hier (alleen Nederlands). Een tweede taal komt later als res/values-en/strings.xml, zonder codewijziging. -->
+<resources>
+    <string name="app_name">Roei-coach</string>
+    <string name="home_title">Kies een stand</string>
+    <string name="mode_live">Live</string>
+    <string name="mode_live_desc">Camera met skelet, tempo, snelheid en split</string>
+    <string name="mode_gallery">Galerij</string>
+    <string name="mode_gallery_desc">Een opname uit de galerij analyseren</string>
+    <string name="mode_analysis">Analyse</string>
+    <string name="mode_analysis_desc">Halen vergelijken, bewegingsvolgorde, catch en finish</string>
+    <string name="not_available_yet">Nog niet beschikbaar</string>
+</resources>

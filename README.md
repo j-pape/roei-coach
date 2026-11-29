@@ -21,11 +21,12 @@ lab/             web-analyselab (Vite + TypeScript + Vue 3)
   e2e/           Playwright-rooktest van de MediaPipe-pijplijn
   scripts/       model/WASM ophalen, testclip maken
   eval/          batch-evaluatie op de echte video's (manifest, runner, rapport; uitvoer in eval/out, niet in git)
-docs/            keypoints-schema.md (JSON-contract), analyse-algoritmes.md
+android/         Android-project: :core (Kotlin-analysekern, port van lab/src/analysis) en :app (Compose)
+docs/            golden-data.md, keypoints-schema.md (JSON-contract), analyse-algoritmes.md
 testdata/        je eigen testvideo's en exports (niet in git), zie testdata/README.md
 ```
 
-`android/` en `website/` komen in latere fases.
+`android/` (Kotlin-app en analysekern, zie hieronder) en `website/` (later).
 
 ## Het lab draaien
 
@@ -94,6 +95,19 @@ node eval/score.mjs <bestand.roei.json> --method cycle --offset-cycle 0.18    # 
 ```
 
 De koppeling met de ground truth loopt via `video.fileName` in de export (anders het nummer aan het begin van de bestandsnaam). `npm run score` bouwt eerst de analysekern voor Node (`npm run build:analysis`). Het batchrapport (`eval/out/report.md`) krijgt dezelfde tabellen onder "Scoring tegen ground truth".
+
+## Android-app en Kotlin-kern (`android/`)
+
+Bouwen en testen gaat via Docker (JDK 21 + Android SDK, geen Android Studio nodig). De eerste keer duurt lang (SDK en Gradle-afhankelijkheden); daarna staan ze in het volume `gradle-cache`.
+
+```sh
+cd android
+docker compose run --rm core-test     # JVM-unittests van :core, incl. vergelijking met de golden data uit het lab
+docker compose run --rm app-build     # debug-APK: android/app/build/outputs/apk/debug/app-debug.apk
+docker compose run --rm gradle :core:test --tests '*GoldenTest*'   # willekeurige Gradle-opdracht
+```
+
+De golden data maak je in het lab met `npm run golden` (zie [`docs/golden-data.md`](docs/golden-data.md)). Versies: Gradle 9.9.3, AGP 9.5.3, Kotlin 2.4.21, compileSdk 37.1 en targetSdk 37 (Android 17), minSdk 29.
 
 ## Werkwijze in het lab
 

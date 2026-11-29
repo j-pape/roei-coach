@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "build:analysis": "vite build -c vite.analysis.config.ts",
     "score": "npm run build:analysis --silent && node eval/score.mjs",
+    "golden": "npm run build:analysis --silent && node eval/golden.mjs",
     "fetch-models": "node scripts/fetch-models.mjs"
   },
   "dependencies": {
