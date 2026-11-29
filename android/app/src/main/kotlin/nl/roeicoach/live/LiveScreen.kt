@@ -102,6 +102,11 @@ fun LiveScreen(vm: LiveViewModel, onBack: () -> Unit) {
         }
     }
     if (vm.replay) { LiveContent(vm, onBack); return }
+    if (vm.bench != null && !granted(ctx, Manifest.permission.CAMERA)) {
+        android.util.Log.e(LiveBench.TAG, "geen cameratoestemming: voer eerst uit: adb shell pm grant nl.roeicoach android.permission.CAMERA")
+        vm.bench = null; vm.liveOpen = false; activity?.finishAndRemoveTask()
+        return
+    }
     var cameraOk by remember { mutableStateOf(granted(ctx, Manifest.permission.CAMERA)) }
     var asked by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -169,6 +174,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit) {
             owner, previewView, LiveCamera.Config(vm.lensId, vm.record4k, vm.stabilization),
             onBound = { caps ->
                 vm.caps = caps
+                vm.displayRotationText = (camera.displayRotation * 90).toString()
                 vm.zoomSetter = { z -> camera.setZoom(z) }
                 camera.zoomState()?.observe(owner) { z -> vm.onZoomChanged(z.zoomRatio) }
             },
@@ -182,6 +188,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit) {
         else activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose { }
     }
+    LaunchedEffect(vm.caps, vm.bench) { if (vm.bench != null && vm.caps != null) LiveBench.run(vm, camera, activity) }
     var boxSize by remember { mutableStateOf(IntSize(1, 1)) }
     val view = vm.view
     var tick by remember { mutableStateOf(0L) }

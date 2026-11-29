@@ -4,6 +4,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.display.DisplayManager
+import android.view.Display
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Range
@@ -60,6 +62,29 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     private var videoCapture: VideoCapture<Recorder>? = null
     private var analysis: ImageAnalysis? = null
     private var recording: Recording? = null
+    private var preview: Preview? = null
+    private val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+    /** Draaiing van het scherm (niet van de View, die bij het binden nog in de oude stand kan staan): bepaalt `rotationDegrees` van de analysebeelden en de opname. */
+    @Volatile var displayRotation = Surface.ROTATION_90; private set
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) { if (displayId == Display.DEFAULT_DISPLAY) applyRotation() }
+    }
+
+    private fun readDisplayRotation(): Int = dm.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_90
+
+    /**
+     * De gebruiksgevallen krijgen de schermdraaiing als targetRotation. Zonder dit bleef de rotatie op de stand bij het binden staan (de activity draait
+     * pas daarna naar liggend): analysebeelden met rotatie 90 (zijwaarts, trage uitsnede, beenmodel werkt niet) en een opname met de verkeerde rotatie.
+     */
+    private fun applyRotation() {
+        val r = readDisplayRotation()
+        displayRotation = r
+        preview?.targetRotation = r
+        analysis?.targetRotation = r
+        videoCapture?.targetRotation = r
+    }
     private val analysisExec = Executors.newSingleThreadExecutor { Thread(it, "live-camera").apply { priority = Thread.NORM_PRIORITY + 1 } }
     private var t0Ns = Long.MIN_VALUE
     private var lastAcceptedSec = -1.0
@@ -107,23 +132,27 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
 
     private fun bindInternal(p: ProcessCameraProvider, owner: LifecycleOwner, previewView: PreviewView, cfg: Config, onBound: (CameraCaps) -> Unit) {
         p.unbindAll()
+        dm.unregisterDisplayListener(displayListener)
+        dm.registerDisplayListener(displayListener, null)
         val lenses = lensList(p)
         // standaard de gewone achtercamera van CameraX (kiest de logische hoofdcamera); een andere lens alleen als de coach die koos
         val lens = lenses.firstOrNull { it.id == cfg.lensId }
         var selector = lens?.selector ?: CameraSelector.DEFAULT_BACK_CAMERA
         var info: CameraInfo = runCatching { p.availableCameraInfos.firstOrNull { selector.filter(listOf(it)).isNotEmpty() } }.getOrNull() ?: p.availableCameraInfos.first()
-        val rotation = previewView.display?.rotation ?: Surface.ROTATION_90
+        val rotation = readDisplayRotation()
+        displayRotation = rotation
         val ratio = AspectRatioStrategy(AspectRatio.RATIO_16_9, AspectRatioStrategy.FALLBACK_RULE_AUTO)
         val has4k = QualitySelector.isQualitySupported(info, Quality.UHD)
         val previewStab = Preview.getPreviewCapabilities(info).isStabilizationSupported
         val videoStab = Recorder.getVideoCapabilities(info).isStabilizationSupported
 
         fun build(use4k: Boolean, stab: Boolean): List<androidx.camera.core.UseCase> {
-            val preview = Preview.Builder()
+            val pv = Preview.Builder()
                 .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(ratio).build())
                 .setTargetRotation(rotation)
                 .also { if (stab && previewStab) it.setPreviewStabilizationEnabled(true) }
                 .build().also { it.surfaceProvider = previewView.surfaceProvider }
+            preview = pv
             val a = ImageAnalysis.Builder()
                 .setResolutionSelector(
                     ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
@@ -146,7 +175,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
                 .build()
             videoCapture = v
             recordQuality = if (use4k) "4K" else "1080p"
-            return listOf(preview, a, v)
+            return listOf(pv, a, v)
         }
 
         var cases = build(cfg.record4k && has4k, cfg.stabilization)
@@ -183,6 +212,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     fun setZoom(ratio: Float) { camera?.cameraControl?.setZoomRatio(ratio) }
 
     fun release() {
+        dm.unregisterDisplayListener(displayListener)
         stopRecording()
         analysis?.clearAnalyzer()
         provider?.unbindAll()
@@ -202,10 +232,13 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
             if (lastAcceptedSec >= 0 && sec - lastAcceptedSec < 0.92 / engine.targetFps) return
             val pf = engine.pool.obtain() ?: run { engine.stats.framesDropped++; return }
             val pl = image.planes
+            val c0 = System.nanoTime()
             pf.fill(
                 pl[0].buffer, pl[1].buffer, pl[2].buffer, pl[0].rowStride, pl[0].pixelStride, pl[1].rowStride, pl[1].pixelStride, pl[2].rowStride, pl[2].pixelStride,
                 image.width, image.height, image.cropRect.left, image.cropRect.top, image.imageInfo.rotationDegrees, bt709 = false, fullRange = true,
             )
+            engine.stats.copyMs = engine.stats.mix(engine.stats.copyMs, (System.nanoTime() - c0) / 1e6, engine.stats.framesIn)
+            engine.stats.copy.add((System.nanoTime() - c0) / 1e6)
             pf.timeSec = sec
             lastRotation = image.imageInfo.rotationDegrees
             lastAcceptedSec = sec

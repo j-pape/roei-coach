@@ -26,7 +26,7 @@ sealed interface RecState {
     data object Starting : RecState
     class Recording(val startMs: Long, val name: String) : RecState
     data object Saving : RecState
-    class Saved(val name: String, val frames: Int) : RecState
+    class Saved(val name: String, val frames: Int, val durationSec: Double = 0.0) : RecState
     class Failed(val reason: String) : RecState
 }
 
@@ -53,6 +53,10 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
     var frozen by mutableStateOf<Bitmap?>(null)
     private var frozenAtSec = 0.0
     var recNoAudio by mutableStateOf(false)
+    /** Schermdraaiing zoals de camera die gebruikt (voor de Analyse-info). */
+    var displayRotationText = "-"
+    /** Debug: benchmark met de echte camera en een vast kader (zie [LiveBench]). */
+    var bench by mutableStateOf<BenchConfig?>(null)
     /** Debug: een videobestand speelt als camerabron (zie [LiveReplay]); het scherm gebruikt dan geen camera. */
     var replay by mutableStateOf(false)
     var replayFrame by mutableStateOf<Bitmap?>(null)
@@ -117,6 +121,7 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
             is LiveEvent.Finish -> lastFinishMs = SystemClock.uptimeMillis()
             LiveEvent.Lost -> { lostNotice = true; rowerTap = null }
             LiveEvent.Started -> lostNotice = false
+            LiveEvent.ViewChanged -> { rowerTap = null; lostNotice = false }
         }
     }
 
@@ -242,7 +247,7 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
                 copyToDocuments(File(File(app.getExternalFilesDir(null), "sidecars"), "$name.roei.json"), name)
                 writer = null
                 android.util.Log.i("RoeiCoach", "REC_SIDECAR_SAVED $name frames=$frames")
-                rec = RecState.Saved(name, frames)
+                rec = RecState.Saved(name, frames, res.durationSec)
             } catch (e: Throwable) {
                 android.util.Log.e("RoeiCoach", "zijspoor bewaren mislukt", e)
                 rec = RecState.Failed(e.message ?: "zijspoor")

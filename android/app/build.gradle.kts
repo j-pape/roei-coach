@@ -50,7 +50,7 @@ android {
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
         versionCode = 1
-        versionName = "0.3.0"
+        versionName = "0.3.2"
         // bouwtijd voor de analyse-info (de git-hash is in de Docker-build niet beschikbaar: alleen android/ is gemount)
         buildConfigField("String", "BUILD_TIME", "\"" + ZonedDateTime.now(ZoneId.of("Europe/Amsterdam")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\"")
     }

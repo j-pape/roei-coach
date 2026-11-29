@@ -55,12 +55,22 @@ class PoseRunner(
     }
 
     /** Landmarks (genormaliseerd in de aangeboden bitmap) per gevonden persoon. */
+    /** Tijd (ns) van de laatste aanroep, verdeeld: MPImage bouwen, het model (detect), en het omzetten van het resultaat. */
+    var lastBuildNs = 0L; private set
+    var lastDetectNs = 0L; private set
+    var lastConvertNs = 0L; private set
+
     fun detect(bitmap: Bitmap, timestampMs: Long): List<Pose> {
+        val t0 = System.nanoTime()
         val image = BitmapImageBuilder(bitmap).build()
+        val t1 = System.nanoTime()
         val result = if (mode == RunningMode.VIDEO) landmarker.detectForVideo(image, timestampMs) else landmarker.detect(image)
-        return result.landmarks().map { p ->
+        val t2 = System.nanoTime()
+        val out = result.landmarks().map { p ->
             p.map { Landmark(it.x().toDouble(), it.y().toDouble(), it.z().toDouble(), it.visibility().orElse(0f).toDouble()) }
         }
+        lastBuildNs = t1 - t0; lastDetectNs = t2 - t1; lastConvertNs = System.nanoTime() - t2
+        return out
     }
 
     override fun close() = landmarker.close()

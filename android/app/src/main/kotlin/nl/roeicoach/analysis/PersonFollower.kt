@@ -21,7 +21,13 @@ internal class Cropper {
     private var bitmap: Bitmap? = null
     private var pixels = IntArray(0)
 
-    fun crop(frame: YuvFrame, roi: Roi, rotation: Int, vw: Double, vh: Double, longSide: Double): Bitmap {
+    /** Tijd (ns) van de laatste aanroep: YUV -> ARGB (de crop zelf) en Bitmap (aanmaken en setPixels); en of het trage algemene pad is gebruikt. */
+    var lastYuvNs = 0L; private set
+    var lastBitmapNs = 0L; private set
+    var lastGeneral = false; private set
+
+    fun crop(frame: YuvFrame, roi: Roi, rotation: Int, vw: Double, vh: Double, longSide: Double, allowAlias: Boolean = false): Bitmap {
+        val tb0 = System.nanoTime()
         val size = cropSizePx(roi, vw, vh, longSide)
         var b = bitmap
         if (b == null || b.width != size.width || b.height != size.height) {
@@ -30,8 +36,13 @@ internal class Cropper {
             bitmap = b
             pixels = IntArray(size.width * size.height)
         }
-        YuvCrop.cropToArgb(frame, roi, rotation, size.width, size.height, pixels)
+        val ty0 = System.nanoTime()
+        lastGeneral = YuvCrop.usesGeneralPath(frame, roi, rotation, size.width, size.height, allowAlias)
+        YuvCrop.cropToArgb(frame, roi, rotation, size.width, size.height, pixels, allowAlias)
+        val ty1 = System.nanoTime()
         b!!.setPixels(pixels, 0, size.width, 0, 0, size.width, size.height)
+        lastYuvNs = ty1 - ty0
+        lastBitmapNs = (ty0 - tb0) + (System.nanoTime() - ty1)
         return b
     }
 
@@ -52,6 +63,8 @@ class PersonFollower(
     fps: Double,
     initialRoi: Roi,
     preferGpu: Boolean = false,
+    /** Live: de uitsnede mag tot [YuvCrop.ALIAS_MAX_SCALE] x verkleind worden in het snelle pad (de galerij houdt de supersampling). */
+    private val fastDownscale: Boolean = false,
 ) : AutoCloseable {
     class Step(
         val chosen: Pose?,
@@ -66,6 +79,9 @@ class PersonFollower(
         val poseMs: Double,
         val cropMs: Double,
         val redetectMs: Double,
+        /** Verdeling (ms): de crop zelf, bitmap, MPImage bouwen, model, resultaat omzetten; de rest van de stap (identiteit, volgkader) en of het trage pad is gebruikt. */
+        val cropYuvMs: Double = 0.0, val cropBitmapMs: Double = 0.0, val mpImageMs: Double = 0.0, val detectMs: Double = 0.0, val convertMs: Double = 0.0,
+        val restMs: Double = 0.0, val generalPath: Boolean = false, val lost: Boolean = false,
     )
 
     private val ctx = RoiTrackerContext(vw, vh, fps)
@@ -100,9 +116,21 @@ class PersonFollower(
     val missCount: Int get() = misses
 
     fun process(frame: YuvFrame, pts: Double, timestampMs: Long): Step {
+        val t0 = System.nanoTime()
+        val st = processInner(frame, pts, timestampMs)
+        val total = (System.nanoTime() - t0) / 1e6
+        val known = st.cropMs + st.poseMs + st.redetectMs
+        return Step(
+            st.chosen, st.usedRoi, st.roi, st.cropSourcePx, st.stopped, st.poseMs, st.cropMs, st.redetectMs,
+            main.lastYuvNs / 1e6, main.lastBitmapNs / 1e6, pose.lastBuildNs / 1e6, pose.lastDetectNs / 1e6, pose.lastConvertNs / 1e6,
+            maxOf(0.0, total - known), main.lastGeneral, st.chosen == null,
+        )
+    }
+
+    private fun processInner(frame: YuvFrame, pts: Double, timestampMs: Long): Step {
         val roi = tracker.roi
         val tc0 = System.nanoTime()
-        val bmp = main.crop(frame, roi, rotation, vw, vh, LONG_SIDE_PX)
+        val bmp = main.crop(frame, roi, rotation, vw, vh, LONG_SIDE_PX, fastDownscale)
         val cropDt = System.nanoTime() - tc0
         cropNs += cropDt
         val srcPx = CropMath.sourceLongSidePx(roi, frame.width, frame.height, rotation)

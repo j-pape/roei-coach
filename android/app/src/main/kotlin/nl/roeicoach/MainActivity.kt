@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
+        if (savedInstanceState == null && !nl.roeicoach.live.LiveBench.handle(this, intent, live)) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
         if (savedInstanceState == null && DebugAutoRun.handle(this, intent, gallery)) gallery.galleryOpen = true
         setContent {
             RoeiCoachTheme {
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        nl.roeicoach.live.LiveReplay.handle(this, intent, live)
+        if (!nl.roeicoach.live.LiveBench.handle(this, intent, live)) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
         if (DebugAutoRun.handle(this, intent, gallery)) gallery.galleryOpen = true
     }
 }

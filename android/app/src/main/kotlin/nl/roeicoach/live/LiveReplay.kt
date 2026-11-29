@@ -37,11 +37,16 @@ object LiveReplay {
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return false
         val path = intent.getStringExtra("debug_live_replay") ?: return false
         val roi = intent.getStringExtra("debug_roi")?.split(",")?.map { it.trim().toDouble() }?.takeIf { it.size == 4 } ?: listOf(0.4, 0.4, 0.15, 0.2)
-        val center = Pt(roi[0] + roi[2] / 2, roi[1] + roi[3] / 2)
+        // debug_live_rotation=90: de beelden worden als zijwaarts (rotatie 90) aangeboden, zoals bij een camera waarvan de targetRotation niet bij de schermstand past;
+        // debug_roi blijft in het upright beeld, het middelpunt wordt hier naar het getoonde (gedraaide) beeld omgerekend
+        forcedRotation = intent.getStringExtra("debug_live_rotation")?.toIntOrNull()
+        val cx = roi[0] + roi[2] / 2; val cy = roi[1] + roi[3] / 2
+        val center = when (forcedRotation) { 90 -> Pt(1 - cy, cx); 180 -> Pt(1 - cx, 1 - cy); 270 -> Pt(cy, 1 - cx); else -> Pt(cx, cy) }
         val realtime = intent.getStringExtra("debug_live_mode") == "realtime"
         val name = intent.getStringExtra("debug_live_name") ?: File(path).nameWithoutExtension
         val hold = intent.getStringExtra("debug_live_hold")?.toLongOrNull() ?: 0L
         sidecarTest = intent.getStringExtra("debug_live_sidecar") == "1"
+        vm.engine.debugNoLegSeed = intent.getStringExtra("debug_live_noleg") == "1"
         vm.replay = true
         vm.rowerTap = center
         vm.liveOpen = true
@@ -77,16 +82,17 @@ object LiveReplay {
             var pf = engine.pool.obtain()
             if (pf == null && !realtime) { while (pf == null) { delay(2); pf = engine.pool.obtain() } }
             if (pf == null) { skipped++; return@decodeRaster }
-            pf.fillFrom(frame, info.rotation)
+            pf.fillFrom(frame, forcedRotation ?: info.rotation)
             pf.timeSec = pts
             lastPts = pts
             offered++
             if (realtime) engine.offer(pf) else engine.offerBlocking(pf)
             if (i % 3 == 0) {
-                val w = 960; val h = (960.0 * info.height / info.width).toInt()
+                val rotSwap = (forcedRotation ?: info.rotation) % 180 != 0
+                val w = 960; val h = if (rotSwap) (960.0 * info.width / info.height).toInt() else (960.0 * info.height / info.width).toInt()
                 val b = bg?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                 val px = IntArray(w * h)
-                YuvCrop.cropToArgb(frame, Roi(0.0, 0.0, 1.0, 1.0), info.rotation, w, h, px)
+                YuvCrop.cropToArgb(frame, Roi(0.0, 0.0, 1.0, 1.0), forcedRotation ?: info.rotation, w, h, px)
                 b.setPixels(px, 0, w, 0, 0, w, h)
                 bg = Bitmap.createBitmap(b)
                 vm.replayFrame = bg
@@ -110,6 +116,7 @@ object LiveReplay {
 
     @Volatile private var lastPts = 0.0
     @Volatile private var sidecarTest = false
+    @Volatile private var forcedRotation: Int? = null
 
     private fun write(ctx: Context, vm: LiveViewModel, name: String, realtime: Boolean, offered: Int, skipped: Int, wallMs: Long) {
         val e = vm.engine
@@ -124,6 +131,11 @@ object LiveReplay {
             JSONObject().put("crop", st.cropMs).put("pose", st.poseMs).put("poseThread", st.poseThreadMs).put("hull", st.hullMs).put("tap", st.tapMs).put("hullThread", st.hullThreadMs)
                 .put("fastSnapshot", st.fastMs).put("fullSnapshot", st.fullMs).put("fullCount", st.fullCount).put("latency", st.latencyMs),
         )
+        // controle: het auto-voetenbord moet na ~2-3 halen gezaaid zijn (hooguit 4 halen bekend op dat moment)
+        val seeded = e.firstSeedAtSec != null
+        val seedOk = seeded && e.firstSeedAtStrokes <= 4
+        o.put("seedCheck", JSONObject().put("pass", seedOk).put("seeded", seeded).put("atSec", e.firstSeedAtSec ?: JSONObject.NULL).put("atStrokes", e.firstSeedAtStrokes).put("status", e.seedStatus))
+        android.util.Log.i("RoeiCoach", "LIVE_REPLAY_CHECK name=$name seedPass=$seedOk seeded=$seeded atSec=${e.firstSeedAtSec} atStrokes=${e.firstSeedAtStrokes} status=${e.seedStatus}")
         o.put("footMode", e.footMode).put("footReseeds", e.footReseeds).put("bootSource", e.bootSourceLabel ?: JSONObject.NULL)
         val strokes = JSONArray()
         synchronized(e.sessionStrokes) {

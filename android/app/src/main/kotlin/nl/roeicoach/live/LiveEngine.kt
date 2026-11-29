@@ -62,10 +62,27 @@ sealed interface LiveEvent {
     /** Te lang kwijt: de analyse is gestopt; de coach moet opnieuw tikken. */
     data object Lost : LiveEvent
     data object Started : LiveEvent
+    /** Het getoonde beeld draaide (andere beeldrichting of resolutie): coördinaten zijn niet meer vergelijkbaar, de coach moet opnieuw tikken. */
+    data object ViewChanged : LiveEvent
 }
 
 /** Tijd per stap in ms (gemiddelde per beeld) en tellingen, voor de Analyse-info en de HUD. */
+/** Gemiddelde (over alle beelden sinds de start) en voortschrijdend gemiddelde van één stap, in ms. */
+class Acc {
+    @Volatile var sum = 0.0; @Volatile var n = 0L; @Volatile var ema = 0.0
+    private val vals = DoubleArray(4000)
+    fun add(v: Double) { if (n < vals.size) vals[n.toInt()] = v; sum += v; n++; ema = if (n < 5) v else ema + 0.05 * (v - ema) }
+    val avg: Double get() = if (n == 0L) 0.0 else sum / n
+    /** Percentiel (0..1) over de eerste 4000 waarden; 0 zonder metingen. */
+    fun pct(p: Double): Double { val k = minOf(n.toInt(), vals.size); if (k == 0) return 0.0; val a = vals.copyOf(k); a.sort(); return a[((k - 1) * p).toInt()] }
+}
+
 class LiveStats {
+    /** Opgesplitste tijden per beeld (ms). `queue` = wachttijd van het beeld voor de poze-draad hem pakt; `hullPut` = de poze-draad wacht op de romp-draad. */
+    val copy = Acc(); val queue = Acc(); val cropYuv = Acc(); val cropBitmap = Acc(); val mpImage = Acc(); val detect = Acc(); val convert = Acc()
+    val rest = Acc(); val redetect = Acc(); val hullPut = Acc(); val poseThread = Acc(); val hullThread = Acc(); val roiSrcPx = Acc()
+    @Volatile var generalPathFrames = 0L
+    @Volatile var lostFrames = 0L
     @Volatile var framesIn = 0L        // door de bron aangeboden (na fps-filter)
     @Volatile var framesDropped = 0L   // aangeboden maar vervangen door een nieuwer beeld
     @Volatile var framesDone = 0L
@@ -73,6 +90,8 @@ class LiveStats {
     @Volatile var fastMs = 0.0; @Volatile var fullMs = 0.0
     @Volatile var poseThreadMs = 0.0; @Volatile var hullThreadMs = 0.0
     @Volatile var latencyMs = 0.0
+    /** Kopie van het camerabeeld naar onze buffers (camera-draad), ms per beeld. */
+    @Volatile var copyMs = 0.0
     @Volatile var hullSkipped = 0L
     @Volatile var fullCount = 0
     @Volatile var fpsSwitches = 0
@@ -106,7 +125,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
     private val hullQueue = ArrayBlockingQueue<HullJob>(1)
     private var threads = ArrayList<Thread>()
 
-    private class HullJob(val frame: PooledFrame, val step: PersonFollower.Step, val poseThreadMs: Double, val hintTime: Double)
+    private class HullJob(val frame: PooledFrame, val step: PersonFollower.Step, val poseThreadMs: Double, val hintTime: Double, val benchHint: nl.roeicoach.core.HullHint? = null)
     private class Tap(val roiCenter: Pt, val footNorm: Pt?)
 
     // ---- vraag van buiten ----
@@ -180,7 +199,8 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         threads.clear()
         slot.getAndSet(null)?.release()
         hullQueue.clear()
-        resetPipeline()
+        benchPose?.close(); benchPose = null; benchCropper?.release(); benchCropper = null; benchRoi = null
+        resetPipeline("stop")
         tracking = false
         pendingTap.set(null); pendingSeed.set(null)
         synchronized(sessionStrokes) { sessionStrokes.clear() }
@@ -228,6 +248,8 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
 
     // ---------------------------------------------------------------- poze-draad
     private fun poseLoop() {
+        // de pose is het langzaamste en kritieke stuk: iets boven de gewone prioriteit (de romp-draad blijft gewoon, de momentopnamen op de achtergrond)
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
         while (running) {
             try { signal.acquire() } catch (_: InterruptedException) { break }
             if (!running) break
@@ -241,12 +263,14 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
 
     private fun processFrame(f: PooledFrame) {
         val t0 = System.nanoTime()
+        stats.queue.add((SystemClock.elapsedRealtimeNanos() - f.arrivedNs) / 1e6)
         if (restartRequested) {
             restartRequested = false
             // zoom of draaiing: dezelfde roeier opnieuw oppakken (het midden van het volgkader, bij zoom meeverschoven), met nieuwe volgers
             val c = if (keepOnRestart) follower?.currentRoi?.let { Pt(it.x + it.w / 2, it.y + it.h / 2) } else null
             val z = zoomFactor; zoomFactor = 1.0
-            resetPipeline()
+            zoomChanged = z != 1.0
+            resetPipeline(if (zoomChanged) "zoom" else "herstart")
             if (c != null) pendingTap.compareAndSet(null, Tap(Pt((0.5 + (c.x - 0.5) * z).coerceIn(0.02, 0.98), (0.5 + (c.y - 0.5) * z).coerceIn(0.02, 0.98)), null))
         }
         val dw = if (f.rotation == 90 || f.rotation == 270) f.height else f.width
@@ -255,8 +279,13 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
             val had = follower != null
             dispW = dw; dispH = dh; rotation = f.rotation
             videoInfo = VideoInfo(dw, dh, f.rotation, 0.0, "video/avc", 30.0)
-            if (had) resetPipeline()
+            if (had) {
+                // een andere beeldrichting: de tik en alle posities horen bij het oude beeld
+                resetPipeline("beeldrichting/resolutie ${dispW}x${dispH} rot $rotation"); tracking = false; onEvent(LiveEvent.ViewChanged)
+                f.release(); return
+            }
         }
+        if (benchRoi != null) { processBench(f, t0); return }
         val tap = pendingTap.getAndSet(null)
         if (tap != null) { keepOnRestart = true; beginTracking(tap) }
         val fol = follower
@@ -275,14 +304,21 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         stats.poseMs = stats.mix(stats.poseMs, step.poseMs, stats.framesDone)
         val ms = (System.nanoTime() - t0) / 1e6
         stats.poseThreadMs = stats.mix(stats.poseThreadMs, ms, stats.framesDone)
+        stats.cropYuv.add(step.cropYuvMs); stats.cropBitmap.add(step.cropBitmapMs); stats.mpImage.add(step.mpImageMs); stats.detect.add(step.detectMs)
+        stats.convert.add(step.convertMs); stats.rest.add(step.restMs); stats.redetect.add(step.redetectMs); stats.poseThread.add(ms)
+        stats.roiSrcPx.add(step.cropSourcePx.toDouble())
+        if (step.generalPath) stats.generalPathFrames++
+        if (step.lost) stats.lostFrames++
         // romp-stap in de pijplijn: dit beeld gaat naar de romp-draad, de poze-draad pakt meteen het volgende beeld
+        val p0 = System.nanoTime()
         try { hullQueue.put(HullJob(f, step, ms, f.timeSec)) } catch (_: InterruptedException) { f.release() }
+        stats.hullPut.add((System.nanoTime() - p0) / 1e6)
     }
 
     private fun beginTracking(tap: Tap) {
-        resetPipeline()
+        resetPipeline("tik")
         val roi = RoiSelection.initialRoiAt(tap.roiCenter.x, tap.roiCenter.y, dispW, dispH)
-        follower = PersonFollower(context, dispW.toDouble(), dispH.toDouble(), rotation, VideoAnalyzer.FPS, roi, preferGpu = false)
+        follower = PersonFollower(context, dispW.toDouble(), dispH.toDouble(), rotation, VideoAnalyzer.FPS, roi, preferGpu = false, fastDownscale = true)
         delegateUsed = follower!!.delegateUsed
         hullStep = HullStep(dispW, dispH, rotation, tap.footNorm).also { it.stride = HullStep.Stride.Adaptive }
         tapManual = tap.footNorm
@@ -292,7 +328,13 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
     }
 
     /** Wist de beeldgeschiedenis en de volgers (na zoom/draaiing of een nieuwe tik); het venster begint opnieuw. */
-    private fun resetPipeline() {
+    /** Aantal herstarts van de pijplijn (het analysevenster wordt dan leeggemaakt) en de reden van de laatste; voor de Analyse-info. */
+    @Volatile var resets = 0; private set
+    @Volatile var lastResetReason = "-"; private set
+    @Volatile private var zoomChanged = false
+
+    private fun resetPipeline(reason: String = "?") {
+        resets++; lastResetReason = reason
         synchronized(lock) {
             windowRaw = ArrayList()
             full = null; spm = null; chartIndex = null; bootSource = null
@@ -301,13 +343,68 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         follower?.close(); follower = null
         hullStep = null
         footAutoSeeded = false
+        seedStatus = "nog geen volledige momentopname"; firstSeedAtSec = null; firstSeedAtStrokes = 0
         sizeGuard.reset()
         lastTsMs = -1
         lastRawHullTx = 0.0; lastRawHullTy = 0.0
     }
 
+    // ---------------------------------------------------------------- benchmark (debug)
+    /** Vast kader voor de benchmark (`debug_live_bench`): geen detectie-afhankelijkheid, de pijplijn draait elk beeld op dit kader. */
+    @Volatile var benchRoi: Roi? = null; private set
+    private var benchPose: PoseRunner? = null
+    private var benchCropper: nl.roeicoach.analysis.Cropper? = null
+
+    fun startBench(roi: Roi) {
+        stats.startedAtMs = SystemClock.elapsedRealtime()
+        benchRoi = roi
+        tracking = true
+    }
+
+    /**
+     * Benchmarkbeeld: uitsnede van het vaste kader (zelfde crop, bitmap, MPImage en model als live), pose mag niets vinden, en de romp-stap op een vast
+     * hint (heup = midden van het kader). Dezelfde draden, wachtrijen en tijdmetingen als live; er is geen identiteit, volgkader, herdetectie of momentopname.
+     */
+    private fun processBench(f: PooledFrame, t0: Long) {
+        val roi = benchRoi!!
+        val vw = dispW.toDouble(); val vh = dispH.toDouble()
+        if (benchPose == null) {
+            benchPose = PoseRunner(context, preferGpu = false, numPoses = 1)
+            benchCropper = nl.roeicoach.analysis.Cropper()
+            delegateUsed = benchPose!!.delegateUsed
+            hullStep = HullStep(dispW, dispH, rotation, null).also { it.stride = HullStep.Stride.Every }
+        }
+        val cr = benchCropper!!
+        val pose = benchPose!!
+        val tc = System.nanoTime()
+        val bmp = cr.crop(f.yuv(), roi, rotation, vw, vh, PersonFollower.LONG_SIDE_PX, true)
+        val cropMs = (System.nanoTime() - tc) / 1e6
+        val ts = max(lastTsMs + 1, (f.timeSec * 1000).roundToLong()); lastTsMs = ts
+        val tp = System.nanoTime()
+        val persons = pose.detect(bmp, ts).map { nl.roeicoach.core.mapPoseFromRoi(it, roi) }
+        val poseMs = (System.nanoTime() - tp) / 1e6
+        val srcPx = nl.roeicoach.analysis.CropMath.sourceLongSidePx(roi, f.width, f.height, f.rotation)
+        val chosen = persons.firstOrNull()
+        val step = PersonFollower.Step(
+            chosen, roi, roi, srcPx, false, poseMs, cropMs, 0.0, cr.lastYuvNs / 1e6, cr.lastBitmapNs / 1e6, pose.lastBuildNs / 1e6, pose.lastDetectNs / 1e6, pose.lastConvertNs / 1e6,
+            0.0, cr.lastGeneral, chosen == null,
+        )
+        val ms = (System.nanoTime() - t0) / 1e6
+        stats.poseThreadMs = stats.mix(stats.poseThreadMs, ms, stats.framesDone)
+        stats.cropMs = stats.mix(stats.cropMs, cropMs, stats.framesDone); stats.poseMs = stats.mix(stats.poseMs, poseMs, stats.framesDone)
+        stats.cropYuv.add(step.cropYuvMs); stats.cropBitmap.add(step.cropBitmapMs); stats.mpImage.add(step.mpImageMs); stats.detect.add(step.detectMs)
+        stats.convert.add(step.convertMs); stats.rest.add(maxOf(0.0, ms - cropMs - poseMs)); stats.poseThread.add(ms); stats.roiSrcPx.add(srcPx.toDouble())
+        if (step.generalPath) stats.generalPathFrames++
+        if (chosen == null) stats.lostFrames++
+        val hint = nl.roeicoach.core.HullHint(f.timeSec, Pt((roi.x + roi.w / 2) * vw, (roi.y + roi.h / 2) * vh), roi.w * vw / 6.0, null)
+        val p0 = System.nanoTime()
+        try { hullQueue.put(HullJob(f, step, ms, f.timeSec, hint)) } catch (_: InterruptedException) { f.release() }
+        stats.hullPut.add((System.nanoTime() - p0) / 1e6)
+    }
+
     // ---------------------------------------------------------------- romp-draad
     private fun hullLoop() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT)
         while (running) {
             val job = try { hullQueue.take() } catch (_: InterruptedException) { break }
             if (!running) { job.frame.release(); break }
@@ -332,7 +429,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
             footAutoSeeded = true
         }
         val vw = dispW.toDouble(); val vh = dispH.toDouble()
-        val res = hs.step(f.yuv(), hintFromPose(step.chosen, vw, vh, f.timeSec))
+        val res = hs.step(f.yuv(), job.benchHint ?: hintFromPose(step.chosen, vw, vh, f.timeSec))
         f.release()
         val raw = RawFrame(stats.framesDone.toInt(), f.timeSec, listOfNotNull(step.chosen), listOf(PersonRoi(0, step.usedRoi)), res.boat, res.tap)
         res.boat?.let { lastRawHullTx = it.tx; lastRawHullTy = it.ty }
@@ -348,6 +445,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         if (res.hullSkipped) stats.hullSkipped++
         val hullMs = (System.nanoTime() - t0) / 1e6
         stats.hullThreadMs = stats.mix(stats.hullThreadMs, hullMs, stats.framesDone)
+        stats.hullThread.add(hullMs)
         stats.latencyMs = stats.mix(stats.latencyMs, (SystemClock.elapsedRealtimeNanos() - f.arrivedNs) / 1e6, stats.framesDone)
         hs.timing.let { t ->
             if (t.hullFrames > 0) stats.hullMs = t.hullNs / 1e6 / t.hullFrames
@@ -440,7 +538,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
             try { Thread.sleep(LiveParams.FAST_INTERVAL_MS) } catch (_: InterruptedException) { break }
             val frames: List<RawFrame>
             synchronized(lock) { frames = ArrayList(windowRaw) }
-            if (!tracking || frames.size < 45) continue
+            if (!tracking || frames.size < 45 || benchRoi != null) continue
             val endT = frames.last().timeSec
             val startT = endT - LiveParams.WINDOW_SEC
             val win = frames.filter { it.timeSec >= startT }
@@ -510,14 +608,32 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         }
     }
 
+    /** Debug (replay): negeer het beenmodel voor het zaaien, om de noodschatting uit de heup te testen. */
+    @Volatile var debugNoLegSeed = false
+
+    /** Waarom het bootpunt nu (nog) niet gezaaid is, of "gezaaid"; voor de Analyse-info. */
+    @Volatile var seedStatus = "nog geen volledige momentopname"; private set
+    /** Wanneer (beeldtijd) en na hoeveel halen het bootpunt voor het eerst is gezaaid; voor de replay-controle. */
+    @Volatile var firstSeedAtSec: Double? = null; private set
+    @Volatile var firstSeedAtStrokes = 0; private set
+
     /** Automatisch bootpunt (zie [AutoFoot]): zaait de volger na de eerste halen of als hij zijn vertrouwen verloor. */
     private fun maybeSeedFoot(r: AnalysisResult) {
-        val hs = hullStep ?: return
-        if (tapManual != null || manualSeedPending) return
-        if (hs.tapActive && !hs.tapLost) return
+        val hs = hullStep ?: run { seedStatus = "geen bootpuntvolger (analyse niet actief)"; return }
+        if (tapManual != null || manualSeedPending) { seedStatus = "getikt door de coach"; return }
+        if (hs.tapActive && !hs.tapLost) { seedStatus = "gezaaid, volger actief"; return }
         if (pendingSeed.get() != null) return
-        val seed = AutoFoot.seedFrom(r.legs, r.frames, r.strokeList.size) ?: return
+        var (seed, reason) = if (debugNoLegSeed) (null to "beenlengtes onbekend (debug: beenmodel genegeerd)") else AutoFoot.seedDiagnose(r.legs, r.frames, r.strokeList.size)
+        var how = "gezaaid"
+        if (seed == null && r.strokeList.size >= AutoFoot.MIN_STROKES && reason?.startsWith("te weinig halen") != true && reason?.startsWith("geen roeier") != true) {
+            // het beenmodel geeft geen voetpunt (enkels/knieën onzichtbaar, bijv. een scherm gefilmd): schat de voet uit de heup en de looprichting
+            seed = AutoFoot.fallbackFromHip(r.frames, r.track, r.video.width.toDouble(), r.video.height.toDouble())
+            if (seed != null) how = "gezaaid (heupschatting; beenmodel: $reason)"
+        }
+        if (seed == null) { seedStatus = reason ?: "onbekend"; return }
         pendingSeed.set(seed.px to seed.timeSec)
+        seedStatus = how
+        if (firstSeedAtSec == null) { firstSeedAtSec = seed.timeSec; firstSeedAtStrokes = sessionStrokes.size.coerceAtLeast(r.strokeList.size) }
     }
 }
 

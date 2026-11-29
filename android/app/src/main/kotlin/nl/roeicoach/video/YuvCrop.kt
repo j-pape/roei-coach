@@ -80,11 +80,27 @@ object YuvCrop {
      * Zeer snelle versie voor het gewone geval (geen verkleining, rotatie 0 of 180): luma bilineair, chroma dichtstbijzijnde sample (de chroma
      * heeft toch halve resolutie), alles in gehele getallen en per rij vooraf berekend. Valt anders terug op [cropToArgbGeneral].
      */
-    fun cropToArgb(f: YuvFrame, roi: Roi, rotation: Int, outW: Int, outH: Int, out: IntArray) {
+    /**
+     * True als [cropToArgb] voor deze invoer in het trage algemene pad (supersampling, 4-16 deelpunten per pixel) belandt: bij verkleinen
+     * (de bron-uitsnede is groter dan de uitvoer) tenzij `allowAlias` het snelle pad toestaat tot [ALIAS_MAX_SCALE] x verkleinen.
+     */
+    fun usesGeneralPath(f: YuvFrame, roi: Roi, rotation: Int, outW: Int, outH: Int, allowAlias: Boolean = false): Boolean {
         val rect = CropTransform.sourceRect(roi, f.width, f.height, rotation)
-        val scale = max((rect[2] - rect[0]) / outW, (rect[3] - rect[1]) / outH)
         val rot = ((rotation % 360) + 360) % 360
-        if (scale > 1.0 || (rot != 0 && rot != 180)) { cropToArgbGeneral(f, roi, rotation, outW, outH, out); return }
+        val scale = if (rot == 90 || rot == 270) max((rect[2] - rect[0]) / outH, (rect[3] - rect[1]) / outW) else max((rect[2] - rect[0]) / outW, (rect[3] - rect[1]) / outH)
+        return scale > 1.0 && !(allowAlias && scale <= ALIAS_MAX_SCALE)
+    }
+
+    /** Tot deze verkleiningsfactor mag de snelle crop zonder supersampling werken (live): enige aliasing, maar 10-20 x sneller dan het algemene pad. */
+    const val ALIAS_MAX_SCALE = 3.0
+
+    fun cropToArgb(f: YuvFrame, roi: Roi, rotation: Int, outW: Int, outH: Int, out: IntArray, allowAlias: Boolean = false) {
+        val rect = CropTransform.sourceRect(roi, f.width, f.height, rotation)
+        val rot = ((rotation % 360) + 360) % 360
+        // bij 90/270 loopt de bronbreedte mee met de getoonde hoogte en omgekeerd
+        val scale = if (rot == 90 || rot == 270) max((rect[2] - rect[0]) / outH, (rect[3] - rect[1]) / outW) else max((rect[2] - rect[0]) / outW, (rect[3] - rect[1]) / outH)
+        if (scale > 1.0 && !(allowAlias && scale <= ALIAS_MAX_SCALE)) { cropToArgbGeneral(f, roi, rotation, outW, outH, out); return }
+        if (rot == 90 || rot == 270) { cropToArgbRotated(f, roi, rot == 270, outW, outH, out, allowAlias); return }
         val flip = rot == 180
         val w = f.width; val h = f.height
         // kolomtabellen: luma x0/x1/gewicht en chroma-offset
@@ -135,6 +151,29 @@ object YuvCrop {
                 var bl = (yl + bu * uu) shr 8; if (bl < 0) bl = 0 else if (bl > 255) bl = 255
                 out[o++] = (0xFF shl 24) or (r shl 16) or (g shl 8) or bl
             }
+        }
+    }
+
+
+    private val scratch = ThreadLocal<IntArray>()
+
+    /**
+     * Snelle versie voor 90 en 270 graden (geen verkleining): de uitsnede wordt eerst in bronrichting gemaakt met het snelle pad voor rotatie 0
+     * (zelfde kolom- en rijtabellen, alleen opeenvolgende geheugentoegang) en daarna getransponeerd naar het getoonde beeld. Nodig omdat een camera die in
+     * een andere stand dan de sensor wordt gehouden (CameraX `rotationDegrees` 90 of 270) anders in het trage algemene pad belandde.
+     * 90: getoond (u, v) = bron (nx = v, ny = 1 - u); 270: nx = 1 - v, ny = u.
+     */
+    private fun cropToArgbRotated(f: YuvFrame, roi: Roi, r270: Boolean, outW: Int, outH: Int, out: IntArray, allowAlias: Boolean) {
+        val n = outW * outH
+        var s = scratch.get()
+        if (s == null || s.size < n) { s = IntArray(n); scratch.set(s) }
+        val src = if (r270) Roi(1 - (roi.y + roi.h), roi.x, roi.h, roi.w) else Roi(roi.y, 1 - (roi.x + roi.w), roi.h, roi.w)
+        // bronbeeld-uitsnede: breedte outH (loopt mee met de getoonde rij), hoogte outW (loopt mee met de getoonde kolom)
+        cropToArgb(f, src, 0, outH, outW, s, allowAlias)
+        if (!r270) {
+            for (oy in 0 until outH) { var o = oy * outW; for (ox in 0 until outW) out[o++] = s[(outW - 1 - ox) * outH + oy] }
+        } else {
+            for (oy in 0 until outH) { var o = oy * outW; val col = outH - 1 - oy; for (ox in 0 until outW) out[o++] = s[ox * outH + col] }
         }
     }
 

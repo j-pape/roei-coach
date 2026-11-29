@@ -68,6 +68,44 @@ class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullS
             return Seed(legs.foot[last]!!, frames[last].timeSec)
         }
 
+        /** Zoals [seedFrom], met de reden als er geen voetpunt is (voor de Analyse-info). */
+        fun seedDiagnose(legs: LegModel?, frames: List<Frame>, strokeCount: Int): Pair<Seed?, String?> {
+            if (strokeCount < MIN_STROKES) return null to "te weinig halen in het venster ($strokeCount < $MIN_STROKES)"
+            if (legs == null) return null to "geen beenmodel (geen roeier of zijde bepaald)"
+            if (legs.thighT == null || legs.shankT == null) return null to "beenlengtes onbekend (te weinig zichtbare heup-knie-enkel-punten)"
+            if (legs.anchorInfo.used == "none") return null to "voetanker onbekend (geen enkels of catch-geometrie)"
+            val last = legs.foot.indices.reversed().firstOrNull { legs.foot[it] != null } ?: return null to "geen voetpunt in het model"
+            if (last >= frames.size) return null to "model en beelden lopen niet gelijk"
+            if (last < frames.size - 15) return null to "laatste voetpunt te oud (${frames.size - 1 - last} beelden)"
+            if (frames[last].persons.isEmpty()) return null to "geen roeier in het laatste beeld"
+            return Seed(legs.foot[last]!!, frames[last].timeSec) to null
+        }
+
+        /** Afstand heup-voet (in romplengtes) van de noodschatting: gemiddeld ~0,7 x (dij + scheen) van een zittende roeier. */
+        const val FALLBACK_REACH_T = 1.2
+
+        /**
+         * Noodschatting zonder beenmodel: de voet ligt aan de voetenkant van de heup (richting uit `Track.direction`), op ~[FALLBACK_REACH_T] romplengtes en iets
+         * onder heuphoogte. Het bootpunt hoeft de voet niet precies te raken: de puntvolger dient als bootreferentie (een rigide stuk boot bij de roeier); een
+         * verkeerd punt valt in de haalbeoordeling af (§3b-terugval op de romp of het heupgemiddelde).
+         */
+        fun fallbackFromHip(frames: List<Frame>, track: nl.roeicoach.core.Track?, width: Double, height: Double): Seed? {
+            if (track == null) return null
+            val idx = nl.roeicoach.core.sideIndices(track.side)
+            val recent = frames.takeLast(10).filter { it.persons.isNotEmpty() }
+            val hips = ArrayList<Pt>(); val torsos = ArrayList<Double>()
+            for (f in recent) {
+                val p = f.persons[0].smoothed
+                if (p[idx.hip].v < 0.3 || p[idx.shoulder].v < 0.3) continue
+                val h = Pt(p[idx.hip].x * width, p[idx.hip].y * height)
+                hips.add(h); torsos.add(kotlin.math.hypot(h.x - p[idx.shoulder].x * width, h.y - p[idx.shoulder].y * height))
+            }
+            if (hips.size < 3) return null
+            val hx = hips.map { it.x }.sorted()[hips.size / 2]; val hy = hips.map { it.y }.sorted()[hips.size / 2]
+            val t = torsos.sorted()[torsos.size / 2]
+            return Seed(Pt(hx + track.direction * FALLBACK_REACH_T * t, hy + 0.15 * t), recent.last().timeSec)
+        }
+
         const val MIN_STROKES = 2
         /** Eerste poging na 3 s (bij 30 fps), daarna elke seconde. */
         const val MIN_FRAMES = 90
