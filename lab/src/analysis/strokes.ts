@@ -132,6 +132,9 @@ export function assembleStrokes(catches: StrokeEvent[], finishes: StrokeEvent[],
       recoveryDurationSec: c1.timeSec - fin.timeSec,
       spm: 60 / dur,
       rollingSpm: 60 / mean,
+      spmRobust: 60 / dur,
+      tempoEstimated: false,
+      rollingSpmRobust: 60 / mean,
     })
   }
   return strokes

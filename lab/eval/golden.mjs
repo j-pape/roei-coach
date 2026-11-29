@@ -150,6 +150,26 @@ for (const clip of CLIPS) {
   const step = 10
   const smoothed = { step, frames: frames.filter((_, i) => i % step === 0).map((f) => ({ i: f.index, persons: f.persons.map((p) => p.smoothed.flatMap((l) => [l[0], l[1]])) })) }
 
+  // ---- offline-modus (opgenomen video, zonder romp-volgen zoals de app): zero-phase smoothing + heupgemiddelde met naar binnen geschoven randen
+  const rawNoBoat = raw.map((f) => ({ index: f.index, timeSec: f.timeSec, persons: f.persons }))
+  const mp = core.paramsForMode('offline', base)
+  const framesOff = core.smoothFrames(rawNoBoat, mp.analysis.smoothing)
+  const mkOff = (method) => ({ ...mp.analysis, strokes: { ...mp.analysis.strokes, method, cycle: { ...mp.analysis.strokes.cycle, legModel: 'detected' } } })
+  const dHandOff = core.derive(framesOff, { width: W, height: H }, mkOff('hand'))
+  const dCycleOff = core.derive(framesOff, { width: W, height: H }, mkOff('cycle'))
+  const trOff = dHandOff.tracks[0]
+  const offCycles = dCycleOff.strokes.strokes.map((s) => ({ catchSec: s.catchTimeSec, finishSec: s.finishTimeSec, nextCatchSec: s.nextCatchTimeSec }))
+  const assessedOff = core.assessedProfiles(framesOff, 0, trOff.side, trOff.direction, W, H, mv, offCycles, mp.analysis.boat, mp.segments, mp.legs)
+  const lmOff = assessedOff.legs
+  const offline = {
+    smoothed: { step: 10, frames: framesOff.filter((_, i) => i % 10 === 0).map((f) => ({ i: f.index, persons: f.persons.map((p) => p.smoothed.flatMap((l) => [l[0], l[1]])) })) },
+    track: { side: trOff.side, direction: trOff.direction },
+    strokes: { hand: strokeResult(dHandOff.strokes), cycle: strokeResult(dCycleOff.strokes) },
+    cycles: offCycles,
+    legs: { knee: pts(lmOff.knee), foot: pts(lmOff.foot), thighT: lmOff.thighT, shankT: lmOff.shankT, torsoPx: lmOff.torsoPx, strokes: lmOff.strokes },
+    profiles: assessedOff.profiles.map((p) => ({ valid: p.valid, finishFrac: p.finishFrac, quality: p.quality })),
+  }
+
   const golden = {
     format: 1,
     clip: clip.id,
@@ -157,6 +177,7 @@ for (const clip of CLIPS) {
     params: { base, variants: { hand: { method: 'hand', legModel: 'detected' }, cycle: { method: 'cycle', legModel: 'detected' }, cycleIk: { method: 'cycle', legModel: 'constrained' } } },
     roiInitial: r0,
     input,
+    offline,
     expected: {
       smoothed,
       tracks: dHand.tracks.map((t) => ({ personIndex: t.personIndex, side: t.side, sideScores: t.sideScores, direction: t.direction, directionConfidence: t.directionConfidence, signals: t.signals })),

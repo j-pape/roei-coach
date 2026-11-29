@@ -1,0 +1,45 @@
+package nl.roeicoach.video
+
+import nl.roeicoach.core.Roi
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class CropTransformTest {
+    private fun close(a: Pair<Double, Double>, x: Double, y: Double) {
+        assertEquals(x, a.first, 1e-12)
+        assertEquals(y, a.second, 1e-12)
+    }
+
+    @Test
+    fun displaySizeSwapsForQuarterTurns() {
+        assertEquals(1920, CropTransform.displayWidth(1920, 1080, 0))
+        assertEquals(1080, CropTransform.displayWidth(1920, 1080, 90))
+        assertEquals(1920, CropTransform.displayHeight(1920, 1080, 270))
+        assertEquals(1080, CropTransform.displayHeight(1920, 1080, 180))
+    }
+
+    /** Hoekpunten: bij 90 graden kloksgewijs komt het linksboven van de bron rechtsboven in het getoonde beeld. */
+    @Test
+    fun cornersRoundTrip() {
+        close(CropTransform.displayToSource(1.0, 0.0, 90), 0.0, 0.0)
+        close(CropTransform.displayToSource(1.0, 1.0, 90), 1.0, 0.0)
+        close(CropTransform.displayToSource(0.0, 1.0, 270), 0.0, 0.0)
+        close(CropTransform.displayToSource(0.0, 0.0, 180), 1.0, 1.0)
+        close(CropTransform.displayToSource(0.25, 0.75, 0), 0.25, 0.75)
+    }
+
+    @Test
+    fun sourceRectUnrotatedIsPixels() {
+        val r = CropTransform.sourceRect(Roi(0.5, 0.25, 0.1, 0.2), 1920, 1080, 0)
+        assertArrayEquals(doubleArrayOf(960.0, 270.0, 1152.0, 486.0), r, 1e-9)
+    }
+
+    /** Een kader rechtsboven in een portretbeeld (bron 1920x1080 liggend, 90 graden) ligt in de bron linksboven. */
+    @Test
+    fun sourceRectRotated90() {
+        val r = CropTransform.sourceRect(Roi(0.8, 0.0, 0.2, 0.1), 1920, 1080, 90)
+        // getoond 1080 x 1920; de bron is (x, y) = (v, 1-u): x 0..0.1, y 0..0.2
+        assertArrayEquals(doubleArrayOf(0.0, 0.0, 0.1 * 1920, 0.2 * 1080), r, 1e-9)
+    }
+}

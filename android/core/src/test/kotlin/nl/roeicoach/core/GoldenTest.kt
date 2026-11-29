@@ -203,6 +203,9 @@ class GoldenTest {
             val e = es[i]
             r.num(qs, "spm[$i]", s.spm, e["spm"].dbl(), 0.05)
             r.num(qs, "rollingSpm[$i]", s.rollingSpm, e["rollingSpm"].dbl(), 0.05)
+            r.num(qs, "spmRobust[$i]", s.spmRobust, e["spmRobust"].dbl(), 0.05)
+            r.num(qs, "rollingSpmRobust[$i]", s.rollingSpmRobust, e["rollingSpmRobust"].dbl(), 0.05)
+            r.exact(r.q("strokes.$label.tempoEstimated", "exact"), "tempoEstimated[$i]", s.tempoEstimated, e["tempoEstimated"].bool())
             r.num(qd, "dur[$i]", s.durationSec, e["durationSec"].dbl(), 1e-6, 1e-6)
             r.num(qd, "drive[$i]", s.driveDurationSec, e["driveDurationSec"].dbl(), 1e-6, 1e-6)
             r.num(qd, "recovery[$i]", s.recoveryDurationSec, e["recoveryDurationSec"].dbl(), 1e-6, 1e-6)

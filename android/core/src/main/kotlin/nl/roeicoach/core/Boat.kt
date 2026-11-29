@@ -24,7 +24,7 @@ class BoatFrame(
 
 /** Heupgemiddelde (boxcar over `windowSec`, gecentreerd) in pixels, null waar de heup ontbreekt. Terugvalreferentie. */
 fun hipMeanReference(
-    frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, windowSec: Double, minVisibility: Double = 0.1,
+    frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, windowSec: Double, minVisibility: Double = 0.1, edgeShift: Boolean = false,
 ): List<Pt?> {
     val idx = sideIndices(side)
     val n = frames.size
@@ -34,19 +34,10 @@ fun hipMeanReference(
     }
     val out = arrayOfNulls<Pt>(n)
     val hs = (0 until n).filter { hip[it] != null }
-    val half = windowSec / 2
-    var a = 0
-    var b = 0
-    for (k in hs.indices) {
-        val t = frames[hs[k]].timeSec
-        while (frames[hs[a]].timeSec < t - half) a++
-        if (b < k) b = k
-        while (b + 1 < hs.size && frames[hs[b + 1]].timeSec <= t + half) b++
-        var sx = 0.0
-        var sy = 0.0
-        for (q in a..b) { sx += hip[hs[q]]!!.x; sy += hip[hs[q]]!!.y }
-        out[hs[k]] = Pt(sx / (b - a + 1), sy / (b - a + 1))
-    }
+    val times = hs.map { frames[it].timeSec }
+    val mx = slidingMean(times, hs.map { hip[it]!!.x }, windowSec, edgeShift)
+    val my = slidingMean(times, hs.map { hip[it]!!.y }, windowSec, edgeShift)
+    hs.forEachIndexed { k, i -> out[i] = Pt(mx[k], my[k]) }
     return out.toList()
 }
 
@@ -73,7 +64,7 @@ fun buildBoatFrame(
     val meas = frames.map { it.boat?.ok == true }
     val have = frames.count { it.boat != null }
     val coverage = if (n > 0) meas.count { it }.toDouble() / n else 0.0
-    val R = hipMeanReference(frames, personIndex, side, width, height, hipWindowSec)
+    val R = hipMeanReference(frames, personIndex, side, width, height, hipWindowSec, 0.1, p.edgeShift)
     // heupgemiddelde-offset t.o.v. de eerste beschikbare waarde (continu doorgetrokken over ontbrekende heupen)
     val hipOff = ArrayList<Pt>()
     var first: Pt? = null
@@ -127,8 +118,8 @@ fun buildBoatFrame(
 }
 
 /** Bootkader volledig uit het heupgemiddelde (de terugval), los van eventuele romp-metingen. */
-fun buildHipMeanBoat(frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, hipWindowSec: Double = 2.4): BoatFrame =
-    buildBoatFrame(frames.map { Frame(it.index, it.timeSec, it.persons, it.rois, null) }, personIndex, side, width, height, DEFAULT_BOAT_PARAMS, hipWindowSec)
+fun buildHipMeanBoat(frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, hipWindowSec: Double = 2.4, edgeShift: Boolean = false): BoatFrame =
+    buildBoatFrame(frames.map { Frame(it.index, it.timeSec, it.persons, it.rois, null) }, personIndex, side, width, height, DEFAULT_BOAT_PARAMS.copy(edgeShift = edgeShift), hipWindowSec)
 
 /** Meetwaarden achter de plausibiliteitscontroles (zie StrokeAssess.kt). */
 data class QualityMetrics(

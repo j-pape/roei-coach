@@ -51,6 +51,27 @@ export const RESET_GAP_SEC = 0.5
  * Frames moeten op tijd gesorteerd zijn.
  */
 export function smoothFrames(raw: RawFrame[], params: OneEuroParams): Frame[] {
+  return params.twoPass ? smoothFramesZeroPhase(raw, params) : smoothFramesForward(raw, params)
+}
+
+/**
+ * Zero-phase: vooruit filteren en, op de omgekeerde reeks (tijd negatief, de filter eist oplopende tijd), achteruit; het gemiddelde van beide
+ * heeft geen vertraging en geen aanloop aan het begin. Voor opgenomen video; live blijft causaal (`twoPass` uit).
+ */
+export function smoothFramesZeroPhase(raw: RawFrame[], params: OneEuroParams): Frame[] {
+  const fwd = smoothFramesForward(raw, params)
+  const rev = [...raw].reverse().map((f) => ({ ...f, timeSec: -f.timeSec }))
+  const bwd = smoothFramesForward(rev, params).reverse()
+  return fwd.map((f, i) => ({
+    ...f,
+    persons: f.persons.map((p, k) => {
+      const b = bwd[i]!.persons[k]!.smoothed
+      return { raw: p.raw, smoothed: p.smoothed.map((lm, l) => [(lm[0] + b[l]![0]) / 2, (lm[1] + b[l]![1]) / 2, (lm[2] + b[l]![2]) / 2, lm[3]] as typeof lm) }
+    }),
+  }))
+}
+
+function smoothFramesForward(raw: RawFrame[], params: OneEuroParams): Frame[] {
   const banks: OneEuroFilter[][][] = [] // [slot][landmark][coord]
   const lastSeen: number[] = []
   const out: Frame[] = []

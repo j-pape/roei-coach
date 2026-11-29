@@ -16,6 +16,7 @@ services:
     volumes:
       - .:/workspace
       - gradle-cache:/home/dev/.gradle
+      - android-home:/home/dev/.android # vaste debug-keystore, zodat een debug-APK steeds over de vorige geïnstalleerd kan worden
     profiles: ["tools"]
     init: true
   core-test:
@@ -28,3 +29,4 @@ services:
     profiles: ["build"]
 volumes:
   gradle-cache:
+  android-home:

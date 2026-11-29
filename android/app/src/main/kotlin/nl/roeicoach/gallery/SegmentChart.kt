@@ -1,0 +1,115 @@
+package nl.roeicoach.gallery
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import nl.roeicoach.R
+import nl.roeicoach.analysis.AnalysisResult
+import nl.roeicoach.core.BoatKind
+import nl.roeicoach.core.CycleProfile
+
+val SEG_LEGS = Color(0xFF2F80ED)
+val SEG_TRUNK = Color(0xFFF2994A)
+val SEG_ARMS = Color(0xFFEB5757)
+private val GREYS = listOf(Color(0xFF8B929C), Color(0xFF5F6670), Color(0xFFC3C8D0))
+
+/**
+ * Krachtbron: gestapelde vlakgrafiek van de bijdrage van benen, rug en armen aan de handvatsnelheid over de hele haal
+ * (catch, finish, volgende catch), zoals lab/src/ui/segmentChart.ts. De curves komen ongewijzigd uit :core (`CycleProfile`).
+ * Positieve snelheid (richting van de drive) stapelt omhoog, negatieve omlaag. Een onzekere haal krijgt grijze vlakken en de reden.
+ */
+@Composable
+fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, compact: Boolean, modifier: Modifier = Modifier) {
+    val p: CycleProfile? = strokeIndex?.let { result.assessed?.profiles?.getOrNull(it) }
+    val reasons = p?.quality?.checks.orEmpty().mapNotNull { checkRes(it) }.map { stringResource(it) }
+    val unsure = p != null && p.valid && reasons.isNotEmpty()
+    val hipMean = p?.quality?.source == BoatKind.HipMean
+    val fs = if (compact) 9.sp else 11.sp
+    Column(modifier = modifier.background(Color(if (compact) 0x66000000 else 0xAA000000)).padding(if (compact) 3.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // legenda en voetnoot op één regel
+        Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!compact) Text(stringResource(R.string.seg_title), color = Color.White, fontSize = fs)
+            Legend(if (unsure) GREYS[0] else SEG_LEGS, R.string.seg_legs, fs)
+            Legend(if (unsure) GREYS[1] else SEG_TRUNK, R.string.seg_trunk, fs)
+            Legend(if (unsure) GREYS[2] else SEG_ARMS, R.string.seg_arms, fs)
+            if (p != null && p.valid && hipMean) Text(stringResource(R.string.seg_hipmean), color = Color(0xFFCCCCCC), fontSize = fs, maxLines = 1)
+        }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (p == null || !p.valid) {
+                Text(stringResource(R.string.seg_none), color = Color.White, fontSize = fs, modifier = Modifier.align(Alignment.Center))
+            } else {
+                val upTo = ((timeSec - p.catchSec) / (p.nextCatchSec - p.catchSec)).coerceIn(0.0, 1.0)
+                Canvas(modifier = Modifier.fillMaxSize()) { drawChart(p, result.segScale, upTo, unsure) }
+                if (unsure) {
+                    Text(
+                        if (compact) stringResource(R.string.seg_unsure_short) else stringResource(R.string.stroke_unsure) + ": " + reasons.joinToString(", "), color = Color.White, fontSize = fs, maxLines = 2,
+                        modifier = Modifier.align(Alignment.Center).background(Color(0x99000000)).padding(3.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Legend(color: Color, label: Int, fs: androidx.compose.ui.unit.TextUnit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(modifier = Modifier.size(7.dp).background(color))
+        Text(stringResource(label), color = Color.White, fontSize = fs, maxLines = 1)
+    }
+}
+
+internal fun DrawScope.drawChart(p: CycleProfile, scale: Pair<Double, Double>, upTo: Double, grey: Boolean) {
+    val w = size.width
+    val h = size.height
+    val (yTop, yBot) = scale
+    fun yOf(v: Double) = (h * (1 - (v - yBot) / (yTop - yBot))).toFloat()
+    fun xOf(f: Double) = (w * f).toFloat()
+    // achtergrondtint: drive en recover
+    drawRect(Color(0x22FFFFFF), Offset(0f, 0f), androidx.compose.ui.geometry.Size(xOf(p.finishFrac), h))
+    drawRect(Color(0x11FFFFFF), Offset(xOf(p.finishFrac), 0f), androidx.compose.ui.geometry.Size(w - xOf(p.finishFrac), h))
+    drawLine(Color(0x88FFFFFF), Offset(0f, yOf(0.0)), Offset(w, yOf(0.0)), 1f)
+    val n = p.legs.size
+    val last = ((n - 1) * upTo).toInt().coerceIn(0, n - 1)
+    val curves = listOf(p.legs, p.trunk, p.arms)
+    val colors = if (grey) GREYS else listOf(SEG_LEGS, SEG_TRUNK, SEG_ARMS)
+    for (sign in listOf(1, -1)) {
+        for (s in 0 until 3) {
+            val path = Path()
+            fun cum(i: Int, upToSeg: Int): Double {
+                var t = 0.0
+                for (k in 0..upToSeg) { val v = curves[k][i] ?: 0.0; t += if (sign > 0) maxOf(0.0, v) else minOf(0.0, v) }
+                return t
+            }
+            for (i in 0..last) {
+                val x = xOf(i.toDouble() / (n - 1)); val y = yOf(cum(i, s))
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            for (i in last downTo 0) path.lineTo(xOf(i.toDouble() / (n - 1)), yOf(if (s == 0) 0.0 else cum(i, s - 1)))
+            path.close()
+            drawPath(path, colors[s].copy(alpha = 0.85f))
+        }
+    }
+    // catch (begin), finish en volgende catch (eind)
+    for (f in listOf(0.0, p.finishFrac, 1.0)) drawLine(Color.White, Offset(xOf(f), 0f), Offset(xOf(f), h), 1.5f)
+    drawLine(Color(0xFFFFEB3B), Offset(xOf(upTo), 0f), Offset(xOf(upTo), h), 1f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6f, 4f)))
+}

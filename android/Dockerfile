@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip curl ca-c
 # gebruiker met dezelfde uid als de host, zodat bestanden in de gemounte map niet van root zijn
 RUN (id ubuntu >/dev/null 2>&1 && userdel -r ubuntu || true) \
     && useradd -m -u ${UID} -s /bin/bash dev \
-    && mkdir -p ${ANDROID_HOME} /home/dev/.gradle && chown -R dev:dev ${ANDROID_HOME} /home/dev
+    && mkdir -p ${ANDROID_HOME} /home/dev/.gradle /home/dev/.android && chown -R dev:dev ${ANDROID_HOME} /home/dev
 USER dev
 
 RUN curl -fsSL -o /tmp/cmdline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS}_latest.zip \

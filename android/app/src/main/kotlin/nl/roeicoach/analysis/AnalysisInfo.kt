@@ -1,0 +1,67 @@
+package nl.roeicoach.analysis
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.os.Build
+import nl.roeicoach.BuildConfig
+import nl.roeicoach.R
+import nl.roeicoach.core.BoatKind
+import nl.roeicoach.core.Pt
+import nl.roeicoach.core.displayLeg
+import nl.roeicoach.core.sideIndices
+import java.util.Locale
+
+/** Tellingen van het getekende been: uit het beenmodel of terugval op de gemeten knie en enkel (frames met roeier). */
+class LegCounts(val model: Int, val fallback: Int)
+
+fun AnalysisResult.legCounts(): LegCounts {
+    val tr = track ?: return LegCounts(0, 0)
+    val lm = legs ?: return LegCounts(0, 0)
+    val idx = sideIndices(tr.side)
+    var model = 0
+    var fb = 0
+    for ((i, f) in frames.withIndex()) {
+        val p = f.persons.firstOrNull()?.smoothed ?: continue
+        val hip = Pt(p[idx.hip].x * video.width, p[idx.hip].y * video.height)
+        if (displayLeg(lm, i, hip, tr.direction, f.timeSec) != null) model++ else fb++
+    }
+    return LegCounts(model, fb)
+}
+
+/** Analyse-info als platte tekst (voor het info-blok en "Kopiëren"); labels uit strings.xml. */
+object AnalysisInfo {
+    fun isDebuggable(context: Context): Boolean = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    fun text(context: Context, r: AnalysisResult): String {
+        fun s(id: Int, vararg a: Any) = context.getString(id, *a)
+        fun f1(x: Double) = "%.1f".format(Locale.US, x)
+        fun f0(x: Double) = "%.0f".format(Locale.US, x)
+        val t = r.raw.timing
+        val n = r.frames.size.coerceAtLeast(1)
+        val total = r.raw.elapsedMs
+        val strokes = r.strokeList
+        val q = r.assessed?.profiles?.map { it.quality }
+        val reliable = q?.count { it?.reliable == true } ?: 0
+        val unsure = strokes.size - reliable
+        val legs = r.legCounts()
+        val out = ArrayList<String>()
+        out.add(s(R.string.info_h_app))
+        out.add(s(R.string.info_app, BuildConfig.VERSION_NAME, BuildConfig.BUILD_TIME))
+        out.add(s(R.string.info_device, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+        out.add(s(R.string.info_h_video))
+        out.add(s(R.string.info_video, r.fileName, "${r.video.width}x${r.video.height}", f1(r.video.durationSec), r.video.rotation, r.video.mime, f1(r.video.frameRateHint)))
+        out.add(s(R.string.info_h_pipeline))
+        out.add(s(R.string.info_decoder, t.decoderName ?: "?", s(if (t.decoderHardware == true) R.string.info_hardware else R.string.info_software), if (t.softwareFallback) s(R.string.info_fallback) else ""))
+        out.add(s(R.string.info_model, PoseRunner.MODEL_NAME, t.delegate))
+        out.add(s(R.string.info_frames, r.frames.size, r.raw.detectedFrames, f1(100.0 * r.raw.detectedFrames / n), r.raw.lostEpisodes, r.raw.refound, r.raw.stoppedAtSec?.let { f1(it) } ?: "-"))
+        out.add(s(R.string.info_time, f1(total / 1000.0), f1(total.toDouble() / n)))
+        out.add(s(R.string.info_time_split, f1(t.decodeMs.toDouble() / n), f1(t.cropMs.toDouble() / n), f1(t.poseMs.toDouble() / n), f1(t.redetectMs.toDouble() / n), f1(r.coreMs.toDouble() / n)))
+        out.add(s(R.string.info_size, f0(t.torsoMedianPx), f0(t.torsoMinPx), f0(t.cropMedianPx), f0(t.cropMinPx)))
+        out.add(s(R.string.info_h_result))
+        out.add(s(R.string.info_result, strokes.size, f1(if (strokes.isEmpty()) 0.0 else strokes.map { it.spmRobust }.average()), r.params.strokes.method.id + "/" + r.mode.name.lowercase(), r.boatSource?.id ?: "-"))
+        out.add(s(R.string.info_reliable, reliable, unsure, strokes.count { it.tempoEstimated }))
+        out.add(s(R.string.info_legs, legs.model, legs.fallback))
+        if (r.boatSource != BoatKind.Hull) out.add(s(R.string.info_boat_note))
+        return out.joinToString("\n")
+    }
+}

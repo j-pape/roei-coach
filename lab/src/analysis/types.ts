@@ -62,6 +62,8 @@ export interface OneEuroParams {
   beta: number
   /** Cutoff in Hz voor het filteren van de afgeleide. */
   dCutoffHz: number
+  /** Opgenomen video: vooruit én achteruit filteren en middelen (zero-phase, geen aanloop of vertraging). Live: uit (causaal). */
+  twoPass?: boolean
 }
 
 export interface SignalParams {
@@ -124,6 +126,8 @@ export interface StrokeParams {
 
 /** Instellingen van het bootkader (romp-volgen met terugvallen). */
 export interface BoatParams {
+  /** Heupgemiddelde-kader met naar binnen geschoven randvensters (opgenomen video); zie `slidingMean`. Standaard uit. */
+  edgeShift?: boolean
   /** Gauss (s) op de bootverplaatsing; de piektijd van de benen hangt hiervan af (de volgorde niet). */
   smoothingSigmaSec: number
   /** Minimaal aandeel gemeten frames voor het hull-kader; daaronder valt alles terug op het heupgemiddelde. */
@@ -193,6 +197,15 @@ export interface Stroke {
   spm: number
   /** Gemiddelde SPM over de laatste `rollingStrokes` halen, inclusief deze. */
   rollingSpm: number
+  /**
+   * Robuuste SPM (§3b, meerdere technieken met terugval): de catch-interval-SPM (`spm`) als die binnen `TEMPO_TOLERANCE` van de lokale
+   * autocorrelatieperiode ligt, anders de periode-SPM. Zie `tempo.ts`.
+   */
+  spmRobust: number
+  /** Voor deze haal is de periode-SPM gebruikt omdat de catch-interval-SPM afweek (tempo geschat). */
+  tempoEstimated: boolean
+  /** Voortschrijdende SPM (harmonisch over de laatste `rollingStrokes` aaneengesloten halen) van `spmRobust`. */
+  rollingSpmRobust: number
 }
 
 export interface StrokeResult {

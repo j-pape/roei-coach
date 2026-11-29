@@ -17,9 +17,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import nl.roeicoach.R
 
-/** Startscherm met de drie standen. Nog zonder functionaliteit: de knoppen doen niets (fase 2 en verder). */
+/** Startscherm met de drie standen. Alleen Galerij doet al iets (fase 2b). */
 @Composable
-fun HomeScreen() {
+fun HomeScreen(onGallery: () -> Unit = {}) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.safeDrawingPadding().padding(24.dp),
@@ -29,15 +29,15 @@ fun HomeScreen() {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
             Text(stringResource(R.string.home_title), style = MaterialTheme.typography.titleMedium)
             ModeButton(R.string.mode_live, R.string.mode_live_desc)
-            ModeButton(R.string.mode_gallery, R.string.mode_gallery_desc)
+            ModeButton(R.string.mode_gallery, R.string.mode_gallery_desc, onGallery)
             ModeButton(R.string.mode_analysis, R.string.mode_analysis_desc)
         }
     }
 }
 
 @Composable
-private fun ModeButton(title: Int, description: Int) {
-    Button(onClick = { /* komt in een volgende stap */ }, modifier = Modifier.fillMaxWidth()) {
+private fun ModeButton(title: Int, description: Int, onClick: () -> Unit = {}) {
+    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 8.dp)) {
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(description), style = MaterialTheme.typography.bodySmall)

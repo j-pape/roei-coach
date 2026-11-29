@@ -41,6 +41,8 @@ data class LegModelParams(
     val strokeMaxReachFactor: Double = 1.5,
     /** Overgangsduur (s) waarover twee bootreferenties in elkaar overvloeien bij een wissel tussen slagen. */
     val switchBlendSec: Double = 0.5,
+    /** Heupgemiddelde met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. */
+    val edgeShift: Boolean = false,
 )
 
 val DEFAULT_LEG_PARAMS = LegModelParams()
@@ -271,7 +273,7 @@ fun legModel(
         if (kind == BoatKind.Hull) {
             for (i in hs) R[i] = boat!!.offset[i]
         } else {
-            val hm = hipMeanReference(frames, personIndex, side, width, height, p.boatWindowSec, HIP_MIN_VISIBILITY)
+            val hm = hipMeanReference(frames, personIndex, side, width, height, p.boatWindowSec, HIP_MIN_VISIBILITY, p.edgeShift)
             for (i in hs) hm[i]?.let { R[i] = it }
         }
         val anchorWindow = if (kind == BoatKind.Hull) p.anchorWindowHullSec else p.anchorWindowSec

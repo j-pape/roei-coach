@@ -192,7 +192,7 @@ export function estimatePeriods(samples: S[], p: CycleParams): PeriodEstimate[] 
   return out
 }
 
-function periodAt(est: PeriodEstimate[], t: number): number | null {
+export function periodAt(est: PeriodEstimate[], t: number): number | null {
   if (est.length === 0) return null
   if (t <= est[0]!.timeSec) return est[0]!.periodSec
   for (let i = 0; i + 1 < est.length; i++) {

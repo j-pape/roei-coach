@@ -1,7 +1,8 @@
 import { detectDirection, pickSide, sideVisibilityScores } from './direction'
 import { smoothFrames } from './oneEuro'
 import { computeSignals } from './signals'
-import { cycleInputs, detectStrokesCycle } from './cycle'
+import { cycleInputs, detectStrokesCycle, estimatePeriods, fuseCycle } from './cycle'
+import { applyRobustTempo } from './tempo'
 import { legModel } from './legs'
 import { DEFAULT_WRIST_GATE } from './gates'
 import { detectStrokes } from './strokes'
@@ -83,6 +84,18 @@ export function derive(frames: Frame[], size: VideoSize, paramsIn: AnalysisParam
             first.signals.handPosition,
             params.strokes,
           )
+  }
+  if (first && strokes.strokes.length > 0) {
+    // robuuste SPM: periode uit de autocorrelatie van het cyclussignaal (ook bij de handmethode), zie tempo.ts
+    const cp = params.strokes.cycle
+    const inp = cycleInputs(
+      frames, first.personIndex, first.side, first.direction, size.width, size.height, params.signals.minVisibility,
+      { ...DEFAULT_WRIST_GATE, wristJumpTorsos: cp.wristJumpTorsos, wristJumpNeighbours: 2, wristBelowKneeTorsos: cp.wristBelowKneeTorsos },
+      null,
+    )
+    const fused = fuseCycle(inp, cp, params.signals.minVisibility)
+    const samples = inp.times.flatMap((t, i) => (fused[i] !== null && fused[i] !== undefined ? [{ t, v: fused[i]! }] : []))
+    strokes = { ...strokes, strokes: applyRobustTempo(strokes.strokes, estimatePeriods(samples, cp), params.strokes.rollingStrokes) }
   }
   return { tracks, strokes }
 }

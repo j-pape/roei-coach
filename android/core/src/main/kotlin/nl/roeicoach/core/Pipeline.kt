@@ -48,6 +48,19 @@ fun derive(frames: List<Frame>, size: VideoSize, params: AnalysisParams): Derive
             detectStrokes(frames.map { it.timeSec }, first.signals.handPosition, params.strokes)
         }
     }
+    if (first != null && strokes.strokes.isNotEmpty()) {
+        // robuuste SPM: periode uit de autocorrelatie van het cyclussignaal (ook bij de handmethode), zie Tempo.kt
+        val c = params.strokes.cycle
+        val inp = cycleInputs(
+            frames, first.personIndex, first.side, first.direction, size.width, size.height, params.signals.minVisibility,
+            DEFAULT_WRIST_GATE.copy(wristJumpTorsos = c.wristJumpTorsos, wristJumpNeighbours = 2, wristBelowKneeTorsos = c.wristBelowKneeTorsos),
+            null,
+        )
+        val fused = fuseCycle(inp, c, params.signals.minVisibility)
+        val samples = ArrayList<Sample>()
+        for (i in inp.times.indices) fused[i]?.let { samples.add(Sample(inp.times[i], it)) }
+        strokes = StrokeResult(strokes.catches, strokes.finishes, applyRobustTempo(strokes.strokes, estimatePeriods(samples, c), params.strokes.rollingStrokes))
+    }
     return Derived(tracks, strokes)
 }
 

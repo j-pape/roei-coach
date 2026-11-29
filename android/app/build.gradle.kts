@@ -1,6 +1,42 @@
+import java.net.URI
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+/**
+ * Haalt het MediaPipe-model (pose_landmarker_full, Apache 2.0) op, zoals lab/scripts/fetch-models.mjs: van de officiële Google-opslag,
+ * met SHA-256-controle, en niet in git (zie .gitignore: app/build/). Het bestand komt als asset in de APK (`models/`).
+ */
+abstract class FetchPoseModel : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:Input abstract val fileName: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun fetch() {
+        val dir = outputDir.get().asFile.resolve("models").apply { mkdirs() }
+        val target = dir.resolve(fileName.get())
+        fun hash(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+        if (target.exists() && hash(target.readBytes()) == sha256.get()) return
+        val bytes = URI(url.get()).toURL().openStream().use { it.readBytes() }
+        val actual = hash(bytes)
+        check(actual == sha256.get()) { "SHA-256 van ${url.get()} klopt niet (verwacht ${sha256.get()}, kreeg $actual)" }
+        target.writeBytes(bytes)
+    }
+}
+
+val fetchPoseModel = tasks.register<FetchPoseModel>("fetchPoseModel") {
+    url.set("https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task")
+    sha256.set("5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1")
+    fileName.set("pose_landmarker_full.task")
+    outputDir.set(layout.buildDirectory.dir("generated/poseModel"))
 }
 
 android {
@@ -14,7 +50,9 @@ android {
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.2.0"
+        // bouwtijd voor de analyse-info (de git-hash is in de Docker-build niet beschikbaar: alleen android/ is gemount)
+        buildConfigField("String", "BUILD_TIME", "\"" + ZonedDateTime.now(ZoneId.of("Europe/Amsterdam")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\"")
     }
 
     buildTypes {
@@ -30,6 +68,30 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+
+    // het model is al een gecomprimeerd FlatBuffer-bestand en moet als asset gemapt kunnen worden
+    androidResources {
+        noCompress += "task"
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchPoseModel, FetchPoseModel::outputDir)
+    }
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    testLogging {
+        events("passed", "failed", "skipped")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
 
@@ -38,10 +100,20 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.mediapipe.tasks.vision)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.ui)
+    implementation(libs.media3.ui.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(platform(libs.junit.bom))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }

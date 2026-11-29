@@ -116,7 +116,7 @@ fun assessedProfiles(
     cycles: List<Cycle>, bp: BoatParams = DEFAULT_BOAT_PARAMS, segP: SegmentParams = DEFAULT_SEGMENT_PARAMS, legP: LegModelParams = DEFAULT_LEG_PARAMS,
 ): AssessedStrokes {
     val boat = buildBoatFrame(frames, personIndex, side, width, height, bp)
-    val hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height)
+    val hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height, 2.4, bp.edgeShift)
     val times = frames.map { it.timeSec }
     val catches = cycles.map { it.catchSec }
     val serHull = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, boat)

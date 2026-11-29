@@ -1,6 +1,7 @@
 // Bootkader: de eigen verplaatsing van de boot per frame, met terugvallen (meerdere schatters + fusie, zie estimate.ts).
 // Prioriteit: (1) romp-volgen (hull KLT), (later: pin/rigger-volgen), (later: één-klik voetsteun), (laatste redmiddel) heupgemiddelde.
 // Zie docs/analyse-algoritmes.md hoofdstuk 14 en 15.
+import { slidingMean } from './geometry'
 import type { Estimate } from './estimate'
 import type { Pt } from './geometry'
 import { SIDE_INDICES } from './landmarks'
@@ -24,7 +25,7 @@ export interface BoatFrame {
 }
 
 /** Heupgemiddelde (boxcar over `windowSec`, gecentreerd) in pixels, null waar de heup ontbreekt. Terugvalreferentie. */
-export function hipMeanReference(frames: Frame[], personIndex: number, side: Side, width: number, height: number, windowSec: number, minVisibility = 0.1): (Pt | null)[] {
+export function hipMeanReference(frames: Frame[], personIndex: number, side: Side, width: number, height: number, windowSec: number, minVisibility = 0.1, edgeShift = false): (Pt | null)[] {
   const idx = SIDE_INDICES[side]
   const n = frames.length
   const hip: (Pt | null)[] = frames.map((f) => {
@@ -34,17 +35,10 @@ export function hipMeanReference(frames: Frame[], personIndex: number, side: Sid
   const out: (Pt | null)[] = new Array(n).fill(null)
   const hs: number[] = []
   for (let i = 0; i < n; i++) if (hip[i]) hs.push(i)
-  const half = windowSec / 2
-  let a = 0, b = 0
-  for (let k = 0; k < hs.length; k++) {
-    const t = frames[hs[k]!]!.timeSec
-    while (frames[hs[a]!]!.timeSec < t - half) a++
-    if (b < k) b = k
-    while (b + 1 < hs.length && frames[hs[b + 1]!]!.timeSec <= t + half) b++
-    let sx = 0, sy = 0
-    for (let q = a; q <= b; q++) { sx += hip[hs[q]!]!.x; sy += hip[hs[q]!]!.y }
-    out[hs[k]!] = { x: sx / (b - a + 1), y: sy / (b - a + 1) }
-  }
+  const times = hs.map((i) => frames[i]!.timeSec)
+  const mx = slidingMean(times, hs.map((i) => hip[i]!.x), windowSec, edgeShift)
+  const my = slidingMean(times, hs.map((i) => hip[i]!.y), windowSec, edgeShift)
+  hs.forEach((i, k) => { out[i] = { x: mx[k]!, y: my[k]! } })
   return out
 }
 
@@ -77,7 +71,7 @@ export function buildBoatFrame(
   const meas = frames.map((f) => !!f.boat && f.boat.ok)
   const have = frames.filter((f) => f.boat).length
   const coverage = n ? meas.filter(Boolean).length / n : 0
-  const R = hipMeanReference(frames, personIndex, side, width, height, hipWindowSec)
+  const R = hipMeanReference(frames, personIndex, side, width, height, hipWindowSec, undefined, p.edgeShift ?? false)
   // heupgemiddelde-offset t.o.v. de eerste beschikbare waarde (continu doorgetrokken over ontbrekende heupen)
   const hipOff: Pt[] = []
   let first: Pt | null = null
@@ -126,8 +120,8 @@ export function buildBoatFrame(
 }
 
 /** Bootkader volledig uit het heupgemiddelde (de terugval), los van eventuele romp-metingen. */
-export function buildHipMeanBoat(frames: Frame[], personIndex: number, side: Side, width: number, height: number, hipWindowSec = 2.4): BoatFrame {
-  return buildBoatFrame(frames.map((f) => ({ ...f, boat: undefined })), personIndex, side, width, height, DEFAULT_BOAT_PARAMS, hipWindowSec)
+export function buildHipMeanBoat(frames: Frame[], personIndex: number, side: Side, width: number, height: number, hipWindowSec = 2.4, edgeShift = false): BoatFrame {
+  return buildBoatFrame(frames.map((f) => ({ ...f, boat: undefined })), personIndex, side, width, height, { ...DEFAULT_BOAT_PARAMS, edgeShift }, hipWindowSec)
 }
 
 export interface StrokeQuality {

@@ -8,6 +8,8 @@ import { SIDE_INDICES } from './landmarks'
 import type { Frame, Side } from './types'
 
 export interface LegModelParams {
+  /** Heupgemiddelde met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. Standaard uit. */
+  edgeShift?: boolean
   /** Venster (s) voor het gemiddelde van de heup als bootreferentie: ongeveer een haal. */
   boatWindowSec: number
   /** Venster (±s) waarover het voetanker wordt gemedianeerd (langzaam bijstellen bij zoom of afstand), bij het heupgemiddelde-kader. */
@@ -261,7 +263,7 @@ export function legModel(
     if (kind === 'hull') {
       for (const i of hs) R.set(i, boat!.offset[i]!)
     } else {
-      const hm = hipMeanReference(frames, personIndex, side, width, height, p.boatWindowSec, HIP_MIN_VISIBILITY)
+      const hm = hipMeanReference(frames, personIndex, side, width, height, p.boatWindowSec, HIP_MIN_VISIBILITY, p.edgeShift ?? false)
       for (const i of hs) if (hm[i]) R.set(i, hm[i]!)
     }
     const anchorWindow = kind === 'hull' ? p.anchorWindowHullSec : p.anchorWindowSec

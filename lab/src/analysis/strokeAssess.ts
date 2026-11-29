@@ -94,7 +94,7 @@ export function assessedProfiles(
   cycles: Cycle[], bp: BoatParams = DEFAULT_BOAT_PARAMS, segP?: Parameters<typeof segmentSeries>[7], legP: LegModelParams = DEFAULT_LEG_PARAMS,
 ): AssessedStrokes {
   const boat = buildBoatFrame(frames, personIndex, side, width, height, bp)
-  const hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height)
+  const hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height, 2.4, bp.edgeShift ?? false)
   const times = frames.map((f) => f.timeSec)
   const catches = cycles.map((c) => c.catchSec)
   const serHull = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, boat)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Geëxporteerde analysevideo's staan in de cache en worden alleen via het deelmenu aan andere apps getoond. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

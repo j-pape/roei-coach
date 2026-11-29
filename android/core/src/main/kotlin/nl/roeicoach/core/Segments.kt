@@ -33,6 +33,8 @@ data class SegmentParams(
     val averageStrokes: Int = 5,
     /** Een piek telt pas mee boven dit aandeel van de maximale handvatsnelheid. */
     val peakMinFraction: Double = 0.1,
+    /** Heupgemiddelde met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. */
+    val edgeShift: Boolean = false,
 )
 
 val DEFAULT_SEGMENT_PARAMS = SegmentParams()
@@ -141,16 +143,8 @@ fun segmentSeries(
         val hs = ArrayList<Sample>()
         for (i in 0 until n) { val h = hipX[i]; if (h != null) hs.add(Sample(times[i], h)) }
         // schuivend gemiddelde over `boatWindowSec` (boxcar): middelt de periodieke beenbeweging weg, de boot- en camerabeweging blijft
-        val half = p.boatWindowSec / 2
-        refSamples = hs.mapIndexed { k, s ->
-            var a = k
-            var b = k
-            while (a > 0 && hs[a - 1].t >= s.t - half) a--
-            while (b + 1 < hs.size && hs[b + 1].t <= s.t + half) b++
-            var sum = 0.0
-            for (q in a..b) sum += hs[q].v
-            Sample(s.t, sum / (b - a + 1))
-        }
+        val sm = slidingMean(hs.map { it.t }, hs.map { it.v }, p.boatWindowSec, p.edgeShift)
+        refSamples = hs.mapIndexed { k, q -> Sample(q.t, sm[k]) }
     }
     val footSm: List<Sample> = if (refSamples.size >= 3) (if (p.reference == SegmentReference.HipMean) refSamples else gaussSmooth(refSamples, p.footSigmaSec)) else emptyList()
     // hull-kader: voetanker = lokale mediaan van zekere enkels in bootcoördinaten (±anchorWindowSec), daarna zwaar gladgestreken

@@ -2,12 +2,14 @@
 // Zie docs/analyse-algoritmes.md hoofdstuk 11. Pure TypeScript, geen DOM.
 import type { BoatFrame, StrokeQuality } from './boat'
 import { DEFAULT_WRIST_GATE, wristTrack } from './gates'
-import { dist } from './geometry'
+import { dist, slidingMean } from './geometry'
 import { SIDE_INDICES } from './landmarks'
 import { gaussSmooth } from './strokes'
 import type { Direction, Frame, Side } from './types'
 
 export interface SegmentParams {
+  /** Heupgemiddelde met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. Standaard uit. */
+  edgeShift?: boolean
   /** Gauss (s) op de relatieve posities voor het differentiëren. */
   smoothingSigmaSec: number
   /** Zware Gauss (s) op het voetpunt: de voetenplank staat vast in de boot, dus alleen de langzame beweging van boot en camera blijft over. */
@@ -150,15 +152,8 @@ export function segmentSeries(
     const hs: S[] = []
     for (let i = 0; i < n; i++) if (hipX[i] !== null) hs.push({ t: times[i]!, v: hipX[i]! })
     // schuivend gemiddelde over `boatWindowSec` (boxcar): middelt de periodieke beenbeweging weg, de boot- en camerabeweging blijft
-    const half = p.boatWindowSec / 2
-    refSamples = hs.map((s, k) => {
-      let a = k, b = k
-      while (a > 0 && hs[a - 1]!.t >= s.t - half) a--
-      while (b + 1 < hs.length && hs[b + 1]!.t <= s.t + half) b++
-      let sum = 0
-      for (let q = a; q <= b; q++) sum += hs[q]!.v
-      return { t: s.t, v: sum / (b - a + 1) }
-    })
+    const sm = slidingMean(hs.map((q) => q.t), hs.map((q) => q.v), p.boatWindowSec, p.edgeShift ?? false)
+    refSamples = hs.map((q, k) => ({ t: q.t, v: sm[k]! }))
   }
   const footSm = refSamples.length >= 3 ? (p.reference === 'hipMean' ? refSamples : gaussSmooth(refSamples, p.footSigmaSec)) : []
   // hull-kader: voetanker = lokale mediaan van zekere enkels in bootcoördinaten (±anchorWindowSec), daarna zwaar gladgestreken

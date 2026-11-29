@@ -63,6 +63,8 @@ data class OneEuroParams(
     val beta: Double,
     /** Cutoff in Hz voor het filteren van de afgeleide. */
     val dCutoffHz: Double,
+    /** Opgenomen video: vooruit én achteruit filteren en middelen (zero-phase). Live: uit (causaal). */
+    val twoPass: Boolean = false,
 )
 
 data class SignalParams(
@@ -122,6 +124,8 @@ data class BoatParams(
     val monotonicMin: Double,
     val ankleSpreadMaxT: Double,
     val minAnkleFrames: Int,
+    /** Heupgemiddelde-kader met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. */
+    val edgeShift: Boolean = false,
 )
 
 data class AnalysisParams(
@@ -168,6 +172,12 @@ data class Stroke(
     val spm: Double,
     /** Gemiddelde SPM over de laatste `rollingStrokes` halen, inclusief deze. */
     val rollingSpm: Double,
+    /** Robuuste SPM (§3b): catch-interval-SPM als die binnen `TEMPO_TOLERANCE` van de lokale autocorrelatieperiode ligt, anders de periode-SPM (zie Tempo.kt). */
+    val spmRobust: Double = spm,
+    /** Voor deze haal is de periode-SPM gebruikt (tempo geschat). */
+    val tempoEstimated: Boolean = false,
+    /** Voortschrijdende SPM (harmonisch over de laatste `rollingStrokes` aaneensluitende halen) van `spmRobust`. */
+    val rollingSpmRobust: Double = rollingSpm,
 )
 
 class StrokeResult(
