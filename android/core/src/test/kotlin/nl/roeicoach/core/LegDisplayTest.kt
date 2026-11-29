@@ -42,7 +42,7 @@ class LegDisplayTest {
 
     @Test
     fun uncertainStrokeAndMissingModelFallBack() {
-        val unsure = LegStrokeInfo(0.0, 5.0, BoatKind.HipMean, true, null, LegRefCheck(0.5, 1.0, false))
+        val unsure = LegStrokeInfo(0.0, 5.0, BoatKind.HipMean, true, null, null, LegRefCheck(0.5, 1.0, false))
         assertNull(displayLeg(model(Pt(600.0, 450.0), listOf(unsure)), 0, hip, 1, 2.0))
         assertNotNull(displayLeg(model(Pt(600.0, 450.0), listOf(unsure)), 0, hip, 1, 6.0))
         assertNull(displayLeg(model(null), 0, hip, 1, 0.0))

@@ -60,6 +60,7 @@ import androidx.media3.ui.PlayerView
 import nl.roeicoach.R
 import nl.roeicoach.analysis.AnalysisInfo
 import nl.roeicoach.analysis.AnalysisResult
+import nl.roeicoach.analysis.refShares
 import nl.roeicoach.core.BoatKind
 import nl.roeicoach.core.Stroke
 import androidx.compose.runtime.collectAsState
@@ -83,11 +84,13 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
     var playing by remember { mutableStateOf(player.isPlaying) }
     var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOfFirst { it == player.playbackParameters.speed }.coerceAtLeast(0)) }
     // beenweergave: het beenmodel (vast voetanker, constante beenlengtes) of de gemeten knie en enkel
-    var legsModel by rememberSaveable { mutableStateOf(true) }
+    var legMode by rememberSaveable { mutableStateOf(LegMode.Measured) }
     // skelet: alleen de zichtbare kant (standaard) of beide kanten
     var bothSides by rememberSaveable { mutableStateOf(false) }
+    // het getrackte bootpunt (voetenbord) klein in beeld: optioneel aan/uit (alleen als de coach er een heeft aangewezen)
+    var showTap by rememberSaveable { mutableStateOf(true) }
     var showExportOptions by rememberSaveable { mutableStateOf(false) }
-    ExportUi(vm, showExportOptions, { showExportOptions = false }, legsModel, bothSides)
+    ExportUi(vm, showExportOptions, { showExportOptions = false }, legMode, bothSides)
     // hoofdbeeld: de ingezoomde roeier (standaard) of het volle beeld; overleeft draaien van het scherm
     var zoomMain by rememberSaveable { mutableStateOf(true) }
     // herhalen: uit / hele video / huidige haal (catch tot volgende catch); `loopStroke` = de te herhalen haal (index) of -1
@@ -122,7 +125,7 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
 
     val strokeIdx = stroke?.let { result.strokeList.indexOf(it) }?.takeIf { it >= 0 }
     val video: @Composable (Modifier) -> Unit = { m ->
-        VideoWithOverlay(player, inset, result, position, catches, finishes, stroke, strokeIdx, landscape, legsModel, bothSides, zoomMain, { zoomMain = !zoomMain }, m)
+        VideoWithOverlay(player, inset, result, position, catches, finishes, stroke, strokeIdx, landscape, legMode, bothSides, zoomMain, { zoomMain = !zoomMain }, m, showTap)
     }
     val onRepeat = {
         val n = repeat.next()
@@ -134,7 +137,7 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
     val controls: @Composable ColumnScope.(Modifier) -> Unit = { m ->
         Controls(player, playing, position, duration, speedIndex, { speedIndex = it }, repeat, onRepeat)
         if (!landscape) SegmentChart(result, strokeIdx, position, compact = false, modifier = Modifier.fillMaxWidth().height(130.dp))
-        Summary(result, legsModel, { legsModel = it }, bothSides, { bothSides = it })
+        Summary(result, legMode, { legMode = it }, bothSides, { bothSides = it }, showTap, { showTap = it })
         LazyColumn(modifier = m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item { InfoCard(result) }
             itemsIndexed(result.strokeList) { i, s ->
@@ -177,7 +180,8 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
 @Composable
 private fun VideoWithOverlay(
     player: ExoPlayer, inset: ExoPlayer, result: AnalysisResult, position: Double, catches: List<Double>, finishes: List<Double>,
-    stroke: Stroke?, strokeIdx: Int?, landscape: Boolean, legsModel: Boolean, bothSides: Boolean, zoomMain: Boolean, onSwap: () -> Unit, modifier: Modifier,
+    stroke: Stroke?, strokeIdx: Int?, landscape: Boolean, legsModel: LegMode, bothSides: Boolean, zoomMain: Boolean, onSwap: () -> Unit, modifier: Modifier,
+    showTap: Boolean,
 ) {
     val flash = PlaybackMath.flashAt(catches, finishes, position)
     val win = followWindow(result, position)
@@ -186,7 +190,7 @@ private fun VideoWithOverlay(
     val smallWin = if (zoomMain) null else win
     Box(modifier = modifier.background(Color.Black)) {
         VideoLayer(player, mainWin, result, Modifier.fillMaxSize())
-        SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = mainWin, showRoi = true, bothSides = bothSides)
+        SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = mainWin, showRoi = true, bothSides = bothSides, showTap = showTap)
         if (position >= result.raw.startSec && !result.hasPersonAt(position)) {
             Text(
                 stringResource(R.string.hud_lost), color = Color(0xFFFFC107), fontWeight = FontWeight.Bold, fontSize = 12.sp,
@@ -220,7 +224,7 @@ private fun VideoWithOverlay(
                 .aspectRatio(if (zoomMain) ar else 16f / 9f).background(Color.Black).clickable(onClick = onSwap),
         ) {
             VideoLayer(inset, smallWin, result, Modifier.fillMaxSize())
-            SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = smallWin, showRoi = false, bothSides = bothSides)
+            SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = smallWin, showRoi = false, bothSides = bothSides, showTap = showTap)
         }
         if (landscape) {
             SegmentChart(result, strokeIdx, position, compact = true, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).fillMaxWidth(0.34f).fillMaxHeight(0.30f))
@@ -335,7 +339,7 @@ private fun SeekBar(player: ExoPlayer, position: Double, duration: Double, catch
 }
 
 @Composable
-private fun Summary(r: AnalysisResult, legsModel: Boolean, onLegs: (Boolean) -> Unit, bothSides: Boolean, onSides: (Boolean) -> Unit) {
+private fun Summary(r: AnalysisResult, legsModel: LegMode, onLegs: (LegMode) -> Unit, bothSides: Boolean, onSides: (Boolean) -> Unit, showTap: Boolean, onTap: (Boolean) -> Unit) {
     val n = r.strokeList.size
     Column {
         r.raw.stoppedAtSec?.let {
@@ -345,20 +349,24 @@ private fun Summary(r: AnalysisResult, legsModel: Boolean, onLegs: (Boolean) -> 
             Text(stringResource(R.string.result_no_strokes), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         } else {
             val mean = r.strokeList.map { it.spmRobust }.average()
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.result_summary, n, "%.1f".format(Locale.US, mean)), style = MaterialTheme.typography.titleSmall)
-                Row {
+                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     androidx.compose.material3.TextButton(onClick = { onSides(!bothSides) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
                         Text(stringResource(if (bothSides) R.string.skeleton_both else R.string.skeleton_one), style = MaterialTheme.typography.labelMedium)
                     }
-                    androidx.compose.material3.TextButton(onClick = { onLegs(!legsModel) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(if (legsModel) R.string.legs_model else R.string.legs_measured), style = MaterialTheme.typography.labelMedium)
+                    if (r.footTapPx != null) androidx.compose.material3.TextButton(onClick = { onTap(!showTap) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                        Text(stringResource(if (showTap) R.string.tap_shown else R.string.tap_hidden), style = MaterialTheme.typography.labelMedium)
+                    }
+                    androidx.compose.material3.TextButton(onClick = { onLegs(LegMode.entries[(legsModel.ordinal + 1) % LegMode.entries.size]) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                        Text(stringResource(when (legsModel) { LegMode.Model -> R.string.legs_model; LegMode.Measured -> R.string.legs_measured; LegMode.Hybrid -> R.string.legs_hybrid }), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
         }
+        val sh = r.refShares()
         Text(
-            stringResource(if (r.boatSource == BoatKind.Hull) R.string.result_boat_hull else R.string.result_boat_hipmean_short),
+            stringResource(R.string.result_boat_mix, "%.0f".format(Locale.US, 100 * sh.hull), "%.0f".format(Locale.US, 100 * sh.tap), "%.0f".format(Locale.US, 100 * sh.hipMean)),
             style = MaterialTheme.typography.labelSmall,
         )
         Text(
@@ -378,7 +386,8 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
         reasons.isNotEmpty() -> stringResource(R.string.stroke_unsure) + ": " + reasons.joinToString(", ")
         q != null && !q.reliable -> stringResource(R.string.stroke_unsure) + ": " + stringResource(R.string.stroke_unsure_boat)
         else -> stringResource(R.string.stroke_ok)
-    } + (if (s.tempoEstimated) " · " + stringResource(R.string.stroke_tempo_estimated) else "")
+    } + (if (q != null) " · " + stringResource(R.string.stroke_source, stringResource(boatSourceName(q.source))) else "") +
+        (if (s.tempoEstimated) " · " + stringResource(R.string.stroke_tempo_estimated) else "")
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
             .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -390,6 +399,13 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
         )
         Text(note, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+/** Naam van de bootreferentie-bron voor in de lijst ('romp', 'voetenbord', 'heupgem.'). */
+internal fun boatSourceName(k: BoatKind): Int = when (k) {
+    BoatKind.Hull -> R.string.boat_src_hull
+    BoatKind.Tap -> R.string.boat_src_tap
+    BoatKind.HipMean -> R.string.boat_src_hipmean
 }
 
 internal fun checkRes(id: String): Int? = when (id) {
@@ -435,7 +451,7 @@ private fun InfoCard(result: AnalysisResult) {
 
 /** Export-dialogen: opties (720p of 1080p), voortgang met annuleren, en na afloop het deelmenu. */
 @Composable
-private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions: () -> Unit, legsModel: Boolean, bothSides: Boolean) {
+private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions: () -> Unit, legsModel: LegMode, bothSides: Boolean) {
     val state by vm.exportState.collectAsState()
     val context = LocalContext.current
     var hd by rememberSaveable { mutableStateOf(false) }

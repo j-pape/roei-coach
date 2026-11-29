@@ -25,7 +25,11 @@ private val POINT = Color(0xFFFFFFFF)
 private val HAND = Color(0xFFFFC107)
 private val LOW = Color(0x66FFFFFF)
 private val ROI = Color(0x99FFC107)
+private val TAP = Color(0xFF00E5FF)
 private const val MIN_VISIBILITY = 0.5
+
+/** Beenweergave: gemeten knie en enkel, het beenmodel, of hybride (gemeten; het model alleen waar de meting ontbreekt of onmogelijk is). */
+enum class LegMode { Measured, Model, Hybrid }
 
 /** Afbeelding van genormaliseerde beeldcoördinaten naar het canvas: (x - ox) * sx. Zonder uitsnede de hele video. */
 private class Mapper(val ox: Float, val oy: Float, val sx: Float, val sy: Float) {
@@ -41,15 +45,16 @@ private class Mapper(val ox: Float, val oy: Float, val sx: Float, val sy: Float)
  */
 @Composable
 fun SkeletonOverlay(
-    result: AnalysisResult, timeSec: Double, legsModel: Boolean, modifier: Modifier = Modifier.fillMaxSize(), window: Roi? = null, showRoi: Boolean = true, bothSides: Boolean = false,
+    result: AnalysisResult, timeSec: Double, legsModel: LegMode, modifier: Modifier = Modifier.fillMaxSize(), window: Roi? = null, showRoi: Boolean = true, bothSides: Boolean = false,
+    showTap: Boolean = false,
 ) {
-    Canvas(modifier = modifier) { drawSkeleton(result, timeSec, legsModel, window, showRoi, bothSides) }
+    Canvas(modifier = modifier) { drawSkeleton(result, timeSec, legsModel, window, showRoi, bothSides, showTap) }
 }
 
 /**
  * De tekencode van het skelet (één bron van waarheid): gebruikt door de Compose-overlay én door de MP4-export (via `CanvasDrawScope` op een bitmap).
  */
-fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: Boolean, window: Roi?, showRoi: Boolean, bothSides: Boolean) {
+fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: LegMode, window: Roi?, showRoi: Boolean, bothSides: Boolean, showTap: Boolean = false) {
     val i = FrameRaster.frameIndexAt(result.times, timeSec)
     // vóór het beginbeeld van de analyse (of daarna, na het laatste frame) is er geen skelet
     if (i < 0 || timeSec < result.times[0] - 0.1 || timeSec > result.times.last() + 0.2) return
@@ -67,6 +72,14 @@ fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: B
             ROI, topLeft = Offset(m.x(it.x), m.y(it.y)), size = Size(it.w.toFloat() * m.sx, it.h.toFloat() * m.sy),
             style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
         )
+    }
+    // getrackt bootpunt (voetenbord of boeg): klein cirkeltje met kruis, alleen als de coach er een heeft aangewezen en de overlay het toont
+    if (showTap) result.tapPointAt(i)?.let { tp ->
+        val c = Offset(m.x(tp.x / vw), m.y(tp.y / vh))
+        val r = 3.5.dp.toPx()
+        drawCircle(TAP, r, c, style = Stroke(width = 1.2.dp.toPx()))
+        drawLine(TAP, Offset(c.x - r * 1.8f, c.y), Offset(c.x + r * 1.8f, c.y), 1.dp.toPx())
+        drawLine(TAP, Offset(c.x, c.y - r * 1.8f), Offset(c.x, c.y + r * 1.8f), 1.dp.toPx())
     }
     val pose = result.frames[i].persons.firstOrNull()?.smoothed ?: return
     val track = result.track ?: return
@@ -88,15 +101,25 @@ fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: B
     var kneeO: Offset? = null
     var footO: Offset? = null
     var legsUncertain = false
-    if (legsModel) {
+    if (legsModel != LegMode.Measured) {
         // het been dat getekend wordt komt uit `displayLeg` (:core): altijd mogelijk (vaste dij en scheen, heup-voet 0,25–1,0 x been,
         // knie omhoog en niet achter de heup). Is het model niet bruikbaar of onzeker, dan de gemeten knie en enkel in de onzeker-kleur.
         val hipPt = nl.roeicoach.core.Pt(pose[mainIdx.hip].x * vw, pose[mainIdx.hip].y * vh)
         val dl = result.legs?.let { nl.roeicoach.core.displayLeg(it, i, hipPt, track.direction, result.times[i]) }
-        if (dl != null) {
+        val lm = result.legs
+        // hybride: de gemeten knie en enkel als die er zijn en mogelijk zijn; het model alleen voor uitgevallen of onmogelijke beelden
+        val useMeasured = legsModel == LegMode.Hybrid && lm != null && lm.thighT != null && lm.shankT != null &&
+            pose[mainIdx.hip].v >= MIN_VISIBILITY && pose[mainIdx.knee].v >= MIN_VISIBILITY && pose[mainIdx.ankle].v >= MIN_VISIBILITY &&
+            nl.roeicoach.core.measuredLegPlausible(
+                hipPt, nl.roeicoach.core.Pt(pose[mainIdx.knee].x * vw, pose[mainIdx.knee].y * vh), nl.roeicoach.core.Pt(pose[mainIdx.ankle].x * vw, pose[mainIdx.ankle].y * vh),
+                lm.thighT!! * lm.torsoPx, lm.shankT!! * lm.torsoPx, track.direction,
+            )
+        if (useMeasured) {
+            // kneeO/footO blijven null: drawSide tekent dan de gemeten knie en enkel (in de gewone kleur)
+        } else if (dl != null) {
             kneeO = Offset(m.x(dl.knee.x / vw), m.y(dl.knee.y / vh))
             footO = Offset(m.x(dl.foot.x / vw), m.y(dl.foot.y / vh))
-        } else legsUncertain = true
+        } else legsUncertain = legsModel == LegMode.Model || pose[mainIdx.knee].v < MIN_VISIBILITY || pose[mainIdx.ankle].v < MIN_VISIBILITY
     }
     drawSide(pose, track.side, true, kneeO, footO, m, line, dot, legsUncertain)
 }

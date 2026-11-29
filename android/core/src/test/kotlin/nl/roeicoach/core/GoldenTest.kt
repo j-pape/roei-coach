@@ -332,6 +332,7 @@ class GoldenTest {
                 }
             }
             chk("hull", s.hull, x["hull"])
+            chk("tap", s.tap, x["tap"])
             chk("hipMean", s.hipMean, x["hipMean"])
         }
     }
@@ -415,13 +416,17 @@ class GoldenTest {
         // bootkader met de hull-uitkomst uit de invoer
         val boat = buildBoatFrame(c.frames, 0, side, c.width, c.height, c.base.boat)
         compareBoat(c, "$label.boot", boat, e["boat"])
+        val tapPoint = Golden.footTap(c.doc["input"])
+        val tapBoat = if (c.frames.any { it.tap != null }) buildBoatFrame(c.frames, 0, side, c.width, c.height, c.base.boat, 2.4, BoatKind.Tap) else null
+        r.exact(r.q("$label.tapBoat aanwezig", "exact"), "tapBoat", tapBoat != null, e.opt("tapBoat") != null)
+        if (tapBoat != null) compareBoat(c, "$label.tapkader", tapBoat, e["tapBoat"])
         val tr = c.track
         compareSeries(c, "$label.serie(hull)", segmentSeries(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, DEFAULT_SEGMENT_PARAMS, boat), e["series"])
         compareSeries(c, "$label.serie(heupgem.)", segmentSeries(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, DEFAULT_SEGMENT_PARAMS, null), e["seriesHipMean"])
         val catches = cycles.map { it.catchSec }
-        compareLegs(c, "$label.benen", legModel(c.frames, 0, side, c.width, c.height, c.mv, DEFAULT_LEG_PARAMS, catches, boat), e["legs"])
+        compareLegs(c, "$label.benen", legModel(c.frames, 0, side, c.width, c.height, c.mv, DEFAULT_LEG_PARAMS, catches, boat, true, LegExtra(tapBoat, tapPoint)), e["legs"])
         compareLegs(c, "$label.benen(heupgem.)", legModel(c.frames, 0, side, c.width, c.height, c.mv, DEFAULT_LEG_PARAMS, catches, null), e["legsHipMean"])
-        val assessed = assessedProfiles(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, cycles, c.base.boat)
+        val assessed = assessedProfiles(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, cycles, c.base.boat, tapPoint = tapPoint)
         compareProfiles(c, "$label.profielen", assessed.profiles, e)
         // het beenmodel uit de beoordeling is hetzelfde als het getoonde
         compareLegs(c, "$label.benen(assessed)", assessed.legs, e["legs"])

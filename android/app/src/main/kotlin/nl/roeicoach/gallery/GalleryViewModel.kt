@@ -34,6 +34,7 @@ import nl.roeicoach.core.AnalysisParams
 import nl.roeicoach.core.Roi
 import nl.roeicoach.core.StrokeMethod
 import nl.roeicoach.core.torsoMeasure
+import nl.roeicoach.core.Pt
 import nl.roeicoach.video.AutoPick
 import nl.roeicoach.video.RoiSelection
 import nl.roeicoach.video.VideoDecoder
@@ -63,6 +64,10 @@ sealed interface GalleryState {
         val autoBusy: Boolean,
         /** De app durft niet te kiezen (meerdere personen, te klein, niets gevonden): een tik is verplicht. */
         val needsTap: AutoPick.NeedsTapReason?,
+        /** Optioneel getikt bootpunt (voetenbord of boeg van deze roeier), genormaliseerd in het getoonde beeld; null = overgeslagen. */
+        val footTap: Pt? = null,
+        /** Een tik wijst nu het voetenbord aan in plaats van de roeier. */
+        val footMode: Boolean = false,
     ) : GalleryState
 
     class Analysing(val uri: Uri, val done: Int, val total: Int, val startMs: Long = 0L) : GalleryState
@@ -227,15 +232,33 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** De coach tikt op de roeier (genormaliseerde beeldcoördinaten). */
     fun onTap(u: Double, v: Double) {
         val s = _state.value as? GalleryState.Selecting ?: return
+        if (s.footMode && s.roi != null) {
+            // tweede tik: het voetenbord van de gekozen roeier (blijft in de voetenbord-stand, zodat een tik corrigeren kan)
+            _state.value = GalleryState.Selecting(s.uri, s.preview, s.video, s.timeSec, s.roi, s.roiIsAuto, false, null, Pt(u, v), true)
+            return
+        }
+        // een andere roeier kiezen maakt het voetenbord ongeldig
         val roi = RoiSelection.initialRoiAt(u, v, s.video.width, s.video.height)
         _state.value = GalleryState.Selecting(s.uri, s.preview, s.video, s.timeSec, roi, roiIsAuto = false, autoBusy = false, needsTap = null)
+    }
+
+    /** Schakelt tussen "tik op de roeier" en "tik op het voetenbord van de roeier" (optioneel, overslaan mag). */
+    fun setFootMode(on: Boolean) {
+        val s = _state.value as? GalleryState.Selecting ?: return
+        if (s.roi == null) return
+        _state.value = GalleryState.Selecting(s.uri, s.preview, s.video, s.timeSec, s.roi, s.roiIsAuto, s.autoBusy, s.needsTap, s.footTap, on)
+    }
+
+    fun clearFootTap() {
+        val s = _state.value as? GalleryState.Selecting ?: return
+        _state.value = GalleryState.Selecting(s.uri, s.preview, s.video, s.timeSec, s.roi, s.roiIsAuto, s.autoBusy, s.needsTap, null, false)
     }
 
     fun startAnalysis() {
         val s = _state.value as? GalleryState.Selecting ?: return
         // zonder keuze (de app twijfelt en de coach tikte niet) wordt niet gegokt
         val roi = s.roi ?: return
-        runAnalysis(s.uri, roi, s.timeSec, null)
+        runAnalysis(s.uri, roi, s.timeSec, null, s.footTap)
     }
 
     fun cancelAnalysis() {
@@ -246,13 +269,16 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** Debug-run vanuit een intent (alleen in debuggable builds): vast startkader, optioneel andere methode en export naar JSON. */
     var debugExportVideo = false
 
-    fun debugRun(uri: Uri, roi: Roi, startSec: Double, method: StrokeMethod?, exportName: String?, offline: Boolean = false) {
+    fun debugRun(uri: Uri, roi: Roi, startSec: Double, method: StrokeMethod?, exportName: String?, offline: Boolean = false, footTap: Pt? = null) {
         mode = if (offline) nl.roeicoach.core.AnalysisMode.Offline else nl.roeicoach.core.AnalysisMode.Live
         if (method != null) params = VideoAnalyzer.PARAMS.copy(strokes = VideoAnalyzer.PARAMS.strokes.copy(method = method))
-        runAnalysis(uri, roi, startSec, exportName)
+        runAnalysis(uri, roi, startSec, exportName, footTap)
     }
 
-    private fun runAnalysis(uri: Uri, roi: Roi, startSec: Double, exportName: String?) {
+    /** Debug: romp-volgen uitzetten (alleen voor vergelijkingen met de situatie voor fase 2c). */
+    var debugHullTracking = true
+
+    private fun runAnalysis(uri: Uri, roi: Roi, startSec: Double, exportName: String?, footTap: Pt? = null) {
         job?.cancel()
         val startMs = SystemClock.elapsedRealtime()
         _state.value = GalleryState.Analysing(uri, 0, 1, startMs)
@@ -260,7 +286,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             val t0 = SystemClock.elapsedRealtime()
             try {
                 val result = withContext(Dispatchers.Default) {
-                    val raw = VideoAnalyzer.extract(getApplication(), uri, roi, startSec, preferGpu = useGpu) { done, total ->
+                    val raw = VideoAnalyzer.extract(getApplication(), uri, roi, startSec, preferGpu = useGpu, footTap = footTap, hullTracking = debugHullTracking) { done, total ->
                         // alleen bijwerken bij een zichtbare verandering, anders overspoelt het de UI
                         val cur = _state.value
                         if (cur is GalleryState.Analysing && (done == total || done % 5 == 0)) _state.value = GalleryState.Analysing(uri, done, total, startMs)

@@ -29,6 +29,12 @@
     <string name="gallery_select_auto_busy">De roeier wordt gezocht…</string>
     <string name="gallery_select_auto">Automatisch gekozen. Tik op de roeier om het kader te verplaatsen.</string>
     <string name="gallery_select_manual">Roeier gekozen.</string>
+    <string name="gallery_foot_hint">Optioneel: wijs ook het voetenbord van deze roeier aan (de plek in de boot waar zijn voeten staan). Daarmee kan de app de boot beter volgen. Overslaan mag; start dan gewoon de analyse.</string>
+    <string name="gallery_foot_active">Tik nu op het voetenbord van de roeier (waar zijn voeten staan). Tik opnieuw om te verplaatsen.</string>
+    <string name="gallery_foot_set">Voetenbord aangewezen (blauwe markering). Tik op "Voetenbord aanwijzen" om het te verplaatsen.</string>
+    <string name="gallery_foot_button">Voetenbord aanwijzen</string>
+    <string name="gallery_foot_done">Klaar</string>
+    <string name="gallery_foot_clear">Voetenbord wissen</string>
     <string name="gallery_start">Analyse starten</string>
     <string name="gallery_open_failed">Deze video kon niet worden geopend.</string>
     <string name="gallery_analysis_failed">De analyse is mislukt.</string>
@@ -71,8 +77,17 @@
     <string name="seg_arms">armen</string>
     <string name="seg_none">Nog geen haal om te tonen.</string>
     <string name="seg_hipmean">· bootref. heupgem.</string>
+    <string name="seg_boatref">· bootref.: %1$s</string>
+    <string name="boat_src_hull">romp</string>
+    <string name="boat_src_tap">voetenbord</string>
+    <string name="boat_src_hipmean">heupgem.</string>
+    <string name="stroke_source">bootref.: %1$s</string>
+    <string name="result_boat_mix">Bootreferentie (voetpunt, per beeld): romp %1$s%%, voetenbord %2$s%%, heupgem. %3$s%%.</string>
+    <string name="tap_shown">Bootpunt: aan</string>
+    <string name="tap_hidden">Bootpunt: uit</string>
     <string name="legs_model">Benen: model</string>
     <string name="legs_measured">Benen: gemeten</string>
+    <string name="legs_hybrid">Benen: hybride</string>
     <string name="stroke_tempo_estimated">tempo geschat</string>
     <string name="seg_unsure_short">onzeker</string>
     <!-- Analyse-info -->
@@ -100,7 +115,14 @@
     <string name="info_result">%1$d halen, gemiddeld %2$s SPM, methode %3$s, bootreferentie %4$s</string>
     <string name="info_reliable">Halen betrouwbaar %1$d, onzeker %2$d, tempo geschat %3$d</string>
     <string name="info_legs">Benen getekend: model %1$d beelden, terugval gemeten %2$d beelden</string>
-    <string name="info_boat_note">Let op: geen romp-volgen; de bootreferentie is het heupgemiddelde.</string>
+    <string name="info_boat_note">Let op: het romp-volgen gaf te weinig metingen; de hoofdbron van de bootreferentie is het heupgemiddelde.</string>
+    <string name="info_hull_time">Pixelstap per beeld (ms): romp-volgen %1$s (uitsnede %2$s, piramide %3$s, volgen %4$s, zaaien %5$s), getikt bootpunt %6$s</string>
+    <string name="info_h_boat">Bootreferentie</string>
+    <string name="info_boat_sources">Bron per beeld (voetpunt been): romp %1$s%%, voetenbord %2$s%%, heupgem. %3$s%%</string>
+    <string name="info_boat_strokes">Bron per haal (betrouwbaar): romp %1$d, voetenbord %2$d, heupgem. %3$d; onzeker %4$d</string>
+    <string name="info_boat_measured">Gemeten beelden: romp %1$s%%, voetenbord %2$s</string>
+    <string name="info_tap">Getikt bootpunt (voetenbord) op %1$s, %2$s px</string>
+    <string name="info_tap_none">Geen bootpunt getikt (alleen romp en heupgemiddelde)</string>
     <string name="analysing_rate">%1$d beelden/s · nog ~%2$d s</string>
     <string name="player_speed_short">%1$s×</string>
     <string name="repeat_off">Herhalen: uit</string>

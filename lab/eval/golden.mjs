@@ -19,6 +19,17 @@ const CLIPS = [
   { id: '31', file: 'out/json/31-roi.roei.json', gt: 'groundtruth/31.json' },
 ]
 
+// getikt bootpunt (voetenbord): pixelstap-uitvoer van eval/pixel-track.mjs (out/tap/<clip>-pixels.json) en het punt uit manifest.json
+const manifest = JSON.parse(readFileSync(join(import.meta.dirname, 'manifest.json'), 'utf8')).clips
+function loadTap(id, W, H) {
+  const p = join(import.meta.dirname, 'out/tap', `${id}-pixels.json`)
+  const m = manifest.find((c) => c.id === id)
+  if (!existsSync(p) || !m?.footTap) return null
+  const px = JSON.parse(readFileSync(p, 'utf8'))
+  if (!px.tapSamples) return null
+  return { samples: px.tapSamples, point: { x: m.footTap.x * W, y: m.footTap.y * H }, norm: m.footTap }
+}
+
 const DEC = 1e9
 /** Rondt af op 9 decimalen; NaN/Infinity en undefined worden null. */
 function clean(v) {
@@ -53,15 +64,18 @@ const strokeResult = (r) => ({
 
 const profileOut = (p) => ({ ...p, quality: p.quality })
 
-function scenario(frames, tr, W, H, mv, params, cycles, hipBoatFrame) {
+const boatOut = (b) => (b ? { source: b.source, coverage: b.coverage, offset: pts(b.offset), measured: b.measured.map((x) => (x ? 1 : 0)), estConfidence: b.estimate.map((e) => e.confidence), estSource: b.estimate.map((e) => e.source) } : null)
+
+function scenario(frames, tr, W, H, mv, params, cycles, tapPoint) {
   const side = tr.side, dir = tr.direction
   const boat = core.buildBoatFrame(frames, 0, side, W, H, params.boat)
+  const tapBoat = frames.some((f) => f.tap) ? core.buildBoatFrame(frames, 0, side, W, H, params.boat, 2.4, 'tap') : null
   const catches = cycles.map((c) => c.catchSec)
   const ser = core.segmentSeries(frames, 0, side, dir, W, H, mv, undefined, boat)
   const serHip = core.segmentSeries(frames, 0, side, dir, W, H, mv, undefined, null)
-  const lm = core.legModel(frames, 0, side, W, H, mv, undefined, catches, boat)
+  const lm = core.legModel(frames, 0, side, W, H, mv, undefined, catches, boat, true, { tapBoat, tapPoint })
   const lmHip = core.legModel(frames, 0, side, W, H, mv, undefined, catches, null)
-  const assessed = core.assessedProfiles(frames, 0, side, dir, W, H, mv, cycles, params.boat)
+  const assessed = core.assessedProfiles(frames, 0, side, dir, W, H, mv, cycles, params.boat, undefined, undefined, tapPoint)
   const legOut = (m) => ({
     knee: pts(m.knee), foot: pts(m.foot), ref: m.ref, footConfidence: m.footConfidence, footRel: pts(m.footRel),
     thighT: m.thighT, shankT: m.shankT, torsoPx: m.torsoPx, clampedFraction: m.clampedFraction, strokes: m.strokes,
@@ -72,7 +86,8 @@ function scenario(frames, tr, W, H, mv, params, cycles, hipBoatFrame) {
   const n = 5
   return {
     cycles,
-    boat: { source: boat.source, coverage: boat.coverage, offset: pts(boat.offset), measured: boat.measured.map((b) => (b ? 1 : 0)), estConfidence: boat.estimate.map((e) => e.confidence), estSource: boat.estimate.map((e) => e.source) },
+    boat: boatOut(boat),
+    tapBoat: boatOut(tapBoat),
     series: serOut(ser),
     seriesHipMean: serOut(serHip),
     legs: legOut(lm),
@@ -99,8 +114,17 @@ for (const clip of CLIPS) {
     persons: f.persons.map((p) => p.raw.map((l) => [l[0], l[1], 0, l[3]])),
     ...(f.boat ? { boat: f.boat } : {}),
   }))
+  // getikt bootpunt: ruwe metingen per frame (invoer, de beeldverwerking zelf is niet geport voor de golden) en het punt in pixels
+  const tapIn = loadTap(clip.id, W, H)
+  if (tapIn) raw.forEach((f, i) => { const t = tapIn.samples[i]; if (t) f.tap = { tx: t[0], ty: t[1], ok: !!t[2], inliers: t[3] } })
+  const tapPoint = tapIn ? tapIn.point : null
   const input = {
-    frames: raw.map((f) => ({ i: f.index, t: f.timeSec, boat: f.boat ? [f.boat.tx, f.boat.ty, f.boat.ok ? 1 : 0, f.boat.inliers] : null, persons: f.persons.map((p) => p.flatMap((l) => [l[0], l[1], l[3]])) })),
+    ...(tapIn ? { footTap: { x: tapIn.point.x, y: tapIn.point.y, norm: [tapIn.norm.x, tapIn.norm.y] } } : {}),
+    frames: raw.map((f) => ({
+      i: f.index, t: f.timeSec, boat: f.boat ? [f.boat.tx, f.boat.ty, f.boat.ok ? 1 : 0, f.boat.inliers] : null,
+      ...(tapIn ? { tap: f.tap ? [f.tap.tx, f.tap.ty, f.tap.ok ? 1 : 0, f.tap.inliers] : null } : {}),
+      persons: f.persons.map((p) => p.flatMap((l) => [l[0], l[1], l[3]])),
+    })),
   }
   // de pijplijn draait op precies de ingevoerde (afgeronde) waarden
   const frames = core.smoothFrames(raw, base.smoothing)
@@ -142,7 +166,7 @@ for (const clip of CLIPS) {
   // scenario's: gedetecteerde cycli (cyclusmethode) en coach-cycli (ground truth)
   const detCycles = dCycle.strokes.strokes.map((s) => ({ catchSec: s.catchTimeSec, finishSec: s.finishTimeSec, nextCatchSec: s.nextCatchTimeSec }))
   const coachCycles = core.cyclesFromEvents(gt.events.filter((e) => e.type === 'catch').map((e) => e.timeSec), gt.events.filter((e) => e.type === 'finish').map((e) => e.timeSec))
-  const sc = { detected: scenario(frames, tr, W, H, mv, base, detCycles), coach: scenario(frames, tr, W, H, mv, base, coachCycles) }
+  const sc = { detected: scenario(frames, tr, W, H, mv, base, detCycles, tapPoint), coach: scenario(frames, tr, W, H, mv, base, coachCycles, tapPoint) }
   // het heupgemiddelde-kader apart (ook zonder hull-metingen)
   const hip = core.buildHipMeanBoat(frames, 0, side, W, H)
   const hipRef = core.hipMeanReference(frames, 0, side, W, H, 2.4)
@@ -150,8 +174,8 @@ for (const clip of CLIPS) {
   const step = 10
   const smoothed = { step, frames: frames.filter((_, i) => i % step === 0).map((f) => ({ i: f.index, persons: f.persons.map((p) => p.smoothed.flatMap((l) => [l[0], l[1]])) })) }
 
-  // ---- offline-modus (opgenomen video, zonder romp-volgen zoals de app): zero-phase smoothing + heupgemiddelde met naar binnen geschoven randen
-  const rawNoBoat = raw.map((f) => ({ index: f.index, timeSec: f.timeSec, persons: f.persons }))
+  // ---- offline-modus (opgenomen video, zoals de app): zero-phase smoothing + heupgemiddelde met naar binnen geschoven randen, met romp- en bootpunt-volgen
+  const rawNoBoat = raw
   const mp = core.paramsForMode('offline', base)
   const framesOff = core.smoothFrames(rawNoBoat, mp.analysis.smoothing)
   const mkOff = (method) => ({ ...mp.analysis, strokes: { ...mp.analysis.strokes, method, cycle: { ...mp.analysis.strokes.cycle, legModel: 'detected' } } })
@@ -159,14 +183,16 @@ for (const clip of CLIPS) {
   const dCycleOff = core.derive(framesOff, { width: W, height: H }, mkOff('cycle'))
   const trOff = dHandOff.tracks[0]
   const offCycles = dCycleOff.strokes.strokes.map((s) => ({ catchSec: s.catchTimeSec, finishSec: s.finishTimeSec, nextCatchSec: s.nextCatchTimeSec }))
-  const assessedOff = core.assessedProfiles(framesOff, 0, trOff.side, trOff.direction, W, H, mv, offCycles, mp.analysis.boat, mp.segments, mp.legs)
+  const assessedOff = core.assessedProfiles(framesOff, 0, trOff.side, trOff.direction, W, H, mv, offCycles, mp.analysis.boat, mp.segments, mp.legs, tapPoint)
   const lmOff = assessedOff.legs
   const offline = {
     smoothed: { step: 10, frames: framesOff.filter((_, i) => i % 10 === 0).map((f) => ({ i: f.index, persons: f.persons.map((p) => p.smoothed.flatMap((l) => [l[0], l[1]])) })) },
     track: { side: trOff.side, direction: trOff.direction },
     strokes: { hand: strokeResult(dHandOff.strokes), cycle: strokeResult(dCycleOff.strokes) },
     cycles: offCycles,
-    legs: { knee: pts(lmOff.knee), foot: pts(lmOff.foot), thighT: lmOff.thighT, shankT: lmOff.shankT, torsoPx: lmOff.torsoPx, strokes: lmOff.strokes },
+    boat: boatOut(assessedOff.boat),
+    tapBoat: boatOut(assessedOff.tapBoat),
+    legs: { knee: pts(lmOff.knee), foot: pts(lmOff.foot), ref: lmOff.ref, thighT: lmOff.thighT, shankT: lmOff.shankT, torsoPx: lmOff.torsoPx, strokes: lmOff.strokes },
     profiles: assessedOff.profiles.map((p) => ({ valid: p.valid, finishFrac: p.finishFrac, quality: p.quality })),
   }
 
@@ -193,4 +219,54 @@ for (const clip of CLIPS) {
   writeFileSync(join(outDir, `${clip.id}.json`), text + '\n')
   const kb = (text.length / 1024).toFixed(0)
   console.log(`${clip.id}: ${frames.length} frames, side ${side}, dir ${tr.direction}, slagen hand/cycle/cycleIk ${dHand.strokes.strokes.length}/${dCycle.strokes.strokes.length}/${dCycleIk.strokes.strokes.length}, cycli det/coach ${detCycles.length}/${coachCycles.length}, boot ${sc.detected.boat.source} (${(sc.detected.boat.coverage * 100).toFixed(0)}%), roi-replay maxafw t.o.v. export ${maxRecDiff.toExponential(1)}, ${kb} KB`)
+}
+
+// ---- pixelstap: synthetische beeldreeks (deterministisch, alleen +,-,* op doubles en 32-bit-gehele-getalbewerkingen) voor de pariteit van
+// Hull.kt met hull.ts. De Kotlin-test genereert dezelfde beelden en vergelijkt de uitvoer per frame. ----
+{
+  const hash2 = (ix, iy, seed) => {
+    let h = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1274126177)) | 0
+    h = Math.imul(h ^ (h >>> 13), 1274126177) | 0
+    h = (h ^ (h >>> 16)) >>> 0
+    return h / 4294967296
+  }
+  const noise = (x, y, seed) => {
+    const xi = Math.floor(x), yi = Math.floor(y)
+    const fx = x - xi, fy = y - yi
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy)
+    const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed), c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed)
+    return (a * (1 - sx) + b * sx) * (1 - sy) + (c * (1 - sx) + d * sx) * sy
+  }
+  const tex = (x, y, seed) => {
+    const v = 20 + 90 * noise(x / 5, y / 5, seed) + 80 * noise(x / 11, y / 11, seed + 1) + 60 * noise(x / 27, y / 27, seed + 2)
+    return Math.max(0, Math.min(255, Math.floor(v + 0.5)))
+  }
+  const W = 900, H = 500, N = 70
+  const motion = (i) => ({ tx: 3.2 * i + 25 * Math.sin(i * 0.2), ty: 0.8 * i - 6 * Math.sin(i * 0.13) })
+  const scene = { width: W, height: H, frames: N, fps: 30, tapNorm: [0.6667, 0.58], torsoPx: 60 }
+  const tap = { x: scene.tapNorm[0] * W, y: scene.tapNorm[1] * H }
+  const trackers = { hull: new core.HullTracker(core.DEFAULT_HULL), tap: new core.HullTracker(core.DEFAULT_TAP_TRACK, tap), hullApp: new core.HullTracker(core.APP_HULL), tapApp: new core.HullTracker(core.APP_TAP_TRACK, tap) }
+  const out = { scene, tap, frames: [] }
+  for (let i = 0; i < N; i++) {
+    const m = motion(i)
+    const hip = { x: 450 + 0.9 * m.tx, y: 250 + 0.9 * m.ty }
+    const hint = { timeSec: i / 30, hip: i === 20 ? null : hip, torsoPx: i % 7 === 3 ? null : scene.torsoPx, body: { x0: hip.x - 40, y0: hip.y - 110, x1: hip.x + 60, y1: hip.y + 20 } }
+    const fr = { i, hint: { t: hint.timeSec, hip: hint.hip ? [hint.hip.x, hint.hip.y] : null, torso: hint.torsoPx, body: [hint.body.x0, hint.body.y0, hint.body.x1, hint.body.y1] } }
+    // frames 40-44: andere beelden (het volgen mislukt en moet herstellen)
+    const blank = i >= 40 && i <= 44
+    for (const which of ['hull', 'tap', 'hullApp', 'tapApp']) {
+      const tr = trackers[which]
+      const r = tr.cropRegion(hint, W, H)
+      if (!r) { fr[which] = null; continue }
+      const w = r.x1 - r.x0, h = r.y1 - r.y0
+      const data = new Uint8Array(w * h)
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[y * w + x] = blank ? tex(r.x0 + x, r.y0 + y, 77) : tex(r.x0 + x - m.tx, r.y0 + y - m.ty, 5)
+      const s = tr.update({ data, width: w, height: h, ox: r.x0, oy: r.y0 }, hint)
+      fr[which] = { region: [r.x0, r.y0, r.x1, r.y1], tx: s.tx, ty: s.ty, ok: s.ok ? 1 : 0, inliers: s.inliers }
+    }
+    out.frames.push(fr)
+  }
+  writeFileSync(join(outDir, 'hull-synthetic.json'), emit(clean(out)) + '\n')
+  const ok = (w) => out.frames.filter((f) => f[w]?.ok).length
+  console.log(`hull-synthetic: ${N} frames, ok romp ${ok('hull')}, ok punt ${ok('tap')}`)
 }

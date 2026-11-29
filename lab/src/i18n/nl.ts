@@ -77,6 +77,12 @@ export const nl = {
     longSide: 'Lange zijde van de uitsnede (pixels)',
     set: (x: string, y: string, w: string, h: string) => `Kader: x ${x}, y ${y}, breedte ${w}, hoogte ${h}`,
     none: 'Geen kader: het hele beeld gaat naar het model.',
+    footHint: 'Optioneel: klik op het voetenbord van de roeier (de plek in de boot waar zijn voeten staan) op het beginframe. Dat punt wordt gevolgd als extra bootreferentie en is het startpunt van het voetanker.',
+    footTap: 'Voetenbord aanwijzen',
+    footTapping: 'Klik op de video…',
+    footClear: 'Voetenbord wissen',
+    footSet: (x: string, y: string) => `Voetenbord: x ${x}, y ${y}`,
+    footNone: 'Geen voetenbord aangewezen.',
   },
   range: {
     title: 'Tijdsbereik',

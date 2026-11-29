@@ -76,6 +76,8 @@ fun GalleryScreen(vm: GalleryViewModel, onBack: () -> Unit) {
     }
 }
 
+private val TAP_COLOR = Color(0xFF00E5FF)
+
 @Composable
 private fun IdleContent(onPick: () -> Unit, onBack: () -> Unit, gpu: Boolean, onGpu: (Boolean) -> Unit) {
     Text(stringResource(R.string.gallery_title), style = MaterialTheme.typography.headlineMedium)
@@ -122,6 +124,14 @@ private fun ColumnScope.SelectContent(s: GalleryState.Selecting, vm: GalleryView
                 size = Size(roi.w.toFloat() * dw, roi.h.toFloat() * dh),
                 style = Stroke(width = 3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
             )
+            // getikt voetenbord: cirkel met kruis in de bootpunt-kleur
+            s.footTap?.let { f ->
+                val c = Offset(left + f.x.toFloat() * dw, top + f.y.toFloat() * dh)
+                val r = 9.dp.toPx()
+                drawCircle(TAP_COLOR, r, c, style = Stroke(width = 3.dp.toPx()))
+                drawLine(TAP_COLOR, Offset(c.x - r * 1.6f, c.y), Offset(c.x + r * 1.6f, c.y), 2.dp.toPx())
+                drawLine(TAP_COLOR, Offset(c.x, c.y - r * 1.6f), Offset(c.x, c.y + r * 1.6f), 2.dp.toPx())
+            }
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -133,6 +143,18 @@ private fun ColumnScope.SelectContent(s: GalleryState.Selecting, vm: GalleryView
         Text("%.1f s".format(java.util.Locale.US, sliderPos), style = MaterialTheme.typography.bodySmall)
     }
     Text(hint, style = MaterialTheme.typography.bodyMedium, color = if (s.needsTap != null && s.roi == null) MaterialTheme.colorScheme.error else Color.Unspecified)
+    // optionele tweede tik: het voetenbord van de gekozen roeier (overslaan mag)
+    if (s.roi != null && !s.autoBusy) {
+        Text(
+            stringResource(if (s.footMode) R.string.gallery_foot_active else if (s.footTap != null) R.string.gallery_foot_set else R.string.gallery_foot_hint),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            if (s.footMode) Button(onClick = { vm.setFootMode(false) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_foot_done)) }
+            else OutlinedButton(onClick = { vm.setFootMode(true) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_foot_button)) }
+            if (s.footTap != null) OutlinedButton(onClick = vm::clearFootTap, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_foot_clear)) }
+        }
+    }
     Button(onClick = vm::startAnalysis, enabled = !s.autoBusy && s.roi != null, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.gallery_start)) }
     OutlinedButton(onClick = onOther, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.gallery_other)) }
 }

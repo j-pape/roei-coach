@@ -7,6 +7,8 @@ import {
   rangeStart,
   roi,
   roiDrawing,
+  footTap,
+  footTapping,
   roiFollow,
   roiLongSide,
   runningMode,
@@ -74,6 +76,14 @@ const pct = computed(() => (progress.total > 0 ? Math.round((progress.done / pro
       <p class="small" data-testid="roi-info">
         {{ roi ? t.roi.set(fmt(roi.x, 3), fmt(roi.y, 3), fmt(roi.w, 3), fmt(roi.h, 3)) : t.roi.none }}
       </p>
+      <p class="muted small">{{ t.roi.footHint }}</p>
+      <div class="actions">
+        <button type="button" :class="{ primary: footTapping }" :disabled="!videoUrl || busy" data-testid="foot-tap" @click="footTapping = !footTapping">
+          {{ footTapping ? t.roi.footTapping : t.roi.footTap }}
+        </button>
+        <button type="button" :disabled="!footTap || busy" data-testid="foot-clear" @click="footTap = null">{{ t.roi.footClear }}</button>
+      </div>
+      <p class="small" data-testid="foot-info">{{ footTap ? t.roi.footSet(fmt(footTap.x, 3), fmt(footTap.y, 3)) : t.roi.footNone }}</p>
       <label class="check"><input v-model="roiFollow" type="checkbox" :disabled="busy" /> {{ t.roi.follow }}</label>
       <label>{{ t.roi.longSide }} <input v-model.number="roiLongSide" type="number" min="128" max="1024" step="64" :disabled="busy" /></label>
     </fieldset>

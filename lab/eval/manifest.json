@@ -660,6 +660,11 @@
         "w": 0.14,
         "h": 0.22
       },
+      "footTap": {
+        "x": 0.2448,
+        "y": 0.4963,
+        "note": "op het einde van het blauwe onderbeen (voet) van de slagroeier; deels door riet bedekt"
+      },
       "startSec": 0,
       "group": "native1080p",
       "notes": "Originele 1080p-opname, skiff-viertal (quad) plus stuurman, van de kant. Meermans. ROI op de slagroeier (de roeier naast de stuurman, links in beeld; kijkt naar links).",
@@ -721,6 +726,11 @@
         "w": 0.15,
         "h": 0.2
       },
+      "footTap": {
+        "x": 0.6594,
+        "y": 0.4491,
+        "note": "op de schoen van de slagroeier, net voor de hiel, op het voetenbord"
+      },
       "startSec": 0,
       "group": "native1080p",
       "notes": "Originele 1080p-opname (VFR), dubbeltwee, waterplanten op de voorgrond.  Coach-events (crew-niveau); joints op de roeier het dichtst bij de camera. ROI en ground truth op de SLAGroeier (rechts in beeld, witte top, dichtst bij de spiegel/achterkant); de boeg-annotaties staan in eval/groundtruth/J06-boeg.json.",
@@ -743,6 +753,11 @@
         "y": 0.46,
         "w": 0.13,
         "h": 0.2
+      },
+      "footTap": {
+        "x": 0.6615,
+        "y": 0.5704,
+        "note": "op de schoen/het voetenbord, net onder het onderbeen, links van de dol"
       },
       "startSec": 0,
       "group": "native1080p",

@@ -41,6 +41,8 @@ export interface Frame {
   rois?: PersonRoi[]
   /** Ruwe bootverplaatsing van het romp-volgen; ontbreekt als dat niet draaide. */
   boat?: BoatSample
+  /** Ruwe bootverplaatsing van het getikte bootpunt (voetenbord of boeg); ontbreekt zonder tik. */
+  tap?: BoatSample
 }
 
 /** Ruwe invoer van de pose-detector voor één frame (nog zonder smoothing). */
@@ -50,6 +52,7 @@ export interface RawFrame {
   persons: Pose[]
   rois?: PersonRoi[]
   boat?: BoatSample
+  tap?: BoatSample
 }
 
 export type Side = 'left' | 'right'

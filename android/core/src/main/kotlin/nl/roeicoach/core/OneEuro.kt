@@ -57,7 +57,7 @@ fun smoothFrames(raw: List<RawFrame>, params: OneEuroParams): List<Frame> =
 /** Zero-phase: vooruit en (op de omgekeerde reeks met negatieve tijd) achteruit filteren en middelen. Zie lab/src/analysis/oneEuro.ts. */
 fun smoothFramesZeroPhase(raw: List<RawFrame>, params: OneEuroParams): List<Frame> {
     val fwd = smoothFramesForward(raw, params)
-    val rev = raw.reversed().map { RawFrame(it.index, -it.timeSec, it.persons, it.rois, it.boat) }
+    val rev = raw.reversed().map { RawFrame(it.index, -it.timeSec, it.persons, it.rois, it.boat, it.tap) }
     val bwd = smoothFramesForward(rev, params).reversed()
     return fwd.mapIndexed { i, f ->
         Frame(
@@ -66,7 +66,7 @@ fun smoothFramesZeroPhase(raw: List<RawFrame>, params: OneEuroParams): List<Fram
                 val b = bwd[i].persons[k].smoothed
                 PersonFrame(p.raw, p.smoothed.mapIndexed { l, lm -> Landmark((lm.x + b[l].x) / 2, (lm.y + b[l].y) / 2, (lm.z + b[l].z) / 2, lm.v) })
             },
-            f.rois, f.boat,
+            f.rois, f.boat, f.tap,
         )
     }
 }
@@ -93,7 +93,7 @@ private fun smoothFramesForward(raw: List<RawFrame>, params: OneEuroParams): Lis
             }
             PersonFrame(rawPose, smoothed)
         }
-        out.add(Frame(f.index, f.timeSec, persons, f.rois, f.boat))
+        out.add(Frame(f.index, f.timeSec, persons, f.rois, f.boat, f.tap))
     }
     return out
 }

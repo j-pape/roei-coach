@@ -117,7 +117,7 @@ export function segmentSeries(
   /** Bootkader; met een hull-kader wordt de benenterm `hip - boot - anker` in bootcoördinaten, anders de referentie uit `p.reference`. */
   boat: BoatFrame | null = null,
 ): SegmentSeries {
-  const useBoat = boat?.source === 'hull'
+  const useBoat = !!boat && boat.source !== 'hipMean'
   const idx = SIDE_INDICES[side]
   const times = frames.map((f) => f.timeSec)
   const n = frames.length

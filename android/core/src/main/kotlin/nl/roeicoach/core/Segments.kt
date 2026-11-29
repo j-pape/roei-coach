@@ -102,7 +102,7 @@ fun segmentSeries(
     /** Bootkader; met een hull-kader wordt de benenterm `hip - boot - anker` in bootcoördinaten, anders de referentie uit `p.reference`. */
     boat: BoatFrame? = null,
 ): SegmentSeries {
-    val useBoat = boat?.source == BoatKind.Hull
+    val useBoat = boat != null && boat.source != BoatKind.HipMean
     val idx = sideIndices(side)
     val times = frames.map { it.timeSec }
     val n = frames.size
@@ -131,7 +131,7 @@ fun segmentSeries(
         val torso = if (sh != null && hp != null) dist(sh, hp) else 0.0
         if (torso > 1e-6) torsos.add(torso)
         if (foot != null) footS.add(Sample(f.timeSec, foot.x))
-        if (useBoat) { val an = pt(idx.ankle); if (an != null) ankleBX[i] = an.x - boat!!.offset[i].x }
+        if (useBoat) { val an = pt(idx.ankle); if (an != null) ankleBX[i] = an.x - boat.offset[i].x }
         if (hp != null) hipX[i] = hp.x
         if (sh != null) shX[i] = sh.x
         if (wr != null && torso > 1e-6) { wrX[i] = wr.x; if (wrist.source[i] == WristSource.Forearm) armsDerived[i] = true }
@@ -165,7 +165,7 @@ fun segmentSeries(
         val sx = shX[i]
         val wx = wrX[i]
         if (useBoat) {
-            if (hx != null) legsS.add(Sample(times[i], hx - boat!!.offset[i].x - (anchorBX.getOrNull(i) ?: 0.0)))
+            if (hx != null) legsS.add(Sample(times[i], hx - boat.offset[i].x - (anchorBX.getOrNull(i) ?: 0.0)))
             if (sx != null && hx != null) trunkS.add(Sample(times[i], sx - hx))
             if (wx != null && sx != null) armsS.add(Sample(times[i], wx - sx))
             continue

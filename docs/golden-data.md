@@ -19,6 +19,7 @@ Coach-cycli komen uit `lab/eval/groundtruth/<clip>.json`. Opnieuw genereren is n
 - `format`, `clip`, `video {fileName,width,height,fps,frameCount}`, `roiInitial {x,y,w,h}`
 - `params.base`: volledige `AnalysisParams` (boat, smoothing, signals, strokes incl. cycle); `params.variants`: de drie stroke-varianten die zijn gedraaid
   (`hand`; `cycle` met legModel `detected`; `cycleIk` = cycle met `constrained`).
+- `input.footTap {x, y, norm}` en `input.frames[].tap` (zelfde vorm als `boat`): het getikte bootpunt en zijn metingen (J03/J06/J07; uit `eval/pixel-track.mjs` + `manifest.json`, `footTap`). Blok `hull-synthetic.json`: pariteit van de pixelstap (Hull.kt) op een synthetische beeldreeks (lab-standaard en `APP_HULL`).
 - `input.frames[]`: `{i, t, boat: [tx, ty, ok(0/1), inliers] | null, persons: [[x,y,v]*33 afgevlakt]}`. Ruwe landmarks (z valt weg, wordt 0), de uitkomst van het
   romp-volgen is dus invoer (de beeldverwerking zelf is niet geport).
 - `expected`:

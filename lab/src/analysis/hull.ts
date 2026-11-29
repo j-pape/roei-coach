@@ -246,6 +246,20 @@ export interface HullParams {
   priorWindowSec: number
   /** Marge (px) rond de strook in de uitsnede, voor de LK-zoekruimte. */
   padPx: number
+  /**
+   * Na een mislukte meting wordt de doorgeschoven schatting pas vervangen door de absolute voorspelling (heupgemiddelde) als het gat
+   * langer duurt dan dit (s). 0 = direct (romp-volgen: na een lang gat is de oude schatting verouderd). Bij een getikt punt (kleine
+   * schijf, vaak even bedekt door een riem) is het heupgemiddelde een slechtere schatting dan de doorgeschoven verplaatsing.
+   */
+  absFallbackAfterSec: number
+  /** Aantal niveaus van de beeldpiramide (4 = standaard; minder is sneller, bereik per frame ~ half * 2^(niveaus-1) px). */
+  pyramidLevels: number
+  /** Achterwaartse controle (fbPx) aan; uit = alleen de voorwaartse meting, de consensus (mediaan + inliers) weert dan de uitbijters. */
+  backCheck: boolean
+  /** Startschatting van de verplaatsing per punt = de laatste verplaatsing van de boot (constante snelheid): minder iteraties, kleiner zoekbereik. */
+  predictMotion: boolean
+  /** Alleen bij het volgen van een getikt bootpunt: straal (romplengtes) van de schijf rond het punt waarin hoeken worden gezocht. */
+  tapRadiusT: number
   lk: LkOptions
 }
 
@@ -264,8 +278,23 @@ export const DEFAULT_HULL: HullParams = {
   fbPx: 1.5,
   priorWindowSec: 2.4,
   padPx: 80,
+  absFallbackAfterSec: 0,
+  pyramidLevels: 4,
+  backCheck: true,
+  predictMotion: false,
+  tapRadiusT: 0.8,
   lk: DEFAULT_LK,
 }
+
+/**
+ * Parameters voor het volgen van een getikt bootpunt (voetenbord of boeg): een kleine schijf rond het punt in plaats van de romp-strook,
+ * minder punten en een kleinere marge. Poort, consensus en vertrouwen zijn die van de romp (DEFAULT_HULL).
+ */
+export const DEFAULT_TAP_TRACK: HullParams = { ...DEFAULT_HULL, maxPoints: 60, padPx: 48, absFallbackAfterSec: 1.5 }
+
+/** Voorinstelling voor de telefoon (Android): 60 punten, 2 piramideniveaus en een startschatting uit de laatste verplaatsing; ~5x sneller, zelfde uitkomst op de testclips. */
+export const APP_HULL: HullParams = { ...DEFAULT_HULL, maxPoints: 60, pyramidLevels: 2, predictMotion: true }
+export const APP_TAP_TRACK: HullParams = { ...DEFAULT_TAP_TRACK, pyramidLevels: 2, predictMotion: true }
 
 export interface HullSample {
   /** Verplaatsing van de boot t.o.v. het eerste frame, in volledig-frame-pixels (ruw, ongladgestreken). */
@@ -290,14 +319,21 @@ export class HullTracker {
   private t: Pt = { x: 0, y: 0 }
   private lastGoodT: Pt = { x: 0, y: 0 }
   private refAtLastGood: Pt | null = null
+  private lastGoodTime = 0
   private refFirst: Pt | null = null
   private hips: { t: number; p: Pt }[] = []
   private lastHip: Pt | null = null
   private lastTorso = 50
   private lastBody: HullHint['body'] = null
   private frames = 0
+  /** Verplaatsing van de boot in het laatste frame (px), voor `predictMotion`. */
+  private lastStep: Pt = { x: 0, y: 0 }
 
-  constructor(private readonly p: HullParams = DEFAULT_HULL) {}
+  /**
+   * `tap`: een punt op de boot (volledig-frame-pixels in het eerste verwerkte frame). Dan volgt de tracker dat punt (een schijf van
+   * `tapRadiusT` romplengtes eromheen, lichaam niet uitgemaskerd) in plaats van de romp-strook; de heup blijft nodig voor de poort.
+   */
+  constructor(private readonly p: HullParams = DEFAULT_HULL, private readonly tap: Pt | null = null) {}
 
   /** Uitsnede (volledig-frame) die de aanroeper moet aanleveren voor dit frame, op basis van de laatst bekende heup. */
   cropRegion(hint: Pick<HullHint, 'hip' | 'torsoPx'>, frameW: number, frameH: number): CropRegion | null {
@@ -305,6 +341,11 @@ export class HullTracker {
     if (!hip) return null
     const T = hint.torsoPx ?? this.lastTorso
     const p = this.p
+    if (this.tap) {
+      const c = { x: this.tap.x + this.t.x, y: this.tap.y + this.t.y }
+      const r = p.tapRadiusT * T + p.padPx
+      return { x0: Math.max(0, Math.floor(c.x - r)), y0: Math.max(0, Math.floor(c.y - r)), x1: Math.min(frameW, Math.ceil(c.x + r)), y1: Math.min(frameH, Math.ceil(c.y + r)) }
+    }
     return {
       x0: Math.max(0, Math.floor(hip.x - p.half * T - p.padPx)),
       y0: Math.max(0, Math.floor(hip.y - p.up * T - p.padPx)),
@@ -331,7 +372,8 @@ export class HullTracker {
     if (hint.torsoPx) this.lastTorso = hint.torsoPx
     if (hint.body) this.lastBody = hint.body
     const T = this.lastTorso
-    const pyr = buildPyramid(img, 4)
+    const tBefore = { ...this.t }
+    const pyr = buildPyramid(img, p.pyramidLevels)
     const ref = this.prior(hint.timeSec)
     let good = false
     let inliers = 0
@@ -340,12 +382,13 @@ export class HullTracker {
       this.refAtLastGood = { ...ref }
       good = true
     } else if (this.prev && this.ptsImg.length >= 6) {
-      const fwd = trackPoints(this.prev, pyr, this.ptsImg, p.lk)
-      const back = trackPoints(pyr, this.prev, fwd.pts, p.lk)
+      const v = p.predictMotion ? this.lastStep : null
+      const fwd = trackPoints(this.prev, pyr, this.ptsImg, p.lk, v ? this.ptsImg.map((q) => ({ x: q.x + v.x, y: q.y + v.y })) : undefined)
+      const back = !p.backCheck ? fwd : trackPoints(pyr, this.prev, fwd.pts, p.lk, v ? fwd.pts.map((q) => ({ x: q.x - v.x, y: q.y - v.y })) : undefined)
       const keepP: Pt[] = [], keepB: Pt[] = []
       for (let k = 0; k < this.ptsImg.length; k++) {
         if (!fwd.ok[k] || !back.ok[k]) continue
-        if (Math.hypot(back.pts[k]!.x - this.ptsImg[k]!.x, back.pts[k]!.y - this.ptsImg[k]!.y) >= p.fbPx) continue
+        if (p.backCheck && Math.hypot(back.pts[k]!.x - this.ptsImg[k]!.x, back.pts[k]!.y - this.ptsImg[k]!.y) >= p.fbPx) continue
         keepP.push(fwd.pts[k]!); keepB.push(this.ptsBoat[k]!)
       }
       this.ptsImg = keepP; this.ptsBoat = keepB
@@ -381,6 +424,7 @@ export class HullTracker {
             good = true
             inliers = this.ptsImg.length
             this.lastGoodT = { ...tm }
+            this.lastGoodTime = hint.timeSec
             this.refAtLastGood = { ...ref }
             }
           }
@@ -395,11 +439,12 @@ export class HullTracker {
       // zodat opnieuw gezaaide punten binnen de poort van de absolute controle blijven en het volgen kan herstellen
       const r0 = this.refFirst ?? ref
       const abs = { x: ref.x - r0.x, y: ref.y - r0.y }
-      this.t = hint.hip && Math.hypot(hold.x - abs.x, hold.y - abs.y) > 0.5 * Math.max(p.gatePx, 1.5 * T) ? abs : hold
+      const longGap = hint.timeSec - this.lastGoodTime >= p.absFallbackAfterSec
+      this.t = hint.hip && longGap && Math.hypot(hold.x - abs.x, hold.y - abs.y) > 0.5 * Math.max(p.gatePx, 1.5 * T) ? abs : hold
     }
     // aanvullen
     if (this.ptsImg.length < 0.7 * p.maxPoints && this.lastHip) {
-      const mask = this.hullMask(img, this.lastHip, T)
+      const mask = this.tap ? this.tapMask(img, T) : this.hullMask(img, this.lastHip, T)
       for (const q of this.ptsImg) this.clearDisc(mask, img, q.x - img.ox, q.y - img.oy, 8)
       const fresh = detectCorners(img, mask, p.maxPoints - this.ptsImg.length, 0.004, 6)
       for (const q of fresh) {
@@ -407,6 +452,7 @@ export class HullTracker {
         this.ptsBoat.push({ x: q.x - this.t.x, y: q.y - this.t.y })
       }
     }
+    this.lastStep = { x: this.t.x - tBefore.x, y: this.t.y - tBefore.y }
     this.prev = pyr
     this.frames++
     return { tx: this.t.x, ty: this.t.y, ok: good, inliers }
@@ -418,6 +464,19 @@ export class HullTracker {
         if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) mask[y * img.width + x] = 0
       }
     }
+  }
+
+  /** Masker (uitsnede-coördinaten) bij een getikt punt: een schijf rond de voorspelde plek van het punt. */
+  private tapMask(img: GrayImage, T: number): Uint8Array {
+    const m = new Uint8Array(img.width * img.height)
+    const cx = this.tap!.x + this.t.x - img.ox, cy = this.tap!.y + this.t.y - img.oy
+    const r = this.p.tapRadiusT * T
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(img.height - 1, Math.ceil(cy + r)); y++) {
+      for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(img.width - 1, Math.ceil(cx + r)); x++) {
+        if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) m[y * img.width + x] = 1
+      }
+    }
+    return m
   }
 
   /** Masker (uitsnede-coördinaten): lichte pixels (de romp) in de strook rond de heup, minus het lichaam van de roeier. */

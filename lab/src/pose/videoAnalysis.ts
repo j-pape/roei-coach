@@ -34,6 +34,8 @@ export interface ExtractOptions {
   runningMode?: RunningMode
   /** Romp-volgen (bootkader) meenemen; standaard aan. */
   hull?: boolean
+  /** Getikt bootpunt (voetenbord of boeg) in volledig-frame-pixels op het eerste frame; er wordt dan ook dat punt gevolgd. */
+  footTap?: { x: number; y: number } | null
 }
 
 /** Samenvatting van het verschil tussen gevraagd (raster) en werkelijk getoond videoframe. */
@@ -158,7 +160,7 @@ export async function extractRawFrames(landmarker: PoseLandmarker, opts: Extract
       : null
     const canvas = opts.roi ? document.createElement('canvas') : null
     const ctx = canvas?.getContext('2d', { willReadFrequently: false }) ?? null
-    const hull = opts.hull === false ? null : new HullStep()
+    const hull = opts.hull === false ? null : new HullStep(opts.footTap ?? null)
     let driftSum = 0
     let driftMax = 0
     let withMedia = 0
@@ -199,8 +201,11 @@ export async function extractRawFrames(landmarker: PoseLandmarker, opts: Extract
         const result = mode === 'IMAGE' ? landmarker.detect(video) : landmarker.detectForVideo(video, ts)
         persons = result.landmarks.map((p) => p.map((lm) => [lm.x, lm.y, lm.z, lm.visibility ?? 0] as Landmark))
       }
-      const boat = hull?.step(video, persons[0], media ?? t) ?? null
-      frames.push({ index: i, timeSec: media ?? t, persons, ...(roi ? { rois: [{ personIndex: 0, ...roi }] } : {}), ...(boat ? { boat } : {}) })
+      const step = hull?.step(video, persons[0], media ?? t) ?? null
+      frames.push({
+        index: i, timeSec: media ?? t, persons, ...(roi ? { rois: [{ personIndex: 0, ...roi }] } : {}),
+        ...(step?.boat ? { boat: step.boat } : {}), ...(step?.tap ? { tap: step.tap } : {}),
+      })
       opts.onProgress(k + 1, total)
     }
     return {

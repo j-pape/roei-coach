@@ -74,6 +74,9 @@ export const roiFollow = ref(true)
 export const roiLongSide = ref(512)
 /** Tekenstand voor het kader in de videoweergave. */
 export const roiDrawing = ref(false)
+/** Getikt bootpunt (voetenbord of boeg), genormaliseerd in het volledige beeld; `footTapping` = de volgende klik op de video zet het punt. */
+export const footTap = ref<{ x: number; y: number } | null>(null)
+export const footTapping = ref(false)
 /** Alleen dit bereik analyseren (seconden); null = begin/einde van de video. */
 export const rangeStart = ref<number | null>(null)
 export const rangeEnd = ref<number | null>(null)
@@ -182,6 +185,7 @@ export async function runAnalysis(): Promise<void> {
       range,
       runningMode: runningMode.value,
       hull: hullEnabled.value,
+      footTap: footTap.value ? { x: footTap.value.x * videoInfo.width, y: footTap.value.y * videoInfo.height } : null,
       roi: roi.value ? { initial: roi.value, longSidePx: roiLongSide.value, follow: roiFollow.value } : null,
       onProgress: (done, total) => {
         progress.done = done
@@ -328,6 +332,7 @@ export function buildExport(): { name: string; text: string } | null {
       params: clone(params),
       runningMode: runningMode.value,
       hull: hullFrames.value >= 0 ? { enabled: hullEnabled.value, okFraction: hullFrames.value } : null,
+      footTap: footTap.value ? { x: footTap.value.x, y: footTap.value.y } : null,
       rois: roi.value
         ? [{ personIndex: 0, initial: roi.value, longSidePx: roiLongSide.value, follow: roiFollow.value }]
         : null,
@@ -394,7 +399,9 @@ export function importDocument(text: string, fileName: string): void {
       persons: f.persons.map((p) => p.raw),
       ...(f.rois ? { rois: f.rois } : {}),
       ...(f.boat ? { boat: f.boat } : {}),
+      ...(f.tap ? { tap: f.tap } : {}),
     }))
+    footTap.value = doc.analysis.footTap ?? null
     frames.value = doc.frames
     tracks.value = doc.tracks
     strokes.value = doc.strokes

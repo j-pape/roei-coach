@@ -1,16 +1,17 @@
 // Correspondeert met lab/src/analysis/boat.ts
 // Bootkader: de eigen verplaatsing van de boot per frame, met terugvallen (meerdere schatters + fusie, zie Estimate.kt).
-// Prioriteit: (1) romp-volgen (hull KLT, uitkomst komt uit de invoer: `Frame.boat`), (laatste redmiddel) heupgemiddelde.
+// Prioriteit: (1) romp-volgen (hull KLT, uitkomst komt uit de invoer: `Frame.boat`), (2) getikt bootpunt (voetenbord of boeg, ook KLT,
+// `Frame.tap`), (laatste redmiddel) heupgemiddelde.
 package nl.roeicoach.core
 
 import kotlin.math.abs
 
-/** Bron van een bootreferentie / een bootkader: 'hull' (romp-volgen) of 'hipMean' (terugval op het heupgemiddelde). */
-enum class BoatKind(val id: String) { Hull("hull"), HipMean("hipMean") }
+/** Bron van een bootreferentie / een bootkader: 'hull' (romp-volgen), 'tap' (getikt bootpunt) of 'hipMean' (terugval op het heupgemiddelde). */
+enum class BoatKind(val id: String) { Hull("hull"), Tap("tap"), HipMean("hipMean") }
 
 /** Bootkader per frame: offset (px, t.o.v. het eerste frame) = beeld - boot, dus boot = beeld - offset. */
 class BoatFrame(
-    /** Hoofdbron voor de hele clip: 'hull' (romp-volgen) of 'hipMean' (terugval). */
+    /** Hoofdbron voor de hele clip: 'hull' (romp-volgen), 'tap' (getikt bootpunt) of 'hipMean' (terugval). */
     val source: BoatKind,
     /** Gladgestreken verplaatsing per frame (pixels). */
     val offset: List<Pt>,
@@ -58,11 +59,14 @@ private fun smoothPoints(times: List<Double>, pts: List<Pt>, sigma: Double): Lis
  */
 fun buildBoatFrame(
     frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, p: BoatParams = DEFAULT_BOAT_PARAMS, hipWindowSec: Double = 2.4,
+    /** Welke metingen: Hull = `Frame.boat` (romp), Tap = `Frame.tap` (getikt bootpunt). */
+    kind: BoatKind = BoatKind.Hull,
 ): BoatFrame {
     val n = frames.size
     val times = frames.map { it.timeSec }
-    val meas = frames.map { it.boat?.ok == true }
-    val have = frames.count { it.boat != null }
+    fun sample(f: Frame): BoatSample? = if (kind == BoatKind.Tap) f.tap else f.boat
+    val meas = frames.map { sample(it)?.ok == true }
+    val have = frames.count { sample(it) != null }
     val coverage = if (n > 0) meas.count { it }.toDouble() / n else 0.0
     val R = hipMeanReference(frames, personIndex, side, width, height, hipWindowSec, 0.1, p.edgeShift)
     // heupgemiddelde-offset t.o.v. de eerste beschikbare waarde (continu doorgetrokken over ontbrekende heupen)
@@ -89,12 +93,12 @@ fun buildBoatFrame(
     val raw = arrayOfNulls<Pt>(n)
     val est = arrayOfNulls<Estimate<Pt>>(n)
     val okIdx = (0 until n).filter { meas[it] }
-    fun v(i: Int): Pt = Pt(frames[i].boat!!.tx, frames[i].boat!!.ty)
+    fun v(i: Int): Pt = Pt(sample(frames[i])!!.tx, sample(frames[i])!!.ty)
     var k = 0
     for (i in 0 until n) {
         if (meas[i]) {
             raw[i] = v(i)
-            est[i] = Estimate(raw[i]!!, hullConfidence(frames[i].boat!!.inliers), "hull")
+            est[i] = Estimate(raw[i]!!, hullConfidence(sample(frames[i])!!.inliers), kind.id)
             continue
         }
         while (k + 1 < okIdx.size && okIdx[k + 1] < i) k++
@@ -105,7 +109,7 @@ fun buildBoatFrame(
             val a = v(prevI)
             val b = v(nextI)
             raw[i] = Pt(a.x + f * (b.x - a.x), a.y + f * (b.y - a.y))
-            est[i] = Estimate(raw[i]!!, 0.5, "hull-interp")
+            est[i] = Estimate(raw[i]!!, 0.5, if (kind == BoatKind.Tap) "tap-interp" else "hull-interp")
         } else {
             val anchor = if (prevI >= 0) prevI else nextI
             val a = v(anchor)
@@ -114,12 +118,12 @@ fun buildBoatFrame(
         }
     }
     val offset = smoothPoints(times, raw.map { it!! }, p.smoothingSigmaSec)
-    return BoatFrame(BoatKind.Hull, offset, meas, est.mapIndexed { i, e -> Estimate(offset[i], e!!.confidence, e.source) }, coverage)
+    return BoatFrame(kind, offset, meas, est.mapIndexed { i, e -> Estimate(offset[i], e!!.confidence, e.source) }, coverage)
 }
 
 /** Bootkader volledig uit het heupgemiddelde (de terugval), los van eventuele romp-metingen. */
 fun buildHipMeanBoat(frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, hipWindowSec: Double = 2.4, edgeShift: Boolean = false): BoatFrame =
-    buildBoatFrame(frames.map { Frame(it.index, it.timeSec, it.persons, it.rois, null) }, personIndex, side, width, height, DEFAULT_BOAT_PARAMS.copy(edgeShift = edgeShift), hipWindowSec)
+    buildBoatFrame(frames.map { Frame(it.index, it.timeSec, it.persons, it.rois, null, null) }, personIndex, side, width, height, DEFAULT_BOAT_PARAMS.copy(edgeShift = edgeShift), hipWindowSec)
 
 /** Meetwaarden achter de plausibiliteitscontroles (zie StrokeAssess.kt). */
 data class QualityMetrics(
@@ -138,12 +142,12 @@ data class StrokeQuality(
     val okFraction: Double,
     /** Gemeten frames vlak bij catch en finish. */
     val nearEvents: Boolean,
-    /** Betrouwbaar: hull-kader, genoeg gemeten frames en een meting rond catch en finish. */
+    /** Betrouwbaar: gemeten kader (romp of getikt punt), genoeg gemeten frames en een meting rond catch en finish. */
     val reliable: Boolean,
     val source: BoatKind,
     /** Plausibiliteitscontroles van het gebruikte kader (leeg = alles plausibel); null = niet beoordeeld. */
     val checks: List<String>? = null,
-    /** Controles die het hull-kader niet haalde (ook als het heupgemiddelde is gekozen). */
+    /** Controles die het primaire gemeten kader (romp, anders het getikte punt) niet haalde (ook als een andere bron is gekozen). */
     val hullChecks: List<String>? = null,
     val legs: LegsQuality? = null,
     val metrics: QualityMetrics? = null,
@@ -159,7 +163,7 @@ fun strokeQuality(boat: BoatFrame, times: List<Double>, c0: Double, f0: Double, 
     val i0 = at(c0)
     val i1 = at(f0)
     val i2 = at(c1)
-    if (boat.source != BoatKind.Hull || i2 <= i0) return StrokeQuality(0.0, false, false, boat.source)
+    if (boat.source == BoatKind.HipMean || i2 <= i0) return StrokeQuality(0.0, false, false, boat.source)
     var ok = 0
     for (i in i0..i2) if (boat.measured[i]) ok++
     val okFraction = ok.toDouble() / (i2 - i0 + 1)
@@ -168,5 +172,5 @@ fun strokeQuality(boat: BoatFrame, times: List<Double>, c0: Double, f0: Double, 
         return false
     }
     val nearEvents = near(i0) && near(i1)
-    return StrokeQuality(okFraction, nearEvents, okFraction >= p.minStrokeOkFraction && nearEvents, BoatKind.Hull)
+    return StrokeQuality(okFraction, nearEvents, okFraction >= p.minStrokeOkFraction && nearEvents, boat.source)
 }

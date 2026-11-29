@@ -34,6 +34,8 @@ class Frame(
     val rois: List<PersonRoi>? = null,
     /** Ruwe bootverplaatsing van het romp-volgen; null als dat niet draaide. */
     val boat: BoatSample? = null,
+    /** Ruwe bootverplaatsing van het getikte bootpunt (voetenbord of boeg); null zonder tik. */
+    val tap: BoatSample? = null,
 )
 
 /** Ruwe invoer van de pose-detector voor één frame (nog zonder smoothing). */
@@ -43,6 +45,7 @@ class RawFrame(
     val persons: List<Pose>,
     val rois: List<PersonRoi>? = null,
     val boat: BoatSample? = null,
+    val tap: BoatSample? = null,
 )
 
 enum class Side(val id: String) {

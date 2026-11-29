@@ -64,8 +64,9 @@ object DebugExport {
             val a = JSONArray()
             p?.forEach { a.put(r(it.x)); a.put(r(it.y)); a.put(r(it.v, 4)) }
             val roi = f.rois?.firstOrNull()?.roi
+            fun bs(b: nl.roeicoach.core.BoatSample?) = if (b == null) JSONObject.NULL else JSONArray(listOf(r(b.tx, 2), r(b.ty, 2), if (b.ok) 1 else 0, b.inliers))
             fr.put(
-                JSONObject().put("i", f.index).put("t", f.timeSec).put("p", a)
+                JSONObject().put("b", bs(f.boat)).put("tp", bs(f.tap)).put("i", f.index).put("t", f.timeSec).put("p", a)
                     .put("roi", if (roi != null) JSONArray(listOf(r(roi.x), r(roi.y), r(roi.w), r(roi.h))) else JSONObject.NULL),
             )
         }

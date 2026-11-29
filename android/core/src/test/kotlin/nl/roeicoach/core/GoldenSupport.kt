@@ -75,8 +75,12 @@ object Golden {
             val a = p.arr()
             List(a.size / 3) { k -> Landmark(a[3 * k].dbl(), a[3 * k + 1].dbl(), 0.0, a[3 * k + 2].dbl()) }
         }
-        RawFrame(f["i"].int(), f["t"].dbl(), persons, null, boat)
+        val tap = f.opt("tap")?.arr()?.let { BoatSample(it[0].dbl(), it[1].dbl(), it[2].int() == 1, it[3].int()) }
+        RawFrame(f["i"].int(), f["t"].dbl(), persons, null, boat, tap)
     }
+
+    /** Het getikte voetpunt (volledig-frame-pixels) uit het `input`-blok, of null als de clip geen bootpunt-metingen heeft. */
+    fun footTap(input: JsonElement): Pt? = input.opt("footTap")?.let { Pt(it["x"].dbl(), it["y"].dbl()) }
 }
 
 /** Eén vergeleken grootheid: aantal vergelijkingen, grootste afwijking en aantal overschrijdingen van de tolerantie. */

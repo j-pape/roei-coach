@@ -10,6 +10,8 @@ import kotlinx.coroutines.ensureActive
 import nl.roeicoach.core.DEFAULT_PARAMS
 import nl.roeicoach.core.DEFAULT_ROI_PARAMS
 import nl.roeicoach.core.PersonRoi
+import nl.roeicoach.core.Pt
+import nl.roeicoach.core.hintFromPose
 import nl.roeicoach.core.Pose
 import nl.roeicoach.core.RawFrame
 import nl.roeicoach.core.Roi
@@ -43,6 +45,8 @@ class Timing(
     val torsoMinPx: Double,
     val cropMedianPx: Double,
     val cropMinPx: Double,
+    /** Pixelstap romp- en bootpunt-volgen (zie [HullStep]); null als die niet draaide. */
+    val hull: HullTiming? = null,
 )
 
 class RawExtraction(
@@ -65,6 +69,8 @@ class RawExtraction(
     val timing: Timing,
     /** Tijd waarop de analyse is gestopt omdat de roeier te lang kwijt was (identiteit niet meer te garanderen); null = hele video. */
     val stoppedAtSec: Double?,
+    /** Getikt bootpunt (voetenbord of boeg) in pixels van het getoonde beeld op het eerste beeld van de analyse; null = niet aangewezen. */
+    val footTapPx: Pt? = null,
 ) {
     val trackedFraction: Double get() = if (frames.isEmpty()) 0.0 else detectedFrames.toDouble() / frames.size
 }
@@ -128,6 +134,10 @@ object VideoAnalyzer {
         startSec: Double = 0.0,
         fps: Double = FPS,
         preferGpu: Boolean = false,
+        /** Getikt bootpunt (voetenbord of boeg), genormaliseerd in het getoonde beeld op het beeld waar de analyse begint; null = overgeslagen. */
+        footTap: Pt? = null,
+        /** Romp-volgen aan (standaard); uit alleen voor vergelijkingen. */
+        hullTracking: Boolean = true,
         onProgress: (done: Int, total: Int) -> Unit,
     ): RawExtraction {
         val decoder = VideoDecoder(context, uri)
@@ -137,6 +147,7 @@ object VideoAnalyzer {
         val vw = info.width.toDouble()
         val vh = info.height.toDouble()
         val ctx = RoiTrackerContext(vw, vh, fps)
+        val hullStep = if (hullTracking) HullStep(info.width, info.height, info.rotation, footTap) else null
         var tracker = RoiTracker(initialRoi, DEFAULT_ROI_PARAMS, ctx)
         val frames = ArrayList<RawFrame>(total)
         val started = SystemClock.elapsedRealtime()
@@ -227,7 +238,9 @@ object VideoAnalyzer {
                         if (usedRoi === roi) lastRoi = roi
                     }
                     tracker.update(chosen)
-                    frames.add(RawFrame(i, pts, listOfNotNull(chosen), listOf(PersonRoi(0, usedRoi))))
+                    // pixelstap: romp en getikt bootpunt, met de pose van dit beeld als hint (heup, romplengte, lichaamsomlijning)
+                    val step = hullStep?.step(frame, hintFromPose(chosen, vw, vh, pts))
+                    frames.add(RawFrame(i, pts, listOfNotNull(chosen), listOf(PersonRoi(0, usedRoi)), step?.boat, step?.tap))
                     onProgress(frames.size, total)
                 }
             }
@@ -238,15 +251,17 @@ object VideoAnalyzer {
         }
         val elapsed = SystemClock.elapsedRealtime() - started
         fun med(a: List<Double>) = if (a.isEmpty()) 0.0 else a.sorted()[a.size / 2]
+        val hullTiming = hullStep?.timing
         val timing = Timing(
-            decodeMs = maxOf(0L, elapsed - (cropNs + poseNs + redetectNs) / 1_000_000), cropMs = cropNs / 1_000_000, poseMs = poseNs / 1_000_000,
+            decodeMs = maxOf(0L, elapsed - (cropNs + poseNs + redetectNs + (hullTiming?.let { it.hullNs + it.tapNs } ?: 0L)) / 1_000_000), cropMs = cropNs / 1_000_000, poseMs = poseNs / 1_000_000,
             redetectMs = redetectNs / 1_000_000, decoderName = decoder.decoderName, decoderHardware = decoder.decoderHardware,
             softwareFallback = decoder.softwareFallback, delegate = delegateUsed, torsoMedianPx = med(torsos), torsoMinPx = torsos.minOrNull() ?: 0.0,
-            cropMedianPx = med(crops), cropMinPx = crops.minOrNull() ?: 0.0,
+            cropMedianPx = med(crops), cropMinPx = crops.minOrNull() ?: 0.0, hull = hullTiming,
         )
         return RawExtraction(
             info, fps, frames, initialRoi, elapsed, detected, startSec,
             decW, decH, if (cropMin == Int.MAX_VALUE) 0 else cropMin, cropMax, lostEpisodes, refound, timing, stoppedAt,
+            footTap?.let { Pt(it.x * vw, it.y * vh) },
         )
     }
 

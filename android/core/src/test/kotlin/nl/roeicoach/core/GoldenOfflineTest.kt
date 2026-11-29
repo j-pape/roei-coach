@@ -27,7 +27,9 @@ class GoldenOfflineTest {
         val mv = base.signals.minVisibility
         val off = doc["offline"]
         val mp = paramsForMode(AnalysisMode.Offline, base)
-        val raw = Golden.rawFrames(doc["input"]).map { RawFrame(it.index, it.timeSec, it.persons, it.rois, null) }
+        // zoals de app: met romp- en bootpunt-metingen (de pixelstap zelf is niet in :core-golden, wel de uitkomst per frame)
+        val raw = Golden.rawFrames(doc["input"])
+        val tapPoint = Golden.footTap(doc["input"])
         val frames = smoothFrames(raw, mp.analysis.smoothing)
 
         // smoothing
@@ -54,7 +56,7 @@ class GoldenOfflineTest {
         // beenmodel en beoordeling met de offline-parameters
         val cycles = dCycle.strokes.strokes.map { Cycle(it.catchTimeSec, it.finishTimeSec, it.nextCatchTimeSec) }
         assertEquals(off["cycles"].arr().size, cycles.size)
-        val assessed = assessedProfiles(frames, 0, tr.side, tr.direction, w, h, mv, cycles, mp.analysis.boat, mp.segments, mp.legs)
+        val assessed = assessedProfiles(frames, 0, tr.side, tr.direction, w, h, mv, cycles, mp.analysis.boat, mp.segments, mp.legs, tapPoint)
         val lm = assessed.legs
         val T = lm.torsoPx
         assertEquals(off["legs"]["torsoPx"].dbl(), T, 1e-6)

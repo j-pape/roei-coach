@@ -99,41 +99,63 @@ fun strokePlausibility(
 
 class AssessedStrokes(
     val profiles: List<CycleProfile>,
-    /** Hull-kader (of de terugval daarvan) voor de hele clip en het heupgemiddelde-kader. */
+    /** Hull-kader (of de terugval daarvan) voor de hele clip, het kader uit het getikte punt (null zonder tik) en het heupgemiddelde-kader. */
     val boat: BoatFrame,
+    val tapBoat: BoatFrame?,
     val hipBoat: BoatFrame,
-    /** Het beenmodel zoals getoond: per slag hull-anker of terugval op het heupgemiddelde (zie Legs.kt). */
+    /** Het beenmodel zoals getoond: per slag hull-anker, getikt punt of terugval op het heupgemiddelde (zie Legs.kt). */
     val legs: LegModel,
 )
 
+private class MeasuredBoat(val kind: BoatKind, val boat: BoatFrame, val ser: SegmentSeries, val lm: LegModel) {
+    var profiles: List<CycleProfile> = emptyList()
+}
+
 /**
- * Profielen per slag met kwaliteit en gekozen bron. Per slag: hull-kader getoetst (ok-aandeel + plausibiliteit); faalt het maar
- * slaagt het heupgemiddelde-kader op alle controles, dan wordt het profiel uit het heupgemiddelde genomen (bron 'hipMean');
- * anders blijft het hull-profiel staan en is de slag onzeker (`reliable = false`) met de gefaalde controles in `checks`.
+ * Profielen per slag met kwaliteit en gekozen bron. Per slag worden de gemeten kaders in prioriteit getoetst (romp, dan het getikte
+ * punt: ok-aandeel + plausibiliteit); het eerste dat slaagt wint (bron 'hull' of 'tap'). Faalt elk gemeten kader maar slaagt het
+ * heupgemiddelde-kader op alle controles, dan wordt het profiel uit het heupgemiddelde genomen (bron 'hipMean'); anders blijft het profiel
+ * van het eerste gemeten kader staan en is de slag onzeker (`reliable = false`) met de gefaalde controles in `checks`.
+ * `tapPoint` = het getikte voetpunt (volledig-frame-pixels op het eerste frame), alleen voor het voetanker van het beenmodel.
  */
 fun assessedProfiles(
     frames: List<Frame>, personIndex: Int, side: Side, direction: Direction, width: Double, height: Double, minVisibility: Double,
     cycles: List<Cycle>, bp: BoatParams = DEFAULT_BOAT_PARAMS, segP: SegmentParams = DEFAULT_SEGMENT_PARAMS, legP: LegModelParams = DEFAULT_LEG_PARAMS,
+    tapPoint: Pt? = null,
 ): AssessedStrokes {
     val boat = buildBoatFrame(frames, personIndex, side, width, height, bp)
+    val tapBoat = if (frames.any { it.tap != null }) buildBoatFrame(frames, personIndex, side, width, height, bp, 2.4, BoatKind.Tap) else null
     val hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height, 2.4, bp.edgeShift)
     val times = frames.map { it.timeSec }
     val catches = cycles.map { it.catchSec }
-    val serHull = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, boat)
+    val extra = LegExtra(tapBoat, tapPoint)
+    // gemeten kaders in prioriteitsvolgorde, elk met zijn eigen zuivere beenmodel (zonder terugval: anders maskeert de terugval de controle zelf)
+    val measured = listOf(BoatKind.Hull to boat, BoatKind.Tap to tapBoat)
+        .filter { (kind, b) -> b != null && b.source == kind }
+        .map { (kind, b) ->
+            MeasuredBoat(
+                kind, b!!,
+                segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, b),
+                legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, b, false, LegExtra(null, tapPoint)),
+            )
+        }
+    val serHull0 = measured.firstOrNull()?.ser ?: segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, boat)
     val serHip = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, null)
-    // de hull-toets gebruikt het zuivere hull-anker (zonder terugval), anders zou de terugval de controle zelf maskeren
-    val lmHull = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat, false)
-    val lmShow = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat)
+    val lmShow = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat, true, extra)
     val lmHip = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, null)
-    val qual: (Cycle) -> StrokeQuality = { c -> strokeQuality(boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp) }
-    val pHull = cycleProfiles(serHull, cycles, segP, CYCLE_POINTS, qual)
+    for (m in measured) {
+        val qual: (Cycle) -> StrokeQuality = { c -> strokeQuality(m.boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp) }
+        m.profiles = cycleProfiles(m.ser, cycles, segP, CYCLE_POINTS, qual)
+    }
+    val pDefault = measured.firstOrNull()?.profiles
+        ?: cycleProfiles(serHull0, cycles, segP, CYCLE_POINTS) { c -> strokeQuality(boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp) }
     val pHip = cycleProfiles(serHip, cycles, segP, CYCLE_POINTS, null)
     // anker per slag (de voeten): gekozen referentie en onzekerheid, los van de bronkeuze voor de segmentprofielen
     fun legsOf(cy: Cycle): LegsQuality? {
         val st = lmShow.strokes.firstOrNull { abs(it.startSec - cy.catchSec) < 1e-6 }
         return if (st != null) LegsQuality(st.source, st.uncertain) else null
     }
-    val profiles = pHull.mapIndexed { k, ph ->
+    val profiles = pDefault.mapIndexed { k, ph ->
         val cy = cycles[k]
         val legs = legsOf(cy)
         val q = ph.quality!!.copy(legs = legs)
@@ -142,26 +164,32 @@ fun assessedProfiles(
             if (legs?.uncertain != true || r.quality == null) return r
             return r.copy(quality = r.quality.copy(reliable = false, checks = (r.quality.checks ?: emptyList()) + CheckCode.LegsUncertain.id))
         }
-        if (boat.source != BoatKind.Hull) {
+        if (measured.isEmpty()) {
             return@mapIndexed finish(ph.copy(quality = q.copy(source = BoatKind.HipMean, reliable = false)))
         }
-        val rHull = strokePlausibility(frames, personIndex, side, direction, width, height, boat, lmHull, cy, bp)
-        if (!q.reliable) rHull.codes.add(CheckCode.FewMeasurements)
-        val hullCodes = rHull.codes.map { it.id }
-        val hullBad = rHull.codes.isNotEmpty()
-        if (!hullBad) return@mapIndexed finish(ph.copy(quality = q.copy(checks = emptyList(), hullChecks = emptyList(), metrics = rHull.metrics)))
+        var firstCodes: List<String> = emptyList()
+        var firstMetrics = ph.quality.metrics
+        for ((j, m) in measured.withIndex()) {
+            val pj = m.profiles[k]
+            val qj = pj.quality!!.copy(legs = legs)
+            val r = strokePlausibility(frames, personIndex, side, direction, width, height, m.boat, m.lm, cy, bp)
+            if (!qj.reliable) r.codes.add(CheckCode.FewMeasurements)
+            val codes = r.codes.map { it.id }
+            if (j == 0) { firstCodes = codes; firstMetrics = r.metrics }
+            if (r.codes.isEmpty()) return@mapIndexed finish(pj.copy(quality = qj.copy(checks = emptyList(), hullChecks = if (j == 0) emptyList() else firstCodes, metrics = r.metrics)))
+        }
         val rHip = strokePlausibility(frames, personIndex, side, direction, width, height, hipBoat, lmHip, cy, bp)
         if (rHip.codes.isEmpty() && k < pHip.size) {
             return@mapIndexed finish(
                 pHip[k].copy(
                     quality = StrokeQuality(
                         okFraction = q.okFraction, nearEvents = q.nearEvents, reliable = true, source = BoatKind.HipMean,
-                        checks = emptyList(), hullChecks = hullCodes, metrics = rHip.metrics, legs = legs,
+                        checks = emptyList(), hullChecks = firstCodes, metrics = rHip.metrics, legs = legs,
                     ),
                 ),
             )
         }
-        finish(ph.copy(quality = q.copy(reliable = false, checks = hullCodes, hullChecks = hullCodes, metrics = rHull.metrics)))
+        finish(ph.copy(quality = q.copy(reliable = false, checks = firstCodes, hullChecks = firstCodes, metrics = firstMetrics)))
     }
-    return AssessedStrokes(profiles, boat, hipBoat, lmShow)
+    return AssessedStrokes(profiles, boat, tapBoat, hipBoat, lmShow)
 }

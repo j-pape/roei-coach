@@ -42,7 +42,6 @@ fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, com
     val p: CycleProfile? = strokeIndex?.let { result.assessed?.profiles?.getOrNull(it) }
     val reasons = p?.quality?.checks.orEmpty().mapNotNull { checkRes(it) }.map { stringResource(it) }
     val unsure = p != null && p.valid && reasons.isNotEmpty()
-    val hipMean = p?.quality?.source == BoatKind.HipMean
     val fs = if (compact) 9.sp else 11.sp
     Column(modifier = modifier.background(Color(if (compact) 0x66000000 else 0xAA000000)).padding(if (compact) 3.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // legenda en voetnoot op één regel
@@ -51,7 +50,7 @@ fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, com
             Legend(if (unsure) GREYS[0] else SEG_LEGS, R.string.seg_legs, fs)
             Legend(if (unsure) GREYS[1] else SEG_TRUNK, R.string.seg_trunk, fs)
             Legend(if (unsure) GREYS[2] else SEG_ARMS, R.string.seg_arms, fs)
-            if (p != null && p.valid && hipMean) Text(stringResource(R.string.seg_hipmean), color = Color(0xFFCCCCCC), fontSize = fs, maxLines = 1)
+            if (p != null && p.valid && p.quality != null) Text(stringResource(R.string.seg_boatref, stringResource(boatSourceName(p.quality!!.source))), color = Color(0xFFCCCCCC), fontSize = fs, maxLines = 1)
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (p == null || !p.valid) {

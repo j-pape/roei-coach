@@ -1,5 +1,5 @@
 // Bootkader: de eigen verplaatsing van de boot per frame, met terugvallen (meerdere schatters + fusie, zie estimate.ts).
-// Prioriteit: (1) romp-volgen (hull KLT), (later: pin/rigger-volgen), (later: één-klik voetsteun), (laatste redmiddel) heupgemiddelde.
+// Prioriteit: (1) romp-volgen (hull KLT), (2) getikt bootpunt (voetenbord of boeg, ook KLT), (laatste redmiddel) heupgemiddelde.
 // Zie docs/analyse-algoritmes.md hoofdstuk 14 en 15.
 import { slidingMean } from './geometry'
 import type { Estimate } from './estimate'
@@ -8,12 +8,18 @@ import { SIDE_INDICES } from './landmarks'
 import { gaussSmooth } from './strokes'
 import { DEFAULT_BOAT_PARAMS, type BoatParams, type Frame, type Side } from './types'
 
-export type BoatSource = 'hull' | 'hull-interp' | 'hipMean-bridge' | 'hipMean'
+export type BoatSource = 'hull' | 'hull-interp' | 'tap' | 'tap-interp' | 'hipMean-bridge' | 'hipMean'
+
+/** Techniek achter een bootreferentie: 'hull' (romp-volgen), 'tap' (getikt bootpunt) of 'hipMean' (terugval). */
+export type BoatKind = 'hull' | 'tap' | 'hipMean'
+
+/** Gemeten technieken (volgen op beeldpixels); 'hipMean' is de terugval. */
+export type MeasuredKind = 'hull' | 'tap'
 
 /** Bootkader per frame: offset (px, t.o.v. het eerste frame) = beeld - boot, dus boot = beeld - offset. */
 export interface BoatFrame {
-  /** Hoofdbron voor de hele clip: 'hull' (romp-volgen) of 'hipMean' (terugval). */
-  source: 'hull' | 'hipMean'
+  /** Hoofdbron voor de hele clip: 'hull' (romp-volgen), 'tap' (getikt bootpunt) of 'hipMean' (terugval). */
+  source: BoatKind
   /** Gladgestreken verplaatsing per frame (pixels). */
   offset: Pt[]
   /** Per frame: gemeten door het romp-volgen (niet geïnterpoleerd of overbrugd). */
@@ -65,11 +71,14 @@ export function buildBoatFrame(
   height: number,
   p: BoatParams = DEFAULT_BOAT_PARAMS,
   hipWindowSec = 2.4,
+  /** Welke metingen: 'hull' = `frames[].boat` (romp), 'tap' = `frames[].tap` (getikt bootpunt). */
+  kind: MeasuredKind = 'hull',
 ): BoatFrame {
   const n = frames.length
   const times = frames.map((f) => f.timeSec)
-  const meas = frames.map((f) => !!f.boat && f.boat.ok)
-  const have = frames.filter((f) => f.boat).length
+  const sample = (f: Frame) => (kind === 'tap' ? f.tap : f.boat)
+  const meas = frames.map((f) => !!sample(f) && sample(f)!.ok)
+  const have = frames.filter((f) => sample(f)).length
   const coverage = n ? meas.filter(Boolean).length / n : 0
   const R = hipMeanReference(frames, personIndex, side, width, height, hipWindowSec, undefined, p.edgeShift ?? false)
   // heupgemiddelde-offset t.o.v. de eerste beschikbare waarde (continu doorgetrokken over ontbrekende heupen)
@@ -92,12 +101,12 @@ export function buildBoatFrame(
   const raw: Pt[] = new Array(n)
   const est: Estimate<Pt>[] = new Array(n)
   const okIdx = meas.map((m, i) => (m ? i : -1)).filter((i) => i >= 0)
-  const val = (i: number): Pt => ({ x: frames[i]!.boat!.tx, y: frames[i]!.boat!.ty })
+  const val = (i: number): Pt => ({ x: sample(frames[i]!)!.tx, y: sample(frames[i]!)!.ty })
   let k = 0
   for (let i = 0; i < n; i++) {
     if (meas[i]) {
       raw[i] = val(i)
-      est[i] = { value: raw[i]!, confidence: hullConfidence(frames[i]!.boat!.inliers), source: 'hull' }
+      est[i] = { value: raw[i]!, confidence: hullConfidence(sample(frames[i]!)!.inliers), source: kind }
       continue
     }
     while (k + 1 < okIdx.length && okIdx[k + 1]! < i) k++
@@ -107,7 +116,7 @@ export function buildBoatFrame(
       const f = (times[i]! - times[prevI]!) / (times[nextI]! - times[prevI]!)
       const a = val(prevI), b = val(nextI)
       raw[i] = { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y) }
-      est[i] = { value: raw[i]!, confidence: 0.5, source: 'hull-interp' }
+      est[i] = { value: raw[i]!, confidence: 0.5, source: kind === 'tap' ? 'tap-interp' : 'hull-interp' }
     } else {
       const anchor = prevI >= 0 ? prevI : nextI
       const a = val(anchor)
@@ -116,12 +125,12 @@ export function buildBoatFrame(
     }
   }
   const offset = smoothPoints(times, raw, p.smoothingSigmaSec)
-  return { source: 'hull', offset, measured: meas, estimate: est.map((e, i) => ({ ...e, value: offset[i]! })), coverage }
+  return { source: kind, offset, measured: meas, estimate: est.map((e, i) => ({ ...e, value: offset[i]! })), coverage }
 }
 
 /** Bootkader volledig uit het heupgemiddelde (de terugval), los van eventuele romp-metingen. */
 export function buildHipMeanBoat(frames: Frame[], personIndex: number, side: Side, width: number, height: number, hipWindowSec = 2.4, edgeShift = false): BoatFrame {
-  return buildBoatFrame(frames.map((f) => ({ ...f, boat: undefined })), personIndex, side, width, height, { ...DEFAULT_BOAT_PARAMS, edgeShift }, hipWindowSec)
+  return buildBoatFrame(frames.map((f) => ({ ...f, boat: undefined, tap: undefined })), personIndex, side, width, height, { ...DEFAULT_BOAT_PARAMS, edgeShift }, hipWindowSec)
 }
 
 export interface StrokeQuality {
@@ -129,15 +138,15 @@ export interface StrokeQuality {
   okFraction: number
   /** Gemeten frames vlak bij catch en finish. */
   nearEvents: boolean
-  /** Betrouwbaar: hull-kader, genoeg gemeten frames en een meting rond catch en finish. */
+  /** Betrouwbaar: gemeten kader (romp of getikt punt), genoeg gemeten frames en een meting rond catch en finish. */
   reliable: boolean
-  source: 'hull' | 'hipMean'
+  source: BoatKind
   /** Plausibiliteitscontroles van het gebruikte kader (leeg = alles plausibel); zie strokeAssess.ts. */
   checks?: string[]
-  /** Controles die het hull-kader niet haalde (ook als het heupgemiddelde is gekozen). */
+  /** Controles die het primaire gemeten kader (romp, anders het getikte punt) niet haalde (ook als een andere bron is gekozen). */
   hullChecks?: string[]
   /** Voetanker (beenmodel) van deze slag: gekozen bootreferentie ('hipMean' = terugval) en of geen enkele referentie een mogelijk been gaf. */
-  legs?: { source: 'hull' | 'hipMean'; uncertain: boolean }
+  legs?: { source: BoatKind; uncertain: boolean }
   /** Meetwaarden achter de controles. */
   metrics?: { slideT: number | null; finishKneeDeg: number | null; catchKneeDeg: number | null; monotonic: number | null; ankleSpreadT: number | null }
 }
@@ -146,11 +155,11 @@ export interface StrokeQuality {
 export function strokeQuality(boat: BoatFrame, times: number[], c0: number, f0: number, c1: number, p: BoatParams = DEFAULT_BOAT_PARAMS): StrokeQuality {
   const at = (t: number) => { let b = 0; for (let i = 0; i < times.length; i++) if (Math.abs(times[i]! - t) < Math.abs(times[b]! - t)) b = i; return b }
   const i0 = at(c0), i1 = at(f0), i2 = at(c1)
-  if (boat.source !== 'hull' || i2 <= i0) return { okFraction: 0, nearEvents: false, reliable: false, source: boat.source }
+  if (boat.source === 'hipMean' || i2 <= i0) return { okFraction: 0, nearEvents: false, reliable: false, source: boat.source }
   let ok = 0
   for (let i = i0; i <= i2; i++) if (boat.measured[i]) ok++
   const okFraction = ok / (i2 - i0 + 1)
   const near = (i: number) => { for (let q = Math.max(0, i - p.nearEventFrames); q <= Math.min(times.length - 1, i + p.nearEventFrames); q++) if (boat.measured[q]) return true; return false }
   const nearEvents = near(i0) && near(i1)
-  return { okFraction, nearEvents, reliable: okFraction >= p.minStrokeOkFraction && nearEvents, source: 'hull' }
+  return { okFraction, nearEvents, reliable: okFraction >= p.minStrokeOkFraction && nearEvents, source: boat.source }
 }

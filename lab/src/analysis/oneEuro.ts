@@ -99,7 +99,7 @@ function smoothFramesForward(raw: RawFrame[], params: OneEuroParams): Frame[] {
       })
       return { raw: rawPose, smoothed }
     })
-    out.push({ index: f.index, timeSec: f.timeSec, persons, ...(f.rois ? { rois: f.rois } : {}), ...(f.boat ? { boat: f.boat } : {}) })
+    out.push({ index: f.index, timeSec: f.timeSec, persons, ...(f.rois ? { rois: f.rois } : {}), ...(f.boat ? { boat: f.boat } : {}), ...(f.tap ? { tap: f.tap } : {}) })
   }
   return out
 }

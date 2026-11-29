@@ -6,7 +6,11 @@ import nl.roeicoach.core.paramsForMode
 import nl.roeicoach.core.AssessedStrokes
 import nl.roeicoach.core.BoatKind
 import nl.roeicoach.core.Cycle
+import nl.roeicoach.core.BoatFrame
 import nl.roeicoach.core.Frame
+import nl.roeicoach.core.LegExtra
+import nl.roeicoach.core.Pt
+import nl.roeicoach.core.buildBoatFrame
 import nl.roeicoach.core.LegModel
 import nl.roeicoach.core.Roi
 import nl.roeicoach.core.Stroke
@@ -37,7 +41,21 @@ class AnalysisResult(
     /** Rekentijd van de rekenkern (smoothing + haaldetectie + beoordeling) in ms. */
     val coreMs: Long,
     val mode: AnalysisMode = AnalysisMode.Live,
+    /** Bootkader uit het romp-volgen en uit het getikte bootpunt (null zonder metingen); zie `assessed` voor de keuze per haal. */
+    val hullBoat: BoatFrame? = null,
+    val tapBoat: BoatFrame? = null,
 ) {
+    /** Getikt bootpunt (pixels van het getoonde beeld op het eerste beeld); null = overgeslagen. */
+    val footTapPx: Pt? get() = raw.footTapPx
+
+    /** Positie van het getrackte bootpunt in beeld (pixels van het getoonde beeld) op frame i, of null zonder tik of kader. */
+    fun tapPointAt(i: Int): Pt? {
+        val p = footTapPx ?: return null
+        val b = tapBoat ?: return null
+        if (b.source != BoatKind.Tap || i !in b.offset.indices) return null
+        return Pt(p.x + b.offset[i].x, p.y + b.offset[i].y)
+    }
+
     val strokeList: List<Stroke> get() = strokes.strokes
     val boatSource: BoatKind? get() = assessed?.boat?.source
     /** Vaste schaal voor de segmentgrafiek (romplengtes per seconde), zoals `segScale` in het lab: P95 van de positieve en P5 van de negatieve stapel. */
@@ -75,16 +93,22 @@ class AnalysisResult(
             val mv = params.signals.minVisibility
             var assessed: AssessedStrokes? = null
             var legs: LegModel? = null
+            var hullBoat: BoatFrame? = null
+            var tapBoat: BoatFrame? = null
+            if (track != null) {
+                if (a.frames.any { it.boat != null }) hullBoat = buildBoatFrame(a.frames, track.personIndex, track.side, size.width, size.height, params.boat)
+                if (a.frames.any { it.tap != null }) tapBoat = buildBoatFrame(a.frames, track.personIndex, track.side, size.width, size.height, params.boat, 2.4, BoatKind.Tap)
+            }
             if (track != null && cycles.isNotEmpty()) {
-                assessed = assessedProfiles(a.frames, track.personIndex, track.side, track.direction, size.width, size.height, mv, cycles, params.boat, mp.segments, mp.legs)
+                assessed = assessedProfiles(a.frames, track.personIndex, track.side, track.direction, size.width, size.height, mv, cycles, params.boat, mp.segments, mp.legs, raw.footTapPx)
                 legs = assessed.legs
             } else if (track != null) {
-                legs = legModel(a.frames, track.personIndex, track.side, size.width, size.height, mv, mp.legs)
+                legs = legModel(a.frames, track.personIndex, track.side, size.width, size.height, mv, mp.legs, emptyList(), hullBoat, true, LegExtra(tapBoat, raw.footTapPx))
             }
             val coreMs = (System.nanoTime() - t0) / 1_000_000
             return AnalysisResult(
                 fileName, raw.video, raw.fps, params, raw, a.frames, track, strokes, cycles, assessed, legs,
-                DoubleArray(a.frames.size) { a.frames[it].timeSec }, coreMs, mode,
+                DoubleArray(a.frames.size) { a.frames[it].timeSec }, coreMs, mode, hullBoat, tapBoat,
             )
         }
     }

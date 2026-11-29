@@ -77,41 +77,57 @@ export function strokePlausibility(
 
 export interface AssessedStrokes {
   profiles: CycleProfile[]
-  /** Hull-kader (of de terugval daarvan) voor de hele clip en het heupgemiddelde-kader. */
+  /** Hull-kader (of de terugval daarvan) voor de hele clip, het kader uit het getikte punt (null zonder tik) en het heupgemiddelde-kader. */
   boat: BoatFrame
+  tapBoat: BoatFrame | null
   hipBoat: BoatFrame
-  /** Het beenmodel zoals getoond: per slag hull-anker of terugval op het heupgemiddelde (zie legs.ts). */
+  /** Het beenmodel zoals getoond: per slag hull-anker, getikt punt of terugval op het heupgemiddelde (zie legs.ts). */
   legs: LegModel
 }
 
 /**
- * Profielen per slag met kwaliteit en gekozen bron. Per slag: hull-kader getoetst (ok-aandeel + plausibiliteit); faalt het maar
- * slaagt het heupgemiddelde-kader op alle controles, dan wordt het profiel uit het heupgemiddelde genomen (bron 'hipMean');
- * anders blijft het hull-profiel staan en is de slag onzeker (`reliable = false`) met de gefaalde controles in `checks`.
+ * Profielen per slag met kwaliteit en gekozen bron. Per slag worden de gemeten kaders in prioriteit getoetst (romp, dan het getikte
+ * punt: ok-aandeel + plausibiliteit); het eerste dat slaagt wint (bron 'hull' of 'tap'). Faalt elk gemeten kader maar slaagt het
+ * heupgemiddelde-kader op alle controles, dan wordt het profiel uit het heupgemiddelde genomen (bron 'hipMean'); anders blijft het profiel
+ * van het eerste gemeten kader staan en is de slag onzeker (`reliable = false`) met de gefaalde controles in `checks`.
+ * `tapPoint` = het getikte voetpunt (volledig-frame-pixels op het eerste frame), alleen voor het voetanker van het beenmodel.
  */
 export function assessedProfiles(
   frames: Frame[], personIndex: number, side: Side, direction: Direction, width: number, height: number, minVisibility: number,
   cycles: Cycle[], bp: BoatParams = DEFAULT_BOAT_PARAMS, segP?: Parameters<typeof segmentSeries>[7], legP: LegModelParams = DEFAULT_LEG_PARAMS,
+  tapPoint: Pt | null = null,
 ): AssessedStrokes {
   const boat = buildBoatFrame(frames, personIndex, side, width, height, bp)
+  const tapBoat = frames.some((f) => f.tap) ? buildBoatFrame(frames, personIndex, side, width, height, bp, 2.4, 'tap') : null
   const hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height, 2.4, bp.edgeShift ?? false)
   const times = frames.map((f) => f.timeSec)
   const catches = cycles.map((c) => c.catchSec)
-  const serHull = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, boat)
+  const extra = { tapBoat, tapPoint }
+  // gemeten kaders in prioriteitsvolgorde, elk met zijn eigen zuivere beenmodel (zonder terugval: anders maskeert de terugval de controle zelf)
+  const measured = ([{ kind: 'hull' as const, boat }, { kind: 'tap' as const, boat: tapBoat }] as const)
+    .filter((m): m is { kind: 'hull' | 'tap'; boat: BoatFrame } => !!m.boat && m.boat.source === m.kind)
+    .map((m) => ({
+      ...m,
+      ser: segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, m.boat),
+      lm: legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, m.boat, false, { tapPoint }),
+      profiles: null as CycleProfile[] | null,
+    }))
+  const serHull0 = measured[0]?.ser ?? segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, boat)
   const serHip = segmentSeries(frames, personIndex, side, direction, width, height, minVisibility, segP, null)
-  // de hull-toets gebruikt het zuivere hull-anker (zonder terugval), anders zou de terugval de controle zelf maskeren
-  const lmHull = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat, false)
-  const lmShow = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat)
+  const lmShow = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, boat, true, extra)
   const lmHip = legModel(frames, personIndex, side, width, height, minVisibility, legP, catches, null)
-  const qual = (c: Cycle) => strokeQuality(boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp)
-  const pHull = cycleProfiles(serHull, cycles, segP, undefined, qual)
+  for (const m of measured) {
+    const qual = (c: Cycle) => strokeQuality(m.boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp)
+    m.profiles = cycleProfiles(m.ser, cycles, segP, undefined, qual)
+  }
+  const pDefault = measured[0]?.profiles ?? cycleProfiles(serHull0, cycles, segP, undefined, (c: Cycle) => strokeQuality(boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp))
   const pHip = cycleProfiles(serHip, cycles, segP, undefined, null)
   // anker per slag (de voeten): gekozen referentie en onzekerheid, los van de bronkeuze voor de segmentprofielen
   const legsOf = (cy: Cycle): StrokeQuality['legs'] => {
     const st = lmShow.strokes.find((x) => Math.abs(x.startSec - cy.catchSec) < 1e-6)
     return st ? { source: st.source, uncertain: st.uncertain } : undefined
   }
-  const profiles = pHull.map((ph, k) => {
+  const profiles = pDefault.map((ph, k) => {
     const cy = cycles[k]!
     const legs = legsOf(cy)
     const q = { ...ph.quality!, legs }
@@ -120,18 +136,25 @@ export function assessedProfiles(
       if (!legs?.uncertain || !r.quality) return r
       return { ...r, quality: { ...r.quality, reliable: false, checks: [...(r.quality.checks ?? []), 'legsUncertain'] } }
     }
-    if (boat.source !== 'hull') {
+    if (measured.length === 0) {
       return finish({ ...ph, quality: { ...q, source: 'hipMean' as const, reliable: false } })
     }
-    const rHull = strokePlausibility(frames, personIndex, side, direction, width, height, boat, lmHull, cy, bp)
-    if (!q.reliable) rHull.codes.push('fewMeasurements')
-    const hullBad = rHull.codes.length > 0
-    if (!hullBad) return finish({ ...ph, quality: { ...q, checks: [], hullChecks: [], metrics: rHull.metrics } })
+    let firstCodes: CheckCode[] = []
+    let firstMetrics = ph.quality!.metrics
+    for (let j = 0; j < measured.length; j++) {
+      const m = measured[j]!
+      const pj = m.profiles![k]!
+      const qj = { ...pj.quality!, legs }
+      const r = strokePlausibility(frames, personIndex, side, direction, width, height, m.boat, m.lm, cy, bp)
+      if (!qj.reliable) r.codes.push('fewMeasurements')
+      if (j === 0) { firstCodes = r.codes; firstMetrics = r.metrics }
+      if (r.codes.length === 0) return finish({ ...pj, quality: { ...qj, checks: [], hullChecks: j === 0 ? [] : firstCodes, metrics: r.metrics } })
+    }
     const rHip = strokePlausibility(frames, personIndex, side, direction, width, height, hipBoat, lmHip, cy, bp)
     if (rHip.codes.length === 0 && pHip[k]) {
-      return finish({ ...pHip[k]!, quality: { okFraction: q.okFraction, nearEvents: q.nearEvents, reliable: true, source: 'hipMean' as const, checks: [], hullChecks: rHull.codes, metrics: rHip.metrics, legs } })
+      return finish({ ...pHip[k]!, quality: { okFraction: q.okFraction, nearEvents: q.nearEvents, reliable: true, source: 'hipMean' as const, checks: [], hullChecks: firstCodes, metrics: rHip.metrics, legs } })
     }
-    return finish({ ...ph, quality: { ...q, reliable: false, checks: rHull.codes, hullChecks: rHull.codes, metrics: rHull.metrics } })
+    return finish({ ...ph, quality: { ...q, reliable: false, checks: firstCodes, hullChecks: firstCodes, metrics: firstMetrics } })
   })
-  return { profiles, boat, hipBoat, legs: lmShow }
+  return { profiles, boat, tapBoat, hipBoat, legs: lmShow }
 }

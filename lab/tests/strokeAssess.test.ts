@@ -76,7 +76,7 @@ describe('strokePlausibility', () => {
 
 describe('assessedProfiles: keuze tussen hull-kader en heupgemiddelde', () => {
   // synthetische roeier waarvan het bootsignaal (hull) fout is: de bootmetingen drijven weg, waardoor de heupverplaatsing in de boot onzin wordt
-  const mk = (boatTx: (t: number) => number, slide = 1.2) => {
+  const mk = (boatTx: (t: number) => number, slide = 1.2, tapTx?: (t: number) => number) => {
     const { frames } = build({ slideT: 1.2 })
     // een lange clip met meerdere slagen zodat het heupgemiddelde-kader zinnig is
     const out: Frame[] = []
@@ -90,7 +90,7 @@ describe('assessedProfiles: keuze tussen hull-kader en heupgemiddelde', () => {
       const pose = base.persons[0]!.smoothed.map((l) => [...l]) as Pose
       const put = (k: number, x: number, y: number, v = 0.95) => { pose[k] = [x / W, y / H, 0, v] }
       put(LM.leftHip, hx, 400); put(LM.leftShoulder, hx, 400 - T); put(LM.leftKnee, hx + 50, 450); put(LM.leftAnkle, 600, 500, 0.9); put(LM.leftWrist, hx - 80, 380)
-      out.push({ index: i, timeSec: t, persons: [{ raw: pose, smoothed: pose }], boat: { tx: boatTx(t), ty: 0, ok: true, inliers: 60 } })
+      out.push({ index: i, timeSec: t, persons: [{ raw: pose, smoothed: pose }], boat: { tx: boatTx(t), ty: 0, ok: true, inliers: 60 }, ...(tapTx ? { tap: { tx: tapTx(t), ty: 0, ok: true, inliers: 30 } } : {}) })
     }
     return out
   }
@@ -113,6 +113,29 @@ describe('assessedProfiles: keuze tussen hull-kader en heupgemiddelde', () => {
     expect(q.source).toBe('hull')
     expect(q.reliable).toBe(false)
     expect(q.checks).toContain('slideShort')
+  })
+  it('romp fout maar het getikte bootpunt goed: de slag komt uit het voetenbord (bron tap), betrouwbaar', () => {
+    // romp lockt op het lichaam (beweegt mee met de heup), het getikte punt staat stil in de boot
+    const hullBad = (t: number) => { const ph = (t % 2.4) / 2.4; const f = ph < 0.4 ? ph / 0.4 : 1 - (ph - 0.4) / 0.6; return -1.2 * T * f }
+    const frames = mk(hullBad, 1.2, () => 0)
+    const r = assessedProfiles(frames, 0, 'left', 1, W, H, 0.5, cycles, loose, undefined, undefined, { x: 600, y: 500 })
+    expect(r.boat.source).toBe('hull')
+    expect(r.tapBoat?.source).toBe('tap')
+    const q = r.profiles[3]!.quality!
+    expect(q.hullChecks).toContain('slideShort')
+    expect(q.source).toBe('tap')
+    expect(q.reliable).toBe(true)
+    expect(q.checks).toEqual([])
+    // zonder het getikte punt blijft alleen het heupgemiddelde als terugval
+    const without = assessedProfiles(frames.map((f) => ({ ...f, tap: undefined })), 0, 'left', 1, W, H, 0.5, cycles, loose)
+    expect(without.tapBoat).toBeNull()
+    expect(without.profiles[3]!.quality!.source).toBe('hipMean')
+  })
+  it('romp goed: het getikte punt telt niet mee (prioriteit romp), ook als het punt iets anders zegt', () => {
+    const frames = mk(() => 0, 1.2, () => 5)
+    const q = assessedProfiles(frames, 0, 'left', 1, W, H, 0.5, cycles, loose).profiles[3]!.quality!
+    expect(q.source).toBe('hull')
+    expect(q.reliable).toBe(true)
   })
   it('betrouwbaar hull-kader (de boot beweegt niet): slagen blijven hull en betrouwbaar', () => {
     const frames = mk(() => 0)

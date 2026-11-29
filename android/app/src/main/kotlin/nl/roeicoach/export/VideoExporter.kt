@@ -41,7 +41,7 @@ class ExportOptions(
     val width: Int = 1280,
     val height: Int = 720,
     val bitrate: Int = 5_000_000,
-    val legsModel: Boolean = true,
+    val legsModel: nl.roeicoach.gallery.LegMode = nl.roeicoach.gallery.LegMode.Measured,
     val bothSides: Boolean = false,
 )
 

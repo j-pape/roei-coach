@@ -82,3 +82,15 @@ internal fun solveKneeUp(hip: Pt, foot: Pt, thigh: Double, shank: Double, direct
     return if (abs(dx) < 0.15 * d) (if (direction * (p1.x - hip.x) >= direction * (p2.x - hip.x)) p1 else p2)
     else if (p1.y <= p2.y) p1 else p2
 }
+
+/**
+ * Hybride beenweergave: de gemeten knie en enkel zijn bruikbaar als ze beide zichtbaar zijn (aan de aanroeper) en anatomisch mogelijk:
+ * dij en scheen binnen [0,6; 1,4] x de modellengte en de knie niet achter de heup. Anders valt de weergave terug op het beenmodel
+ * (`displayLeg`) voor dat beeld: zo overbrugt het model alleen uitgevallen of onmogelijke frames.
+ */
+fun measuredLegPlausible(hip: Pt, knee: Pt, ankle: Pt, thigh: Double, shank: Double, direction: Direction): Boolean {
+    val t = hypot(knee.x - hip.x, knee.y - hip.y)
+    val s = hypot(ankle.x - knee.x, ankle.y - knee.y)
+    if (t < 0.6 * thigh || t > 1.4 * thigh || s < 0.6 * shank || s > 1.4 * shank) return false
+    return direction * (knee.x - hip.x) >= -0.05 * (thigh + shank)
+}

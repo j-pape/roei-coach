@@ -51,6 +51,8 @@ export interface LabDocument {
     range?: { startSec: number; endSec: number } | null
     /** Romp-volgen: of het draaide, het aandeel gemeten frames en de instellingen. */
     hull?: { enabled: boolean; okFraction: number } | null
+    /** Getikt bootpunt (voetenbord of boeg), genormaliseerd in het volledige beeld op het eerste frame; ontbreekt = niet aangewezen. */
+    footTap?: { x: number; y: number } | null
     /** Verschil tussen gevraagde rastertijd en werkelijke mediatijd. */
     timing?: {
       frames: number
@@ -104,6 +106,7 @@ export function buildDocument(d: LabDocument): LabDocument {
       index: f.index,
       timeSec: r(f.timeSec, 6),
       ...(f.boat ? { boat: { tx: r(f.boat.tx, 2), ty: r(f.boat.ty, 2), ok: f.boat.ok, inliers: f.boat.inliers } } : {}),
+      ...(f.tap ? { tap: { tx: r(f.tap.tx, 2), ty: r(f.tap.ty, 2), ok: f.tap.ok, inliers: f.tap.inliers } } : {}),
       ...(f.rois
         ? { rois: f.rois.map((q) => ({ personIndex: q.personIndex, x: r(q.x, 6), y: r(q.y, 6), w: r(q.w, 6), h: r(q.h, 6) })) }
         : {}),
@@ -199,6 +202,10 @@ export function parseDocument(text: string): LabDocument {
     need(
       f.boat === undefined || (isNum(f.boat.tx) && isNum(f.boat.ty) && typeof f.boat.ok === 'boolean' && isNum(f.boat.inliers)),
       `frames[${i}].boat`,
+    )
+    need(
+      f.tap === undefined || (isNum(f.tap.tx) && isNum(f.tap.ty) && typeof f.tap.ok === 'boolean' && isNum(f.tap.inliers)),
+      `frames[${i}].tap`,
     )
     // tijdelijke vorm uit een eerdere v2-ontwikkelversie: enkel `roi` -> `rois` voor persoon 0
     const legacy = (f as unknown as { roi?: PersonRoi }).roi

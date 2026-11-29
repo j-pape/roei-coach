@@ -1,6 +1,6 @@
 // Beperkt beenmodel: één vast voetpunt in de boot en constante segmentlengtes, knie via 2-link inverse kinematica.
 // Alleen heup-knie-voet telt; hiel en voorvoet worden niet gebruikt. Zie docs/analyse-algoritmes.md hoofdstuk 13.
-import type { BoatFrame } from './boat'
+import type { BoatFrame, BoatKind, MeasuredKind } from './boat'
 import { hipMeanReference } from './boat'
 import { fuse, pointFuse, type Estimate } from './estimate'
 import { dist, type Pt } from './geometry'
@@ -105,7 +105,7 @@ export function solveKnee(hip: Pt, foot: Pt, thigh: number, shank: number): { kn
 }
 
 /** Bron van de bootreferentie waarmee het voetpunt van een frame is bepaald. */
-export type LegRef = 'hull' | 'hipMean'
+export type LegRef = BoatKind
 
 /** Beoordeling van één slag (catch tot volgende catch) voor een bootreferentie. */
 export interface LegRefCheck {
@@ -123,8 +123,18 @@ export interface LegStrokeInfo {
   source: LegRef
   /** Geen enkele referentie gaf een plausibel been: het voetpunt is een noodoplossing (begrensd op het bereik van het been). */
   uncertain: boolean
+  /** Toets van de romp-referentie en van het getikte punt; null als die referentie er niet is. */
   hull: LegRefCheck | null
+  tap: LegRefCheck | null
   hipMean: LegRefCheck
+}
+
+/** Extra invoer voor het beenmodel: het getikte bootkader en het getikte punt (volledig-frame-pixels in het eerste frame). */
+export interface LegExtra {
+  /** Bootkader van het getikte punt (`buildBoatFrame(..., 'tap')`); alleen gebruikt als het zelf een gemeten kader is. */
+  tapBoat?: BoatFrame | null
+  /** Getikt voetpunt (voetenbord): extra schatter voor het voetanker, alleen als enkels en catch-regel niets opleveren. */
+  tapPoint?: Pt | null
 }
 
 export interface LegModel {
@@ -132,7 +142,7 @@ export interface LegModel {
   knee: (Pt | null)[]
   foot: (Pt | null)[]
   /** Hoe het anker tot stand kwam (romplengtes t.o.v. de bootreferentie, globale schatting van de primaire referentie). */
-  anchorInfo: { fromAnkle: Pt | null; fromCatch: Pt | null; disagreementT: number | null; used: string; estimate: Estimate<Pt> | null; boatSource: 'hull' | 'hipMean' }
+  anchorInfo: { fromAnkle: Pt | null; fromCatch: Pt | null; disagreementT: number | null; used: string; estimate: Estimate<Pt> | null; boatSource: BoatKind }
   /** Lengtes in romplengtes en de romplengte in pixels; null als niet te schatten. */
   thighT: number | null
   shankT: number | null
@@ -206,6 +216,7 @@ export function legModel(
   boat: BoatFrame | null = null,
   /** Terugval op het heupgemiddelde per slag toestaan als het hull-kader een onmogelijk been geeft (standaard aan). */
   allowFallback = true,
+  extra: LegExtra = {},
 ): LegModel {
   const idx = SIDE_INDICES[side]
   const n = frames.length
@@ -227,10 +238,13 @@ export function legModel(
     const sh = pt(idx.shoulder)
     if (sh && hip[i]) torsos.push(dist(sh, hip[i]!))
   })
-  const useHull = boat?.source === 'hull'
+  // gemeten bootkaders in prioriteitsvolgorde: het opgegeven kader (romp, of bij een zuiver tap-model het getikte punt), dan het getikte punt
+  const measured: { kind: MeasuredKind; boat: BoatFrame }[] = []
+  if (boat && boat.source !== 'hipMean') measured.push({ kind: boat.source, boat })
+  if (extra.tapBoat && extra.tapBoat.source === 'tap' && !measured.some((m) => m.kind === 'tap')) measured.push({ kind: 'tap', boat: extra.tapBoat })
   const out: LegModel = {
     knee: new Array(n).fill(null), foot: new Array(n).fill(null), thighT: null, shankT: null, torsoPx: 1,
-    anchorInfo: { fromAnkle: null, fromCatch: null, disagreementT: null, used: 'none', estimate: null, boatSource: useHull ? 'hull' : 'hipMean' },
+    anchorInfo: { fromAnkle: null, fromCatch: null, disagreementT: null, used: 'none', estimate: null, boatSource: measured[0]?.kind ?? 'hipMean' },
     ref: new Array(n).fill(null), footRel: new Array(n).fill(null), footConfidence: new Array(n).fill(0), strokes: [], clampedFraction: 0,
   }
   if (torsos.length < p.minSamples) return out
@@ -257,16 +271,17 @@ export function legModel(
 
   // ---- kandidaat per bootreferentie: anker (bootcoördinaten) en voetpunt per frame ----
   interface Cand { ref: LegRef; foot: (Pt | null)[]; R: Map<number, Pt>; info: LegModel['anchorInfo'] }
-  const buildCand = (kind: LegRef): Cand | null => {
+  const buildCand = (kind: BoatKind): Cand | null => {
     // bootreferentie R(i): het hull-bootkader (verplaatsing van de boot) of het heupgemiddelde over een haal
     const R = new Map<number, Pt>()
-    if (kind === 'hull') {
-      for (const i of hs) R.set(i, boat!.offset[i]!)
+    if (kind !== 'hipMean') {
+      const mb = measured.find((m) => m.kind === kind)!.boat
+      for (const i of hs) R.set(i, mb.offset[i]!)
     } else {
       const hm = hipMeanReference(frames, personIndex, side, width, height, p.boatWindowSec, HIP_MIN_VISIBILITY, p.edgeShift ?? false)
       for (const i of hs) if (hm[i]) R.set(i, hm[i]!)
     }
-    const anchorWindow = kind === 'hull' ? p.anchorWindowHullSec : p.anchorWindowSec
+    const anchorWindow = kind !== 'hipMean' ? p.anchorWindowHullSec : p.anchorWindowSec
     // voetanker t.o.v. de bootreferentie in romplengtes. Twee schattingen:
     // (1) robuuste mediaan van de enkel; (2) catch-geometrie: bij de catch staat de knie boven de voeten, dus voet = knie + onderbeenlengte omlaag.
     const samples: { t: number; rel: Pt }[] = []
@@ -280,6 +295,8 @@ export function legModel(
         catchSamples.push({ t: c, rel: { x: (knee[bi]!.x - r.x) / T, y: (knee[bi]!.y + shankT * T - r.y) / T } })
       }
     }
+    // getikt voetpunt in boot-coördinaten (romplengtes): alleen bij een gemeten kader; een noodschatting als enkels en catch-regel ontbreken
+    const tapA: Pt | null = kind !== 'hipMean' && extra.tapPoint ? { x: extra.tapPoint.x / T, y: extra.tapPoint.y / T } : null
     const mkEst = (a: Pt | null, nA: number, c: Pt | null, nC: number): Estimate<Pt> | null =>
       fuse<Pt>(
         [
@@ -292,7 +309,7 @@ export function legModel(
           // coach: bij onenigheid wint de catch-geometrie (de voeten staan bij de catch onder de knie)
           onDisagree: (primary, others) => others.find((o) => o.source === 'catchregel') ?? primary,
         },
-      )
+      ) ?? (tapA ? { value: tapA, confidence: 0.35, source: 'tik' } : null)
     const gAnkle = samples.length >= p.minSamples ? robustAnchor(samples.map((s) => s.rel)) : null
     const gCatch = catchSamples.length >= 2 ? robustAnchor(catchSamples.map((s) => s.rel)) : null
     const gEst = mkEst(gAnkle, samples.length, gCatch, catchSamples.length)
@@ -321,11 +338,12 @@ export function legModel(
     for (const i of hs) { const r = R.get(i)!, a = anchor[i]!; foot[i] = { x: r.x + a.x * T, y: r.y + a.y * T } }
     return { ref: kind, foot, R, info }
   }
-  const candHull = useHull ? buildCand('hull') : null
+  const candMeasured = measured.map((m) => buildCand(m.kind)).filter((c): c is Cand => c !== null)
   const candMean = buildCand('hipMean')
-  const primary = candHull ?? candMean
+  const primary = candMeasured[0] ?? candMean
   if (!primary) return out
   out.anchorInfo = primary.info
+  const hasMeasured = candMeasured.length > 0
 
   // ---- plausibiliteit per slag en keuze van de referentie ----
   const bounds = [...new Set(catches)].sort((a, b) => a - b)
@@ -346,49 +364,67 @@ export function legModel(
     return { violation, swing, plausible: violation <= p.strokeMaxViolation }
   }
   const strokes: LegStrokeInfo[] = []
-  const wHull: number[] = new Array(n).fill(0) // gewicht van het hull-voetpunt per frame (0 = heupgemiddelde)
   const segSource: LegRef[] = []
   for (let k = 0; k < nSeg; k++) {
     const ids = segIdx[k]!
-    const h = check(candHull, ids)
+    const chk = candMeasured.map((c) => check(c, ids))
     const m = check(candMean, ids) ?? { violation: 0, swing: 0, plausible: true }
     let source: LegRef = 'hipMean'
     let uncertain = false
-    if (candHull && (!allowFallback || !h || h.plausible)) source = 'hull'
-    else if (candHull && h && !m.plausible && h.violation < m.violation) { source = 'hull'; uncertain = true }
-    else if (!m.plausible) uncertain = true
-    if (!candHull) source = 'hipMean'
+    if (hasMeasured) {
+      // prioriteit: het eerste gemeten kader dat een mogelijk been geeft, dan het heupgemiddelde; geen enkel: het minst onmogelijke
+      const first = chk[0]
+      const firstOk = candMeasured.findIndex((_, j) => chk[j]?.plausible)
+      if (!allowFallback || !first || first.plausible) source = candMeasured[0]!.ref
+      else if (firstOk >= 0) source = candMeasured[firstOk]!.ref
+      else if (!m.plausible) {
+        uncertain = true
+        let best = -1
+        chk.forEach((h, j) => { if (h && h.violation < m.violation && (best < 0 || h.violation < chk[best]!.violation)) best = j })
+        if (best >= 0) source = candMeasured[best]!.ref
+      }
+    } else if (!m.plausible) uncertain = true
     segSource.push(source)
+    const refCheck = (kind: MeasuredKind): LegRefCheck | null => {
+      const j = candMeasured.findIndex((c) => c.ref === kind)
+      return j >= 0 ? chk[j]! : null
+    }
     // te korte slag (randen van de clip): geen eigen oordeel, de buurslag bepaalt (hieronder)
-    strokes.push({ startSec: k === 0 ? (times[0] ?? 0) : bounds[k - 1]!, endSec: k === nSeg - 1 ? (times[n - 1] ?? 0) : bounds[k]!, source, uncertain, hull: h, hipMean: m })
+    strokes.push({ startSec: k === 0 ? (times[0] ?? 0) : bounds[k - 1]!, endSec: k === nSeg - 1 ? (times[n - 1] ?? 0) : bounds[k]!, source, uncertain, hull: refCheck('hull'), tap: refCheck('tap'), hipMean: m })
   }
   for (let k = 0; k < nSeg; k++) {
-    if (segIdx[k]!.length >= 8 || !candHull) continue
+    if (segIdx[k]!.length >= 8 || !hasMeasured) continue
     const nb = k > 0 ? k - 1 : k + 1
     if (nb >= 0 && nb < nSeg) { segSource[k] = segSource[nb]!; strokes[k]!.source = segSource[k]!; strokes[k]!.uncertain = strokes[nb]!.uncertain }
   }
   out.strokes = strokes
-  // gewicht per frame, daarna overgangen (boxcar over switchBlendSec) zodat het voetpunt niet springt bij een wissel
-  const raw = new Array(n).fill(0)
-  for (let k = 0; k < nSeg; k++) for (const i of segIdx[k]!) raw[i] = segSource[k] === 'hull' ? 1 : 0
-  const half = p.switchBlendSec / 2
-  let a = 0, b = 0, run = 0
-  for (let q = 0; q < hs.length; q++) {
-    const i = hs[q]!, t = times[i]!
-    while (a < hs.length && times[hs[a]!]! < t - half) { run -= raw[hs[a]!]; a++ }
-    while (b < hs.length && times[hs[b]!]! <= t + half) { run += raw[hs[b]!]; b++ }
-    wHull[i] = b > a ? run / (b - a) : raw[i]
-  }
+  // gewicht per bron en frame, daarna overgangen (boxcar over switchBlendSec) zodat het voetpunt niet springt bij een wissel;
+  // het heupgemiddelde krijgt het resterende gewicht
+  const cands: Cand[] = [...candMeasured, ...(candMean ? [candMean] : [])]
+  const wOf: number[][] = candMeasured.map(() => new Array(n).fill(0))
+  candMeasured.forEach((c, j) => {
+    const raw = new Array(n).fill(0)
+    for (let k = 0; k < nSeg; k++) for (const i of segIdx[k]!) raw[i] = segSource[k] === c.ref ? 1 : 0
+    const half = p.switchBlendSec / 2
+    let a = 0, b = 0, run = 0
+    for (let q = 0; q < hs.length; q++) {
+      const i = hs[q]!, t = times[i]!
+      while (a < hs.length && times[hs[a]!]! < t - half) { run -= raw[hs[a]!]; a++ }
+      while (b < hs.length && times[hs[b]!]! <= t + half) { run += raw[hs[b]!]; b++ }
+      wOf[j]![i] = b > a ? run / (b - a) : raw[i]
+    }
+  })
 
   // ---- voetpunt, harde grenzen en knie ----
   let lastDir: Pt = { x: 0, y: 1 }
   let clamped = 0
   for (const i of hs) {
-    const w = candHull ? wHull[i]! : 0
-    const fh = candHull?.foot[i] ?? null, fm = candMean?.foot[i] ?? null
+    // gewichten per kandidaat (gemeten kaders in prioriteit, daarna het heupgemiddelde met het restant)
+    const ws = cands.map((_, j) => (j < candMeasured.length ? wOf[j]![i]! : 1 - candMeasured.reduce((a, _c, q) => a + wOf[q]![i]!, 0)))
+    const feet = cands.map((c) => c.foot[i] ?? null)
     let foot: Pt | null
-    if (fh && fm) foot = { x: w * fh.x + (1 - w) * fm.x, y: w * fh.y + (1 - w) * fm.y }
-    else foot = fh ?? fm
+    if (feet.every((f) => f)) foot = feet.reduce<Pt>((a, f, j) => ({ x: a.x + ws[j]! * f!.x, y: a.y + ws[j]! * f!.y }), { x: 0, y: 0 })
+    else foot = feet.find((f) => f) ?? null
     if (!foot) continue
     const cl = clampReach(hip[i]!, foot, minReach, maxReach, lastDir)
     lastDir = cl.dir
@@ -404,21 +440,27 @@ export function legModel(
     }
     out.knee[i] = kn
     out.foot[i] = foot
-    const rh = candHull?.R.get(i), rm = candMean?.R.get(i)
-    const Rb = rh && rm ? { x: w * rh.x + (1 - w) * rm.x, y: w * rh.y + (1 - w) * rm.y } : (rh ?? rm)
-    // t.o.v. het globale anker van de eigen referentie, zodat hull- en heupgemiddelde-kader vergelijkbaar zijn (bij een overgang gewogen)
-    const gh = candHull?.info.estimate?.value, gm = candMean?.info.estimate?.value
-    if (rh && rm && gh && gm) {
-      const ax = w * (foot.x - rh.x) / T + (1 - w) * (foot.x - rm.x) / T - (w * gh.x + (1 - w) * gm.x)
-      const ay = w * (foot.y - rh.y) / T + (1 - w) * (foot.y - rm.y) / T - (w * gh.y + (1 - w) * gm.y)
+    const rs = cands.map((c) => c.R.get(i) ?? null)
+    const gs = cands.map((c) => c.info.estimate?.value ?? null)
+    // t.o.v. het globale anker van de eigen referentie, zodat de kaders vergelijkbaar zijn (bij een overgang gewogen)
+    if (rs.every((r) => r) && gs.every((g) => g)) {
+      let ax = 0, ay = 0
+      cands.forEach((_, j) => { ax += ws[j]! * (foot!.x - rs[j]!.x) / T - ws[j]! * gs[j]!.x; ay += ws[j]! * (foot!.y - rs[j]!.y) / T - ws[j]! * gs[j]!.y })
       out.footRel[i] = { x: ax, y: ay }
-    } else if (Rb) {
-      const g = (rh ? gh : gm) ?? { x: 0, y: 0 }
-      out.footRel[i] = { x: (foot.x - Rb.x) / T - g.x, y: (foot.y - Rb.y) / T - g.y }
+    } else {
+      const j = rs.findIndex((r) => r)
+      if (j >= 0) {
+        const g = gs[j] ?? { x: 0, y: 0 }
+        out.footRel[i] = { x: (foot.x - rs[j]!.x) / T - g.x, y: (foot.y - rs[j]!.y) / T - g.y }
+      }
     }
     const seg = strokes[segOf(times[i]!)]!
-    out.ref[i] = w >= 0.5 ? 'hull' : 'hipMean'
-    out.footConfidence[i] = seg.uncertain ? 0.2 : seg.source === 'hull' && w >= 0.5 ? 0.9 : 0.5
+    let jb = 0
+    ws.forEach((w, j) => { if (w > ws[jb]!) jb = j })
+    // gelijkspel: de eerste in prioriteit (romp vóór heupgemiddelde)
+    out.ref[i] = cands[jb]!.ref
+    const wMain = ws[jb]!
+    out.footConfidence[i] = seg.uncertain ? 0.2 : seg.source !== 'hipMean' && cands[jb]!.ref === seg.source && wMain >= 0.5 ? (seg.source === 'hull' ? 0.9 : 0.8) : 0.5
   }
   out.clampedFraction = hs.length ? clamped / hs.length : 0
   return out

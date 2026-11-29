@@ -20,6 +20,8 @@ import {
   playing,
   roi,
   roiDrawing,
+  footTap,
+  footTapping,
   seek,
   stepFrames,
   strokes,
@@ -85,10 +87,22 @@ function redraw() {
       hand: cssVar('--overlay-hand'),
     },
   })
+  // getikt bootpunt (voetenbord of boeg): klein cirkeltje met kruis; tijdens afspelen op de gevolgde plek
+  if (footTap.value) {
+    const t = idx >= 0 ? frames.value[idx]?.tap : undefined
+    const x = footTap.value.x * w + (t ? t.tx : 0)
+    const y = footTap.value.y * h + (t ? t.ty : 0)
+    const r = Math.max(4, h / 120)
+    ctx.save()
+    ctx.strokeStyle = '#00e5ff'
+    ctx.lineWidth = Math.max(1.5, h / 400)
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.moveTo(x - 1.8 * r, y); ctx.lineTo(x + 1.8 * r, y); ctx.moveTo(x, y - 1.8 * r); ctx.lineTo(x, y + 1.8 * r); ctx.stroke()
+    ctx.restore()
+  }
 }
 
 watch(
-  [currentFrameIndex, frames, () => overlay.both, () => overlay.raw, () => overlay.hideLow, () => overlay.thickness, () => overlay.legs, () => params.signals.minVisibility, trackInfo, videoInfo, roi],
+  [currentFrameIndex, frames, () => overlay.both, () => overlay.raw, () => overlay.hideLow, () => overlay.thickness, () => overlay.legs, () => params.signals.minVisibility, trackInfo, videoInfo, roi, footTap],
   redraw,
   { flush: 'post', deep: false },
 )
@@ -134,6 +148,11 @@ function rel(e: PointerEvent): { x: number; y: number } {
   }
 }
 function onDown(e: PointerEvent) {
+  if (footTapping.value) {
+    footTap.value = rel(e)
+    footTapping.value = false
+    return
+  }
   if (!roiDrawing.value) return
   const p = rel(e)
   drag.value = { x0: p.x, y0: p.y, x: p.x, y: p.y }
@@ -179,7 +198,7 @@ const onScrub = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
     <div
       ref="viewport"
       class="viewport"
-      :class="{ drawing: roiDrawing }"
+      :class="{ drawing: roiDrawing || footTapping }"
       :style="{ aspectRatio: aspect }"
       data-testid="viewport"
       @pointerdown="onDown"
