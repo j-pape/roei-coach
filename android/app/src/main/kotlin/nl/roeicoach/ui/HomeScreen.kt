@@ -19,7 +19,7 @@ import nl.roeicoach.R
 
 /** Startscherm met de drie standen. Alleen Galerij doet al iets (fase 2b). */
 @Composable
-fun HomeScreen(onGallery: () -> Unit = {}) {
+fun HomeScreen(onGallery: () -> Unit = {}, onLive: () -> Unit = {}) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.safeDrawingPadding().padding(24.dp),
@@ -28,7 +28,7 @@ fun HomeScreen(onGallery: () -> Unit = {}) {
         ) {
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
             Text(stringResource(R.string.home_title), style = MaterialTheme.typography.titleMedium)
-            ModeButton(R.string.mode_live, R.string.mode_live_desc)
+            ModeButton(R.string.mode_live, R.string.mode_live_desc, onLive)
             ModeButton(R.string.mode_gallery, R.string.mode_gallery_desc, onGallery)
             ModeButton(R.string.mode_analysis, R.string.mode_analysis_desc)
         }

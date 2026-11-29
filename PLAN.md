@@ -198,6 +198,7 @@ J07 (1x), J06 (2x) en J03 (vier, slag) zijn gescoord tegen de markeringen van de
   - Grens: stabilisatie houdt de roeier niet in beeld als hij echt uit het camerabeeld verdwijnt. Dan moet de coach meedraaien of uitzoomen. Een gimbal helpt daar het meest op de fiets.
 - Prestatiedoel: soepele overlay op een middenklasse-toestel, accu- en warmtegedrag getest bij een sessie van 30–60 minuten.
 - **Klaar als:** je het op het water kunt gebruiken tijdens een training.
+- **Stand van zaken (eerste versie gebouwd):** zie [`docs/fase-3-notities.md`](docs/fase-3-notities.md) (keuzes, metingen op de emulator, open punten, wat de coach moet testen). Wijzigingen t.o.v. dit plan: één tik op de roeier is genoeg en het bootpunt wordt automatisch gezaaid ("auto-voetenbord", op een fiets is een precieze voetenbord-tik niet te doen); automatisch zoomen staat standaard uit; de galerij berekent een live-opname opnieuw en gebruikt het zijspoor voor de GPS; benen standaard hybride.
 
 ### Fase 4 — Stand 3 (analyse)
 - Sessie-overzicht, grafieken per haal: segmenthoeken in de tijd, de volgorde benen → rug → armen, catch/finish-markers, verloop van tempo en snelheid, halen vergelijken (gemiddeld vs. een individuele haal).

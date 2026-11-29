@@ -278,6 +278,10 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** Debug: romp-volgen uitzetten (alleen voor vergelijkingen met de situatie voor fase 2c). */
     var debugHullTracking = true
 
+    /** Automatisch bootpunt (zie `analysis/AutoFoot.kt`): standaard aan (besluit coach, fase 3); alleen gebruikt als er geen getikt punt is. Debug: `--es debug_foot off` zet het uit. */
+    var debugAutoFoot = true
+    var debugHullStride = nl.roeicoach.analysis.HullStep.Stride.Every
+
     private fun runAnalysis(uri: Uri, roi: Roi, startSec: Double, exportName: String?, footTap: Pt? = null) {
         job?.cancel()
         val startMs = SystemClock.elapsedRealtime()
@@ -286,12 +290,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             val t0 = SystemClock.elapsedRealtime()
             try {
                 val result = withContext(Dispatchers.Default) {
-                    val raw = VideoAnalyzer.extract(getApplication(), uri, roi, startSec, preferGpu = useGpu, footTap = footTap, hullTracking = debugHullTracking) { done, total ->
+                    val raw = VideoAnalyzer.extract(getApplication(), uri, roi, startSec, preferGpu = useGpu, footTap = footTap, hullTracking = debugHullTracking, autoFoot = debugAutoFoot, hullStride = debugHullStride) { done, total ->
                         // alleen bijwerken bij een zichtbare verandering, anders overspoelt het de UI
                         val cur = _state.value
                         if (cur is GalleryState.Analysing && (done == total || done % 5 == 0)) _state.value = GalleryState.Analysing(uri, done, total, startMs)
                     }
-                    AnalysisResult.compute(displayName(uri), raw, params, mode)
+                    val r0 = AnalysisResult.compute(displayName(uri), raw, params, mode)
+                    withSidecarGps(r0, uri)
                 }
                 val ms = SystemClock.elapsedRealtime() - t0
                 Log.i(TAG, "ANALYSIS_DONE frames=${result.frames.size} strokes=${result.strokeList.size} ms=$ms extractMs=${result.raw.elapsedMs} coreMs=${result.coreMs}")
@@ -308,6 +313,20 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 Log.e(TAG, "analyse mislukt", e)
                 _state.value = GalleryState.Failed(R.string.gallery_analysis_failed, e.message)
             }
+        }
+    }
+
+    /** Heeft de opname een zijspoor van de live-stand (`sidecars/<naam>.roei.json`), dan komt de GPS daaruit (de analyse zelf wordt altijd opnieuw berekend, zie README). */
+    private fun withSidecarGps(r: AnalysisResult, uri: Uri): AnalysisResult {
+        return try {
+            val base = displayName(uri).substringBeforeLast('.')
+            val f = File(File(getApplication<Application>().getExternalFilesDir(null), "sidecars"), "$base.roei.json")
+            if (!f.exists()) return r
+            val gps = nl.roeicoach.live.SidecarReader.readGpsOnly(f).gps
+            if (gps.isEmpty()) r else AnalysisResult(r.fileName, r.video, r.fps, r.params, r.raw, r.frames, r.track, r.strokes, r.cycles, r.assessed, r.legs, r.times, r.coreMs, r.mode, r.hullBoat, r.tapBoat, gps)
+        } catch (e: Exception) {
+            Log.w(TAG, "zijspoor lezen mislukt", e)
+            r
         }
     }
 

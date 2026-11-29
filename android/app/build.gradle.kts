@@ -50,7 +50,7 @@ android {
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "0.3.0"
         // bouwtijd voor de analyse-info (de git-hash is in de Docker-build niet beschikbaar: alleen android/ is gemount)
         buildConfigField("String", "BUILD_TIME", "\"" + ZonedDateTime.now(ZoneId.of("Europe/Amsterdam")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\"")
     }
@@ -111,6 +111,12 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui)
     implementation(libs.media3.ui.compose)
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.video)
+    implementation(libs.camera.view)
+    implementation(libs.play.services.location)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(platform(libs.junit.bom))

@@ -84,7 +84,7 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
     var playing by remember { mutableStateOf(player.isPlaying) }
     var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOfFirst { it == player.playbackParameters.speed }.coerceAtLeast(0)) }
     // beenweergave: het beenmodel (vast voetanker, constante beenlengtes) of de gemeten knie en enkel
-    var legMode by rememberSaveable { mutableStateOf(LegMode.Measured) }
+    var legMode by rememberSaveable { mutableStateOf(LegMode.Hybrid) }
     // skelet: alleen de zichtbare kant (standaard) of beide kanten
     var bothSides by rememberSaveable { mutableStateOf(false) }
     // het getrackte bootpunt (voetenbord) klein in beeld: optioneel aan/uit (alleen als de coach er een heeft aangewezen)
@@ -215,6 +215,15 @@ private fun VideoWithOverlay(
             Text(
                 if (stroke != null) stringResource(R.string.hud_spm, "%.0f".format(Locale.US, stroke.rollingSpmRobust)) else stringResource(R.string.hud_spm_unknown),
                 color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+            )
+        }
+        if (result.gps.isNotEmpty()) {
+            // GPS uit het zijspoor van de live-opname: split per 500 m en km/u op deze afspeeltijd (onder de tijd en SPM)
+            val g = remember(result, position.toInt()) { nl.roeicoach.live.GpsPlayback.at(result.gps, position) }
+            Text(
+                (g.splitSec?.let { nl.roeicoach.live.GpsMath.formatSplit(it) } ?: "\u2014") + "/500  " + (g.kmh?.let { "%.1f".format(Locale.US, it) } ?: "\u2014") + " km/u",
+                color = if (g.weak) Color(0xFFFFC107) else Color.White, fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 32.dp).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
         // klein venster linksonder (vaste plek): een tik wisselt het met het hoofdbeeld. Krachtbron rechtsonder (alleen liggend; staand onder de video).

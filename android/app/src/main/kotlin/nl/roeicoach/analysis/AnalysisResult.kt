@@ -44,6 +44,8 @@ class AnalysisResult(
     /** Bootkader uit het romp-volgen en uit het getikte bootpunt (null zonder metingen); zie `assessed` voor de keuze per haal. */
     val hullBoat: BoatFrame? = null,
     val tapBoat: BoatFrame? = null,
+    /** GPS uit het zijspoor bij een live-opname (leeg zonder zijspoor); zie `live/Sidecar.kt`. */
+    val gps: List<nl.roeicoach.live.GpsPoint> = emptyList(),
 ) {
     /** Getikt bootpunt (pixels van het getoonde beeld op het eerste beeld); null = overgeslagen. */
     val footTapPx: Pt? get() = raw.footTapPx
@@ -52,7 +54,7 @@ class AnalysisResult(
     fun tapPointAt(i: Int): Pt? {
         val p = footTapPx ?: return null
         val b = tapBoat ?: return null
-        if (b.source != BoatKind.Tap || i !in b.offset.indices) return null
+        if (b.source != BoatKind.Tap || i !in b.offset.indices || !b.measured[i]) return null
         return Pt(p.x + b.offset[i].x, p.y + b.offset[i].y)
     }
 
@@ -97,13 +99,13 @@ class AnalysisResult(
             var tapBoat: BoatFrame? = null
             if (track != null) {
                 if (a.frames.any { it.boat != null }) hullBoat = buildBoatFrame(a.frames, track.personIndex, track.side, size.width, size.height, params.boat)
-                if (a.frames.any { it.tap != null }) tapBoat = buildBoatFrame(a.frames, track.personIndex, track.side, size.width, size.height, params.boat, 2.4, BoatKind.Tap)
+                if (a.frames.any { it.tap != null }) tapBoat = buildBoatFrame(a.frames, track.personIndex, track.side, size.width, size.height, params.boat, 2.4, BoatKind.Tap, raw.tapLabel, raw.tapScale)
             }
             if (track != null && cycles.isNotEmpty()) {
-                assessed = assessedProfiles(a.frames, track.personIndex, track.side, track.direction, size.width, size.height, mv, cycles, params.boat, mp.segments, mp.legs, raw.footTapPx)
+                assessed = assessedProfiles(a.frames, track.personIndex, track.side, track.direction, size.width, size.height, mv, cycles, params.boat, mp.segments, mp.legs, if (raw.footAuto) null else raw.footTapPx, raw.tapLabel, raw.tapScale)
                 legs = assessed.legs
             } else if (track != null) {
-                legs = legModel(a.frames, track.personIndex, track.side, size.width, size.height, mv, mp.legs, emptyList(), hullBoat, true, LegExtra(tapBoat, raw.footTapPx))
+                legs = legModel(a.frames, track.personIndex, track.side, size.width, size.height, mv, mp.legs, emptyList(), hullBoat, true, LegExtra(tapBoat, if (raw.footAuto) null else raw.footTapPx))
             }
             val coreMs = (System.nanoTime() - t0) / 1_000_000
             return AnalysisResult(

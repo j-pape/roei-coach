@@ -122,9 +122,12 @@ fun assessedProfiles(
     frames: List<Frame>, personIndex: Int, side: Side, direction: Direction, width: Double, height: Double, minVisibility: Double,
     cycles: List<Cycle>, bp: BoatParams = DEFAULT_BOAT_PARAMS, segP: SegmentParams = DEFAULT_SEGMENT_PARAMS, legP: LegModelParams = DEFAULT_LEG_PARAMS,
     tapPoint: Pt? = null,
+    /** Bron-naam en confidence-schaal van het getikte-punt-kader (automatisch gezaaid bootpunt: "tap-auto", lager vertrouwen). */
+    tapSourceLabel: String? = null,
+    tapConfidenceScale: Double = 1.0,
 ): AssessedStrokes {
     val boat = buildBoatFrame(frames, personIndex, side, width, height, bp)
-    val tapBoat = if (frames.any { it.tap != null }) buildBoatFrame(frames, personIndex, side, width, height, bp, 2.4, BoatKind.Tap) else null
+    val tapBoat = if (frames.any { it.tap != null }) buildBoatFrame(frames, personIndex, side, width, height, bp, 2.4, BoatKind.Tap, tapSourceLabel, tapConfidenceScale) else null
     val hipBoat = buildHipMeanBoat(frames, personIndex, side, width, height, 2.4, bp.edgeShift)
     val times = frames.map { it.timeSec }
     val catches = cycles.map { it.catchSec }

@@ -9,25 +9,32 @@ import androidx.activity.viewModels
 import nl.roeicoach.gallery.DebugAutoRun
 import nl.roeicoach.gallery.GalleryScreen
 import nl.roeicoach.gallery.GalleryViewModel
+import nl.roeicoach.live.LiveScreen
+import nl.roeicoach.live.LiveViewModel
 import nl.roeicoach.ui.HomeScreen
 import nl.roeicoach.ui.theme.RoeiCoachTheme
 
 class MainActivity : ComponentActivity() {
     private val gallery: GalleryViewModel by viewModels()
+    private val live: LiveViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
         if (savedInstanceState == null && DebugAutoRun.handle(this, intent, gallery)) gallery.galleryOpen = true
         setContent {
             RoeiCoachTheme {
-                if (gallery.galleryOpen) GalleryScreen(gallery, onBack = { gallery.galleryOpen = false }) else HomeScreen(onGallery = { gallery.galleryOpen = true })
+                if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false })
+                else if (gallery.galleryOpen) GalleryScreen(gallery, onBack = { gallery.galleryOpen = false })
+                else HomeScreen(onGallery = { gallery.galleryOpen = true }, onLive = { live.liveOpen = true })
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        nl.roeicoach.live.LiveReplay.handle(this, intent, live)
         if (DebugAutoRun.handle(this, intent, gallery)) gallery.galleryOpen = true
     }
 }

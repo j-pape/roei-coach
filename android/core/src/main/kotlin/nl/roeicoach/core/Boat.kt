@@ -61,6 +61,10 @@ fun buildBoatFrame(
     frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, p: BoatParams = DEFAULT_BOAT_PARAMS, hipWindowSec: Double = 2.4,
     /** Welke metingen: Hull = `Frame.boat` (romp), Tap = `Frame.tap` (getikt bootpunt). */
     kind: BoatKind = BoatKind.Hull,
+    /** Naam van de bron in de schatting (standaard `kind.id`), bijv. "tap-auto" voor een automatisch gezaaid bootpunt. */
+    sourceLabel: String? = null,
+    /** Vermenigvuldiger op het vertrouwen van gemeten frames (< 1: lagere a-priori-confidence, bijv. automatisch bootpunt). */
+    confidenceScale: Double = 1.0,
 ): BoatFrame {
     val n = frames.size
     val times = frames.map { it.timeSec }
@@ -98,7 +102,7 @@ fun buildBoatFrame(
     for (i in 0 until n) {
         if (meas[i]) {
             raw[i] = v(i)
-            est[i] = Estimate(raw[i]!!, hullConfidence(sample(frames[i])!!.inliers), kind.id)
+            est[i] = Estimate(raw[i]!!, hullConfidence(sample(frames[i])!!.inliers) * confidenceScale, sourceLabel ?: kind.id)
             continue
         }
         while (k + 1 < okIdx.size && okIdx[k + 1] < i) k++
