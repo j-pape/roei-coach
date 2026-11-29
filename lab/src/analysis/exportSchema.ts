@@ -1,6 +1,8 @@
 import { LANDMARK_COUNT } from './landmarks'
+import type { Roi } from './roi'
 import type {
   Annotation,
+  PersonRoi,
   AnalysisParams,
   Frame,
   Landmark,
@@ -10,7 +12,9 @@ import type {
   Track,
 } from './types'
 
-export const SCHEMA_VERSION = 1
+/** 2 = v1 plus optionele ROI/range/timing en `frames[].index` als absolute rasterindex (zie docs). */
+export const SCHEMA_VERSION = 2
+export const SUPPORTED_SCHEMA_VERSIONS = [1, 2]
 
 export type CameraView = 'side' | 'top'
 export const DEFAULT_CAMERA_VIEW: CameraView = 'side'
@@ -33,10 +37,28 @@ export interface LabDocument {
       name: string
       delegate: string
       numPoses: number
+      /** Drempel voor persoondetectie/aanwezigheid/volgen (optioneel, v2; ontbreekt = 0.5). */
+      minConfidence?: number
       runtime: string
       runtimeVersion: string
     }
     params: AnalysisParams
+    /** Detectiemodus van het model; ontbreekt = 'VIDEO'. */
+    runningMode?: 'VIDEO' | 'IMAGE'
+    /** ROI-instellingen; null/ontbreekt = hele frame naar het model. */
+    rois?: { personIndex: number; initial: Roi; longSidePx: number; follow: boolean }[] | null
+    /** Geanalyseerd tijdsbereik; null/ontbreekt = hele video. */
+    range?: { startSec: number; endSec: number } | null
+    /** Romp-volgen: of het draaide, het aandeel gemeten frames en de instellingen. */
+    hull?: { enabled: boolean; okFraction: number } | null
+    /** Verschil tussen gevraagde rastertijd en werkelijke mediatijd. */
+    timing?: {
+      frames: number
+      withMediaTime: number
+      duplicates: number
+      maxAbsDriftSec: number
+      meanAbsDriftSec: number
+    } | null
   }
   frames: Frame[]
   tracks: Track[]
@@ -81,6 +103,10 @@ export function buildDocument(d: LabDocument): LabDocument {
     frames: d.frames.map((f) => ({
       index: f.index,
       timeSec: r(f.timeSec, 6),
+      ...(f.boat ? { boat: { tx: r(f.boat.tx, 2), ty: r(f.boat.ty, 2), ok: f.boat.ok, inliers: f.boat.inliers } } : {}),
+      ...(f.rois
+        ? { rois: f.rois.map((q) => ({ personIndex: q.personIndex, x: r(q.x, 6), y: r(q.y, 6), w: r(q.w, 6), h: r(q.h, 6) })) }
+        : {}),
       persons: f.persons.map((p) => ({ raw: roundPose(p.raw), smoothed: roundPose(p.smoothed) })),
     })),
     tracks: d.tracks.map((t) => ({
@@ -136,7 +162,7 @@ export function parseDocument(text: string): LabDocument {
     throw new ImportError('notObject')
   }
   const d = data as Record<string, unknown>
-  if (d.schemaVersion !== SCHEMA_VERSION) {
+  if (typeof d.schemaVersion !== 'number' || !SUPPORTED_SCHEMA_VERSIONS.includes(d.schemaVersion)) {
     throw new ImportError('schemaVersion', String(d.schemaVersion))
   }
   const need = (cond: boolean, msg: string) => {
@@ -159,9 +185,30 @@ export function parseDocument(text: string): LabDocument {
       Array.isArray(strokes.strokes),
     'strokes',
   )
+  const legacyRoi = (analysis as unknown as { roi?: { initial: Roi; longSidePx: number; follow: boolean } }).roi
+  if (legacyRoi) {
+    analysis!.rois = [{ personIndex: 0, ...legacyRoi }]
+    delete (analysis as unknown as { roi?: unknown }).roi
+  }
   const frames = d.frames as Frame[]
   frames.forEach((f, i) => {
     need(isNum(f.timeSec) && Array.isArray(f.persons), `frames[${i}]`)
+    need(
+      f.boat === undefined || (isNum(f.boat.tx) && isNum(f.boat.ty) && typeof f.boat.ok === 'boolean' && isNum(f.boat.inliers)),
+      `frames[${i}].boat`,
+    )
+    // tijdelijke vorm uit een eerdere v2-ontwikkelversie: enkel `roi` -> `rois` voor persoon 0
+    const legacy = (f as unknown as { roi?: PersonRoi }).roi
+    if (legacy) {
+      f.rois = [{ ...legacy, personIndex: 0 }]
+      delete (f as unknown as { roi?: unknown }).roi
+    }
+    need(
+      f.rois === undefined ||
+        (Array.isArray(f.rois) &&
+          f.rois.every((q) => isNum(q.personIndex) && isNum(q.x) && isNum(q.y) && isNum(q.w) && isNum(q.h))),
+      `frames[${i}].rois`,
+    )
     f.persons.forEach((p, k) => {
       checkPose(p.raw, `frames[${i}].persons[${k}].raw`)
       checkPose(p.smoothed, `frames[${i}].persons[${k}].smoothed`)

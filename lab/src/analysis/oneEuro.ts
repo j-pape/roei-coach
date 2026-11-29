@@ -78,7 +78,7 @@ export function smoothFrames(raw: RawFrame[], params: OneEuroParams): Frame[] {
       })
       return { raw: rawPose, smoothed }
     })
-    out.push({ index: f.index, timeSec: f.timeSec, persons })
+    out.push({ index: f.index, timeSec: f.timeSec, persons, ...(f.rois ? { rois: f.rois } : {}), ...(f.boat ? { boat: f.boat } : {}) })
   }
   return out
 }

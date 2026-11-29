@@ -1,0 +1,6 @@
+# Echte Chrome (met H.264) en ffprobe voor de batch-evaluatie op de WhatsApp-testvideo's.
+FROM mcr.microsoft.com/playwright:v1.65.0-noble
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci && npx playwright install chrome

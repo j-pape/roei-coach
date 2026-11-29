@@ -7,6 +7,7 @@ import {
   annotations,
   canUndo,
   clearAnnotations,
+  clearSaved,
   comparison,
   currentTime,
   removeAnnotation,
@@ -30,7 +31,9 @@ const ms = (v: number | null) => (v === null ? t.compare.notAvailable : fmt(v, 0
       <button type="button" data-testid="mark-finish" @click="addAnnotation('finish', currentTime)">{{ t.annotations.markFinish }}</button>
       <button type="button" :disabled="!canUndo" @click="undoAnnotation">{{ t.annotations.undo }}</button>
       <button type="button" :disabled="annotations.length === 0" @click="clearAnnotations">{{ t.annotations.clearAll }}</button>
+      <button type="button" data-testid="clear-saved" @click="clearSaved">{{ t.annotations.clearSaved }}</button>
     </div>
+    <p class="muted small">{{ t.annotations.autosaveNote }}</p>
     <p v-if="annotations.length === 0" class="muted">{{ t.annotations.empty }}</p>
     <template v-else>
       <p>{{ t.annotations.count(counts.c, counts.f) }}</p>

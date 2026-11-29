@@ -20,6 +20,7 @@ lab/             web-analyselab (Vite + TypeScript + Vue 3)
   tests/         Vitest-tests van de rekenkern
   e2e/           Playwright-rooktest van de MediaPipe-pijplijn
   scripts/       model/WASM ophalen, testclip maken
+  eval/          batch-evaluatie op de echte video's (manifest, runner, rapport; uitvoer in eval/out, niet in git)
 docs/            keypoints-schema.md (JSON-contract), analyse-algoritmes.md
 testdata/        je eigen testvideo's en exports (niet in git), zie testdata/README.md
 ```
@@ -39,6 +40,8 @@ sh scripts/make-test-clip.sh                # (host, vereist ffmpeg) synthetisch
 docker compose --profile qa run --rm e2e    # rooktest MediaPipe in een echte browser
 ```
 
+**Stabiele instantie voor gebruik (aanrader zodra je markeert):** `docker compose --profile app up -d --build app` bouwt een productie-build en serveert die op **http://127.0.0.1:5174**, zonder hot-reload. Een lopende dev-wijziging kan je pagina daar dus niet herladen. Opnieuw bouwen na een nieuwe versie met hetzelfde commando; stoppen met `docker compose --profile app stop app`. De dev-server blijft op 127.0.0.1:5173. Markeringen worden per video automatisch in de browser bewaard (localStorage, per adres: 5173 en 5174 hebben elk hun eigen opslag).
+
 De `dev`-service bindt alleen aan `127.0.0.1`. Bij de eerste start worden het model en de WASM-bestanden gedownload en op hash
 gecontroleerd (zie hieronder).
 
@@ -53,7 +56,7 @@ npm run dev          # http://127.0.0.1:5173 (haalt eerst model + WASM op)
 npm test             # unit-tests
 npm run typecheck    # vue-tsc
 npm run build        # typecheck + productiebouw naar lab/dist
-npm run test:e2e     # rooktest (eerst: npx playwright install chromium en sh scripts/make-test-clip.sh)
+npm run test:e2e     # rooktest (eerst: npx playwright install chromium firefox en sh scripts/make-test-clip.sh)
 ```
 
 ### Model en WASM
@@ -64,9 +67,37 @@ het gepinde npm-pakket `@mediapipe/tasks-vision` naar `lab/public/wasm/`. Alle b
 map staat in `.gitignore`. De pagina heeft een Content-Security-Policy die externe verzoeken blokkeert (MediaPipe probeert anders
 gebruiksstatistieken naar Google te sturen).
 
+## Batch-evaluatie op de testvideo's
+
+`lab/eval/manifest.json` beschrijft elke video in `testdata/` (zijaanzicht of drone, boottype, afstand, startkader om de roeier).
+De runner draait de analyse headless in Chrome (H.264 nodig voor de WhatsApp-bestanden) met dezelfde code als de UI:
+
+```sh
+cd lab
+docker compose --profile eval run --rm eval            # alle zijaanzicht-clips, modi full en roi
+docker compose --profile eval run --rm eval sh -c "node eval/run.mjs --only 31,21 --modes full,roi --conf 0.25"
+docker compose --profile eval run --rm eval sh -c "node eval/render-video.mjs --jobs 31:roi"   # overlay-video
+```
+
+Uitvoer in `lab/eval/out/` (niet in git): `json/` (exports), `png/` (overlay-afbeeldingen), `video/` (overlay-video's),
+`report.md` (samenvatting per clip en modus, frametiming, rowergrootte). De dronebeelden (nr. 01 t/m 16) worden niet geanalyseerd.
+
+### Scoren tegen de ground truth
+
+`lab/eval/groundtruth/<clip>.json` bevat de referentie (catch/finish en gewrichtspunten; formaat in `docs/groundtruth-formaat.md`; nu door de ontwikkelaar aangeklikt, door de coach te controleren). Elke `.roei.json` (ook uit andere pijplijnen) is te scoren:
+
+```sh
+cd lab
+npm run score -- eval/out/json                       # hele map, handmethode en cyclusmethode, in tabellen op het scherm
+npm run score -- eval/out/py/json --method both --calibrate --md scoring.md   # met catch-offset-kalibratie, naar bestand
+node eval/score.mjs <bestand.roei.json> --method cycle --offset-cycle 0.18    # eigen catch-offset
+```
+
+De koppeling met de ground truth loopt via `video.fileName` in de export (anders het nummer aan het begin van de bestandsnaam). `npm run score` bouwt eerst de analysekern voor Node (`npm run build:analysis`). Het batchrapport (`eval/out/report.md`) krijgt dezelfde tabellen onder "Scoring tegen ground truth".
+
 ## Werkwijze in het lab
 
-1. Laad een video (kiezen of slepen) en klik *Analyse starten*. De hele video wordt op vaste framerate doorlopen (seeken).
+1. Laad een video (kiezen of slepen). Is de roeier klein in beeld: teken een kader (ROI) om hem op het beginframe; het model ziet dan alleen die uitsnede, opgeschaald, en het kader volgt de roeier. Eventueel een begin- en eindpunt kiezen. Klik *Analyse starten*; de video wordt op vaste framerate doorlopen (seeken).
 2. Bekijk skelet, grafieken en gedetecteerde halen. Pas smoothing en drempels aan; dat rekent direct opnieuw, zonder model.
 3. Markeer catch (`C`) en finish (`F`) als referentie en bekijk de vergelijking.
 4. Exporteer de JSON (komt in `testdata/`); importeer hem later weer zonder het model te draaien.

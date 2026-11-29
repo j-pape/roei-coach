@@ -13,6 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "build:analysis": "vite build -c vite.analysis.config.ts",
+    "score": "npm run build:analysis --silent && node eval/score.mjs",
     "fetch-models": "node scripts/fetch-models.mjs"
   },
   "dependencies": {

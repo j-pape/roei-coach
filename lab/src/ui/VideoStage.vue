@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Side } from '../analysis'
 import { t } from '../i18n'
 import { fmtTime } from './format'
 import { drawOverlay } from './overlay'
 import {
+  analysing,
   analysisFps,
   annotations,
   currentFrameIndex,
@@ -12,14 +13,18 @@ import {
   docVideo,
   durationSec,
   frames,
+  legsAt,
   onVideoMetadata,
   overlay,
   params,
   playing,
+  roi,
+  roiDrawing,
   seek,
   stepFrames,
   strokes,
   togglePlay,
+  trackFrames,
   trackInfo,
   videoEl,
   videoInfo,
@@ -59,6 +64,7 @@ function redraw() {
   const person = idx >= 0 ? (frames.value[idx]?.persons[0] ?? null) : null
   const pose = person ? (overlay.raw ? person.raw : person.smoothed) : null
   const primary: Side = trackInfo.value?.side ?? 'left'
+  const shown = frames.value[idx]?.rois?.[0] ?? roi.value
   const sides: Side[] = overlay.both ? ['left', 'right'] : [primary]
   drawOverlay(ctx, pose, {
     width: w,
@@ -67,6 +73,10 @@ function redraw() {
     primarySide: primary,
     minVisibility: params.signals.minVisibility,
     hideLow: overlay.hideLow,
+    legs: overlay.legs === 'constrained' ? legsAt(idx) : null,
+    thickness: overlay.thickness,
+    displayScale: Math.min(c.clientWidth / w || 1, c.clientHeight / h || 1) || 1,
+    roi: shown ?? null,
     colors: {
       line: cssVar('--overlay-line'),
       secondary: cssVar('--overlay-secondary'),
@@ -78,7 +88,7 @@ function redraw() {
 }
 
 watch(
-  [currentFrameIndex, frames, () => overlay.both, () => overlay.raw, () => overlay.hideLow, () => params.signals.minVisibility, trackInfo, videoInfo],
+  [currentFrameIndex, frames, () => overlay.both, () => overlay.raw, () => overlay.hideLow, () => overlay.thickness, () => overlay.legs, () => params.signals.minVisibility, trackInfo, videoInfo, roi],
   redraw,
   { flush: 'post', deep: false },
 )
@@ -89,13 +99,65 @@ function onMeta() {
   redraw()
 }
 
-onMounted(() => {
+function attachVideo() {
   videoEl.value = video.value
+  if (video.value) trackFrames(video.value)
+}
+watch(videoUrl, () => nextTick(() => { if (video.value && videoEl.value !== video.value) attachVideo() }))
+onMounted(() => {
+  window.addEventListener('resize', redraw)
+  attachVideo()
   raf = requestAnimationFrame(tick)
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', redraw)
   cancelAnimationFrame(raf)
   videoEl.value = null
+})
+
+// ROI tekenen: slepen over de weergave; coördinaten relatief aan de video (viewport heeft de beeldverhouding van de video)
+const drag = ref<{ x0: number; y0: number; x: number; y: number } | null>(null)
+const viewport = ref<HTMLElement | null>(null)
+function rel(e: PointerEvent): { x: number; y: number } {
+  const r = viewport.value!.getBoundingClientRect()
+  const cw = r.width
+  const ch = r.height
+  // video is object-fit: contain binnen de viewport
+  const va = (videoInfo.width || docVideo.value?.width || 16) / (videoInfo.height || docVideo.value?.height || 9)
+  const vwid = Math.min(cw, ch * va)
+  const vhei = vwid / va
+  const ox = (cw - vwid) / 2
+  const oy = (ch - vhei) / 2
+  return {
+    x: Math.min(1, Math.max(0, (e.clientX - r.left - ox) / vwid)),
+    y: Math.min(1, Math.max(0, (e.clientY - r.top - oy) / vhei)),
+  }
+}
+function onDown(e: PointerEvent) {
+  if (!roiDrawing.value) return
+  const p = rel(e)
+  drag.value = { x0: p.x, y0: p.y, x: p.x, y: p.y }
+  viewport.value!.setPointerCapture(e.pointerId)
+}
+function onMove(e: PointerEvent) {
+  if (!drag.value) return
+  const p = rel(e)
+  drag.value.x = p.x
+  drag.value.y = p.y
+}
+function onUp() {
+  const d = drag.value
+  drag.value = null
+  if (!d) return
+  const w = Math.abs(d.x - d.x0)
+  const h = Math.abs(d.y - d.y0)
+  if (w > 0.01 && h > 0.01) roi.value = { x: Math.min(d.x, d.x0), y: Math.min(d.y, d.y0), w, h }
+  roiDrawing.value = false
+}
+const dragRect = computed(() => {
+  const d = drag.value
+  if (!d) return null
+  return { left: Math.min(d.x, d.x0), top: Math.min(d.y, d.y0), w: Math.abs(d.x - d.x0), h: Math.abs(d.y - d.y0) }
 })
 
 const hasFrame = computed(() => currentFrameIndex.value >= 0)
@@ -114,7 +176,16 @@ const onScrub = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
 
 <template>
   <section class="stage" data-testid="stage">
-    <div class="viewport" :style="{ aspectRatio: aspect }">
+    <div
+      ref="viewport"
+      class="viewport"
+      :class="{ drawing: roiDrawing }"
+      :style="{ aspectRatio: aspect }"
+      data-testid="viewport"
+      @pointerdown="onDown"
+      @pointermove="onMove"
+      @pointerup="onUp"
+    >
       <video
         v-if="videoUrl"
         ref="video"
@@ -124,24 +195,24 @@ const onScrub = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
         preload="auto"
         data-testid="video"
         @loadedmetadata="onMeta"
-        @seeked="currentTime = video!.currentTime"
         @play="playing = true"
         @pause="playing = false"
         @ended="playing = false"
       />
       <p v-else-if="docVideo" class="placeholder">{{ t.player.videoMissing }}</p>
       <canvas ref="canvas" class="overlay" data-testid="overlay" />
+      <div v-if="dragRect" class="dragbox" :style="{ left: dragRect.left * 100 + '%', top: dragRect.top * 100 + '%', width: dragRect.w * 100 + '%', height: dragRect.h * 100 + '%' }" />
       <p v-if="videoUrl && hasFrame && !personPresent" class="badge" data-testid="no-person">
         {{ t.player.noPerson }}
       </p>
     </div>
 
     <div class="controls">
-      <button type="button" :title="t.player.stepBack" :aria-label="t.player.stepBack" @click="stepFrames(-1)">⏮</button>
-      <button type="button" :title="playing ? t.player.pause : t.player.play" :aria-label="playing ? t.player.pause : t.player.play" @click="togglePlay">
+      <button type="button" :title="t.player.stepBack" :aria-label="t.player.stepBack" data-testid="step-back" :disabled="analysing" @click="stepFrames(-1)">⏮</button>
+      <button type="button" :title="playing ? t.player.pause : t.player.play" :aria-label="playing ? t.player.pause : t.player.play" data-testid="play" :disabled="analysing" @click="togglePlay">
         {{ playing ? '⏸' : '▶' }}
       </button>
-      <button type="button" :title="t.player.stepForward" :aria-label="t.player.stepForward" @click="stepFrames(1)">⏭</button>
+      <button type="button" :title="t.player.stepForward" :aria-label="t.player.stepForward" data-testid="step-forward" :disabled="analysing" @click="stepFrames(1)">⏭</button>
       <span class="time" data-testid="time">{{ t.player.timeLabel(fmtTime(currentTime), fmtTime(durationSec)) }}</span>
       <span class="frame">
         {{ hasFrame ? t.player.frameLabel(currentFrameIndex + 1, frames.length) : t.player.noAnalysis }}
@@ -149,6 +220,7 @@ const onScrub = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
       <span class="fps">{{ analysisFps }} fps</span>
     </div>
 
+    <p v-if="analysing" class="muted small" role="status" data-testid="analysing-note">{{ t.player.disabledWhileAnalysing }}</p>
     <div class="timeline">
       <input
         type="range"
@@ -157,6 +229,7 @@ const onScrub = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
         :step="1 / analysisFps"
         :value="currentTime"
         :aria-label="t.player.scrubber"
+        :disabled="analysing"
         @input="onScrub"
       />
       <div class="ticks" :aria-label="t.player.markersLabel">
@@ -171,6 +244,8 @@ const onScrub = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
 .viewport { position: relative; width: 100%; background: #000; border-radius: 8px; overflow: hidden; max-height: 62vh; margin: 0 auto; }
 .viewport video, .viewport .overlay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .overlay { pointer-events: none; }
+.viewport.drawing { cursor: crosshair; touch-action: none; }
+.dragbox { position: absolute; border: 2px dashed #facc15; pointer-events: none; }
 .placeholder { position: absolute; inset: 0; display: grid; place-items: center; color: #ccc; margin: 0; padding: 16px; text-align: center; }
 .badge { position: absolute; top: 8px; left: 8px; margin: 0; padding: 2px 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 0.85rem; }
 .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

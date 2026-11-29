@@ -3,10 +3,16 @@ import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision'
 export type ModelName = 'full' | 'heavy'
 export type Delegate = 'CPU' | 'GPU'
 
+export type RunningMode = 'VIDEO' | 'IMAGE'
+
 export interface LandmarkerConfig {
+  /** VIDEO volgt tussen frames (stateful); IMAGE detecteert elk frame los. */
+  runningMode?: RunningMode
   model: ModelName
   delegate: Delegate
   numPoses: number
+  /** Drempel (0..1) voor persoondetectie, aanwezigheid en volgen; standaard 0.5 (MediaPipe). */
+  minConfidence?: number
 }
 
 export const MODEL_FILES: Record<ModelName, string> = {
@@ -31,7 +37,10 @@ export async function createLandmarker(cfg: LandmarkerConfig): Promise<PoseLandm
       modelAssetPath: `${base()}models/${MODEL_FILES[cfg.model]}`,
       delegate: cfg.delegate,
     },
-    runningMode: 'VIDEO',
+    runningMode: cfg.runningMode ?? 'VIDEO',
     numPoses: cfg.numPoses,
+    minPoseDetectionConfidence: cfg.minConfidence ?? 0.5,
+    minPosePresenceConfidence: cfg.minConfidence ?? 0.5,
+    minTrackingConfidence: cfg.minConfidence ?? 0.5,
   })
 }

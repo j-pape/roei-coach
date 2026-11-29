@@ -1,0 +1,105 @@
+{
+ "formatVersion": 1,
+ "clip": {
+  "id": "26",
+  "fileName": "WhatsApp Video 2026-11-28 at 17.53.13 (2).mp4",
+  "width": 848,
+  "height": 480,
+  "durationSec": 9.78
+ },
+ "source": "developer",
+ "annotator": "Claude (developer agent), handmatig aangeklikt op ingezoomde uitsneden",
+ "date": "2026-11-28",
+ "note": "Developer ground truth: nog te controleren door de coach. Roeier kijkt naar links; de linker zijde is naar de camera gericht.",
+ "side": "left",
+ "events": [
+  {
+   "type": "catch",
+   "timeSec": 0.65,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 1.6,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 2.5,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 3.5,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 4.4,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 5.5,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 6.5,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 7.5,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 8.45,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 9.35,
+   "confidence": "low"
+  }
+ ],
+ "eventsConfidence": "ZEER LAGE zekerheid (ca. \u00b10,3 s): 5 halen in 0-9,5 s. Geen zuiver zijaanzicht: de boot ligt schuin in beeld en de roeier komt tijdens de clip dichterbij/draait. Catch = blad zakt naar het water met gestrekte armen, finish = handen bij het lichaam. Slechts 1 frame met gewrichten (alles onzeker): de rest was niet betrouwbaar aan te klikken.",
+ "jointFrames": [
+  {
+   "timeSec": 6.5717,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.40023584905660375,
+     "y": 0.3431666666666667,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.36400943396226415,
+     "y": 0.3869166666666667,
+     "unsure": true
+    },
+    "hip": {
+     "x": 0.42136792452830185,
+     "y": 0.4044166666666667,
+     "unsure": true
+    },
+    "knee": {
+     "x": 0.392688679245283,
+     "y": 0.3869166666666667,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.3738207547169811,
+     "y": 0.4044166666666667,
+     "unsure": true
+    }
+   }
+  }
+ ],
+ "eventRange": {
+  "startSec": 0.2,
+  "endSec": 9.8
+ }
+}

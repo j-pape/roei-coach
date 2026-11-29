@@ -15,6 +15,11 @@
   --c-elbow: #c2410c;
   --c-trunk: #0f766e;
   --c-hand: #b45309;
+  --c-seg-legs: #2563eb;
+  --c-seg-trunk: #f59e0b;
+  --c-seg-arms: #dc2626;
+  --c-tint-drive: rgba(37, 99, 235, 0.07);
+  --c-tint-recovery: rgba(120, 120, 120, 0.10);
   --overlay-line: #22d3ee;
   --overlay-secondary: #a3e635;
   --overlay-point: #ffffff;
@@ -44,6 +49,11 @@
     --c-elbow: #fb923c;
     --c-trunk: #2dd4bf;
     --c-hand: #fbbf24;
+    --c-seg-legs: #60a5fa;
+    --c-seg-trunk: #fbbf24;
+    --c-seg-arms: #f87171;
+    --c-tint-drive: rgba(96, 165, 250, 0.10);
+    --c-tint-recovery: rgba(200, 200, 200, 0.07);
     --warn-bg: #3b3012;
     --warn-text: #ffe29a;
     --error: #ff8a80;

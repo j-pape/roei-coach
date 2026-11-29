@@ -5,3 +5,6 @@ public/wasm
 test-results
 playwright-report
 e2e/.generated
+eval/out
+eval/.build
+eval/py

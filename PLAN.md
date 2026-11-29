@@ -72,6 +72,23 @@ Dezelfde aanpak als `../jospape`: **Nuxt, statisch gegenereerd**, uitgerold naar
 
 ---
 
+## 3b. Ontwerpprincipe: meerdere technieken per meting, met terugval
+
+Beelden verschillen sterk: licht, riet, afstand, bootkleur, camerabeweging. Daarom heeft elke kernmeting **meerdere onafhankelijke technieken**. Elke techniek geeft per haal een **betrouwbaarheid** mee. De software combineert ze, of kiest de beste, en valt terug als er één faalt. In de app is altijd zichtbaar **welke techniek gebruikt is** en of het resultaat onzeker is.
+
+| Meting | Technieken (in volgorde van voorkeur) |
+|---|---|
+| **Bootreferentie** | romp volgen (KLT) · dol/rigger volgen · voetenbord via één tik · gemiddelde heup (noodoptie) |
+| **Voetpunt** | enkel in bootframe · catch-regel (knie recht boven voeten) · één tik |
+| **Catch / finish** | lichaamshoeken (heup/knie) · handpositie · riemhoek · blad in/uit water · markering coach |
+| **SPM** | periode van het haalsignaal · catch-tot-catch · (live) GPS-snelheidsschommeling |
+| **Roeier volgen** | volgkader · persoonsdetector + tracker · zitplaatsvolgorde in de boot |
+
+Regels:
+- **Kruiscontrole:** technieken die het oneens zijn verlagen de betrouwbaarheid.
+- **Terugvallen:** valt de beste techniek weg, dan neemt de volgende het over.
+- **Eerlijk tonen:** is geen enkele techniek betrouwbaar, dan staat er "onzeker" en geen schijnzekerheid.
+
 ## 4. Fases
 
 Elke fase eindigt met iets wat jij kunt testen.
@@ -88,6 +105,80 @@ Elke fase eindigt met iets wat jij kunt testen.
 - **Klaar als:** op je testvideo's van een skiff wordt de SPM binnen ±1 nauwkeurig bepaald en zijn catch en finish per haal herkenbaar.
 - **Beslismoment:** werkt de herkenning goed genoeg op roeibeeld? Zo niet, dan stellen we hier bij (ander model, camerapositie, instructies voor de coach) voordat we in Android investeren.
 
+### Fase 1c — Betere herkenning en betrouwbaar haalsignaal *(n.a.v. fase 1b)*
+Uitkomst van fase 1b: MediaPipe vindt kleine roeiers (< ~60 px) slecht, en het polspunt is onbetrouwbaar bij de catch. Advies (advisor):
+- **Eerst een referentie ("ground truth"):**
+  - Op ~8 clips catch/finish handmatig markeren, door de coach.
+  - Op ~120 frames de gewrichten aanklikken.
+  - Nieuwe kwaliteitsmaat: PCK (raakt het punt het echte gewricht?), in plaats van alleen "% frames met persoon", want die overschat de kwaliteit.
+- **Groottetest:** clip 31 kunstmatig verkleinen (60, 50, 40, 30 en 20 px) om per model de grens te meten.
+- **Modelvergelijking:** MediaPipe vs. **persoonsdetector + RTMPose** (Apache 2.0; per roeier een uitsnede op volle resolutie). ViTPose als bovengrens in het lab. Dit geeft ook automatisch één kader per roeier, wat nodig is voor ploegen.
+- **Nieuw haalsignaal:** heup- en kniehoek in plaats van de polspositie.
+  - SPM via periodedetectie.
+  - Catch = minimale kniehoek.
+  - Finish = minimale ellebooghoek / maximale achteroverlig.
+- **Beslisregel:** alleen overstappen van MediaPipe als het alternatief ≥ 10 procentpunt beter is op de kleine roeiers of op de pols bij de catch.
+- **Let op:** de licentie van de RTMPose-gewichten (trainingsdata) controleren vóór release.
+- **Uitkomst modelvergelijking (28-11):**
+  - Op originele 1080p-beelden werken zowel MediaPipe als RTMPose goed: ~90% bruikbare frames. **De beeldkwaliteit is de echte oplossing**, wat de aanpak van de app (volle sensorresolutie + uitsnede) bevestigt.
+  - Bij kleine roeiers is RTMPose niet duidelijk beter dan MediaPipe met volgkader. De grens ligt rond 40 px tegen ~60 px.
+  - De detector + tracker geeft wél **automatisch één spoor per roeier in ploegen**, wat MediaPipe niet kan.
+  - **De RTMPose-gewichten zijn niet vrijgegeven voor commercieel gebruik.** Bij de Halpe-dataset gaat het mogelijk om alleen niet-commercieel gebruik.
+- **Besluit:**
+  - **MediaPipe blijft het model voor de app (skiff).**
+  - RTMPose en ViTPose zijn alleen voor het lab.
+  - Voor ploegen (fase 5) zoeken we een licentie-schone route: een eigen getraind model op eigen roeibeelden, of de licenties laten uitzoeken. Zie `docs/modelkeuze.md`.
+
+### Stand na coach-referentie (28-11)
+J07 (1x), J06 (2x) en J03 (vier, slag) zijn gescoord tegen de markeringen van de coach.
+- **Skiff en 2x (met volgkader):**
+  - alle halen gevonden (recall 92–100%, 0 extra);
+  - SPM-fout 0,3–1,0.
+- **Catch:**
+  - de systematische fout verschilt per clip, van −150 tot +250 ms;
+  - één vaste correctie is dus nog niet betrouwbaar.
+- **Finish:**
+  - structureel 200–300 ms te laat bij MediaPipe;
+  - ~100 ms bij RTMPose/ViTPose.
+- **Ploeg (J03):** geen enkel model houdt de slag vast; de identiteit springt naar andere roeiers. Dit is een kernpunt voor fase 5.
+- **Benen en pols:** nog niet hard te meten (te weinig zekere referentiepunten).
+
+### Fase 1d — Blad-volgcamera (wens van de coach)
+- Een **tweede ingezoomd beeld van het blad** naast de roeier, om het bladwerk bij de inpik (catch) en uitpik (finish) groot te zien.
+- Aanpak:
+  - **Geometrie:** het blad ligt op het verlengde van de lijn hand → dol, met de verhouding binnen/buitenboord.
+  - **Visuele tracking:** verfijning in die uitsnede.
+  - **Stabiele zoom:** dezelfde principes als de roeier-volgcamera.
+- Eerst een haalbaarheidsprototype in het lab (J07, J06, clip 31), daarna in de app.
+- Feedback coach op v1 ("rommelig"). v2 gebruikt:
+  - de riem als één rechte lijn hand → dol → steel → blad;
+  - de **zwarte steel** als kleurkenmerk;
+  - de dol als vast draaipunt;
+  - een **rustig bladvenster dat aan de boot vastzit** (alleen het blad beweegt erin).
+- Later (fase 7): het blad in/uit het water automatisch herkennen als beter catch/finish-signaal.
+
+### Fase 1e — Krachtbron: benen / rug / armen (wens van de coach)
+- **Area-grafiek (gestapeld) per haal** over de haal (catch → finish = 0–100%): bijdrage van **benen, rug en armen** aan de handvatsnelheid langs de boot.
+  - benen = heup t.o.v. voetenbord;
+  - rug = schouder t.o.v. heup;
+  - armen = hand t.o.v. schouder.
+- **Eerlijk benoemd:** het is een benadering via snelheid (het gangbare model in roei-biomechanica), geen gemeten kracht.
+- **Weergave:**
+  - rechtsonder in de video;
+  - als paneel in het lab;
+  - absoluut of in %;
+  - de huidige haal plus het gemiddelde van de laatste halen.
+- **Volgorde:** piekmoment per segment, zodat je ziet of benen → rug → armen klopt (bijv. "armen buigen te vroeg").
+- Dit wordt de kern van stand 3 (analyse) in de app.
+- **Volledige haalcyclus (coach):** de grafiek loopt van catch → finish → volgende catch.
+  - Duidelijke **lijnen bij catch en finish**.
+  - In de recover de volgorde **armen → rug → benen**, met een controle (bijv. "slide voor de rug klaar is").
+- **Beenmodel (coach):** de voeten zitten vast op het voetenbord en de details van de voet doen er niet toe.
+  - één vast voetpunt per boot;
+  - een constante lengte van boven- en onderbeen;
+  - de knie volgt uit heup + vast voetpunt (inverse kinematica).
+  - Dit maakt de kniehoek en de beenbijdrage stabiel, ook als het onderbeen uit beeld raakt.
+
 ### Fase 2 — Android-basis + stand 2 (opname analyseren)
 - Kotlin-project, MediaPipe op het toestel, de analysekern overgezet en getest tegen de golden data uit fase 1.
 - Video uit de galerij kiezen → analyseren → afspelen met skelet-overlay en SPM.
@@ -95,6 +186,16 @@ Elke fase eindigt met iets wat jij kunt testen.
 
 ### Fase 3 — Stand 1 (live)
 - CameraX live met overlay, live SPM, GPS-snelheid en split, opnameknop (de opname wordt bewaard met de meetdata erbij).
+- **Roeier groot genoeg in beeld** (de roeier is in de praktijk vaak klein in beeld):
+  - **Tik op de roeier** → de app volgt hem en analyseert een uitsnede op **volle sensorresolutie**, niet het verkleinde voorbeeldbeeld.
+  - **Automatisch zoomen** (CameraX-zoom, telelens indien aanwezig), zodat de roeier een vaste hoogte in beeld houdt.
+  - **Waarschuwing "te klein in beeld, zoom in of kom dichterbij"**, op basis van de minimale roeierhoogte in pixels die we in fase 1b meten.
+  - **Opnemen in hoge resolutie** (1080p/4K), zodat achteraf analyseren ook een scherpe uitsnede oplevert.
+  - Tip in de app: telefoon in een stuurhouder of klem.
+- **Beeldstabilisatie**, in twee lagen:
+  1. **Stabilisatie van de telefoon zelf** (optisch/elektronisch, via CameraX ingeschakeld waar het toestel het ondersteunt). Haalt trillingen van fiets en boot weg. Kost een beetje beeldhoek.
+  2. **"Volgcamera" op de roeier**: omdat we de roeier toch volgen, toont de app een uitsnede die de roeier steeds in het midden houdt. Dit werkt live, op opnames en achteraf (ook in het lab). Hoe hoger de opnameresolutie, hoe meer ruimte er is om te verschuiven.
+  - Grens: stabilisatie houdt de roeier niet in beeld als hij echt uit het camerabeeld verdwijnt. Dan moet de coach meedraaien of uitzoomen. Een gimbal helpt daar het meest op de fiets.
 - Prestatiedoel: soepele overlay op een middenklasse-toestel, accu- en warmtegedrag getest bij een sessie van 30–60 minuten.
 - **Klaar als:** je het op het water kunt gebruiken tijdens een training.
 
@@ -104,6 +205,12 @@ Elke fase eindigt met iets wat jij kunt testen.
 
 ### Fase 5 — Meermansboten
 - Meerdere roeiers herkennen en per zitplaats volgen, synchronisatie tussen roeiers (catch- en finish-timing).
+- **Ploegvergelijking (wens van de coach):**
+  - Elke roeier wordt **los geanalyseerd**: een eigen kader en eigen meetreeks per zitplaats.
+  - Alles wordt **tegelijk afgespeeld**, met **één tijdas**: de grafieken van alle roeiers liggen over elkaar, met een vaste kleur per zitplaats.
+  - **Eén roeier uitlichten**: die krijgt een volle kleur en dikke lijn, de anderen worden grijs en dun. In het beeld wordt zijn skelet benadrukt. Zo bespreek je één persoon ten opzichte van de rest.
+  - **Verschillen per haal** ten opzichte van de slag of het ploeggemiddelde: catch en finish te vroeg of te laat (ms), en per segment (benen, rug, armen) eerder of later.
+  - Aanpak bij zijaanzicht: **één kader per roeier**. Dat is een uitbreiding van het volgkader uit fase 1b en lost een deel van het overlapprobleem op.
 - Begint met een haalbaarheidstoets op je 2x- en 4x-opnames. Afhankelijk van het resultaat: een ander model of een andere camerapositie (schuin van voren of achteren).
 
 ### Fase 5b — Drone-modus (bovenaanzicht)

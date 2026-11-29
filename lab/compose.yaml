@@ -20,6 +20,20 @@ services:
       default:
         aliases: [lab]
     init: true
+  app:
+    # Stabiele instantie voor gebruik (productie-build, geen HMR): docker compose --profile app up -d --build app
+    build:
+      context: .
+      dockerfile: Dockerfile.app
+    profiles: ["app"]
+    ports:
+      - "127.0.0.1:5174:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
   test:
     build: .
     command: sh -c "npm ci && npm run typecheck && npm test"
@@ -44,7 +58,48 @@ services:
       - e2e-dependencies:/app/node_modules
     ipc: host
     init: true
+  eval:
+    # Batch-evaluatie op ../testdata met Chrome (H.264). Uitvoer in lab/eval/out/.
+    # Gebruik: docker compose --profile eval run --rm eval [node eval/run.mjs --only 17,21 --modes full,roi]
+    build:
+      context: .
+      dockerfile: Dockerfile.browser
+    working_dir: /app
+    command: sh -c "npm ci && node scripts/fetch-models.mjs && node eval/run.mjs"
+    profiles: ["eval"]
+    environment:
+      PLAYWRIGHT_CHROME_CHANNEL: chrome
+      TESTDATA_DIR: /testdata
+    volumes:
+      - .:/app
+      - eval-dependencies:/app/node_modules
+      - ../testdata:/testdata:ro
+    shm_size: 2gb
+    init: true
+  eval-py:
+    # Fase 1c-B: persoonsdetector + RTMPose/ViTPose (rtmlib, ONNX Runtime, CPU), offline. Uitvoer in lab/eval/out/py/.
+    # Gewichten worden bij de eerste run in het volume eval-py-cache gedownload (zie docs/modelkeuze.md).
+    # Gebruik: docker compose --profile eval-py run --rm eval-py [python -m roeipy.run --only 17,31 --modes rtmpose-body7,rtmpose-halpe26]
+    build:
+      context: ./eval/py
+    profiles: ["eval-py"]
+    working_dir: /app/eval/py
+    volumes:
+      - ./eval/py:/app/eval/py:ro
+      - ./eval/out:/app/eval/out
+      - ./eval/manifest.json:/app/eval/manifest.json:ro
+      - ./package.json:/app/package.json:ro
+      - ./src/analysis:/app/src/analysis:ro
+      - ../docs:/app/docs:ro
+      - ../testdata:/testdata:ro
+      - eval-py-cache:/cache
+    environment:
+      TESTDATA_DIR: /testdata
+      PYTHONDONTWRITEBYTECODE: "1"
+    init: true
 volumes:
+  eval-py-cache:
+  eval-dependencies:
   dependencies:
   test-dependencies:
   e2e-dependencies:

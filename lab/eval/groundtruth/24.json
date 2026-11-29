@@ -1,0 +1,53 @@
+{
+ "formatVersion": 1,
+ "clip": {
+  "id": "24",
+  "fileName": "WhatsApp Video 2026-11-28 at 17.52.57.mp4",
+  "width": 848,
+  "height": 480,
+  "durationSec": 10.94
+ },
+ "source": "developer",
+ "annotator": "Claude (developer agent), handmatig aangeklikt op ingezoomde uitsneden",
+ "date": "2026-11-28",
+ "note": "Developer ground truth: nog te controleren door de coach. Roeier kijkt naar rechts; de rechter zijde is naar de camera gericht.",
+ "side": "right",
+ "events": [
+  {
+   "type": "catch",
+   "timeSec": 1.1,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 1.8,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 3.7,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 4.9,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 6.8,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 7.5,
+   "confidence": "low"
+  }
+ ],
+ "eventsConfidence": "ZEER LAGE zekerheid (ca. \u00b10,3 s): 3 catches en 3 finishes in 0,5-8,2 s (de clip duurt 10,9 s). Tegenlicht, bewegingsonscherpte en een springende camera vanaf ca. 8,5 s. Catch = armen gestrekt voor / bladsplash, finish = handen bij het lichaam. Geen gewrichten geannoteerd: de roeier (ca. 38 px) is te onscherp om punten betrouwbaar aan te klikken.",
+ "jointFrames": [],
+ "eventRange": {
+  "startSec": 0.5,
+  "endSec": 8.2
+ }
+}

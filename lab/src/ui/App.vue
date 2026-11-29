@@ -2,6 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { t } from '../i18n'
 import AnnotationPanel from './AnnotationPanel.vue'
+import GtPanel from './GtPanel.vue'
+import SegmentPanel from './SegmentPanel.vue'
 import Charts from './Charts.vue'
 import ResultsPanel from './ResultsPanel.vue'
 import SettingsPanel from './SettingsPanel.vue'
@@ -16,10 +18,20 @@ import {
   importErrorMessage,
   loadVideoFile,
   notices,
+  restoredNotice,
   removeAnnotationsAt,
   stepFrames,
   togglePlay,
   undoAnnotation,
+  analysing,
+  gtActive,
+  gtDeleteFrame,
+  gtDraft,
+  gtSaveFrame,
+  gtSkip,
+  gtUndo,
+  gtUnsure,
+  gtZoom,
   videoUrl,
   docVideo,
 } from './store'
@@ -79,6 +91,23 @@ function onKey(e: KeyboardEvent) {
   if (tag === 'INPUT' && (el as HTMLInputElement).type !== 'range') return
   if (e.metaKey || e.altKey) return
   const key = e.key
+  // Tijdens de analyse krijgt de zichtbare video geen frames gedecodeerd (decoder is bezet): afspelen/stappen uit.
+  if (analysing.value && (key === 'ArrowLeft' || key === 'ArrowRight' || key === ' ')) {
+    e.preventDefault()
+    return
+  }
+  if (gtActive.value) {
+    if (key === 'Enter') return gtSaveFrame()
+    if (key === 'u' || key === 'U') return void (gtUnsure.value = !gtUnsure.value)
+    if (key === 'n' || key === 'N') return gtSkip()
+    if (key === '+' || key === '=') return void (gtZoom.value = Math.min(6, gtZoom.value * 1.25))
+    if (key === '-') return void (gtZoom.value = Math.max(1, gtZoom.value / 1.25))
+    if ((key === 'Backspace' || (e.ctrlKey && key.toLowerCase() === 'z')) && gtDraft.value.length > 0) {
+      e.preventDefault()
+      return gtUndo()
+    }
+    if (key === 'Delete' && e.shiftKey) return gtDeleteFrame()
+  }
   if (e.ctrlKey && key.toLowerCase() === 'z') {
     e.preventDefault()
     return undoAnnotation()
@@ -135,6 +164,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     </header>
 
     <p v-if="message" :class="['msg', { err: messageIsError }]" role="status" data-testid="message">{{ message }}</p>
+    <p v-if="restoredNotice" class="msg" role="status" data-testid="restored-notice">{{ restoredNotice }}</p>
     <p v-for="(n, i) in notices" :key="i" class="warn" role="status">{{ n }}</p>
 
     <div v-if="!videoUrl && !docVideo" class="dropzone" data-testid="dropzone">
@@ -145,7 +175,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <main v-else class="layout">
       <div class="left">
         <VideoStage />
+        <GtPanel />
         <Charts />
+        <SegmentPanel />
       </div>
       <aside class="right">
         <SettingsPanel />

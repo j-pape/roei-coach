@@ -1,3 +1,5 @@
+import type { Roi } from './roi'
+
 // Rekenkern: pure TypeScript, geen DOM- of MediaPipe-imports.
 // Alle types hier vormen samen het datamodel van het JSON-bestand
 // (zie docs/keypoints-schema.md).
@@ -15,10 +17,30 @@ export interface PersonFrame {
 }
 
 /** Eén geanalyseerd frame. `persons` is leeg als er geen persoon is gevonden. */
+/** Uitsnede per persoon-slot (`personIndex` = index in `persons`/`tracks`); ruimte voor meerdere kaders (één per roeier). */
+export interface PersonRoi extends Roi {
+  personIndex: number
+}
+
+/** Bootverplaatsing uit het romp-volgen (translatie t.o.v. het eerste frame, volledig-frame-pixels, ruw). Zie hull.ts. */
+export interface BoatSample {
+  tx: number
+  ty: number
+  /** false = geen betrouwbare meting (waarde = doorgeschoven schatting). */
+  ok: boolean
+  inliers: number
+}
+
 export interface Frame {
+  /** Index op het analyseraster: nominale tijd = index / fps. */
   index: number
+  /** Werkelijke mediatijd van het getoonde videoframe (valt terug op index / fps als die onbekend is). */
   timeSec: number
   persons: PersonFrame[]
+  /** Uitsneden (volledig-frame, genormaliseerd) waarop het model dit frame heeft gezien, per persoon-slot; ontbreekt zonder ROI. */
+  rois?: PersonRoi[]
+  /** Ruwe bootverplaatsing van het romp-volgen; ontbreekt als dat niet draaide. */
+  boat?: BoatSample
 }
 
 /** Ruwe invoer van de pose-detector voor één frame (nog zonder smoothing). */
@@ -26,6 +48,8 @@ export interface RawFrame {
   index: number
   timeSec: number
   persons: Pose[]
+  rois?: PersonRoi[]
+  boat?: BoatSample
 }
 
 export type Side = 'left' | 'right'
@@ -47,7 +71,43 @@ export interface SignalParams {
   side: 'auto' | Side
 }
 
+/** Parameters van de haaldetectie op basis van heup- en kniehoek (methode 'cycle'). */
+export interface CycleParams {
+  /** Gauss-gladstrijken (s) van het gefuseerde cyclussignaal. */
+  smoothingSigmaSec: number
+  /** Venster (s) en stap (s) voor de periodeschatting met autocorrelatie. */
+  periodWindowSec: number
+  periodHopSec: number
+  /** Zoekbereik voor de periode, in slagen per minuut. */
+  minSpm: number
+  maxSpm: number
+  /** Minimale genormaliseerde autocorrelatie voor een geldige periode. */
+  minAutocorr: number
+  /** Gewicht van heuphoek en kniehoek in het gefuseerde signaal (de knie telt mee naar enkelzichtbaarheid). */
+  hipWeight: number
+  kneeWeight: number
+  /** Toegestane afwijking van de periode tussen opeenvolgende catches (fractie van de periode). */
+  spacingTolerance: number
+  /** Minimale prominentie (genormaliseerde eenheden, bereik P5..P95 = 1) van een catch-kandidaat. */
+  minProminence: number
+  /** Maximaal aantal opeenvolgende ontbrekende slagen dat wordt overbrugd. */
+  maxMissedBeats: number
+  /** Systematische correctie (s) op de catch-tijden: kalibratie t.o.v. ground truth, niet per clip afstellen. */
+  catchOffsetSec: number
+  /** Pols-poort: sprong t.o.v. buurframes (romplengtes) en pols onder de kniehoogte (romplengtes); zie gates.ts. */
+  wristJumpTorsos: number
+  wristBelowKneeTorsos: number
+  /** 'constrained' = knie uit het beperkte beenmodel (vast voetpunt, constante lengtes, IK), 'detected' = gemeten knie en enkel. */
+  legModel: 'detected' | 'constrained'
+  /** Zoekvenster voor de finish na een catch, als fractie van de slagduur. */
+  finishWindowStart: number
+  finishWindowEnd: number
+}
+
 export interface StrokeParams {
+  /** 'hand' = handpositie (pols); 'cycle' = heup- en kniehoek met periodeschatting. */
+  method: 'hand' | 'cycle'
+  cycle: CycleParams
   /** Standaardafwijking (s) van de Gauss-gladstrijking op het handsignaal. */
   smoothingSigmaSec: number
   /** Hysterese: minimale zwaai als fractie van het robuuste bereik (p5..p95). */
@@ -62,7 +122,35 @@ export interface StrokeParams {
   rollingStrokes: number
 }
 
+/** Instellingen van het bootkader (romp-volgen met terugvallen). */
+export interface BoatParams {
+  /** Gauss (s) op de bootverplaatsing; de piektijd van de benen hangt hiervan af (de volgorde niet). */
+  smoothingSigmaSec: number
+  /** Minimaal aandeel gemeten frames voor het hull-kader; daaronder valt alles terug op het heupgemiddelde. */
+  minCoverage: number
+  /** Gaten tot zoveel seconden worden lineair overbrugd; langere gaten volgen het heupgemiddelde. */
+  maxBridgeSec: number
+  /** Een slag is betrouwbaar bij minstens dit aandeel gemeten frames, en een meting vlak bij catch en finish. */
+  minStrokeOkFraction: number
+  nearEventFrames: number
+  /** Venster (±s) voor het voetanker in bootcoördinaten. */
+  anchorWindowSec: number
+  // ---- plausibiliteit per slag (onafhankelijk van de eigen ok-vlag van het volgen; zie docs hoofdstuk 14) ----
+  /** Heupverplaatsing t.o.v. de boot per drive (romplengtes): ondergrens en bovengrens. */
+  slideMinT: number
+  slideMaxT: number
+  /** Kniehoek bij de finish moet minstens, bij de catch hoogstens dit zijn (graden, IK-been). */
+  finishKneeMinDeg: number
+  catchKneeMaxDeg: number
+  /** Minimaal aandeel van de driveframes waarin de heup in de driverichting beweegt. */
+  monotonicMin: number
+  /** Maximale robuuste spreiding (romplengtes, x) van de zekere enkels in het bootkader binnen een slag, en minimaal aantal enkelframes. */
+  ankleSpreadMaxT: number
+  minAnkleFrames: number
+}
+
 export interface AnalysisParams {
+  boat: BoatParams
   smoothing: OneEuroParams
   signals: SignalParams
   strokes: StrokeParams
@@ -118,10 +206,47 @@ export interface Annotation {
   timeSec: number
 }
 
+export const DEFAULT_BOAT_PARAMS: BoatParams = {
+  smoothingSigmaSec: 0.2,
+  minCoverage: 0.5,
+  maxBridgeSec: 1.0,
+  minStrokeOkFraction: 0.8,
+  nearEventFrames: 3,
+  anchorWindowSec: 4,
+  slideMinT: 0.8,
+  slideMaxT: 1.7,
+  finishKneeMinDeg: 150,
+  catchKneeMaxDeg: 75,
+  monotonicMin: 0.8,
+  ankleSpreadMaxT: 0.8,
+  minAnkleFrames: 10,
+}
+
 export const DEFAULT_PARAMS: AnalysisParams = {
+  boat: DEFAULT_BOAT_PARAMS,
   smoothing: { minCutoffHz: 1.5, beta: 20, dCutoffHz: 1.0 },
   signals: { minVisibility: 0.5, side: 'auto' },
   strokes: {
+    method: 'hand',
+    cycle: {
+      smoothingSigmaSec: 0.05,
+      periodWindowSec: 12,
+      periodHopSec: 3,
+      minSpm: 14,
+      maxSpm: 50,
+      minAutocorr: 0.3,
+      hipWeight: 1,
+      kneeWeight: 1,
+      spacingTolerance: 0.3,
+      minProminence: 0.2,
+      maxMissedBeats: 2,
+      catchOffsetSec: 0,
+      wristJumpTorsos: 0.5,
+      wristBelowKneeTorsos: 0.15,
+      legModel: 'detected',
+      finishWindowStart: 0.15,
+      finishWindowEnd: 0.7,
+    },
     smoothingSigmaSec: 0.04,
     prominenceFraction: 0.3,
     minProminence: 0.15,

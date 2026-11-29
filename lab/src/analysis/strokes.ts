@@ -106,6 +106,37 @@ function refine(s: Sample[], i: number): StrokeEvent {
   return { timeSec: tStar, value: c.v }
 }
 
+/** Bouwt halen uit catches en finishes (catch tot volgende catch, finish ertussen) met SPM en voortschrijdende SPM. */
+export function assembleStrokes(catches: StrokeEvent[], finishes: StrokeEvent[], params: StrokeParams): Stroke[] {
+  const strokes: Stroke[] = []
+  const chain: number[] = []
+  for (let c = 0; c + 1 < catches.length; c++) {
+    const c0 = catches[c]!
+    const c1 = catches[c + 1]!
+    const dur = c1.timeSec - c0.timeSec
+    const fin = finishes.find((f) => f.timeSec > c0.timeSec && f.timeSec < c1.timeSec)
+    if (!fin || dur > params.maxStrokeSec || dur < params.minStrokeSec) {
+      chain.length = 0
+      continue
+    }
+    chain.push(dur)
+    const window = chain.slice(-params.rollingStrokes)
+    const mean = window.reduce((a, b) => a + b, 0) / window.length
+    strokes.push({
+      index: strokes.length,
+      catchTimeSec: c0.timeSec,
+      finishTimeSec: fin.timeSec,
+      nextCatchTimeSec: c1.timeSec,
+      durationSec: dur,
+      driveDurationSec: fin.timeSec - c0.timeSec,
+      recoveryDurationSec: c1.timeSec - fin.timeSec,
+      spm: 60 / dur,
+      rollingSpm: 60 / mean,
+    })
+  }
+  return strokes
+}
+
 /**
  * Detecteert catches (maxima van de handpositie), finishes (minima) en halen.
  * Zie docs/analyse-algoritmes.md voor de precieze beschrijving.
@@ -164,31 +195,6 @@ export function detectStrokes(
     ;(e.kind === 'max' ? catches : finishes).push(ev)
   }
 
-  const strokes: Stroke[] = []
-  const chain: number[] = []
-  for (let c = 0; c + 1 < catches.length; c++) {
-    const c0 = catches[c]!
-    const c1 = catches[c + 1]!
-    const dur = c1.timeSec - c0.timeSec
-    const fin = finishes.find((f) => f.timeSec > c0.timeSec && f.timeSec < c1.timeSec)
-    if (!fin || dur > params.maxStrokeSec || dur < params.minStrokeSec) {
-      chain.length = 0
-      continue
-    }
-    chain.push(dur)
-    const window = chain.slice(-params.rollingStrokes)
-    const mean = window.reduce((a, b) => a + b, 0) / window.length
-    strokes.push({
-      index: strokes.length,
-      catchTimeSec: c0.timeSec,
-      finishTimeSec: fin.timeSec,
-      nextCatchTimeSec: c1.timeSec,
-      durationSec: dur,
-      driveDurationSec: fin.timeSec - c0.timeSec,
-      recoveryDurationSec: c1.timeSec - fin.timeSec,
-      spm: 60 / dur,
-      rollingSpm: 60 / mean,
-    })
-  }
+  const strokes = assembleStrokes(catches, finishes, params)
   return { catches, finishes, strokes }
 }

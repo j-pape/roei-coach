@@ -1,0 +1,170 @@
+{
+ "formatVersion": 1,
+ "clip": {
+  "id": "35",
+  "fileName": "WhatsApp Video 2026-11-28 at 17.53.58.mp4",
+  "width": 848,
+  "height": 478,
+  "durationSec": 18.63
+ },
+ "source": "developer",
+ "annotator": "Claude (developer agent), handmatig aangeklikt op ingezoomde uitsneden",
+ "date": "2026-11-28",
+ "note": "Developer ground truth: nog te controleren door de coach. Dubbeltwee; geannoteerd is de roeier links in beeld (blauwe pet), die naar rechts kijkt: de rechter zijde is naar de camera gericht.",
+ "side": "right",
+ "events": [
+  {
+   "type": "catch",
+   "timeSec": 1.0,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 1.65,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 2.8,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 3.65,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 4.9,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 5.95,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 7.1,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 8.2,
+   "confidence": "low"
+  }
+ ],
+ "eventsConfidence": "ZEER LAGE zekerheid (ca. \u00b10,3 s): 4 halen in 0,5-9 s van de eerste roeier (de met de blauwe pet; de clip duurt 18,6 s). Roeier ca. 30 px, sterke bewegingsonscherpte en een bewegende camera. Catch = armen gestrekt voor + blad bij het water, finish = handen bij het lichaam, rug achterover. Gewrichten: alleen schouder en heup (en soms pols) geannoteerd, bijna alles als onzeker; benen en ellebogen zijn niet te zien.",
+ "jointFrames": [
+  {
+   "timeSec": 0.9931,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.4589622641509434,
+     "y": 0.5692468619246862,
+     "unsure": true
+    },
+    "hip": {
+     "x": 0.4472877358490566,
+     "y": 0.6,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.48879716981132076,
+     "y": 0.5721757322175732,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 1.6265,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.44834905660377355,
+     "y": 0.5692468619246862,
+     "unsure": true
+    },
+    "hip": {
+     "x": 0.44705188679245284,
+     "y": 0.6043933054393305,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 2.1932,
+   "tag": "recovery",
+   "joints": {
+    "shoulder": {
+     "x": 0.43502358490566034,
+     "y": 0.560460251046025,
+     "unsure": true
+    },
+    "hip": {
+     "x": 0.43113207547169813,
+     "y": 0.6073221757322176,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 2.7935,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.45943396226415095,
+     "y": 0.5621338912133891,
+     "unsure": true
+    },
+    "hip": {
+     "x": 0.44386792452830187,
+     "y": 0.6031380753138076,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.4873231132075472,
+     "y": 0.5943514644351465,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 3.6267,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.45872641509433965,
+     "y": 0.5638075313807531,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.4522405660377358,
+     "y": 0.5989539748953975,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 4.893,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.4777122641509434,
+     "y": 0.5538702928870293,
+     "unsure": true
+    },
+    "hip": {
+     "x": 0.4647405660377359,
+     "y": 0.5956066945606694,
+     "unsure": true
+    }
+   }
+  }
+ ],
+ "eventRange": {
+  "startSec": 0.5,
+  "endSec": 9.0
+ }
+}

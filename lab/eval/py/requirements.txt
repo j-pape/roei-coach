@@ -1,0 +1,9 @@
+# Vastgepinde versies (getest in python:3.11-slim, 2026-11-28).
+# rtmlib wordt met --no-deps geinstalleerd: de metadata vraagt opencv-python + opencv-contrib-python (met GUI-bibliotheken);
+# wij gebruiken alleen opencv-python-headless.
+numpy==2.2.6
+onnxruntime==1.32.0
+opencv-python-headless==4.11.0.86
+scipy==1.17.1
+av==18.1.1
+tqdm==4.70.1

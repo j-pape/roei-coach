@@ -1,8 +1,11 @@
 import { detectDirection, pickSide, sideVisibilityScores } from './direction'
 import { smoothFrames } from './oneEuro'
 import { computeSignals } from './signals'
+import { cycleInputs, detectStrokesCycle } from './cycle'
+import { legModel } from './legs'
+import { DEFAULT_WRIST_GATE } from './gates'
 import { detectStrokes } from './strokes'
-import type { AnalysisParams, Frame, RawFrame, StrokeResult, Track } from './types'
+import { DEFAULT_PARAMS, type AnalysisParams, type Frame, type RawFrame, type StrokeResult, type Track } from './types'
 
 export interface VideoSize {
   width: number
@@ -15,10 +18,21 @@ export interface Derived {
   strokes: StrokeResult
 }
 
+/** Vult ontbrekende (nieuwere) parameters aan met standaardwaarden, bijv. bij een oud exportbestand. */
+export function withDefaults(params: AnalysisParams): AnalysisParams {
+  return {
+    boat: { ...DEFAULT_PARAMS.boat, ...params.boat },
+    smoothing: { ...DEFAULT_PARAMS.smoothing, ...params.smoothing },
+    signals: { ...DEFAULT_PARAMS.signals, ...params.signals },
+    strokes: { ...DEFAULT_PARAMS.strokes, ...params.strokes, cycle: { ...DEFAULT_PARAMS.strokes.cycle, ...params.strokes?.cycle } },
+  }
+}
+
 export const EMPTY_STROKES: StrokeResult = { catches: [], finishes: [], strokes: [] }
 
 /** Afgeleide data uit gladgestreken frames: zijde, richting, signalen, halen. */
-export function derive(frames: Frame[], size: VideoSize, params: AnalysisParams): Derived {
+export function derive(frames: Frame[], size: VideoSize, paramsIn: AnalysisParams): Derived {
+  const params = withDefaults(paramsIn)
   const slots = frames.reduce((n, f) => Math.max(n, f.persons.length), 0)
   const tracks: Track[] = []
   for (let k = 0; k < slots; k++) {
@@ -43,13 +57,33 @@ export function derive(frames: Frame[], size: VideoSize, params: AnalysisParams)
     })
   }
   const first = tracks[0]
-  const strokes = first
-    ? detectStrokes(
-        frames.map((f) => f.timeSec),
-        first.signals.handPosition,
-        params.strokes,
-      )
-    : EMPTY_STROKES
+  let strokes = EMPTY_STROKES
+  if (first) {
+    strokes =
+      params.strokes.method === 'cycle'
+        ? detectStrokesCycle(
+            cycleInputs(
+              frames,
+              first.personIndex,
+              first.side,
+              first.direction,
+              size.width,
+              size.height,
+              params.signals.minVisibility,
+              { ...DEFAULT_WRIST_GATE, wristJumpTorsos: params.strokes.cycle.wristJumpTorsos, wristJumpNeighbours: 2, wristBelowKneeTorsos: params.strokes.cycle.wristBelowKneeTorsos },
+              params.strokes.cycle.legModel === 'constrained'
+                ? legModel(frames, first.personIndex, first.side, size.width, size.height, params.signals.minVisibility)
+                : null,
+            ),
+            params.strokes,
+            params.signals.minVisibility,
+          )
+        : detectStrokes(
+            frames.map((f) => f.timeSec),
+            first.signals.handPosition,
+            params.strokes,
+          )
+  }
   return { tracks, strokes }
 }
 

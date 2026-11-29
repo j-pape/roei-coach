@@ -1,0 +1,198 @@
+{
+ "formatVersion": 1,
+ "clip": {
+  "id": "29",
+  "fileName": "WhatsApp Video 2026-11-28 at 17.53.14.mp4",
+  "width": 848,
+  "height": 480,
+  "durationSec": 7.11
+ },
+ "source": "developer",
+ "annotator": "Claude (developer agent), handmatig aangeklikt op ingezoomde uitsneden",
+ "date": "2026-11-28",
+ "note": "Developer ground truth: nog te controleren door de coach. Roeier kijkt naar links; de linker zijde is naar de camera gericht.",
+ "side": "left",
+ "events": [
+  {
+   "type": "catch",
+   "timeSec": 0.95,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 1.3,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 2.65,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 3.05,
+   "confidence": "low"
+  },
+  {
+   "type": "catch",
+   "timeSec": 4.45,
+   "confidence": "low"
+  },
+  {
+   "type": "finish",
+   "timeSec": 4.9,
+   "confidence": "low"
+  }
+ ],
+ "eventsConfidence": "LAGE zekerheid (ca. \u00b10,2 s): 3 catches en 3 finishes in 0,3-5,5 s (de clip duurt 7 s), 6,7 fps-contactvellen. Slagfrequentie ca. 34. Catch = armen gestrekt voor + bladsplash, finish = handen bij het lichaam. Slechts 4 frames met gewrichten (3 bij de catch); benen onzeker.",
+ "jointFrames": [
+  {
+   "timeSec": 0.9333,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.40212264150943394,
+     "y": 0.3958333333333333,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.3856132075471698,
+     "y": 0.40545833333333337,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.37028301886792453,
+     "y": 0.41302083333333334,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.41273584905660377,
+     "y": 0.42883333333333334,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.39622641509433965,
+     "y": 0.4205833333333333,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.37971698113207547,
+     "y": 0.4391458333333333,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 2.635,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.4386792452830189,
+     "y": 0.44254166666666667,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.4221698113207547,
+     "y": 0.4542291666666667,
+     "unsure": false
+    },
+    "wrist": {
+     "x": 0.40153301886792453,
+     "y": 0.4590416666666667,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.43985849056603776,
+     "y": 0.47760416666666666,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.4251179245283019,
+     "y": 0.4748541666666667,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.4074292452830189,
+     "y": 0.48654166666666665,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 3.035,
+   "tag": "recovery",
+   "joints": {
+    "shoulder": {
+     "x": 0.45754716981132076,
+     "y": 0.4217916666666667,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.4428066037735849,
+     "y": 0.43004166666666666,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.4233490566037736,
+     "y": 0.43554166666666666,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.46049528301886794,
+     "y": 0.47129166666666666,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.43514150943396224,
+     "y": 0.46166666666666667,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.4033018867924528,
+     "y": 0.47129166666666666,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 4.4367,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.4858490566037736,
+     "y": 0.36754166666666666,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.4681603773584906,
+     "y": 0.37716666666666665,
+     "unsure": false
+    },
+    "wrist": {
+     "x": 0.4492924528301887,
+     "y": 0.3812916666666667,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.49174528301886794,
+     "y": 0.40054166666666663,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.4740566037735849,
+     "y": 0.3950416666666667,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.4563679245283019,
+     "y": 0.4060416666666667,
+     "unsure": true
+    }
+   }
+  }
+ ],
+ "eventRange": {
+  "startSec": 0.3,
+  "endSec": 5.5
+ }
+}

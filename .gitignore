@@ -12,9 +12,15 @@ lab/test-results/
 lab/playwright-report/
 lab/coverage/
 lab/e2e/.generated/
+lab/eval/out/
+lab/eval/.build/
 
 # testvideo's en exports: alleen de README van testdata/ staat in git
 testdata/*
 !testdata/README.md
 
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc

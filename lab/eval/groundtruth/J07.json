@@ -1,0 +1,643 @@
+{
+ "formatVersion": 1,
+ "clip": {
+  "id": "J07",
+  "fileName": "VID_20230910_115855.mp4",
+  "width": 1920,
+  "height": 1080,
+  "durationSec": 25.58
+ },
+ "source": "developer",
+ "annotator": "Claude (developer agent), handmatig aangeklikt op ingezoomde uitsneden",
+ "date": "2026-11-28",
+ "note": "Events (catch/finish): coach (Jos), bestand testdata/coaches/Jos/VID_20230910_115855.groundtruth.json. Joints: developer ground truth, nog te controleren door de coach. Developer ground truth: nog te controleren door de coach. De coach had in zijn bestand side=left staan (standaardwaarde van het lab); de roeier kijkt naar rechts, dus de naar de camera gerichte zijde is rechts.",
+ "side": "right",
+ "events": [
+  {
+   "type": "catch",
+   "timeSec": 1.2117,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 2.145144,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 3.645256,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 4.512033,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 6.212033,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 7.245367,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 8.812033,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 9.8787,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 11.412256,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 12.312256,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 13.778922,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 14.8457,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 16.412367,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 17.312367,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 18.845644,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 19.812722,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 21.379633,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 22.246411,
+   "confidence": "medium"
+  },
+  {
+   "type": "catch",
+   "timeSec": 23.813344,
+   "confidence": "medium"
+  },
+  {
+   "type": "finish",
+   "timeSec": 24.813556,
+   "confidence": "medium"
+  }
+ ],
+ "eventsConfidence": "Coach: zeer dichtbij; soms achter de struiken lastig eact te bepalen",
+ "jointFrames": [
+  {
+   "timeSec": 1.2117,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.621875,
+     "y": 0.529962962962963,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.638125,
+     "y": 0.5381111111111111,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.6584375,
+     "y": 0.5413703703703703,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.6151041666666667,
+     "y": 0.5723333333333334,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.6448958333333333,
+     "y": 0.5641851851851851,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.6530208333333333,
+     "y": 0.5821111111111111,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 2.1451,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.5866666666666667,
+     "y": 0.5605185185185185,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.5880208333333333,
+     "y": 0.5784444444444444,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.5961458333333333,
+     "y": 0.5882222222222222,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.5907291666666666,
+     "y": 0.6077777777777778,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.6151041666666667,
+     "y": 0.6126666666666667,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 3.6453,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.6042708333333333,
+     "y": 0.5797407407407408,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.621875,
+     "y": 0.5895185185185184,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.6421875,
+     "y": 0.5944074074074075,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.5961458333333333,
+     "y": 0.627,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.6245833333333334,
+     "y": 0.6107037037037036,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.6394791666666666,
+     "y": 0.6302592592592593,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 4.512,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.5642708333333334,
+     "y": 0.5852962962962963,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.5723958333333333,
+     "y": 0.6097407407407407,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.59,
+     "y": 0.6032222222222222,
+     "unsure": true
+    },
+    "hip": {
+     "x": 0.57578125,
+     "y": 0.6341851851851852,
+     "unsure": true
+    },
+    "knee": {
+     "x": 0.6048958333333334,
+     "y": 0.6374444444444445,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 6.212,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.5539583333333333,
+     "y": 0.5753333333333334,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.5688541666666667,
+     "y": 0.585111111111111,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.5891666666666667,
+     "y": 0.5883703703703704,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.5471874999999999,
+     "y": 0.6177037037037038,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.5715625000000001,
+     "y": 0.6095555555555555,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.5796875,
+     "y": 0.6307407407407408,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 7.2454,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.5210416666666666,
+     "y": 0.5725925925925925,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 8.812,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.543125,
+     "y": 0.5383333333333333,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.5553125,
+     "y": 0.5546296296296296,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.5769791666666666,
+     "y": 0.566037037037037,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.5336458333333333,
+     "y": 0.5807037037037037,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.5553125,
+     "y": 0.5644074074074074,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.5661458333333333,
+     "y": 0.5872222222222223,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 9.8787,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.5304166666666666,
+     "y": 0.5132962962962964,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.5371875,
+     "y": 0.5491481481481482,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.5453125,
+     "y": 0.5458888888888889,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.5398958333333332,
+     "y": 0.5654444444444445,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.5602083333333333,
+     "y": 0.5670740740740742,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 11.4123,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.5359375,
+     "y": 0.5161111111111111,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.5494791666666666,
+     "y": 0.525888888888889,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.5670833333333333,
+     "y": 0.5405555555555556,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.5305208333333333,
+     "y": 0.551962962962963,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.5548958333333334,
+     "y": 0.5421851851851851,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.5589583333333333,
+     "y": 0.5617407407407408,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 12.3123,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.49322916666666666,
+     "y": 0.5045185185185185,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.5,
+     "y": 0.5322222222222222,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.5067708333333333,
+     "y": 0.5338518518518518,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.49729166666666663,
+     "y": 0.5468888888888889,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.5216666666666667,
+     "y": 0.5501481481481482,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 13.7789,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.48635416666666664,
+     "y": 0.4765185185185185,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.50125,
+     "y": 0.4895555555555556,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.5202083333333333,
+     "y": 0.5009629629629629,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.4782291666666667,
+     "y": 0.5237777777777778,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.5026041666666666,
+     "y": 0.5074814814814815,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.509375,
+     "y": 0.5270370370370371,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 14.8457,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.44072916666666667,
+     "y": 0.4872222222222223,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.4475,
+     "y": 0.5067777777777778,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.45697916666666666,
+     "y": 0.5018888888888888,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.44885416666666667,
+     "y": 0.527962962962963,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.48000000000000004,
+     "y": 0.5295925925925926,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 16.4124,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.43520833333333336,
+     "y": 0.45566666666666666,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.4473958333333333,
+     "y": 0.46381481481481485,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.4690625,
+     "y": 0.4817407407407407,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.4270833333333333,
+     "y": 0.4964074074074074,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.4514583333333333,
+     "y": 0.48337037037037034,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.4555208333333333,
+     "y": 0.5029259259259259,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 17.3124,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.42,
+     "y": 0.45751851851851855,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.42541666666666667,
+     "y": 0.4787037037037037,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.43625,
+     "y": 0.48033333333333333,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.4267708333333333,
+     "y": 0.4998888888888889,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.44708333333333333,
+     "y": 0.5015185185185185,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 18.8456,
+   "tag": "catch",
+   "joints": {
+    "shoulder": {
+     "x": 0.4611458333333333,
+     "y": 0.4795185185185185,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.47739583333333335,
+     "y": 0.5023333333333333,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.49635416666666665,
+     "y": 0.5186296296296297,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.4503125,
+     "y": 0.5300370370370371,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.4746875,
+     "y": 0.5153703703703704,
+     "unsure": true
+    },
+    "ankle": {
+     "x": 0.47739583333333335,
+     "y": 0.5316666666666667,
+     "unsure": true
+    }
+   }
+  },
+  {
+   "timeSec": 19.7795,
+   "tag": "finish",
+   "joints": {
+    "shoulder": {
+     "x": 0.4535416666666666,
+     "y": 0.4948148148148148,
+     "unsure": false
+    },
+    "elbow": {
+     "x": 0.46031249999999996,
+     "y": 0.5192592592592592,
+     "unsure": true
+    },
+    "wrist": {
+     "x": 0.47250000000000003,
+     "y": 0.5127407407407407,
+     "unsure": false
+    },
+    "hip": {
+     "x": 0.4630208333333333,
+     "y": 0.5371851851851852,
+     "unsure": false
+    },
+    "knee": {
+     "x": 0.4901041666666667,
+     "y": 0.5404444444444445,
+     "unsure": true
+    }
+   }
+  }
+ ],
+ "eventRange": {
+  "startSec": 0.5,
+  "endSec": 25.2
+ },
+ "eventsSource": "coach",
+ "eventsAnnotator": "Jos",
+ "eventsNote": "soms achter de struiken lastig eact te bepalen"
+}
