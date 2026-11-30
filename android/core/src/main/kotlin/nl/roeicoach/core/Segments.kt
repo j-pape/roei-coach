@@ -421,3 +421,114 @@ fun sequenceChecks(c: CycleProfile): SequenceChecks {
     val recovery = if (rl == null || rt == null || ra == null) null else if (rl < ra || rl < rt) RecoveryCheck.SlideEarly else RecoveryCheck.Ok
     return SequenceChecks(drive, recovery)
 }
+
+// ---- volgorde en timing in ms (fase 4), correspondeert met sequenceTiming in lab/src/analysis/segments.ts ----
+
+data class SequenceParams(
+    /** Een afwijking in de volgorde wordt alleen gemeld als het verschil tussen de pieken minstens zoveel ms is. */
+    val marginMs: Double = 50.0,
+    /** Start van een segment = het moment waarop zijn curve voor het eerst dit aandeel van de eigen piek (drive) of dal (recover) haalt. */
+    val onsetFraction: Double = 0.2,
+    /** Is meer dan dit aandeel van de armsamples afgeleid, dan worden geen uitspraken over de armen gedaan. */
+    val armsDerivedMax: Double = 0.5,
+    /** Een afwijking van minstens zoveel ms mag stellig worden gemeld (`firm`); tussen `marginMs` en `firmMs` alleen als "mogelijk". */
+    val firmMs: Double = 100.0,
+)
+
+val DEFAULT_SEQUENCE_PARAMS = SequenceParams()
+
+/**
+ * Drive (benen -> rug -> armen): TrunkBeforeLegs (rug opent te vroeg), ArmsBeforeLegs (armen buigen te vroeg).
+ * Recover (armen en rug door elkaar, benen laatst): LegsBeforeArms, LegsBeforeTrunk (slide te vroeg).
+ */
+enum class SequenceFindingKind(val id: String) {
+    TrunkBeforeLegs("trunkBeforeLegs"), ArmsBeforeLegs("armsBeforeLegs"), LegsBeforeArms("legsBeforeArms"), LegsBeforeTrunk("legsBeforeTrunk"),
+}
+
+data class SequenceFinding(val kind: SequenceFindingKind, val leadMs: Double, val firm: Boolean)
+enum class SequenceVerdict(val id: String) { Ok("ok"), Early("early"), Unknown("unknown") }
+enum class SequenceStatement(val id: String) { Firm("firm"), Tentative("tentative"), None("none") }
+class SegmentMs(val legs: Double?, val trunk: Double?, val arms: Double?) {
+    operator fun get(s: SegmentName): Double? = when (s) { SegmentName.Legs -> legs; SegmentName.Trunk -> trunk; SegmentName.Arms -> arms }
+}
+
+class SequenceTiming(
+    val driveMs: Double,
+    val recoveryMs: Double,
+    /** Piektijd per segment in ms: drive vanaf de catch, recover vanaf de finish (null = geen duidelijke piek). */
+    val drivePeakMs: SegmentMs,
+    val recoveryPeakMs: SegmentMs,
+    val driveOnsetMs: SegmentMs,
+    val recoveryOnsetMs: SegmentMs,
+    val drive: SequenceVerdict,
+    val recovery: SequenceVerdict,
+    val driveFindings: List<SequenceFinding>,
+    val recoveryFindings: List<SequenceFinding>,
+    val statement: SequenceStatement,
+)
+
+/** Zie `sequenceTiming` in het lab en docs/analyse-algoritmes.md hoofdstuk 16. */
+fun sequenceTiming(c: CycleProfile, p: SequenceParams = DEFAULT_SEQUENCE_PARAMS): SequenceTiming {
+    val points = c.legs.size
+    val dur = (c.nextCatchSec - c.catchSec) * 1000
+    val iF = jsRound(c.finishFrac * (points - 1))
+    val driveMs = dur * iF / (points - 1)
+    val recoveryMs = dur * (points - 1 - iF) / (points - 1)
+    fun curve(s: SegmentName) = when (s) { SegmentName.Legs -> c.legs; SegmentName.Trunk -> c.trunk; SegmentName.Arms -> c.arms }
+    fun mk(f: (SegmentName) -> Double?) = SegmentMs(f(SegmentName.Legs), f(SegmentName.Trunk), f(SegmentName.Arms))
+    val drivePeakMs = mk { s -> c.peakDrivePct[s]?.let { it / 100 * driveMs } }
+    val recoveryPeakMs = mk { s -> c.peakRecoveryPct[s]?.let { it / 100 * recoveryMs } }
+    val gridMs = dur / (points - 1)
+    val driveOnsetMs = mk { s ->
+        if (drivePeakMs[s] == null) return@mk null
+        val cv = curve(s)
+        var peak = Double.NEGATIVE_INFINITY
+        for (i in 0..iF) cv[i]?.let { if (it > peak) peak = it }
+        val thr = p.onsetFraction * peak
+        for (i in 0..iF) {
+            val v = cv[i] ?: continue
+            if (v < thr) continue
+            val prev = if (i > 0) cv[i - 1] else null
+            val frac = if (prev != null && v > prev) (thr - prev) / (v - prev) else 1.0
+            val t = (i - 1 + frac) * gridMs
+            return@mk if (t < 0) 0.0 else t
+        }
+        null
+    }
+    val recoveryOnsetMs = mk { s ->
+        if (recoveryPeakMs[s] == null) return@mk null
+        val cv = curve(s)
+        var low = Double.POSITIVE_INFINITY
+        for (i in iF until points) cv[i]?.let { if (it < low) low = it }
+        val thr = p.onsetFraction * low
+        for (i in iF until points) {
+            val v = cv[i] ?: continue
+            if (v > thr) continue
+            val prev = if (i > iF) cv[i - 1] else null
+            val frac = if (prev != null && v < prev) (thr - prev) / (v - prev) else 1.0
+            val t = (i - 1 + frac) * gridMs - iF * gridMs
+            return@mk if (t < 0) 0.0 else t
+        }
+        null
+    }
+    val dl = drivePeakMs.legs; val dt = drivePeakMs.trunk; val da = drivePeakMs.arms
+    val rl = recoveryPeakMs.legs; val rt = recoveryPeakMs.trunk; val ra = recoveryPeakMs.arms
+    val armsOk = c.armsDerivedFraction <= p.armsDerivedMax
+    val driveFindings = ArrayList<SequenceFinding>()
+    val recoveryFindings = ArrayList<SequenceFinding>()
+    var drive = SequenceVerdict.Unknown
+    if (dl != null && dt != null && da != null) {
+        if (dl - dt >= p.marginMs) driveFindings.add(SequenceFinding(SequenceFindingKind.TrunkBeforeLegs, dl - dt, dl - dt >= p.firmMs))
+        if (dl - da >= p.marginMs && armsOk) driveFindings.add(SequenceFinding(SequenceFindingKind.ArmsBeforeLegs, dl - da, dl - da >= p.firmMs))
+        drive = if (driveFindings.isNotEmpty()) SequenceVerdict.Early else SequenceVerdict.Ok
+    }
+    var recovery = SequenceVerdict.Unknown
+    if (rl != null && rt != null && ra != null) {
+        if (ra - rl >= p.marginMs && armsOk) recoveryFindings.add(SequenceFinding(SequenceFindingKind.LegsBeforeArms, ra - rl, ra - rl >= p.firmMs))
+        if (rt - rl >= p.marginMs) recoveryFindings.add(SequenceFinding(SequenceFindingKind.LegsBeforeTrunk, rt - rl, rt - rl >= p.firmMs))
+        recovery = if (recoveryFindings.isNotEmpty()) SequenceVerdict.Early else SequenceVerdict.Ok
+    }
+    val have = drive != SequenceVerdict.Unknown || recovery != SequenceVerdict.Unknown
+    val statement = if (!have || !c.valid) SequenceStatement.None else if (c.quality?.reliable == true && armsOk && c.quality.source != BoatKind.HipMean) SequenceStatement.Firm else SequenceStatement.Tentative
+    return SequenceTiming(driveMs, recoveryMs, drivePeakMs, recoveryPeakMs, driveOnsetMs, recoveryOnsetMs, drive, recovery, driveFindings, recoveryFindings, statement)
+}

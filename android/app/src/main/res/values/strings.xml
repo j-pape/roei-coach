@@ -8,7 +8,7 @@
     <string name="mode_gallery">Galerij</string>
     <string name="mode_gallery_desc">Een opname uit de galerij analyseren</string>
     <string name="mode_analysis">Analyse</string>
-    <string name="mode_analysis_desc">Halen vergelijken, bewegingsvolgorde, catch en finish</string>
+    <string name="mode_analysis_desc">Bewaarde analyses: tempo, O-diagram, web, kentallen en volgorde</string>
     <string name="not_available_yet">Nog niet beschikbaar</string>
 
     <!-- Galerij (stand 2) -->
@@ -221,4 +221,271 @@
     <string name="live_level_ok">goed</string>
     <string name="live_level_soft">te klein (zacht)</string>
     <string name="live_level_hard">te klein (hard)</string>
+
+    <!-- Analyse (stand 3, fase 4): sessielijst en overzicht -->
+    <string name="sessions_title">Analyse</string>
+    <string name="sessions_intro">Elke analyse (galerij of live-opname) wordt hier bewaard. Open een analyse voor het nagesprek met de roeier.</string>
+    <string name="sessions_empty">Nog geen analyses. Analyseer een video uit de galerij of neem live op; de analyse verschijnt dan hier.</string>
+    <string name="session_item_info">%1$d halen · %2$s spm · %3$d%% betrouwbaar</string>
+    <string name="session_item_info_none">Geen halen gevonden</string>
+    <string name="session_source_gallery">Galerij</string>
+    <string name="session_source_live">Live-opname</string>
+    <string name="session_open">Openen</string>
+    <string name="session_rename">Naam wijzigen</string>
+    <string name="session_rename_hint">Naam (bijvoorbeeld de roeier)</string>
+    <string name="session_save">Opslaan</string>
+    <string name="session_delete">Verwijderen</string>
+    <string name="session_delete_title">Analyse verwijderen?</string>
+    <string name="session_delete_msg">\"%1$s\" wordt uit de app verwijderd. De video zelf blijft staan.</string>
+    <string name="session_loading">Analyse openen…</string>
+    <string name="session_failed">Deze analyse kon niet worden geopend.</string>
+    <string name="session_video_missing">De video is niet meer beschikbaar voor de app; afspelen kan niet.</string>
+    <string name="ov_height">Lengte roeier</string>
+    <string name="ov_height_set">%1$d cm (T = %2$s m)</string>
+    <string name="ov_height_none">niet ingevuld: lengtes in T (romplengte), snelheid in T/s</string>
+    <string name="ov_height_edit">Lengte invullen</string>
+    <string name="ov_height_hint">Lengte in cm</string>
+    <string name="ov_height_dialog">Met de lengte van de roeier rekent de app T (de afstand schouder-heup) om naar meters: T is ongeveer 0,29 x de lichaamslengte, met een onzekerheid van ca. 7%. Laat leeg om in T te blijven.</string>
+    <string name="ov_figures">Kerncijfers</string>
+    <string name="ov_f_strokes">Halen</string>
+    <string name="ov_f_strokes_v">%1$d (%2$d betrouwbaar, %3$d onzeker)</string>
+    <string name="ov_f_spm">Tempo</string>
+    <string name="ov_f_spm_v">%1$s ± %2$s spm</string>
+    <string name="ov_f_ratio">Drive : recover</string>
+    <string name="ov_f_ratio_v">1 : %1$s</string>
+    <string name="ov_f_slide">Sliderlengte</string>
+    <string name="ov_f_knee_catch">Kniehoek catch</string>
+    <string name="ov_f_knee_finish">Kniehoek finish</string>
+    <string name="ov_f_deg">%1$s° ± %2$s</string>
+    <string name="ov_f_speed">Snelheid (GPS)</string>
+    <string name="ov_f_speed_v">%1$s km/u (split %2$s)</string>
+    <string name="ov_quality">Beeldkwaliteit</string>
+    <string name="ov_quality_v">romp %1$d px · %2$s beelden/s · geschatte foutmarge ± %3$s</string>
+    <string name="ov_quality_note">De foutmarge is een schatting (aangenomen ruis van 2 pixels per punt), niet gemeten tegen een referentie. Kentallen met ≈ zijn indicatief.</string>
+    <string name="ov_nothing">Geen halen gevonden in deze analyse; er is niets te vergelijken.</string>
+    <string name="ov_few">Let op: slechts %1$d goede halen in het gemiddelde. Lees de gemiddelden met grote voorzichtigheid.</string>
+    <string name="ov_selected">Haal %1$d gekozen</string>
+    <string name="ov_selected_unsure">Haal %1$d gekozen (onzeker: %2$s)</string>
+    <string name="ov_selected_none">Gemiddelde van de gekozen halen. Tik in de tempo-grafiek of de lijst om één haal te bekijken.</string>
+    <string name="ov_play">Haal afspelen</string>
+    <string name="ov_clear">Gemiddelde tonen</string>
+    <string name="ov_tempo_title">Tempo en snelheid</string>
+    <string name="ov_tempo_hint">Tempo per haal. Een open grijze stip is een onzekere haal. Tik op een stip om die haal te kiezen.</string>
+    <string name="ov_tempo_spm">spm</string>
+    <string name="ov_tempo_kmh">km/u (GPS)</string>
+    <string name="ov_o_title">O-diagram</string>
+    <string name="ov_o_hint">Horizontaal: waar het handvat in de haal is (0% = inpik, 100% = uitpik). Verticaal: snelheid. De haal loopt boven de nul, de recover eronder; zwart is het handvat, blauw de benen, oranje de rug, rood de armen. Zo zie je wie wanneer werk doet.</string>
+    <string name="ov_o_mean">Gemiddeld</string>
+    <string name="ov_o_selected">Gekozen haal</string>
+    <string name="ov_o_all">Alle halen</string>
+    <string name="ov_o_ref_on">Referentie erbij</string>
+    <string name="ov_o_catch">Inpik</string>
+    <string name="ov_o_drive">Haal</string>
+    <string name="ov_o_finish">Uitpik</string>
+    <string name="ov_o_recover">Recover</string>
+    <string name="ov_o_legend_mean">Gemiddelde van %1$d halen (%2$s).</string>
+    <string name="ov_o_legend_selected">Dik: haal %1$d. Dun grijs: gemiddelde van %2$d halen.</string>
+    <string name="ov_o_legend_all">Dun: de %1$d halen van het gemiddelde. Dik: het gemiddelde.</string>
+    <string name="ov_o_handle">Handvat</string>
+    <string name="ov_o_phase_note">Het O-diagram loopt van het meest voorwaartse tot het meest achterwaartse punt van het handvat; daar staat het handvat stil (snelheid 0).</string>
+    <string name="ov_time_title">Snelheden in de tijd (gemiddelde haal)</string>
+    <string name="ov_time_hint">Dezelfde snelheden als het O-diagram, maar tegen de tijd van catch tot volgende catch. Zwart: handvat, blauw: benen, oranje: rug, rood: armen; boven de nul beweegt het segment met de drive mee. De stippellijn is de finish.</string>
+    <string name="ov_time_selected">Oranje: gekozen haal (handvat).</string>
+    <string name="ov_o_unsure_note">Onzekere haal: de bootreferentie klopt niet zeker; de vorm is indicatief.</string>
+    <string name="ov_o_ref_note">Gestippeld: referentie (%1$s).</string>
+    <string name="ov_web_title">Web</string>
+    <string name="ov_web_hint">Elke as is een kental als percentage van de referentie (de middelste ring is 100%). Een pijl geeft aan welke kant beter is: ↑ hoger, ↓ lager, = gelijk aan de referentie. Hoe dichter bij de ring, hoe meer je beweegt als de referentie.</string>
+    <string name="ov_web_ref">Referentie</string>
+    <string name="ov_web_ref_self">Gemiddelde van deze sessie</string>
+    <string name="ov_web_choose">Referentie en sessies kiezen</string>
+    <string name="ov_web_choose_title">Web: referentie en sessies</string>
+    <string name="ov_web_choose_ref">Referentie (100%)</string>
+    <string name="ov_web_choose_extra">Ook tonen</string>
+    <string name="ov_web_no_others">Er zijn nog geen andere analyses om mee te vergelijken.</string>
+    <string name="ov_web_you_stroke">Haal %1$d</string>
+    <string name="ov_web_you_mean">Gemiddelde</string>
+    <string name="ov_web_nodata">Voor het web zijn te weinig kentallen bekend (te weinig betrouwbare halen).</string>
+    <string name="ov_kpi_title">Kentallen</string>
+    <string name="ov_kpi_you_stroke">Haal %1$d</string>
+    <string name="ov_kpi_you_mean">Gemiddeld</string>
+    <string name="ov_kpi_ref">Referentie</string>
+    <string name="ov_kpi_diff">Verschil</string>
+    <string name="ov_kpi_note">Het bolletje: groen = beter dan de referentie, rood = slechter, grijs = binnen 10% of niet te beoordelen. De richting van "beter" is een richtlijn (zie de uitleg per groep).</string>
+    <string name="ov_laps_title">Haaloverzicht</string>
+    <string name="ov_laps_total">Totaal</string>
+    <string name="ov_laps_hint">Kentallen per haal. Onzekere halen staan tussen haakjes en tellen niet mee in het totaal.</string>
+    <string name="ov_seq_title">Volgorde in de haal</string>
+    <string name="ov_seq_hint">Verwacht: in de drive benen, dan rug, dan armen; in de recover armen en rug eerst en de benen (slide) laatst. De milliseconden zijn het verschil tussen de piekmomenten van de segmenten.</string>
+    <string name="ov_seq_summary">Alleen betrouwbare halen: drive kloppend in %1$d van %2$d, recover in %3$d van %4$d.</string>
+    <string name="ov_seq_unsure_note">Tussen haakjes: onzekere haal of armen niet gemeten; daar wordt niets over de volgorde gezegd. Verschillen onder 50 ms tellen niet, tussen 50 en 100 ms staat er "mogelijk": de catch en finish zijn op ongeveer 0,1 s na te meten.</string>
+    <string name="ov_seq_peaks">pieken vanaf de catch: benen %1$s ms, rug %2$s ms, armen %3$s ms</string>
+    <string name="ov_angles_title">Hoeken in de tijd</string>
+    <string name="ov_angles_hint">Van catch tot volgende catch. Grijze band: de middelste helft (p25-p75) van de betrouwbare halen, lijn: mediaan, oranje: de gekozen haal.</string>
+    <string name="ang_knee">Knie (°)</string>
+    <string name="ang_hip">Heup/romp (°)</string>
+    <string name="ang_elbow">Elleboog (°)</string>
+    <string name="ang_catch">catch</string>
+    <string name="ang_finish">finish</string>
+    <string name="ov_share">Rapport delen (PDF)</string>
+    <string name="ov_share_busy">Rapport maken…</string>
+    <string name="ov_share_failed">Het rapport kon niet worden gemaakt.</string>
+    <string name="ov_share_chooser">Rapport delen</string>
+    <string name="ov_indicative_note">≈ indicatief: gevoelig voor de catch- en finish-tijden of de piekkeuze.</string>
+    <string name="ov_reason_unknown">onbekend</string>
+
+    <!-- volgorde in coachtaal -->
+    <string name="seq_drive_ok">Drive: volgorde benen, rug, armen klopt.</string>
+    <string name="seq_recovery_ok">Recover: armen en rug eerst, benen laatst: klopt.</string>
+    <string name="seq_drive_unknown">Drive: geen duidelijke pieken, geen uitspraak.</string>
+    <string name="seq_recovery_unknown">Recover: geen duidelijke pieken, geen uitspraak.</string>
+    <string name="seq_none">Geen uitspraak over de volgorde mogelijk (te weinig duidelijke pieken).</string>
+    <string name="seq_trunk_early">Rug opent te vroeg: %1$d ms voordat de benen hun piek hebben.</string>
+    <string name="seq_arms_early">Armen buigen te vroeg: %1$d ms voordat de benen hun piek hebben.</string>
+    <string name="seq_legs_before_arms">Slide te vroeg: de benen komen %1$d ms voor de armen.</string>
+    <string name="seq_unsure">Onzekere haal: geen uitspraak over de volgorde.</string>
+    <string name="seq_p_trunk_early">Mogelijk opent de rug te vroeg (ca. %1$d ms voor de benenpiek; dat ligt dicht bij de meetmarge).</string>
+    <string name="seq_p_arms_early">Mogelijk buigen de armen te vroeg (ca. %1$d ms voor de benenpiek; dat ligt dicht bij de meetmarge).</string>
+    <string name="seq_p_legs_before_arms">Mogelijk komt de slide te vroeg (ca. %1$d ms voor de armen; dat ligt dicht bij de meetmarge).</string>
+    <string name="seq_p_legs_before_trunk">Mogelijk komt de slide te vroeg (ca. %1$d ms voor de rug; dat ligt dicht bij de meetmarge).</string>
+    <string name="seq_legs_before_trunk">Slide te vroeg: de benen komen %1$d ms voor de rug.</string>
+
+    <!-- kentallen -->
+    <string name="kpi_length">Lengte</string>
+    <string name="kpi_peakSpeed">Maximale snelheid</string>
+    <string name="kpi_peakPos">Op positie in de haal (%)</string>
+    <string name="kpi_meanSpeed">Gemiddelde snelheid</string>
+    <string name="kpi_spm">Tempo (spm)</string>
+    <string name="kpi_driveSec">Stuwtijd (s)</string>
+    <string name="kpi_recoverSec">Recovertijd (s)</string>
+    <string name="kpi_rhythm">Ritme (recover als % van stuwtijd)</string>
+    <string name="kpi_pressureBuild">Drukopbouw (% haal)</string>
+    <string name="kpi_catchAll">Snelheid complete inpik (%)</string>
+    <string name="kpi_catchBefore">Voor de inpik (% recover)</string>
+    <string name="kpi_catchAfter">Na de inpik (% stuwtijd)</string>
+    <string name="kpi_pressureDecay">Drukafbouw (% haal)</string>
+    <string name="kpi_finishAll">Snelheid complete uitpik (%)</string>
+    <string name="kpi_finishBefore">Voor de uitpik (% stuwtijd)</string>
+    <string name="kpi_finishAfter">Na de uitpik (% recover)</string>
+    <string name="kpi_shareLegs">Aandeel benen (%)</string>
+    <string name="kpi_shareTrunk">Aandeel rug (%)</string>
+    <string name="kpi_shareArms">Aandeel armen (%)</string>
+    <string name="kpi_seg_length">Lengte</string>
+    <string name="kpi_seg_peak">Maximale snelheid</string>
+    <string name="kpi_seg_peakPos">Op positie in de haal (%)</string>
+    <string name="kpi_seg_mean">Gemiddelde snelheid</string>
+    <string name="kpig_stroke">Haal</string>
+    <string name="kpig_rhythm">Ritme</string>
+    <string name="kpig_catch">Keersnelheid inpik</string>
+    <string name="kpig_finish">Keersnelheid uitpik</string>
+    <string name="kpig_share">Aandeel in de haal</string>
+    <string name="kpig_legs">Benen</string>
+    <string name="kpig_trunk">Rug</string>
+    <string name="kpig_arms">Armen</string>
+    <string name="kpih_stroke">Hoe lang de handen in de drive afleggen (lengte), hoe snel het handvat maximaal gaat en op welk punt in de haal dat is. Langer is beter, en de topsnelheid liefst laat in de haal. De gemiddelde snelheid zegt iets over het geleverde vermogen, ook bij vergelijkbare splits.</string>
+    <string name="kpih_rhythm">Tempo, de duur van drive en recover en hoeveel langer de recover duurt dan de drive. Een rustiger ritme (hogere verhouding) geeft meer tijd om te herstellen, maar het hangt samen met het tempo: bij hoger tempo daalt de verhouding vanzelf.</string>
+    <string name="kpih_catch">Hoe snel de beweging bij de inpik keert en hoe snel de druk wordt opgebouwd (de plek in de haal waar 70% van de topsnelheid is gehaald). Snel keren en snel opbouwen is beter. Gevoelig voor de precieze catch-tijd, dus indicatief.</string>
+    <string name="kpih_finish">Hoe lang de druk blijft staan (de plek waar nog 90% van de topsnelheid aanwezig is: later is beter) en hoe snel de beweging bij de uitpik keert. Gevoelig voor de precieze finish-tijd, dus indicatief.</string>
+    <string name="kpih_share">Welk deel van de handvatlengte door benen, rug en armen komt. Een lager aandeel van één deel wordt altijd aangevuld door de andere; kijk dus naar wat minder wordt ingezet dan bij de referentie.</string>
+    <string name="kpih_legs">Wat de benen bijdragen: de slide, hun topsnelheid en op welk punt in de haal die valt (eerder is beter: de benen starten de haal).</string>
+    <string name="kpih_trunk">Wat de rug bijdraagt. De rug komt na de benen; de piek ligt ongeveer halverwege de haal. De lengte hangt af van hoeveel de roeier in- en uitbuigt.</string>
+    <string name="kpih_arms">Wat de armen bijdragen: ze komen als laatste en versnellen tot de uitpik. De piek ligt bij voorkeur laat in de haal.</string>
+    <string name="web_length">Haallengte</string>
+    <string name="web_catchAll">Inpiksnelheid</string>
+    <string name="web_pressureBuild">Drukopbouw</string>
+    <string name="web_legsPeakPos">Piek benen</string>
+    <string name="web_trunkPeakPos">Piek rug</string>
+    <string name="web_armsPeakPos">Piek armen</string>
+    <string name="web_pressureDecay">Drukafbouw</string>
+    <string name="web_finishAll">Uitpiksnelheid</string>
+    <string name="web_recoverSec">Recovertijd</string>
+    <string name="web_peakPos">Piek handvat</string>
+
+    <!-- PDF-rapport -->
+    <string name="rep_title">Analyse-rapport</string>
+    <string name="rep_page">Pagina %1$d van %2$d</string>
+    <string name="rep_summary">Samenvatting</string>
+    <string name="rep_o">O-diagram</string>
+    <string name="rep_web">Web en kentallen</string>
+    <string name="rep_laps">Haaloverzicht</string>
+    <string name="rep_generated">Gemaakt met Roei-coach %1$s</string>
+    <string name="rep_video">Video: %1$s</string>
+
+    <!-- v0.4.1: kerngetallen, conclusies, halenlijst en bronnen -->
+    <string name="rp_page">Pagina %1$d</string>
+    <string name="rp_key_title">Kerngetallen</string>
+    <string name="rp_key_unit_strokes">halen</string>
+    <string name="rp_key_used">Gemiddelde van</string>
+    <string name="rp_key_reliable">Betrouwbare halen</string>
+    <string name="rp_key_share">Aandeel benen · rug · armen</string>
+    <string name="rp_key_peak">Max. handvatsnelheid</string>
+    <string name="rp_key_length">Haallengte</string>
+    <string name="rp_key_stroke_hint">Haal %1$d</string>
+    <string name="rp_delta_ref">t.o.v. %1$s</string>
+    <string name="rp_conc_title">Conclusies</string>
+    <string name="rp_see">zie bijlage %1$s</string>
+    <string name="rp_source">Bron</string>
+    <string name="rp_source_hide">Bron verbergen</string>
+    <string name="rp_warn_few">Let op: slechts %1$d goede halen. Dit gemiddelde is niet betrouwbaar; neem de vormen alleen als indicatie.</string>
+    <string name="rp_warn_none">Geen halen die goed genoeg zijn voor een gemiddelde (betrouwbaar, gemeten bootreferentie en een geldige handvatbaan). Het O-diagram, de gemiddelden en het web ontbreken; kies een haal in de lijst om hem apart te bekijken.</string>
+    <string name="rp_c_used">Gemiddelde van %1$d halen (%2$s).</string>
+    <string name="rp_c_used_manual">Gemiddelde van %1$d halen (%2$s), door de coach gekozen.</string>
+    <string name="rp_c_drive_ok">Volgorde benen → rug → armen klopt in %1$d van %2$d beoordeelde halen.</string>
+    <string name="rp_c_drive_some">Volgorde benen → rug → armen klopt in %1$d van %2$d beoordeelde halen; in %3$d opent de rug of buigen de armen te vroeg.</string>
+    <string name="rp_c_rec_ok">Recover (armen en rug eerst, benen laatst) klopt in %1$d van %2$d beoordeelde halen.</string>
+    <string name="rp_c_rec_some">Recover (armen en rug eerst, benen laatst) klopt in %1$d van %2$d beoordeelde halen; in %3$d komt de slide te vroeg.</string>
+    <string name="rp_c_drive_maybe">Volgorde benen → rug → armen klopt in %1$d van %2$d beoordeelde halen; in %3$d mogelijk niet (het verschil is klein, 50-100 ms, dicht bij de meetmarge).</string>
+    <string name="rp_c_rec_maybe">Recover (armen en rug eerst, benen laatst) klopt in %1$d van %2$d beoordeelde halen; in %3$d mogelijk niet (klein verschil, dicht bij de meetmarge).</string>
+    <string name="rp_c_seq_none">Geen stellige uitspraak over de volgorde: er zijn geen halen met een gemeten bootreferentie en gemeten armen.</string>
+    <string name="rp_c_legs">De benen leveren ≈ %1$s%% van de haallengte en zijn na ≈ %2$s%% van de haal uitgewerkt.</string>
+    <string name="rp_c_legs_open">De benen leveren ≈ %1$s%% van de haallengte; aan het eind van de haal zijn ze nog niet uitgewerkt.</string>
+    <string name="rp_c_closed">Het handvat begint en eindigt stil (%1$s en %2$s %3$s): de haal is netjes afgesloten.</string>
+    <string name="rp_c_open">Het handvat begint of eindigt niet stil (%1$s en %2$s %3$s): de bootreferentie of de keerpunten kloppen niet goed.</string>
+    <string name="rp_c_rhythm">Ritme: de recover duurt %1$s%% van de stuwtijd (%2$s s tegen %3$s s).</string>
+    <string name="rp_tempo_pdf_hint">Tempo per haal. Een open grijze stip is een onzekere haal.</string>
+    <string name="rp_strokes_title">Halen</string>
+    <string name="rp_strokes_hint">Tik op een haal om hem te bekijken. De schakelaar neemt een haal mee in het gemiddelde of sluit hem uit.</string>
+    <string name="rp_stroke_in">in het gemiddelde</string>
+    <string name="rp_stroke_eligible">komt in aanmerking, niet gekozen</string>
+    <string name="rp_stroke_hipmean">niet bruikbaar: geen gemeten bootreferentie (heupgemiddelde)</string>
+    <string name="rp_stroke_unsure">niet bruikbaar: onzeker (%1$s)</string>
+    <string name="rp_stroke_invalid">niet bruikbaar: geen geldige handvatbaan</string>
+    <string name="rp_strokes_manual">Keuze aangepast door de coach.</string>
+    <string name="rp_strokes_auto_btn">Automatisch kiezen</string>
+    <string name="rp_strokes_auto">Automatische keuze: de %1$d meest consistente goede halen.</string>
+    <string name="rp_other_title">Overige gegevens</string>
+    <string name="rp_ap_title">Bijlagen: bronnen en onderbouwing</string>
+    <string name="rp_ap_a">Bijlage A. Kerngetallen</string>
+    <string name="rp_ap_b">Bijlage B. Conclusies</string>
+    <string name="rp_ap_c">Bijlage C. Halen, markeringen en bootreferentie</string>
+    <string name="rp_ap_d">Bijlage D. Marges en indicatieve kentallen</string>
+    <string name="rp_ap_e">Bijlage E. Eenheid T, onzekerheid en versies</string>
+    <string name="rp_ap_intro">Elke conclusie en elk kerngetal in dit rapport heeft hier een nummer met de bron en de onderbouwing. Hieronder staat ook welke halen zijn gebruikt.</string>
+    <string name="rp_a_spm">Tempo = 60 / de tijd tussen twee opeenvolgende catches, gemiddeld over de halen van het gemiddelde. De catches zijn de gedetecteerde markeringen.</string>
+    <string name="rp_a_drive">Stuwtijd = tijd van catch tot finish. Gedetecteerde markeringen, vroeger gelegd met de calibratie (handmethode: catch en finish 0,29 s; cyclusmethode: 0,06 s en 0,26 s) omdat de detectie het blad-in en blad-uit te laat ziet. Tijdkentallen (tempo, stuwtijd, recovertijd, ritme) staan op deze markeringen, de handvatkentallen op de keerpunten.</string>
+    <string name="rp_a_recover">Recovertijd = tijd van finish tot de volgende catch (zelfde markeringen als de stuwtijd).</string>
+    <string name="rp_a_rhythm">Ritme = recovertijd als percentage van de stuwtijd. Is zo goed als de finish-detectie: de finish ligt bij MediaPipe structureel 200-300 ms te laat, calibratie haalt dat er grotendeels uit.</string>
+    <string name="rp_a_length">Haallengte = integraal van de handvatsnelheid (benen + rug + armen, t.o.v. de boot) van het meest voorwaartse tot het meest achterwaartse punt van het handvat (de keerpunten, zie B.5), in T (afstand schouder-heup) of in m met de lengte van de roeier. Een drift van de bootreferentie wordt gecorrigeerd en boven 25% afgekeurd.</string>
+    <string name="rp_a_peak">Maximale handvatsnelheid in de drive tussen de keerpunten, na een Gauss van 0,06 s (zero-phase). De piek is daardoor iets te laag.</string>
+    <string name="rp_a_share">Aandeel = netto verplaatsing van het segment over de haal (tussen de keerpunten) gedeeld door de haallengte. Benen = heup t.o.v. het voetanker (zie B.4). Armen worden vaak onderschat omdat de pols-poort de pols weglaat.</string>
+    <string name="rp_a_used">De halen van het gemiddelde: zie bijlage C. Auto: de 5 meest consistente halen met gemeten bootreferentie en geldige handvatbaan.</string>
+    <string name="rp_a_reliable">Betrouwbare halen: halen die de controles op de bootreferentie halen (slide, kniehoek, monotonie, enkelspreiding) én een geldige handvatbaan hebben (keerpunten gevonden, drift onder 25%), beoordeeld op het gecalibreerde venster; tegenover alle gedetecteerde halen.</string>
+    <string name="rp_b_used_auto">Keuze: alleen halen die betrouwbaar zijn, een gemeten bootreferentie hebben (romp of voetenbord, niet het heupgemiddelde) en een geldige handvatbaan (kentallen én O-diagram). In aanmerking: %1$s. Van die halen zijn de 5 gekozen die het meest op elkaar lijken: de afstand tot de mediaan van (1) het handvatsnelheidsprofiel, (2) de stuwtijd en (3) de haallengte, bij elkaar opgeteld; de laagste scores winnen.</string>
+    <string name="rp_b_used_manual">Keuze door de coach aangepast (de schakelaars in de halenlijst). In aanmerking: %1$s; gekozen: %2$s. De automatische keuze zou zijn: %3$s.</string>
+    <string name="rp_b_used_few">Bij minder dan 3 halen is een gemiddelde niet betrouwbaar; scherm en rapport waarschuwen daarom.</string>
+    <string name="rp_b_seq">Volgorde: de piektijden van benen, rug en armen uit het cyclusprofiel op het gecalibreerde venster. Een verschil onder 50 ms telt niet (meetruis van de piekkeuze, ca. 25 ms, en het profielraster van 12 ms), van 50 tot 100 ms staat er "mogelijk", vanaf 100 ms stellig (een venster dat 0,15 s te laat begint verschuift het verschil tot 45 ms). Alleen halen met gemeten bootreferentie, gemeten armen (hooguit 50%% afgeleid) en betrouwbaar. Beoordeeld: halen %1$s. De volgorde-uitspraken gebruiken hun eigen, eerder getoetste definitie (heupgebaseerde benen op het gecalibreerde venster, niet de keerpunten): dat gaf in de tests meer kloppende uitspraken.</string>
+    <string name="rp_b_rec">Recover: armen en rug mogen door elkaar lopen; de benen (slide) komen laatst. Dezelfde marges (50/100 ms) en dezelfde beoordeelde halen als B.2.</string>
+    <string name="rp_b_legs">Benen: de beweging van de heup t.o.v. het voetanker in de boot (de gemeten slide); rug: schouder t.o.v. heup; armen: pols t.o.v. schouder. De som is het handvat. Aandeel = netto verplaatsing over de haal tussen de keerpunten. Uitgewerkt = eerste punt na de benenpiek waar de benen onder 15%% van hun piek komen (≈, gevoelig voor de piekkeuze). Getest en verworpen: benen uit de kniehoek (stoppen als het been gestrekt is); dat gaf de benen 11%% van de haal en de rug 60%%, ver buiten wat de literatuur verwacht (docs 16.4).</string>
+    <string name="rp_b_closed">Het O-diagram loopt van het meest voorwaartse tot het meest achterwaartse punt van het handvat, gezocht binnen ± 0,45 s rond de gecalibreerde catch, finish en volgende catch; daar is de handvatsnelheid per constructie ~0. Gemeten op het gemiddelde: %1$s bij 0%% en %2$s bij 100%% (grens 0,5 T/s). Gebruikte keerpunten per haal: bijlage C.</string>
+    <string name="rp_b_rhythm">Ritme: gemiddelde stuwtijd en recovertijd van de halen van het gemiddelde (zie A.2 en A.3). Is zo goed als de finish-detectie.</string>
+    <string name="rp_c_head">Haal · in gemiddelde · bron boot · catch/finish gedetecteerd · gecalibreerd · keerpunten (catch/finish/volgende)</string>
+    <string name="rp_c_in_yes">ja</string>
+    <string name="rp_c_in_no">nee</string>
+    <string name="rp_c_in_na">n.v.t.</string>
+    <string name="rp_c_note">Bootbron: hull = romp-volgen, tap = getikt voetenbord, hipMean = heupgemiddelde (een benadering, alleen als terugval). Tijden in s vanaf het begin van de video. Gedetecteerd = de speler en SPM; gecalibreerd = het venster van kentallen en volgorde; keerpunten = het venster van het O-diagram.</string>
+    <string name="rp_d_margins">Marges: verschillen in de volgorde onder 50 ms tellen niet; 50-100 ms is "mogelijk"; vanaf 100 ms stellig. Een gemiddelde van minder dan 3 halen krijgt een waarschuwing. Het verschil met de referentie is neutraal binnen 10%.</string>
+    <string name="rp_d_indicative">Indicatief (≈): positie van het maximum (handvat en segmenten), drukopbouw, drukafbouw en de keersnelheid bij inpik en uitpik. Ze hangen af van de catch/finish-tijden (fout -150 tot +250 ms per clip) en van de piekkeuze op een afgevlakte curve; de keersnelheid over 10 cm is op 30 beelden/s maar een paar beelden.</string>
+    <string name="rp_d_arms">Armen worden vaak onderschat (de pols-poort laat de pols weg); bij meer dan 50% afgeleide armsamples doet de volgorde-uitspraak niets over de armen.</string>
+    <string name="rp_e_t">T = afstand schouder-heup in het beeld. T = 0,29 x lichaamslengte (Drillis en Contini), spreiding tussen personen ca. 7%%; een schuin standpunt of gedraaide romp maakt T korter. Meters en m/s hebben dus ca. 7%% systematische onzekerheid bovenop de meetruis; verhoudingen (%%, aandelen, posities, tijden) niet. Lengte roeier: %1$s.</string>
+    <string name="rp_e_quality">Beeldkwaliteit: romp %1$d px, %2$s beelden/s, geschatte positiefout %3$s (aangenomen 2 px ruis per punt; niet gemeten tegen een referentie).</string>
+    <string name="rp_e_versions">Versies: app %1$s, analyseregels %2$d, haaldetectie %3$s. Gemaakt met Roei-coach.</string>
 </resources>

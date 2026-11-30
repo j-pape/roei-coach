@@ -131,3 +131,4 @@ adb logcat -s RoeiBench
 adb pull /sdcard/Android/data/nl.roeicoach/files/export/ <doelmap>      # bench-<tijd>.json
 ```
 (`debug_live_bench_record 1` neemt tijdens de benchmark ook op naar Movies/Roei-coach, voor een realistische encoder-last; zonder die optie wordt niet opgenomen.) Alleen in debuggable builds.
+8. Bewust uitgesteld (besluit coach): een algemene opknapbeurt van de bediening en de duurtest (punt 2) vóór verdere uitbreiding; zie ook PLAN.md fase 3.

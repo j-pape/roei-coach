@@ -94,8 +94,17 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
     // hoofdbeeld: de ingezoomde roeier (standaard) of het volle beeld; overleeft draaien van het scherm
     var zoomMain by rememberSaveable { mutableStateOf(true) }
     // herhalen: uit / hele video / huidige haal (catch tot volgende catch); `loopStroke` = de te herhalen haal (index) of -1
-    var repeatOrdinal by rememberSaveable { mutableIntStateOf(0) }
-    var loopStroke by rememberSaveable { mutableIntStateOf(-1) }
+    // vanuit het sessie-overzicht begint het scherm op een gekozen haal met herhalen aan
+    val startLoop = remember { vm.initialLoopStroke.takeIf { it in result.strokeList.indices } ?: -1 }
+    var repeatOrdinal by rememberSaveable { mutableIntStateOf(if (startLoop >= 0) RepeatKind.Stroke.ordinal else 0) }
+    var loopStroke by rememberSaveable { mutableIntStateOf(startLoop) }
+    LaunchedEffect(startLoop) {
+        if (startLoop >= 0) {
+            vm.initialLoopStroke = -1
+            player.seekTo((result.strokeList[startLoop].catchTimeSec * 1000).toLong())
+            player.playWhenReady = true
+        }
+    }
     val repeat = RepeatKind.entries[repeatOrdinal]
     val strokesForLoop = result.strokeList
     val repeatNow by androidx.compose.runtime.rememberUpdatedState(repeat)

@@ -247,6 +247,15 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
                 copyToDocuments(File(File(app.getExternalFilesDir(null), "sidecars"), "$name.roei.json"), name)
                 writer = null
                 android.util.Log.i("RoeiCoach", "REC_SIDECAR_SAVED $name frames=$frames")
+                // de opname wordt een sessie in de analyse-lijst (ruwe beelden door de rekenkern, bewaard in Room)
+                try {
+                    val data = SidecarReader.read(File(File(app.getExternalFilesDir(null), "sidecars"), "$name.roei.json"))
+                    val fps = if (data.frames.size > 1) (data.frames.size - 1) / (data.frames.last().timeSec - data.frames.first().timeSec).coerceAtLeast(1e-3) else 30.0
+                    val id = kotlinx.coroutines.runBlocking { nl.roeicoach.data.SessionRecorder.saveLive(app, data, "$name.mp4", res.uri.toString(), fps) }
+                    android.util.Log.i("RoeiCoach", "SESSION_SAVED id=$id live=$name")
+                } catch (e: Throwable) {
+                    android.util.Log.e("RoeiCoach", "sessie bewaren (live) mislukt", e)
+                }
                 rec = RecState.Saved(name, frames, res.durationSec)
             } catch (e: Throwable) {
                 android.util.Log.e("RoeiCoach", "zijspoor bewaren mislukt", e)

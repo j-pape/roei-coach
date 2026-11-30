@@ -22,7 +22,7 @@ import nl.roeicoach.core.assessedProfiles
 import nl.roeicoach.core.legModel
 import nl.roeicoach.video.VideoInfo
 
-/** Alles wat het afspelen en de export nodig hebben, na de rekenkern uit :core. Alleen in het geheugen (Room komt later). */
+/** Alles wat het afspelen, de export en het sessie-overzicht nodig hebben, na de rekenkern uit :core. Bewaard wordt de ruwe invoer (zie data/RawStore.kt); dit object wordt bij het heropenen opnieuw uit die invoer opgebouwd. */
 class AnalysisResult(
     val fileName: String,
     val video: VideoInfo,
@@ -33,7 +33,11 @@ class AnalysisResult(
     val track: Track?,
     val strokes: StrokeResult,
     val cycles: List<Cycle>,
-    /** Beoordeling per haal (kwaliteit, bootreferentie-bron); null zonder halen. */
+    /**
+     * Beoordeling per haal (kwaliteit, bootreferentie-bron); null zonder halen. Beoordeeld op het gecalibreerde venster (catch/finish ~0,3 s vroeger, `PhaseCalibrations`):
+     * de controles op de bootreferentie (slide, kniehoek, monotonie) horen bij de echte drive. Op het te late gedetecteerde venster viel de referentie bij J06 bij 9 van
+     * de 11 halen af op de slide-controle; gecalibreerd is de uitkomst gelijk aan die met de coach-markeringen (docs 16.4). Eén beoordeling voor speler, overzicht en rapport.
+     */
     val assessed: AssessedStrokes?,
     /** Beenmodel (heup-knie-voet) zoals getoond; null zonder persoon. */
     val legs: LegModel?,
@@ -47,6 +51,10 @@ class AnalysisResult(
     /** GPS uit het zijspoor bij een live-opname (leeg zonder zijspoor); zie `live/Sidecar.kt`. */
     val gps: List<nl.roeicoach.live.GpsPoint> = emptyList(),
 ) {
+    /** Dezelfde analyse met GPS-punten (uit het zijspoor of de bewaarde sessie). */
+    fun withGps(points: List<nl.roeicoach.live.GpsPoint>): AnalysisResult =
+        AnalysisResult(fileName, video, fps, params, raw, frames, track, strokes, cycles, assessed, legs, times, coreMs, mode, hullBoat, tapBoat, points)
+
     /** Getikt bootpunt (pixels van het getoonde beeld op het eerste beeld); null = overgeslagen. */
     val footTapPx: Pt? get() = raw.footTapPx
 
@@ -102,7 +110,8 @@ class AnalysisResult(
                 if (a.frames.any { it.tap != null }) tapBoat = buildBoatFrame(a.frames, track.personIndex, track.side, size.width, size.height, params.boat, 2.4, BoatKind.Tap, raw.tapLabel, raw.tapScale)
             }
             if (track != null && cycles.isNotEmpty()) {
-                assessed = assessedProfiles(a.frames, track.personIndex, track.side, track.direction, size.width, size.height, mv, cycles, params.boat, mp.segments, mp.legs, if (raw.footAuto) null else raw.footTapPx, raw.tapLabel, raw.tapScale)
+                val cal = nl.roeicoach.core.PhaseCalibrations.forMethod(params.strokes.method)
+                assessed = assessedProfiles(a.frames, track.personIndex, track.side, track.direction, size.width, size.height, mv, cycles.map { nl.roeicoach.core.calibrateCycle(it, cal) }, params.boat, mp.segments, mp.legs, if (raw.footAuto) null else raw.footTapPx, raw.tapLabel, raw.tapScale)
                 legs = assessed.legs
             } else if (track != null) {
                 legs = legModel(a.frames, track.personIndex, track.side, size.width, size.height, mv, mp.legs, emptyList(), hullBoat, true, LegExtra(tapBoat, if (raw.footAuto) null else raw.footTapPx))

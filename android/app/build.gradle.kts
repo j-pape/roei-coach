@@ -7,6 +7,12 @@ import java.security.MessageDigest
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+}
+
+ksp {
+    // schema's van de Room-database in git, voor migratietests (zie data/AppDatabase.kt)
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 /**
@@ -50,7 +56,7 @@ android {
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
         versionCode = 1
-        versionName = "0.3.2"
+        versionName = "0.4.1"
         // bouwtijd voor de analyse-info (de git-hash is in de Docker-build niet beschikbaar: alleen android/ is gemount)
         buildConfigField("String", "BUILD_TIME", "\"" + ZonedDateTime.now(ZoneId.of("Europe/Amsterdam")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\"")
     }
@@ -78,7 +84,11 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
+
+    // de golden-invoer van :core (ruwe landmarks van J06/J07) dient ook voor de opslagtests
+    sourceSets.getByName("test").resources.srcDir("../core/src/test/resources")
 }
 
 androidComponents {
@@ -117,9 +127,17 @@ dependencies {
     implementation(libs.camera.video)
     implementation(libs.camera.view)
     implementation(libs.play.services.location)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+    testImplementation(libs.junit4)
+    testRuntimeOnly(libs.junit.vintage.engine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.room.testing)
 }

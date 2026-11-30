@@ -20,6 +20,7 @@ import {
   notices,
   restoredNotice,
   removeAnnotationsAt,
+  seekRefEvent,
   stepFrames,
   togglePlay,
   undoAnnotation,
@@ -124,6 +125,12 @@ function onKey(e: KeyboardEvent) {
       if (tag === 'BUTTON') return
       e.preventDefault()
       return togglePlay()
+    case ',':
+      e.preventDefault()
+      return seekRefEvent(-1)
+    case '.':
+      e.preventDefault()
+      return seekRefEvent(1)
     case 'c':
     case 'C':
       return addAnnotation('catch', currentTime.value)

@@ -37,6 +37,7 @@ import {
   type Track,
 } from '../analysis'
 import { t } from '../i18n'
+import { DEFAULT_SEAT, NO_REF, REFERENCE_SEAT, adjacentTime, gtExportName, parseSeat, pickReference, type RefMarks, type Seat } from './seat'
 import { AUTOSAVE_VERSION, autosaveKey, isEmptyState, parseSaved, serializeSaved, storage, type SavedState } from './autosave'
 import {
   AnalysisAborted,
@@ -112,6 +113,7 @@ export const comparison = computed(() => compareWithReference(strokes.value, ann
 export function loadVideoFile(file: File): void {
   if (videoUrl.value) URL.revokeObjectURL(videoUrl.value)
   videoFile.value = file
+  seatStash.clear()
   saveKey = null // tot de metadata bekend is, niets onder de oude sleutel wegschrijven
   videoUrl.value = URL.createObjectURL(file)
   currentTime.value = 0
@@ -628,16 +630,20 @@ export function buildGtDocument(): { name: string; text: string } {
     date: new Date().toISOString().slice(0, 10),
     ...(gtMeta.note ? { note: gtMeta.note } : {}),
     side: gtSide.value,
+    seat: gtSeat.value,
     events: annotations.value.map((a) => ({ type: a.type, timeSec: a.timeSec, confidence: gtMeta.confidence })),
     ...(gtMeta.eventsConfidence ? { eventsConfidence: gtMeta.eventsConfidence } : {}),
     jointFrames: gtFrames.value,
   }
-  return { name: `${fileName.replace(/\.[^.]+$/, '')}.groundtruth.json`, text: serializeGroundTruth(doc) }
+  return { name: gtExportName(fileName, gtSeat.value), text: serializeGroundTruth(doc) }
 }
 
 /** Laadt een ground-truthbestand: gewrichtsframes, zijde, metadata en de events als referentie-markeringen. */
 export function importGt(text: string): void {
   const d = parseGroundTruth(text)
+  const seat = parseSeat(d.seat) // oudere bestanden zonder `seat` = slag; een onbekende plaats geeft een fout vóór er iets verandert
+  if (seat !== gtSeat.value && analysing.value) throw new Error(t.gt.seatBusy)
+  setSeat(seat) // schakelt opslag en beeld naar de plaats van het bestand
   gtFrames.value = d.jointFrames
   gtSide.value = d.side
   gtMeta.source = d.source
@@ -650,10 +656,49 @@ export function importGt(text: string): void {
 }
 
 
-// ---- automatisch bewaren ----
+// ---- plaats (seat) en automatisch bewaren ----
 /** Melding na het herstellen van opgeslagen markeringen. */
 export const restoredNotice = ref('')
 let saveKey: string | null = null
+
+/** Plaats van de roeier die nu gemarkeerd en geanalyseerd wordt. Per video en plaats een eigen opslag. */
+export const gtSeat = ref<Seat>(DEFAULT_SEAT)
+/** Referentiemarkeringen van de slag, getoond (grijs) als een andere plaats wordt gemarkeerd. */
+export const refMarks = ref<RefMarks>(NO_REF)
+
+// De ground-truthbestanden van het lab (alleen events worden gebruikt) als terugval voor de slag-referentie.
+const bundledGt = import.meta.glob('../../eval/groundtruth/*.json', { eager: true, import: 'default' }) as Record<
+  string,
+  { clip?: { fileName?: string }; seat?: string; events?: { type: 'catch' | 'finish'; timeSec: number }[] }
+>
+
+function currentVideoName(): string | null {
+  return videoFile.value?.name ?? docVideo.value?.fileName ?? null
+}
+
+/** Leest de slag-markeringen (opslag of bestand) opnieuw in; leeg als de slag zelf wordt gemarkeerd. */
+export function refreshReference(): void {
+  const name = currentVideoName()
+  if (gtSeat.value === REFERENCE_SEAT || !name || durationSec.value <= 0) {
+    refMarks.value = NO_REF
+    return
+  }
+  const saved = parseSaved(storage.get(autosaveKey(name, durationSec.value, REFERENCE_SEAT)))
+  const doc = Object.values(bundledGt).find((g) => g.clip?.fileName === name && (g.seat ?? REFERENCE_SEAT) === REFERENCE_SEAT)
+  refMarks.value = pickReference(
+    saved ? saved.annotations : null,
+    doc?.events ? doc.events : null,
+  )
+}
+
+/** Alle referentietijden (catch en finish) gesorteerd. */
+export const refTimes = computed(() => [...refMarks.value.catches, ...refMarks.value.finishes].sort((a, b) => a - b))
+
+/** Naar de volgende (1) of vorige (-1) slag-markering; vanaf daar kun je per frame stappen. */
+export function seekRefEvent(dir: 1 | -1): void {
+  const t = adjacentTime(refTimes.value, currentTime.value, dir, frameStep.value / 2)
+  if (t !== null) seek(t)
+}
 
 const currentSaved = (): SavedState => ({
   version: AUTOSAVE_VERSION,
@@ -662,12 +707,17 @@ const currentSaved = (): SavedState => ({
   gtSide: gtSide.value,
   gtMeta: { source: gtMeta.source, annotator: gtMeta.annotator, note: gtMeta.note, eventsConfidence: gtMeta.eventsConfidence, confidence: gtMeta.confidence },
   gtDraft: gtDraft.value,
+  seat: gtSeat.value,
+  roi: roi.value,
+  footTap: footTap.value,
+  roiFollow: roiFollow.value,
 })
 
-/** Aanroepen zodra naam en duur van de video bekend zijn: herstelt eerder opgeslagen werk voor deze video. */
+/** Aanroepen zodra naam en duur van de video bekend zijn: herstelt eerder opgeslagen werk voor deze video (en plaats). */
 export function restoreSaved(fileName: string, durationSec: number): void {
-  saveKey = autosaveKey(fileName, durationSec)
+  saveKey = autosaveKey(fileName, durationSec, gtSeat.value)
   restoredNotice.value = ''
+  refreshReference()
   const saved = parseSaved(storage.get(saveKey))
   if (!saved || isEmptyState(saved)) {
     // andere video zonder bewaard werk: markeringen van de vorige video niet meenemen (tenzij uit een geïmporteerd bestand)
@@ -679,18 +729,82 @@ export function restoreSaved(fileName: string, durationSec: number): void {
     }
     return
   }
+  applySaved(saved, !docVideo.value)
+  const c = saved.annotations.filter((a) => a.type === 'catch').length
+  const f = saved.annotations.filter((a) => a.type === 'finish').length
+  restoredNotice.value = t.annotations.restored(c, f, saved.gtFrames.length)
+}
+
+function applySaved(saved: SavedState, withRoi: boolean): void {
   annotations.value = saved.annotations
   gtFrames.value = saved.gtFrames
   gtSide.value = saved.gtSide
   Object.assign(gtMeta, saved.gtMeta)
   gtDraft.value = saved.gtDraft
   undoStack.value = []
-  const c = saved.annotations.filter((a) => a.type === 'catch').length
-  const f = saved.annotations.filter((a) => a.type === 'finish').length
-  restoredNotice.value = t.annotations.restored(c, f, saved.gtFrames.length)
+  if (withRoi && saved.roi !== undefined) {
+    roi.value = saved.roi
+    footTap.value = saved.footTap ?? null
+    roiFollow.value = saved.roiFollow ?? true
+  }
 }
 
-/** Wist het bewaarde werk voor de huidige video en de markeringen op het scherm. */
+/** Analyse-uitkomst per plaats, alleen voor deze sessie: wisselen van plaats en terug hoeft het model niet opnieuw te draaien. */
+interface SeatStash {
+  rawFrames: RawFrame[]
+  frames: Frame[]
+  tracks: Track[]
+  strokes: StrokeResult
+  status: Status
+  statusMessage: string
+  timing: TimingSummary | null
+}
+const seatStash = new Map<Seat, SeatStash>()
+
+/** Wisselt naar een andere plaats: bewaart de huidige, laadt die van de nieuwe (markeringen, kader, analyse). */
+export function setSeat(seat: Seat): void {
+  if (seat === gtSeat.value || analysing.value) return
+  const old = gtSeat.value
+  if (saveKey) storage.set(saveKey, serializeSaved(currentSaved()))
+  seatStash.set(old, {
+    rawFrames: rawFrames.value,
+    frames: frames.value,
+    tracks: tracks.value,
+    strokes: strokes.value,
+    status: status.value,
+    statusMessage: statusMessage.value,
+    timing: timing.value,
+  })
+  gtSeat.value = seat
+  const name = currentVideoName()
+  saveKey = name && durationSec.value > 0 ? autosaveKey(name, durationSec.value, seat) : null
+  const saved = saveKey ? parseSaved(storage.get(saveKey)) : null
+  restoredNotice.value = ''
+  undoStack.value = []
+  // eerst leegmaken: een plaats zonder opslag begint schoon (eigen markeringen, kader en analyse)
+  annotations.value = []
+  gtFrames.value = []
+  gtDraft.value = []
+  roi.value = null
+  footTap.value = null
+  if (saved) applySaved(saved, true)
+  suspendRecompute = true
+  try {
+    const st = seatStash.get(seat)
+    rawFrames.value = st?.rawFrames ?? []
+    frames.value = st?.frames ?? []
+    tracks.value = st?.tracks ?? []
+    strokes.value = st?.strokes ?? EMPTY_STROKES
+    status.value = st?.status ?? 'idle'
+    statusMessage.value = st?.statusMessage ?? ''
+    timing.value = st?.timing ?? null
+  } finally {
+    suspendRecompute = false
+  }
+  refreshReference()
+}
+
+/** Wist het bewaarde werk voor de huidige video en plaats, en de markeringen op het scherm. */
 export function clearSaved(): void {
   if (saveKey) storage.remove(saveKey)
   annotations.value = []
@@ -701,7 +815,7 @@ export function clearSaved(): void {
 }
 
 watch(
-  [annotations, gtFrames, gtSide, gtDraft, () => ({ ...gtMeta })],
+  [annotations, gtFrames, gtSide, gtDraft, () => ({ ...gtMeta }), roi, footTap, roiFollow],
   () => {
     if (saveKey) storage.set(saveKey, serializeSaved(currentSaved()))
   },

@@ -84,8 +84,43 @@ function scenario(frames, tr, W, H, mv, params, cycles, tapPoint) {
   const serOut = (s) => ({ legs: s.legs, trunk: s.trunk, arms: s.arms, handle: s.handle, torsoPx: s.torsoPx, armsDerived: s.armsDerived.map((b) => (b ? 1 : 0)) })
   const profiles = assessed.profiles.map(profileOut)
   const n = 5
+  // kentallen en O-diagram per haal (strokeMetrics.ts) uit de segmentreeks van de gekozen bron, volgorde/timing in ms (segments.ts)
+  const kpiRes = assessed.profiles.map((p, k) => core.strokeKpis(assessed.series[k], cycles[k]))
+  const good = (k) => kpiRes[k].valid && assessed.profiles[k].quality?.reliable
+  const goodIdx = kpiRes.map((_, k) => k).filter(good)
+  const meanK = goodIdx.length ? core.meanKpis(goodIdx.map((k) => kpiRes[k].kpis)) : null
+  // O-diagram op de keerpunten van het handvat met de benen uit de kniehoek, en de keuze van de beste halen voor het gemiddelde (v0.4.1)
+  const odRes = cycles.map((c, k) => core.strokeOdiagram(assessed.series[k], c))
+  const cands = cycles.map((_, k) => {
+    const q = assessed.profiles[k].quality
+    const od = odRes[k]
+    return { index: k, eligible: !!q?.reliable && q.source !== 'hipMean' && od.result.valid, handle: od.result.odiagram?.drive.handle ?? [], driveSec: od.turn ? od.turn.finishSec - od.turn.catchSec : 0, length: od.result.kpis.length ?? 0 }
+  })
+  const selAuto = core.selectStrokes(cands)
+  const manualIn = selAuto.eligibleIndices.length > 1 ? [selAuto.eligibleIndices[selAuto.eligibleIndices.length - 1], selAuto.eligibleIndices[0], 9999] : [9999]
+  const selManual = core.selectStrokes(cands, manualIn)
+  const selKpis = (idx) => (idx.length ? { mean: core.meanKpis(idx.map((k) => odRes[k].result.kpis)), spread: core.spreadKpis(idx.map((k) => odRes[k].result.kpis)), odiagram: core.meanODiagram(idx.map((k) => odRes[k].result.odiagram)) } : null)
+  const odSummary = {
+    strokes: odRes.map((o) => ({ valid: o.result.valid, reason: o.result.reason, turn: o.turn, drift: o.result.drift, kpis: o.result.kpis, odiagram: o.result.odiagram })),
+    candidates: cands.map((c) => ({ index: c.index, eligible: c.eligible })),
+    auto: { selection: selAuto, summary: selKpis(selAuto.indices) },
+    manual: { input: manualIn, selection: selManual, summary: selKpis(selManual.indices) },
+  }
+  const kpiSummary = {
+    n: goodIdx.length,
+    mean: meanK,
+    spread: goodIdx.length ? core.spreadKpis(goodIdx.map((k) => kpiRes[k].kpis)) : null,
+    odiagram: goodIdx.length ? core.meanODiagram(goodIdx.map((k) => kpiRes[k].odiagram)) : null,
+    web: meanK && kpiRes.length && kpiRes[0].valid ? core.webValues(kpiRes[0].kpis, meanK) : null,
+    compare: meanK && kpiRes.length && kpiRes[0].valid ? core.compareKpis(kpiRes[0].kpis, meanK) : null,
+  }
   return {
     cycles,
+    calibrated: { hand: cycles.map((c) => core.calibrateCycle(c, core.PHASE_CALIBRATION.hand)), cycle: cycles.map((c) => core.calibrateCycle(c, core.PHASE_CALIBRATION.cycle)) },
+    kpis: kpiRes,
+    kpiSummary,
+    odSummary,
+    timing: assessed.profiles.map((p) => core.sequenceTiming(p)),
     boat: boatOut(boat),
     tapBoat: boatOut(tapBoat),
     series: serOut(ser),

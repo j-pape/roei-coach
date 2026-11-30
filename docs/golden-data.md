@@ -32,7 +32,7 @@ Coach-cycli komen uit `lab/eval/groundtruth/<clip>.json`. Opnieuw genereren is n
   - `scenarios.detected` (cycli uit de cyclusmethode) en `scenarios.coach` (coach-cycli), elk: `cycles`, `boat` (bootkader: source, coverage, offset, measured, estConfidence, estSource),
     `series` en `seriesHipMean` (segmentsnelheden legs/trunk/arms/handle, torsoPx, armsDerived), `legs` en `legsHipMean` (beenmodel: knee, foot, ref, footConfidence, footRel,
     thighT, shankT, torsoPx, clampedFraction, `strokes` per slag met gekozen bron, `uncertain` en hull/hipMean-controle, `anchor`), `profiles` (cyclusprofielen met 201 punten,
-    piektijden, `valid`, `armsDerivedFraction` en `quality` = strokeAssess-oordeel: reliable, source, checks, hullChecks, legs {source, uncertain}, metrics), `sequence`, `average`, `averageUpTo`.
+    piektijden, `valid`, `armsDerivedFraction` en `quality` = strokeAssess-oordeel: reliable, source, checks, hullChecks, legs {source, uncertain}, metrics), `sequence`, `average`, `averageUpTo`, en (fase 4) `kpis` (per slag `valid`, `reason`, `drift`, `kpis` en `odiagram` uit `strokeKpis`), `kpiSummary` (`n`, `mean`, `spread`, `odiagram`, `web`, `compare` over de betrouwbare slagen) en `timing` (per slag `sequenceTiming`: ms-pieken, onsets, afwijkingen, oordeel, zekerheid).
   - `roi {rois [[x,y,w,h]], wide [[x,y,w,h]]}`: de volgcamera opnieuw afgespeeld over de ruwe pose van persoon 0 (kader vóór de update) en de brede uitsnede.
 
 ## Tolerantie in `GoldenTest`
@@ -45,5 +45,28 @@ Coach-cycli komen uit `lab/eval/groundtruth/<clip>.json`. Opnieuw genereren is n
 | hoeken, signalen, gefilterde landmarks, bootverplaatsing | 1e-6 absoluut + 1e-6 relatief |
 | segmentsnelheden en profielcurven | 1e-4 |
 | beenmodel knie/voet | 1e-3 romplengte |
+| kentallen, O-diagram, ms-timing (fase 4) | 1e-6 absoluut + 1e-6 relatief; geldig/reden/oordeel/zekerheid exact |
 
 Het rapport per clip staat na `:core:test` in `android/core/build/golden-report/<clip>.txt` (grootste afwijking per grootheid).
+
+
+## Ground truth per plaats (slag, boeg, ...)
+
+Voor de ploeganalyse ("de slag is de waarheid") is er per plaats een eigen ground-truthbestand. Het ground-truthformaat (`formatVersion` 1) heeft
+hiervoor het optionele veld `seat` (`slag`, `2` .. `8`, `boeg`); een bestand zonder `seat` is de slag.
+
+- Naamgeving in `lab/eval/groundtruth`: slag `<id>.json` (bijv. `J06.json`), andere plaatsen `<id>-<plaats>.json` (bijv. `J06-boeg.json`).
+  Laden met `loadSeatGroundtruth(dir, id, seat)` uit `lab/eval/seatGroundtruth.mjs` (geeft `null` als het bestand ontbreekt).
+  `eval/score.mjs` gebruikt alleen slag-bestanden (documenten met een andere `seat` worden overgeslagen).
+- Het lab bewaart en exporteert per video én plaats: autosave-sleutel `roei-lab:v1:<bestand>:<duur>` (slag, ongewijzigd) of `...:seat-boeg`;
+  exportnaam `<video>.groundtruth.json` (slag) of `<video>.boeg.groundtruth.json`. Het kader om de roeier (ROI) en het bootpunt zijn ook per plaats.
+- Het bestand van de coach (alleen catch/finish, `seat: "boeg"`) komt in `testdata/coaches/Jos/VID_20220525_182749.boeg.groundtruth.json`.
+  Samenvoegen in het ontwikkelaarsbestand dat de gewrichtsframes (joints) bevat, zonder die te verliezen:
+
+```sh
+cd lab
+node eval/merge-seat-events.mjs ../testdata/coaches/Jos/VID_20220525_182749.boeg.groundtruth.json eval/groundtruth/J06-boeg.json
+```
+
+  Het script vervangt `events`, zet `eventRange`, `eventsSource`/`eventsAnnotator`/`eventsNote` uit het coachbestand, en laat `jointFrames`, `clip` (met `#boeg`
+  zodat `score.mjs` het bestand niet voor de slag kiest) en `source: developer` ongemoeid. Het weigert een export van een andere plaats dan het doelbestand.

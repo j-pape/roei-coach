@@ -214,7 +214,8 @@ export async function strokesFor(doc, methodIn, overrides = {}, slot = 0) {
 
 function findGt(gtDir, doc, file) {
   const all = readdirSync(gtDir).filter((f) => f.endsWith('.json'))
-  const loaded = all.map((f) => ({ f, gt: JSON.parse(readFileSync(join(gtDir, f), 'utf8')) }))
+  // alleen de slag: bestanden van andere plaatsen (`seat` ≠ slag) zijn geen ground truth van de roeier met de keypoints
+  const loaded = all.map((f) => ({ f, gt: JSON.parse(readFileSync(join(gtDir, f), 'utf8')) })).filter((x) => !x.gt.seat || x.gt.seat === 'slag')
   const byName = loaded.find((x) => x.gt.clip?.fileName === doc.video?.fileName)
   if (byName) return byName.gt
   const id = basename(file).slice(0, 2)

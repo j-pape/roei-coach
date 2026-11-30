@@ -3,7 +3,7 @@ import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '../i18n'
-import { annotations, currentTime, frames, seek, strokes, trackInfo } from './store'
+import { annotations, currentTime, frames, refTimes, seek, strokes, trackInfo } from './store'
 
 interface PlotDef {
   key: string
@@ -69,6 +69,7 @@ function markersPlugin(): uPlot.Plugin {
         }
         const cCatch = css('--c-catch')
         const cFinish = css('--c-finish')
+        for (const tt of refTimes.value) line(tt, css('--muted'), 1, [])
         for (const e of strokes.value.catches) line(e.timeSec, cCatch, 1, [])
         for (const e of strokes.value.finishes) line(e.timeSec, cFinish, 1, [])
         for (const a of annotations.value) line(a.timeSec, a.type === 'catch' ? cCatch : cFinish, 2, [5, 4])
@@ -129,7 +130,7 @@ watch([frames, trackInfo], async () => {
   await nextTick()
   build()
 }, { flush: 'post' })
-watch([currentTime, strokes, annotations], redrawMarkers, { deep: true })
+watch([currentTime, strokes, annotations, refTimes], redrawMarkers, { deep: true })
 
 onMounted(() => {
   resizeObs = new ResizeObserver(() => {
@@ -161,6 +162,7 @@ const hasData = computed(() => def.value.length > 0 && frames.value.length > 0)
         <li><i class="sw df" /> {{ t.charts.detectedFinish }}</li>
         <li><i class="sw rc" /> {{ t.charts.referenceCatch }}</li>
         <li><i class="sw rf" /> {{ t.charts.referenceFinish }}</li>
+        <li v-if="refTimes.length"><i class="sw sl" /> {{ t.charts.slagRef }}</li>
       </ul>
       <div v-for="(d, k) in def" :key="d.key" class="plot">
         <h3>{{ d.title }}</h3>
@@ -177,6 +179,7 @@ const hasData = computed(() => def.value.length > 0 && frames.value.length > 0)
 .sw { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin-right: 4px; border-top: 2px solid; }
 .sw.dc { border-color: var(--c-catch); border-top-width: 1px; }
 .sw.df { border-color: var(--c-finish); border-top-width: 1px; }
+.sw.sl { border-color: var(--muted); border-top-width: 1px; }
 .sw.rc { border-color: var(--c-catch); border-top-style: dashed; }
 .sw.rf { border-color: var(--c-finish); border-top-style: dashed; }
 </style>

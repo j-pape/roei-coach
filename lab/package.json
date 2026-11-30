@@ -16,7 +16,8 @@
     "build:analysis": "vite build -c vite.analysis.config.ts",
     "score": "npm run build:analysis --silent && node eval/score.mjs",
     "golden": "npm run build:analysis --silent && node eval/golden.mjs",
-    "fetch-models": "node scripts/fetch-models.mjs"
+    "fetch-models": "node scripts/fetch-models.mjs",
+    "plausibility": "npm run build:analysis --silent && node eval/plausibility.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.2.3",

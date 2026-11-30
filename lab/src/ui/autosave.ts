@@ -1,6 +1,7 @@
 // Automatisch bewaren van referentie-markeringen en gewrichtsannotaties in localStorage, per video
 // (bestandsnaam + duur). Zo gaat werk niet verloren bij een herlaadbeurt van de pagina.
-import type { Annotation, GtFrame, GtPoint, Side } from '../analysis'
+import type { Annotation, GtFrame, GtPoint, Roi, Side } from '../analysis'
+import { DEFAULT_SEAT, seatSuffix, type Seat } from './seat'
 
 export const AUTOSAVE_VERSION = 1
 
@@ -11,10 +12,17 @@ export interface SavedState {
   gtSide: Side
   gtMeta: { source: 'developer' | 'coach'; annotator: string; note: string; eventsConfidence: string; confidence: 'high' | 'medium' | 'low' }
   gtDraft: (GtPoint | null)[]
+  /** Plaats (informatief; de sleutel bepaalt de plaats). Ontbreekt in oudere opslag = slag. */
+  seat?: Seat
+  /** Per plaats: kader om de roeier en getikt bootpunt (oudere opslag heeft ze niet). */
+  roi?: Roi | null
+  footTap?: { x: number; y: number } | null
+  roiFollow?: boolean
 }
 
-export const autosaveKey = (fileName: string, durationSec: number): string =>
-  `roei-lab:v${AUTOSAVE_VERSION}:${fileName}:${durationSec.toFixed(2)}`
+/** Sleutel per video én plaats. De slag houdt de oude sleutel, zodat eerder bewaard werk gewoon terugkomt. */
+export const autosaveKey = (fileName: string, durationSec: number, seat: Seat = DEFAULT_SEAT): string =>
+  `roei-lab:v${AUTOSAVE_VERSION}:${fileName}:${durationSec.toFixed(2)}${seatSuffix(seat) ? `:seat-${seat}` : ''}`
 
 export const serializeSaved = (s: SavedState): string => JSON.stringify(s)
 
@@ -34,7 +42,7 @@ export function parseSaved(text: string | null): SavedState | null {
   }
 }
 
-export const isEmptyState = (s: SavedState): boolean => s.annotations.length === 0 && s.gtFrames.length === 0 && s.gtDraft.length === 0
+export const isEmptyState = (s: SavedState): boolean => s.annotations.length === 0 && s.gtFrames.length === 0 && s.gtDraft.length === 0 && !s.roi && !s.footTap
 
 /** localStorage kan ontbreken of weigeren (privévenster): alles stil laten falen. */
 export const storage = {

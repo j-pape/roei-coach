@@ -20,17 +20,17 @@
   },
   {
    "type": "finish",
-   "timeSec": 0.866467,
+   "timeSec": 0.899711,
    "confidence": "medium"
   },
   {
    "type": "catch",
-   "timeSec": 2.304233,
+   "timeSec": 2.337556,
    "confidence": "medium"
   },
   {
    "type": "finish",
-   "timeSec": 3.070889,
+   "timeSec": 3.037411,
    "confidence": "medium"
   },
   {
@@ -40,32 +40,32 @@
   },
   {
    "type": "finish",
-   "timeSec": 5.306633,
+   "timeSec": 5.337,
    "confidence": "medium"
   },
   {
    "type": "catch",
-   "timeSec": 6.835844,
+   "timeSec": 6.8692,
    "confidence": "medium"
   },
   {
    "type": "finish",
-   "timeSec": 7.535222,
+   "timeSec": 7.568933,
    "confidence": "medium"
   },
   {
    "type": "catch",
-   "timeSec": 9.000978,
+   "timeSec": 9.034344,
    "confidence": "medium"
   },
   {
    "type": "finish",
-   "timeSec": 9.7338,
+   "timeSec": 9.767067,
    "confidence": "medium"
   },
   {
    "type": "catch",
-   "timeSec": 11.233333,
+   "timeSec": 11.266111,
    "confidence": "medium"
   },
   {
@@ -85,12 +85,12 @@
   },
   {
    "type": "catch",
-   "timeSec": 15.696256,
+   "timeSec": 15.729256,
    "confidence": "medium"
   },
   {
    "type": "finish",
-   "timeSec": 16.4289,
+   "timeSec": 16.462533,
    "confidence": "medium"
   },
   {
@@ -105,7 +105,7 @@
   },
   {
    "type": "catch",
-   "timeSec": 20.058856,
+   "timeSec": 20.125544,
    "confidence": "medium"
   },
   {
@@ -120,12 +120,12 @@
   },
   {
    "type": "finish",
-   "timeSec": 23.122111,
+   "timeSec": 23.055489,
    "confidence": "medium"
   },
   {
    "type": "catch",
-   "timeSec": 24.484489,
+   "timeSec": 24.517567,
    "confidence": "medium"
   },
   {
@@ -134,7 +134,7 @@
    "confidence": "medium"
   }
  ],
- "eventsConfidence": "Coach: zeker; de bladen zijn goed te zien voor de catch en finish. Crew-niveau: bladtiming in een 2x is vrijwel gelijk; gescoord tegen de roeier met de joints (de roeier het dichtst bij de camera, boeg).",
+ "eventsConfidence": "zeker",
  "jointFrames": [
   {
    "timeSec": 0.6998,
@@ -820,8 +820,8 @@
   }
  ],
  "eventRange": {
-  "startSec": 0.0,
-  "endSec": 25.6
+  "startSec": 0.066678,
+  "endSec": 25.283667
  },
  "eventsSource": "coach",
  "eventsAnnotator": "Jos",

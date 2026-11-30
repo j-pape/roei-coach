@@ -35,7 +35,7 @@ fun gaussSmooth(samples: List<Sample>, sigmaSec: Double): List<Sample> {
 }
 
 /** Kwantiel (0..1) met lineaire interpolatie op een gesorteerde lijst. */
-internal fun percentile(sorted: List<Double>, q: Double): Double {
+fun percentile(sorted: List<Double>, q: Double): Double {
     val pos = (sorted.size - 1) * q
     val lo = floor(pos).toInt()
     val hi = ceil(pos).toInt()

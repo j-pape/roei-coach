@@ -171,6 +171,17 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** Standaard LIVE (causaal): de offline-modus (heupgemiddelde met naar binnen geschoven randvensters) is beschikbaar maar gaf in de metingen geen eenduidig voordeel. */
     private var mode: nl.roeicoach.core.AnalysisMode = nl.roeicoach.core.AnalysisMode.Live
 
+    /** Haal waarop het afspeelscherm begint met "haal herhalen" aan (vanuit een bewaarde sessie); -1 = gewoon beginnen. Wordt door het scherm eenmalig gelezen. */
+    var initialLoopStroke = -1
+
+    /** Toont een al bekend resultaat (bijv. een heropende sessie) in het afspeelscherm, optioneel op een haal met herhalen aan. */
+    fun showResult(uri: Uri, result: AnalysisResult, loopStroke: Int = -1) {
+        releasePlayer()
+        job?.cancel()
+        initialLoopStroke = loopStroke
+        _state.value = GalleryState.Done(uri, result)
+    }
+
     fun reset() {
         exportJob?.cancel(); _export.value = ExportState.Idle
         releasePlayer()
@@ -306,12 +317,37 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                     Log.i(TAG, "EXPORT_DONE ${f.absolutePath}")
                 }
                 _state.value = GalleryState.Done(uri, result)
+                saveSession(uri, result, startSec)
                 if (debugExportVideo) startExport(nl.roeicoach.export.ExportOptions())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "analyse mislukt", e)
                 _state.value = GalleryState.Failed(R.string.gallery_analysis_failed, e.message)
+            }
+        }
+    }
+
+    /** Id van de sessie waarin de laatste analyse is bewaard (null zolang dat loopt of als het bewaren mislukte). */
+    var savedSessionId by mutableStateOf<Long?>(null)
+        private set
+
+    /** Bewaart de analyse als sessie (Room + ruw bestand) zonder het tonen van het resultaat op te houden. */
+    private fun saveSession(uri: Uri, result: AnalysisResult, startSec: Double) {
+        savedSessionId = null
+        viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                try { app.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { /* niet elke bron kent persistente rechten */ }
+                val settings = nl.roeicoach.data.SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", debugHullTracking)
+                val thumb = withContext(Dispatchers.IO) { nl.roeicoach.data.SessionRecorder.thumbnail(app, uri, startSec) }
+                val id = nl.roeicoach.data.SessionStore(app).save(result, uri.toString(), nl.roeicoach.data.SessionRecorder.SOURCE_GALLERY, settings, thumb)
+                savedSessionId = id
+                Log.i(TAG, "SESSION_SAVED id=$id strokes=${result.strokeList.size}")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                Log.e(TAG, "sessie bewaren mislukt", e)
             }
         }
     }
@@ -323,7 +359,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             val f = File(File(getApplication<Application>().getExternalFilesDir(null), "sidecars"), "$base.roei.json")
             if (!f.exists()) return r
             val gps = nl.roeicoach.live.SidecarReader.readGpsOnly(f).gps
-            if (gps.isEmpty()) r else AnalysisResult(r.fileName, r.video, r.fps, r.params, r.raw, r.frames, r.track, r.strokes, r.cycles, r.assessed, r.legs, r.times, r.coreMs, r.mode, r.hullBoat, r.tapBoat, gps)
+            if (gps.isEmpty()) r else r.withGps(gps)
         } catch (e: Exception) {
             Log.w(TAG, "zijspoor lezen mislukt", e)
             r

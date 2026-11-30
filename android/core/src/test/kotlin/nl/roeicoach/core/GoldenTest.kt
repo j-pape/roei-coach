@@ -407,6 +407,153 @@ class GoldenTest {
         cmpAvg("averageUpTo", if (profiles.isNotEmpty()) averageCycle(profiles, upTo["upTo"].int(), upTo["n"].int()) else null, upTo["value"])
     }
 
+    /** O-diagram op de keerpunten met de benen uit de kniehoek en de keuze van de beste halen tegen het lab (v0.4.1). */
+    private fun compareOdSummary(c: Ctx, label: String, cycles: List<Cycle>, assessed: AssessedStrokes, e: JsonElement) {
+        val r = c.report
+        val qe = r.q("$label.O-diagram keerpunten (geldig/keuze)", "exact")
+        val qo = r.q("$label.O-diagram keerpunten", "1e-6 abs+rel")
+        val qk = r.q("$label.kniebenen", "1e-6 abs+rel")
+        val od = cycles.mapIndexed { k, cy -> strokeOdiagram(assessed.series[k], cy) }
+        val eos = e["strokes"].arr()
+        fun cmpCurve(where: String, mine: Curve, ex: JsonElement) {
+            r.exact(qe, "$where.len", mine.size, ex.arr().size)
+            mine.forEachIndexed { i, v -> r.num(qo, "$where[$i]", v, ex.arr()[i].dblOrNull(), 1e-6, 1e-6) }
+        }
+        fun cmpOd(where: String, o: ODiagram?, ex: JsonElement) {
+            r.exact(qe, "$where null", o == null, ex is kotlinx.serialization.json.JsonNull)
+            if (o == null || ex is kotlinx.serialization.json.JsonNull) return
+            for ((side2, bp) in listOf("drive" to o.drive, "recovery" to o.recovery)) {
+                cmpCurve("$where.$side2.handle", bp.handle, ex[side2]["handle"]); cmpCurve("$where.$side2.legs", bp.legs, ex[side2]["legs"])
+                cmpCurve("$where.$side2.trunk", bp.trunk, ex[side2]["trunk"]); cmpCurve("$where.$side2.arms", bp.arms, ex[side2]["arms"])
+            }
+        }
+        od.forEachIndexed { k, o ->
+            val x = eos[k]
+            r.exact(qe, "od$k.valid", o.result.valid, x["valid"].bool())
+            r.exact(qe, "od$k.reason", o.result.reason?.id, x["reason"].strOrNull())
+            r.exact(qe, "od$k.turn null", o.turn == null, x["turn"] is kotlinx.serialization.json.JsonNull)
+            if (o.turn != null && x["turn"] !is kotlinx.serialization.json.JsonNull) {
+                r.num(qo, "od$k.turn.catch", o.turn.catchSec, x["turn"]["catchSec"].dbl(), 1e-6, 1e-6)
+                r.num(qo, "od$k.turn.finish", o.turn.finishSec, x["turn"]["finishSec"].dbl(), 1e-6, 1e-6)
+                r.num(qo, "od$k.turn.next", o.turn.nextCatchSec, x["turn"]["nextCatchSec"].dbl(), 1e-6, 1e-6)
+            }
+            r.num(qo, "od$k.drift", o.result.drift, x["drift"].dblOrNull(), 1e-6, 1e-6)
+            if (o.result.valid) for (id in KPI_IDS) r.num(qk, "od$k.kpi.$id", o.result.kpis[id], x["kpis"][id].dblOrNull(), 1e-6, 1e-6)
+            cmpOd("od$k", o.result.odiagram, x["odiagram"])
+        }
+        val cands = cycles.indices.map { k ->
+            val q = assessed.profiles[k].quality
+            val o = od[k]
+            StrokeCandidate(
+                k, q?.reliable == true && q.source != BoatKind.HipMean && o.result.valid,
+                o.result.odiagram?.drive?.handle ?: emptyList(), o.turn?.let { it.finishSec - it.catchSec } ?: 0.0, o.result.kpis["length"] ?: 0.0,
+            )
+        }
+        e["candidates"].arr().forEachIndexed { k, x -> r.exact(qe, "cand$k.eligible", cands[k].eligible, x["eligible"].bool()) }
+        fun cmpSel(name: String, sel: StrokeSelection, ex: JsonElement, sum: JsonElement) {
+            r.exact(qe, "$name.indices", sel.indices, ex["indices"].arr().map { it.int() })
+            r.exact(qe, "$name.auto", sel.auto, ex["auto"].bool())
+            r.exact(qe, "$name.autoIndices", sel.autoIndices, ex["autoIndices"].arr().map { it.int() })
+            r.exact(qe, "$name.eligible", sel.eligibleIndices, ex["eligibleIndices"].arr().map { it.int() })
+            r.exact(qe, "$name.summary null", sel.indices.isEmpty(), sum is kotlinx.serialization.json.JsonNull)
+            if (sel.indices.isNotEmpty() && sum !is kotlinx.serialization.json.JsonNull) {
+                val qk2 = r.q("$label.kentallen (selectie)", "1e-6 abs+rel")
+                val m = meanKpis(sel.indices.map { od[it].result.kpis })
+                val sp = spreadKpis(sel.indices.map { od[it].result.kpis })
+                for (id in KPI_IDS) { r.num(qk2, "$name.mean.$id", m[id], sum["mean"][id].dblOrNull(), 1e-6, 1e-6); r.num(qk2, "$name.spread.$id", sp[id], sum["spread"][id].dblOrNull(), 1e-6, 1e-6) }
+                cmpOd("$name.od", meanODiagram(sel.indices.map { od[it].result.odiagram!! }), sum["odiagram"])
+            }
+        }
+        cmpSel("auto", selectStrokes(cands), e["auto"]["selection"], e["auto"]["summary"])
+        cmpSel("manual", selectStrokes(cands, e["manual"]["input"].arr().map { it.int() }), e["manual"]["selection"], e["manual"]["summary"])
+    }
+
+    /** Kentallen, O-diagram, samenvatting, web, vergelijking en volgorde/timing in ms tegen het lab (fase 4). */
+    private fun compareMetrics(c: Ctx, label: String, cycles: List<Cycle>, assessed: AssessedStrokes, e: JsonElement) {
+        val r = c.report
+        val qe = r.q("$label.kentallen (geldig/reden)", "exact")
+        val qk = r.q("$label.kentallen", "1e-6 abs+rel")
+        val qo = r.q("$label.O-diagram", "1e-6 abs+rel")
+        val qtn0 = r.q("$label.fasecalibratie", "1e-9 abs")
+        val ek = e["kpis"].arr()
+        r.exact(qe, "aantal", assessed.profiles.size, ek.size)
+        fun cmpKpis(where: String, mine: Kpis, ex: JsonElement) {
+            for (id in KPI_IDS) r.num(qk, "$where.$id", mine[id], ex[id].dblOrNull(), 1e-6, 1e-6)
+        }
+        fun cmpCurve(where: String, mine: Curve, ex: JsonElement) {
+            r.exact(qe, "$where.len", mine.size, ex.arr().size)
+            mine.forEachIndexed { i, v -> r.num(qo, "$where[$i]", v, ex.arr()[i].dblOrNull(), 1e-6, 1e-6) }
+        }
+        fun cmpOd(where: String, od: ODiagram?, ex: JsonElement) {
+            r.exact(qe, "$where null", od == null, ex is kotlinx.serialization.json.JsonNull)
+            if (od == null || ex is kotlinx.serialization.json.JsonNull) return
+            for ((side, bp) in listOf("drive" to od.drive, "recovery" to od.recovery)) {
+                cmpCurve("$where.$side.handle", bp.handle, ex[side]["handle"]); cmpCurve("$where.$side.legs", bp.legs, ex[side]["legs"])
+                cmpCurve("$where.$side.trunk", bp.trunk, ex[side]["trunk"]); cmpCurve("$where.$side.arms", bp.arms, ex[side]["arms"])
+            }
+        }
+        val results = cycles.mapIndexed { k, cy -> strokeKpis(assessed.series[k], cy) }
+        results.forEachIndexed { k, res ->
+            val x = ek[k]
+            r.exact(qe, "k$k.valid", res.valid, x["valid"].bool())
+            r.exact(qe, "k$k.reason", res.reason?.id, x["reason"].strOrNull())
+            r.num(qk, "k$k.drift", res.drift, x["drift"].dblOrNull(), 1e-6, 1e-6)
+            cmpKpis("k$k", res.kpis, x["kpis"])
+            cmpOd("k$k.od", res.odiagram, x["odiagram"])
+        }
+        val good = results.indices.filter { results[it].valid && assessed.profiles[it].quality?.reliable == true }
+        val es = e["kpiSummary"]
+        r.exact(qe, "summary.n", good.size, es["n"].int())
+        val mean = if (good.isNotEmpty()) meanKpis(good.map { results[it].kpis }) else null
+        r.exact(qe, "summary.mean null", mean == null, es["mean"] is kotlinx.serialization.json.JsonNull)
+        if (mean != null) {
+            cmpKpis("mean", mean, es["mean"])
+            cmpKpis("spread", spreadKpis(good.map { results[it].kpis }), es["spread"])
+            cmpOd("meanOd", meanODiagram(good.map { results[it].odiagram!! }), es["odiagram"])
+            if (results.isNotEmpty() && results[0].valid) {
+                val web = webValues(results[0].kpis, mean)
+                r.exact(qe, "web.len", web.size, es["web"].arr().size)
+                web.forEachIndexed { i, v -> r.num(qk, "web[$i]", v, es["web"].arr()[i].dblOrNull(), 1e-6, 1e-6) }
+                val cmp = compareKpis(results[0].kpis, mean)
+                cmp.forEachIndexed { i, row ->
+                    val ex = es["compare"].arr()[i]
+                    r.exact(qe, "compare[$i].verdict", row.verdict.id, ex["verdict"].str())
+                    r.num(qk, "compare[$i].diff", row.diffPct, ex["diffPct"].dblOrNull(), 1e-6, 1e-6)
+                }
+            }
+        }
+        // fasecalibratie
+        for ((nm, cal) in listOf("hand" to PhaseCalibrations.HAND, "cycle" to PhaseCalibrations.CYCLE)) {
+            cycles.forEachIndexed { k, cy ->
+                val m = calibrateCycle(cy, cal)
+                val x = e["calibrated"][nm].arr()[k]
+                r.num(qtn0, "cal.$nm[$k].catch", m.catchSec, x["catchSec"].dbl(), 1e-9)
+                r.num(qtn0, "cal.$nm[$k].finish", m.finishSec, x["finishSec"].dbl(), 1e-9)
+                r.num(qtn0, "cal.$nm[$k].next", m.nextCatchSec, x["nextCatchSec"].dbl(), 1e-9)
+            }
+        }
+        // volgorde en timing in ms
+        val qt = r.q("$label.volgorde-timing (oordeel)", "exact")
+        val qtn = r.q("$label.volgorde-timing (ms)", "1e-6 abs+rel")
+        val et = e["timing"].arr()
+        assessed.profiles.forEachIndexed { k, pr ->
+            val t = sequenceTiming(pr)
+            val x = et[k]
+            r.exact(qt, "t$k.drive", t.drive.id, x["drive"].str())
+            r.exact(qt, "t$k.recovery", t.recovery.id, x["recovery"].str())
+            r.exact(qt, "t$k.statement", t.statement.id, x["statement"].str())
+            r.exact(qt, "t$k.driveFindings", t.driveFindings.map { it.kind.id }, x["driveFindings"].arr().map { it["kind"].str() })
+            r.exact(qt, "t$k.recoveryFindings", t.recoveryFindings.map { it.kind.id }, x["recoveryFindings"].arr().map { it["kind"].str() })
+            r.num(qtn, "t$k.driveMs", t.driveMs, x["driveMs"].dbl(), 1e-6, 1e-6)
+            r.num(qtn, "t$k.recoveryMs", t.recoveryMs, x["recoveryMs"].dbl(), 1e-6, 1e-6)
+            for ((nm, mine) in listOf("drivePeakMs" to t.drivePeakMs, "recoveryPeakMs" to t.recoveryPeakMs, "driveOnsetMs" to t.driveOnsetMs, "recoveryOnsetMs" to t.recoveryOnsetMs)) {
+                for (sg in SegmentName.entries) r.num(qtn, "t$k.$nm.${sg.id}", mine[sg], x[nm][sg.id].dblOrNull(), 1e-6, 1e-6)
+            }
+            t.driveFindings.forEachIndexed { i, f -> r.num(qtn, "t$k.driveFindings[$i]", f.leadMs, x["driveFindings"].arr()[i]["leadMs"].dbl(), 1e-6, 1e-6); r.exact(qt, "t$k.driveFindings[$i].firm", f.firm, x["driveFindings"].arr()[i]["firm"].bool()) }
+            t.recoveryFindings.forEachIndexed { i, f -> r.num(qtn, "t$k.recoveryFindings[$i]", f.leadMs, x["recoveryFindings"].arr()[i]["leadMs"].dbl(), 1e-6, 1e-6); r.exact(qt, "t$k.recoveryFindings[$i].firm", f.firm, x["recoveryFindings"].arr()[i]["firm"].bool()) }
+        }
+    }
+
     private fun scenario(c: Ctx, name: String) {
         val r = c.report
         val side = sideOf(c)
@@ -430,6 +577,8 @@ class GoldenTest {
         compareProfiles(c, "$label.profielen", assessed.profiles, e)
         // het beenmodel uit de beoordeling is hetzelfde als het getoonde
         compareLegs(c, "$label.benen(assessed)", assessed.legs, e["legs"])
+        compareMetrics(c, label, cycles, assessed, e)
+        compareOdSummary(c, label, cycles, assessed, e["odSummary"])
         finish(c, label)
     }
 

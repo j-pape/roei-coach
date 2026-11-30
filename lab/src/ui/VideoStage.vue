@@ -8,6 +8,7 @@ import {
   analysing,
   analysisFps,
   annotations,
+  refTimes,
   currentFrameIndex,
   currentTime,
   docVideo,
@@ -186,6 +187,7 @@ const personPresent = computed(
 
 const pct = (tt: number) => (durationSec.value > 0 ? `${(tt / durationSec.value) * 100}%` : '0%')
 const ticks = computed(() => [
+  ...refTimes.value.map((tt) => ({ k: 'sl', time: tt })),
   ...strokes.value.catches.map((e) => ({ k: 'dc', time: e.timeSec })),
   ...strokes.value.finishes.map((e) => ({ k: 'df', time: e.timeSec })),
   ...annotations.value.map((a) => ({ k: a.type === 'catch' ? 'rc' : 'rf', time: a.timeSec })),
@@ -275,6 +277,7 @@ const onScrub = (e: Event) => seek(Number((e.target as HTMLInputElement).value))
 .timeline input { width: 100%; margin: 0; }
 .ticks { position: relative; height: 16px; }
 .tick { position: absolute; top: 0; width: 2px; height: 100%; transform: translateX(-1px); }
+.tick.sl { background: var(--muted); opacity: 0.8; width: 1px; transform: none; }
 .tick.dc { background: var(--c-catch); height: 50%; }
 .tick.df { background: var(--c-finish); height: 50%; }
 .tick.rc { background: var(--c-catch); top: 50%; height: 50%; width: 3px; }

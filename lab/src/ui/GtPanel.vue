@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { GT_JOINTS, type GtFrame } from '../analysis'
+import { SEATS, type Seat } from './seat'
 import { t } from '../i18n'
 import { download, fmtTime } from './format'
 import {
+  analysing,
   annotations,
   buildGtDocument,
   currentFrameIndex,
@@ -18,6 +20,7 @@ import {
   gtNextJoint,
   gtPlace,
   gtSaveFrame,
+  gtSeat,
   gtSide,
   gtSkip,
   gtTag,
@@ -25,8 +28,11 @@ import {
   gtUnsure,
   gtZoom,
   importGt,
+  refMarks,
   roi,
   seek,
+  seekRefEvent,
+  setSeat,
   videoEl,
   videoInfo,
 } from './store'
@@ -108,6 +114,9 @@ const nextName = computed(() => {
   const j = gtNextJoint.value
   return j ? t.gt.next(t.gt.joints[j], gtDraft.value.length + 1, GT_JOINTS.length) : t.gt.allPlaced
 })
+const refSource = computed(() => (refMarks.value.source === 'autosave' ? t.gt.refSourceAutosave : t.gt.refSourceFile))
+const hasRef = computed(() => refMarks.value.source !== 'none')
+const seatLabel = (s: string) => t.gt.seats[s] ?? s
 const sorted = computed(() => gtFrames.value)
 
 function doExport() {
@@ -134,6 +143,26 @@ const tagLabel = (f: GtFrame) => t.gt.tags[f.tag]
   <section class="panel" data-testid="gt-panel">
     <h2>{{ t.gt.title }}</h2>
     <p class="muted small">{{ t.gt.hint }}</p>
+    <div class="row">
+      <label>{{ t.gt.seat }}
+        <select :value="gtSeat" :disabled="analysing" data-testid="gt-seat" @change="setSeat(($event.target as HTMLSelectElement).value as Seat)">
+          <option v-for="s in SEATS" :key="s" :value="s">{{ seatLabel(s) }}</option>
+        </select>
+      </label>
+    </div>
+    <p v-if="gtSeat !== 'slag'" class="small seatnote" data-testid="gt-seat-note">{{ t.gt.seatNote(seatLabel(gtSeat)) }}</p>
+    <div v-if="gtSeat !== 'slag'" class="row" data-testid="gt-ref">
+      <span class="small">
+        <strong>{{ t.gt.refTitle }}</strong><br />
+        {{ hasRef ? t.gt.refCount(refMarks.catches.length, refMarks.finishes.length, refSource) : t.gt.refNone }}
+      </span>
+      <button type="button" :disabled="!hasRef" data-testid="ref-prev" @click="seekRefEvent(-1)">{{ t.gt.refPrev }}</button>
+      <button type="button" :disabled="!hasRef" data-testid="ref-next" @click="seekRefEvent(1)">{{ t.gt.refNext }}</button>
+    </div>
+    <details class="keys" data-testid="gt-keys" open>
+      <summary>{{ t.gt.keysTitle }}</summary>
+      <ul class="small"><li v-for="k in t.gt.keys" :key="k">{{ k }}</li></ul>
+    </details>
     <div class="row">
       <button type="button" :class="{ primary: gtActive }" data-testid="gt-toggle" @click="gtActive = !gtActive">
         {{ gtActive ? t.gt.toggleOff : t.gt.toggle }}
@@ -217,5 +246,7 @@ input[type='text'] { font: inherit; color: inherit; background: var(--surface); 
 .frames li { display: flex; gap: 6px; align-items: center; }
 .link { background: none; border: none; padding: 2px 4px; color: inherit; cursor: pointer; text-align: left; }
 .small { font-size: 0.85rem; }
+.seatnote { margin: 4px 0; }
+.keys ul { margin: 4px 0; padding-left: 20px; }
 .time { font-variant-numeric: tabular-nums; }
 </style>

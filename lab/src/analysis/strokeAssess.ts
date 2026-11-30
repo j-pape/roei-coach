@@ -6,7 +6,7 @@ import { buildBoatFrame, buildHipMeanBoat, strokeQuality, type BoatFrame, type S
 import type { Pt } from './geometry'
 import { DEFAULT_LEG_PARAMS, legModel, type LegModel, type LegModelParams } from './legs'
 import { SIDE_INDICES } from './landmarks'
-import { cycleProfiles, segmentSeries, type Cycle, type CycleProfile } from './segments'
+import { cycleProfiles, segmentSeries, type Cycle, type CycleProfile, type SegmentSeries } from './segments'
 import { gaussSmooth } from './strokes'
 import type { BoatParams, Direction, Frame, Side } from './types'
 import { DEFAULT_BOAT_PARAMS } from './types'
@@ -83,6 +83,8 @@ export interface AssessedStrokes {
   hipBoat: BoatFrame
   /** Het beenmodel zoals getoond: per slag hull-anker, getikt punt of terugval op het heupgemiddelde (zie legs.ts). */
   legs: LegModel
+  /** De segmentreeks waaruit het profiel van elke slag komt (gekozen bron per slag); voor de kentallen (strokeMetrics.ts). */
+  series: SegmentSeries[]
 }
 
 /**
@@ -127,8 +129,10 @@ export function assessedProfiles(
     const st = lmShow.strokes.find((x) => Math.abs(x.startSec - cy.catchSec) < 1e-6)
     return st ? { source: st.source, uncertain: st.uncertain } : undefined
   }
+  const chosen: SegmentSeries[] = []
   const profiles = pDefault.map((ph, k) => {
     const cy = cycles[k]!
+    chosen[k] = measured[0]?.ser ?? serHull0
     const legs = legsOf(cy)
     const q = { ...ph.quality!, legs }
     // geen enkel bootkader geeft een mogelijk been (heup-voet-afstand buiten het bereik van het been): de slag is onzeker
@@ -148,13 +152,14 @@ export function assessedProfiles(
       const r = strokePlausibility(frames, personIndex, side, direction, width, height, m.boat, m.lm, cy, bp)
       if (!qj.reliable) r.codes.push('fewMeasurements')
       if (j === 0) { firstCodes = r.codes; firstMetrics = r.metrics }
-      if (r.codes.length === 0) return finish({ ...pj, quality: { ...qj, checks: [], hullChecks: j === 0 ? [] : firstCodes, metrics: r.metrics } })
+      if (r.codes.length === 0) { chosen[k] = m.ser; return finish({ ...pj, quality: { ...qj, checks: [], hullChecks: j === 0 ? [] : firstCodes, metrics: r.metrics } }) }
     }
     const rHip = strokePlausibility(frames, personIndex, side, direction, width, height, hipBoat, lmHip, cy, bp)
     if (rHip.codes.length === 0 && pHip[k]) {
+      chosen[k] = serHip
       return finish({ ...pHip[k]!, quality: { okFraction: q.okFraction, nearEvents: q.nearEvents, reliable: true, source: 'hipMean' as const, checks: [], hullChecks: firstCodes, metrics: rHip.metrics, legs } })
     }
     return finish({ ...ph, quality: { ...q, reliable: false, checks: firstCodes, hullChecks: firstCodes, metrics: firstMetrics } })
   })
-  return { profiles, boat, tapBoat, hipBoat, legs: lmShow }
+  return { profiles, boat, tapBoat, hipBoat, legs: lmShow, series: chosen }
 }

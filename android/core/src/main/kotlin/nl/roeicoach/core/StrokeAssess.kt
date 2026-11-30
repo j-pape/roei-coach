@@ -105,6 +105,8 @@ class AssessedStrokes(
     val hipBoat: BoatFrame,
     /** Het beenmodel zoals getoond: per slag hull-anker, getikt punt of terugval op het heupgemiddelde (zie Legs.kt). */
     val legs: LegModel,
+    /** De segmentreeks waaruit het profiel van elke slag komt (gekozen bron per slag); voor de kentallen (StrokeMetrics.kt). */
+    val series: List<SegmentSeries> = emptyList(),
 )
 
 private class MeasuredBoat(val kind: BoatKind, val boat: BoatFrame, val ser: SegmentSeries, val lm: LegModel) {
@@ -158,8 +160,10 @@ fun assessedProfiles(
         val st = lmShow.strokes.firstOrNull { abs(it.startSec - cy.catchSec) < 1e-6 }
         return if (st != null) LegsQuality(st.source, st.uncertain) else null
     }
+    val chosen = ArrayList<SegmentSeries>()
     val profiles = pDefault.mapIndexed { k, ph ->
         val cy = cycles[k]
+        chosen.add(measured.firstOrNull()?.ser ?: serHull0)
         val legs = legsOf(cy)
         val q = ph.quality!!.copy(legs = legs)
         // geen enkel bootkader geeft een mogelijk been (heup-voet-afstand buiten het bereik van het been): de slag is onzeker
@@ -179,10 +183,11 @@ fun assessedProfiles(
             if (!qj.reliable) r.codes.add(CheckCode.FewMeasurements)
             val codes = r.codes.map { it.id }
             if (j == 0) { firstCodes = codes; firstMetrics = r.metrics }
-            if (r.codes.isEmpty()) return@mapIndexed finish(pj.copy(quality = qj.copy(checks = emptyList(), hullChecks = if (j == 0) emptyList() else firstCodes, metrics = r.metrics)))
+            if (r.codes.isEmpty()) { chosen[k] = m.ser; return@mapIndexed finish(pj.copy(quality = qj.copy(checks = emptyList(), hullChecks = if (j == 0) emptyList() else firstCodes, metrics = r.metrics))) }
         }
         val rHip = strokePlausibility(frames, personIndex, side, direction, width, height, hipBoat, lmHip, cy, bp)
         if (rHip.codes.isEmpty() && k < pHip.size) {
+            chosen[k] = serHip
             return@mapIndexed finish(
                 pHip[k].copy(
                     quality = StrokeQuality(
@@ -194,5 +199,5 @@ fun assessedProfiles(
         }
         finish(ph.copy(quality = q.copy(reliable = false, checks = firstCodes, hullChecks = firstCodes, metrics = firstMetrics)))
     }
-    return AssessedStrokes(profiles, boat, tapBoat, hipBoat, lmShow)
+    return AssessedStrokes(profiles, boat, tapBoat, hipBoat, lmShow, chosen)
 }

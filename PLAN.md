@@ -199,10 +199,13 @@ J07 (1x), J06 (2x) en J03 (vier, slag) zijn gescoord tegen de markeringen van de
 - Prestatiedoel: soepele overlay op een middenklasse-toestel, accu- en warmtegedrag getest bij een sessie van 30–60 minuten.
 - **Klaar als:** je het op het water kunt gebruiken tijdens een training.
 - **Stand van zaken (eerste versie gebouwd):** zie [`docs/fase-3-notities.md`](docs/fase-3-notities.md) (keuzes, metingen op de emulator, open punten, wat de coach moet testen). Wijzigingen t.o.v. dit plan: één tik op de roeier is genoeg en het bootpunt wordt automatisch gezaaid ("auto-voetenbord", op een fiets is een precieze voetenbord-tik niet te doen); automatisch zoomen staat standaard uit; de galerij berekent een live-opname opnieuw en gebruikt het zijspoor voor de GPS; benen standaard hybride.
+- **Open punten fase 3 (bewust uitgesteld):** een algemene opknapbeurt van de bediening (knoppen, instellingen, indeling) en de duurtest van 30-60 minuten (accu, warmte, doorvoer op de telefoon); zie de open punten in de notities.
 
 ### Fase 4 — Stand 3 (analyse)
 - Sessie-overzicht, grafieken per haal: segmenthoeken in de tijd, de volgorde benen → rug → armen, catch/finish-markers, verloop van tempo en snelheid, halen vergelijken (gemiddeld vs. een individuele haal).
+- **Uitbreiding na een voorbeeld-rapport van de coach (ergometer, handmatige motion tracking):** **O-diagram** (snelheid van handvat, benen, rug en armen tegen de plek in de haal; gemiddeld, gekozen haal, alle halen, met referentie), **web** (tien assen als % van een referentie: gemiddelde van de sessie of een andere sessie; later de ploeg), **kentallen per haal** met vergelijking (haallengte, snelheden, ritme, drukopbouw/-afbouw, keersnelheid inpik/uitpik, aandelen en maxima per segment) en een **PDF-rapport**. Alleen wat de data betrouwbaar toelaat; de rest "indicatief" of weggelaten (massaverplaatsing in de recover).
 - **Klaar als:** jij als coach er een bruikbaar nagesprek mee kunt voeren.
+- **Stand van zaken (eerste versie gebouwd):** zie [`docs/fase-4-notities.md`](docs/fase-4-notities.md) (keuzes, betrouwbaarheid per kental, metingen op J06/J07, open punten, wat de coach moet testen) en [`docs/analyse-algoritmes.md`](docs/analyse-algoritmes.md) hoofdstuk 16. Sessies staan in Room met de ruwe per-frame-invoer als gecomprimeerd bestand ernaast; heropenen draait alleen de rekenkern.
 
 ### Fase 5 — Meermansboten
 - Meerdere roeiers herkennen en per zitplaats volgen, synchronisatie tussen roeiers (catch- en finish-timing).
@@ -283,3 +286,5 @@ Zie §6.
 3. ~~Web-lab eerst?~~ **Beantwoord:** ja.
 4. ~~Taal?~~ **Beantwoord:** voorlopig alleen Nederlands, later tweetalig. Alle teksten staan daarom vanaf het begin centraal in één bestand, zodat vertalen later eenvoudig is.
 5. ~~Verdienmodel?~~ **Beantwoord:** gratis. Geen betalingen, accounts of advertenties nodig.
+
+**Kwaliteitspoort (vanaf v0.4.1):** elke wijziging in de analyse (rekenkern, kentallen, O-diagram, selectie, definities) moet de plausibiliteitstoets halen voordat ze bij de coach komt: `npm run plausibility` in `lab/` en `PlausibilityTest` in `:core` (zie docs/analyse-algoritmes.md 16.5), plus de app-test `ReportConsistencyTest`. Een FAIL betekent niet opleveren; een nieuwe WARN moet in het verslag worden uitgelegd.

@@ -409,3 +409,114 @@ export function sequenceChecks(c: CycleProfile): { drive: DriveCheck | null; rec
   const recovery: RecoveryCheck | null = r.legs === null || r.trunk === null || r.arms === null ? null : r.legs < r.arms || r.legs < r.trunk ? 'slideEarly' : 'ok'
   return { drive, recovery }
 }
+
+// ---- volgorde en timing in ms (fase 4): welke uitspraken de data betrouwbaar toont ----
+
+export interface SequenceParams {
+  /** Een afwijking in de volgorde wordt alleen gemeld als het verschil tussen de pieken minstens zoveel ms is (≈ 1,5 beeld bij 30 fps; kleiner is meetruis van de piekkeuze). */
+  marginMs: number
+  /** Start van een segment = het moment waarop zijn curve voor het eerst `onsetFraction` van de eigen piek (drive) of dal (recover) haalt. */
+  onsetFraction: number
+  /** Is meer dan dit aandeel van de armsamples afgeleid (geen gemeten pols), dan worden geen uitspraken over de armen gedaan. */
+  armsDerivedMax: number
+  /** Een afwijking van minstens zoveel ms mag stellig worden gemeld (`firm`); tussen `marginMs` en `firmMs` alleen als "mogelijk". Onderbouwing: zie docs, hoofdstuk 16.1. */
+  firmMs: number
+}
+export const DEFAULT_SEQUENCE_PARAMS: SequenceParams = { marginMs: 50, onsetFraction: 0.2, armsDerivedMax: 0.5, firmMs: 100 }
+
+/**
+ * Soort afwijking. Drive (benen -> rug -> armen): `trunkBeforeLegs` (rug opent te vroeg), `armsBeforeLegs` (armen buigen te vroeg).
+ * Recover (armen en rug door elkaar, benen laatst): `legsBeforeArms`, `legsBeforeTrunk` (slide te vroeg).
+ */
+export type SequenceFindingKind = 'trunkBeforeLegs' | 'armsBeforeLegs' | 'legsBeforeArms' | 'legsBeforeTrunk'
+export interface SequenceFinding { kind: SequenceFindingKind; leadMs: number; /** true = stellig te melden (>= firmMs); false = alleen "mogelijk" (tussen marginMs en firmMs). */ firm: boolean }
+export type SegmentMs = Record<SegmentName, number | null>
+
+export interface SequenceTiming {
+  /** Duur van de drive en de recover op het profielraster (ms). */
+  driveMs: number
+  recoveryMs: number
+  /** Piektijd per segment in ms: drive vanaf de catch, recover vanaf de finish (null = geen duidelijke piek). */
+  drivePeakMs: SegmentMs
+  recoveryPeakMs: SegmentMs
+  /** Starttijd per segment in ms (zelfde referentie als de piek). */
+  driveOnsetMs: SegmentMs
+  recoveryOnsetMs: SegmentMs
+  /** 'ok' = volgorde klopt (binnen de marge), 'early' = afwijking(en) in de lijst, 'unknown' = te weinig pieken om iets te zeggen. */
+  drive: 'ok' | 'early' | 'unknown'
+  recovery: 'ok' | 'early' | 'unknown'
+  driveFindings: SequenceFinding[]
+  recoveryFindings: SequenceFinding[]
+  /** 'firm' = slag betrouwbaar, armen gemeten en een gemeten bootreferentie (romp of voetenbord; het heupgemiddelde is een benadering); 'tentative' = slag onzeker of armen afgeleid (alleen met voorbehoud tonen); 'none' = geen uitspraak. */
+  statement: 'firm' | 'tentative' | 'none'
+}
+
+/**
+ * Volgorde en timing van één slag in ms. Pure functie van het cyclusprofiel (piektijden, curves, kwaliteit).
+ * Regels: zie docs/analyse-algoritmes.md hoofdstuk 16. Het oordeel (ok/early) volgt de regels van `sequenceChecks`, maar een afwijking telt pas
+ * vanaf `marginMs`; de ms-verschillen komen uit de piekfasen op het profielraster (drive: % van de drive, recover: % van de recover).
+ */
+export function sequenceTiming(c: CycleProfile, p: SequenceParams = DEFAULT_SEQUENCE_PARAMS): SequenceTiming {
+  const points = c.legs.length
+  const dur = (c.nextCatchSec - c.catchSec) * 1000
+  const iF = Math.round(c.finishFrac * (points - 1))
+  const driveMs = (dur * iF) / (points - 1)
+  const recoveryMs = (dur * (points - 1 - iF)) / (points - 1)
+  const curve = (s: SegmentName) => c[s]
+  const mk = (f: (s: SegmentName) => number | null): SegmentMs => ({ legs: f('legs'), trunk: f('trunk'), arms: f('arms') })
+  const drivePeakMs = mk((s) => (c.peakDrivePct[s] === null ? null : (c.peakDrivePct[s]! / 100) * driveMs))
+  const recoveryPeakMs = mk((s) => (c.peakRecoveryPct[s] === null ? null : (c.peakRecoveryPct[s]! / 100) * recoveryMs))
+  const gridMs = dur / (points - 1)
+  const driveOnsetMs = mk((s) => {
+    if (drivePeakMs[s] === null) return null
+    const cv = curve(s)
+    let peak = -Infinity
+    for (let i = 0; i <= iF; i++) if (cv[i] !== null && cv[i]! > peak) peak = cv[i]!
+    const thr = p.onsetFraction * peak
+    for (let i = 0; i <= iF; i++) {
+      const v = cv[i]
+      if (v === null || v! < thr) continue
+      const prev = i > 0 ? cv[i - 1] : null
+      const frac = prev !== null && prev !== undefined && v! > prev ? (thr - prev) / (v! - prev) : 1
+      return (i - 1 + frac) * gridMs < 0 ? 0 : (i - 1 + frac) * gridMs
+    }
+    return null
+  })
+  const recoveryOnsetMs = mk((s) => {
+    if (recoveryPeakMs[s] === null) return null
+    const cv = curve(s)
+    let low = Infinity
+    for (let i = iF; i < points; i++) if (cv[i] !== null && cv[i]! < low) low = cv[i]!
+    const thr = p.onsetFraction * low
+    for (let i = iF; i < points; i++) {
+      const v = cv[i]
+      if (v === null || v! > thr) continue
+      const prev = i > iF ? cv[i - 1] : null
+      const frac = prev !== null && prev !== undefined && v! < prev ? (thr - prev) / (v! - prev) : 1
+      const t = (i - 1 + frac) * gridMs - iF * gridMs
+      return t < 0 ? 0 : t
+    }
+    return null
+  })
+  const dl = drivePeakMs.legs, dt = drivePeakMs.trunk, da = drivePeakMs.arms
+  const rl = recoveryPeakMs.legs, rt = recoveryPeakMs.trunk, ra = recoveryPeakMs.arms
+  const armsOk = c.armsDerivedFraction <= p.armsDerivedMax
+  const driveFindings: SequenceFinding[] = []
+  const recoveryFindings: SequenceFinding[] = []
+  let drive: SequenceTiming['drive'] = 'unknown'
+  if (dl !== null && dt !== null && da !== null) {
+    if (dl - dt >= p.marginMs) driveFindings.push({ kind: 'trunkBeforeLegs', leadMs: dl - dt, firm: dl - dt >= p.firmMs })
+    if (dl - da >= p.marginMs && armsOk) driveFindings.push({ kind: 'armsBeforeLegs', leadMs: dl - da, firm: dl - da >= p.firmMs })
+    drive = driveFindings.length ? 'early' : 'ok'
+  }
+  let recovery: SequenceTiming['recovery'] = 'unknown'
+  if (rl !== null && rt !== null && ra !== null) {
+    if (ra - rl >= p.marginMs && armsOk) recoveryFindings.push({ kind: 'legsBeforeArms', leadMs: ra - rl, firm: ra - rl >= p.firmMs })
+    if (rt - rl >= p.marginMs) recoveryFindings.push({ kind: 'legsBeforeTrunk', leadMs: rt - rl, firm: rt - rl >= p.firmMs })
+    recovery = recoveryFindings.length ? 'early' : 'ok'
+  }
+  // armen afgeleid: de armen-uitspraken (en hun afwezigheid) zijn dan niet te onderbouwen
+  const have = drive !== 'unknown' || recovery !== 'unknown'
+  const statement: SequenceTiming['statement'] = !have || !c.valid ? 'none' : c.quality?.reliable === true && armsOk && c.quality.source !== 'hipMean' ? 'firm' : 'tentative'
+  return { driveMs, recoveryMs, drivePeakMs, recoveryPeakMs, driveOnsetMs, recoveryOnsetMs, drive, recovery, driveFindings, recoveryFindings, statement }
+}
