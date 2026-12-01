@@ -48,40 +48,28 @@ function frames(doc) {
   return { base, fr: core.smoothFrames(raw, base.smoothing) }
 }
 
-/** De pijplijn van de app voor één clip en één soort markeringen; geeft de samenvatting (zoals SessionDerived) terug. */
+/**
+ * De pijplijn van de app voor één clip en één soort markeringen; geeft de samenvatting terug in de vorm die de toetsen verwachten.
+ * Alle rekenwerk zit in `summariseSession` (lab/src/analysis/session.ts): dezelfde keten als de website (/analyse/) en het lab. Hier alleen de invoer klaarzetten
+ * (de golden-frames, bij 'coach' de haalvensters uit de coach-markeringen) en de uitvoer in de toetsvorm zetten.
+ */
 export function summarise(doc, gt, events) {
   const W = doc.video.width, H = doc.video.height
   const { base, fr } = frames(doc)
   const d = core.derive(fr, { width: W, height: H }, base)
-  const tr = d.tracks[0]
-  const mv = base.signals.minVisibility
-  const method = base.strokes.method
-  let cycles, spmDetected = null
-  if (events === 'coach') {
-    cycles = core.cyclesFromEvents(gt.events.filter((e) => e.type === 'catch').map((e) => e.timeSec), gt.events.filter((e) => e.type === 'finish').map((e) => e.timeSec))
-  } else {
-    cycles = d.strokes.strokes.map((s) => core.calibrateCycle({ catchSec: s.catchTimeSec, finishSec: s.finishTimeSec, nextCatchSec: s.nextCatchTimeSec }, core.PHASE_CALIBRATION[method]))
-    spmDetected = d.strokes.strokes.map((s) => s.spmRobust)
-  }
+  const cycles = events === 'coach'
+    ? core.cyclesFromEvents(gt.events.filter((e) => e.type === 'catch').map((e) => e.timeSec), gt.events.filter((e) => e.type === 'finish').map((e) => e.timeSec))
+    : null
   const tapPoint = doc.input.footTap ? { x: doc.input.footTap.x, y: doc.input.footTap.y } : null
-  const a = core.assessedProfiles(fr, 0, tr.side, tr.direction, W, H, mv, cycles, base.boat, undefined, undefined, tapPoint)
-  const strokes = cycles.map((cy, k) => {
-    const q = a.profiles[k].quality
-    const od = core.strokeOdiagram(a.series[k], cy)
-    const pathOk = od.result.valid
-    // volgorde-uitspraken gebruiken hetzelfde betrouwbaarheidsoordeel als de rest (geen geldige handvatbaan = onzekere haal)
-    const prof = core.cycleProfiles(a.series[k], [cy], core.DEFAULT_SEGMENT_PARAMS, 201, null)[0]
-    const firm = core.sequenceTiming({ ...prof, quality: q ? { ...q, reliable: !!q.reliable && pathOk } : q }).statement === 'firm'
-    return { index: k, cycle: cy, firm, reliable: !!q?.reliable && pathOk, eligible: !!q?.reliable && q.source !== 'hipMean' && pathOk, source: q?.source, od, spm: 60 / (cy.nextCatchSec - cy.catchSec) }
-  })
-  const cands = strokes.map((s) => ({ index: s.index, eligible: s.eligible, handle: s.od.result.odiagram?.drive.handle ?? [], driveSec: s.od.turn ? s.od.turn.finishSec - s.od.turn.catchSec : 0, length: s.od.result.kpis.length ?? 0 }))
-  const selection = core.selectStrokes(cands)
-  const idx = selection.indices
+  const ss = core.summariseSession({ frames: fr, tracks: d.tracks, strokes: d.strokes }, { width: W, height: H }, base, { fps: doc.video.fps ?? 30, footTap: tapPoint, cycles })
+  const strokes = ss.strokes.map((x) => ({
+    index: x.index, cycle: x.calibrated, firm: x.timing?.statement === 'firm', reliable: x.reliable, eligible: x.eligible, source: x.boatSource, od: x.od,
+    spm: 60 / (x.calibrated.nextCatchSec - x.calibrated.catchSec),
+  }))
   return {
-    strokes, selection, averageIndices: idx, reliableCount: strokes.filter((s) => s.reliable).length,
-    kpiMean: idx.length ? core.meanKpis(idx.map((k) => strokes[k].od.result.kpis)) : null,
-    od: idx.length ? core.meanODiagram(idx.map((k) => strokes[k].od.result.odiagram)) : null,
-    spmDetected, events,
+    strokes, selection: ss.selection, averageIndices: ss.averageIndices, reliableCount: ss.reliableCount,
+    kpiMean: ss.kpiMean, od: ss.odiagram,
+    spmDetected: events === 'coach' ? null : ss.strokes.map((x) => x.spm), events,
   }
 }
 
@@ -95,10 +83,27 @@ export function checks(s) {
   const od = s.od, k = s.kpiMean
   const f2 = (x) => (x === null || x === undefined ? 'n/a' : x.toFixed(2))
   out.push(row('geschikte halen', s.averageIndices.length >= 3 ? 'pass' : 'warn', `${s.averageIndices.length} (halen ${s.averageIndices.map((i) => i + 1).join(',')})`, s.averageIndices.length >= 3 ? '' : 'minder dan 3: waarschuwing in app'))
-  // 1 som = handvat
+  // 1 som = handvat (benen + rug + armen + niet toegewezen: het deel van de beensnelheid na het strekmoment)
   let maxErr = 0
-  for (const i of s.averageIndices) { const o = s.strokes[i].od.result.odiagram; for (const side of [o.drive, o.recovery]) side.handle.forEach((h, j) => { if (h !== null && side.legs[j] !== null) maxErr = Math.max(maxErr, Math.abs(side.legs[j] + side.trunk[j] + side.arms[j] - h)) }) }
-  out.push(row('som = handvat', maxErr <= LIMITS.sumTol ? 'pass' : 'fail', maxErr.toExponential(1), `grens ${LIMITS.sumTol}`))
+  for (const i of s.averageIndices) { const o = s.strokes[i].od.result.odiagram; for (const side of [o.drive, o.recovery]) side.handle.forEach((h, j) => { if (h !== null && side.legs[j] !== null) maxErr = Math.max(maxErr, Math.abs(side.legs[j] + side.trunk[j] + side.arms[j] + side.rest[j] - h)) }) }
+  out.push(row('som = handvat', maxErr <= LIMITS.sumTol ? 'pass' : 'fail', maxErr.toExponential(1), `benen + rug + armen + niet toegewezen; grens ${LIMITS.sumTol}`))
+  // 1b beensnelheid na het strekmoment = 0 (per gekozen haal: vanaf het eerste punt met niet-toegewezen beweging staan de benen op 0, op het overgangspunt na)
+  let maxLegAfter = 0, nCut = 0, rampMax = 0
+  for (const i of s.averageIndices) {
+    const d = s.strokes[i].od.result.odiagram.drive
+    const first = d.rest.findIndex((r) => r !== null && Math.abs(r) > 1e-12)
+    if (first < 0) continue
+    nCut++
+    // tussen twee beelden loopt de overgang lineair (geinterpoleerd op het positieraster): zodra de benen 0 zijn blijven ze 0
+    const z = d.legs.findIndex((v, j) => j > first && v !== null && Math.abs(v) <= 1e-9)
+    if (z < 0) { maxLegAfter = Infinity; continue }
+    rampMax = Math.max(rampMax, z - first)
+    for (let j = z; j < d.legs.length; j++) if (d.legs[j] !== null) maxLegAfter = Math.max(maxLegAfter, Math.abs(d.legs[j]))
+  }
+  out.push(row('beensnelheid na gestrekt', maxLegAfter <= 1e-9 && rampMax <= 6 ? 'pass' : 'fail', `${maxLegAfter.toExponential(1)} T/s (${nCut} van ${s.averageIndices.length} halen met strekmoment, overgang ${rampMax} punten)`, 'benen = 0 na het strekmoment (n.v.t.)'))
+  // 1c niet toegewezen: aandeel van de handvatverplaatsing (kwaliteitsindicator), en wanneer de benen gestrekt zijn
+  const rs = k.restShare
+  out.push(row('niet toegewezen', rs === null || rs === undefined ? 'warn' : rs <= 30 ? 'pass' : 'warn', rs === null || rs === undefined ? 'n/a' : `${rs.toFixed(1)} % van de handvatverplaatsing; benen gestrekt op ${k.legsExtPct === null ? 'n/a' : k.legsExtPct.toFixed(0) + ' %'} van de haal`, 'waarschuwing boven 30%'))
   // 2 lus
   const h0 = od.drive.handle[0], h1 = od.drive.handle[100]
   out.push(row('lus sluit', Math.abs(h0) <= LIMITS.loopMax && Math.abs(h1) <= LIMITS.loopMax ? 'pass' : 'fail', `${f2(h0)} / ${f2(h1)} T/s`, `grens ${LIMITS.loopMax}`))
@@ -185,29 +190,48 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     }
     if (firm) problems.push(`${firm} stellige uitspraken per haal`)
     rows.push({ clip: 'J06', events: 'ploeg', ...row('ploeg segmenten', problems.length ? 'fail' : 'pass', problems.length ? problems.join('; ') : `${n} verschillen (slag vs boeg), 0 stellig`, 'elk < 500 ms, sessie-mediaan < 250 ms, nooit stellig') })
-    // boordploeg: kopieen van de slag (uniform roeien), alternerende kanten; de pols telt niet mee bij een vertekende arm. Een kopie heeft offset 0: nooit "mogelijk".
+    // boordploeg (6.1): kopieen van de slag (uniform roeien), alternerende kanten; elke plaats t.o.v. de referentie van de eigen groep, een afgekeerde groep zonder pols. Een kopie heeft offset 0: nooit "mogelijk".
     const oar = core.defaultOarSides(4)
     const dir = crew.direction
+    const groups4 = core.crewGroups(oar, 4, dir)
     const bad = []
     for (let k = 1; k < 4; k++) {
-      const useHandle = !core.armsBiased(oar[0], dir) && !core.armsBiased(oar[k], dir)
+      const grp = groups4.find((x) => x.seats.includes(k))
+      if (grp.refSeat === k) continue
+      const useHandle = !grp.far
       const cyc = crew.cycles
       const g = JSON.parse(readFileSync(join(GOLDEN, 'J06.json'), 'utf8'))
       const base = core.withDefaults(g.params.base)
-      if (k === 1) {
+      if (typeof sig === 'undefined') {
         var raw = g.input.frames.map((f) => ({ index: f.i, timeSec: f.t, persons: f.persons.map((p) => { const a = []; for (let i = 0; i < p.length; i += 3) a.push([p[i], p[i + 1], 0, p[i + 2]]); return a }), ...(f.boat ? { boat: { tx: f.boat[0], ty: f.boat[1], ok: !!f.boat[2], inliers: f.boat[3] } } : {}) }))
         var fs = core.smoothFrames(raw, base.smoothing)
         var tr = core.derive(fs, { width: 1920, height: 1080 }, base).tracks[0]
         var boat = core.buildBoatFrame(fs, 0, tr.side, 1920, 1080, base.boat)
         var sig = core.seatSignals(fs, 0, tr.side, tr.direction, 1920, 1080, 0.5, boat)
       }
-      const t = cyc.map((c) => core.strokeTiming(sig, sig, c, undefined, undefined, useHandle))
+      const t = cyc.map((c) => core.crewGroupTiming(sig, sig, c, !useHandle))
       for (const kind of ['catch', 'finish']) {
-        const sum = core.crewSessionSummary(t.map((x) => x[kind].lagSec).filter((x) => x !== null).map((x) => x * 1000), t.map((x) => x[kind].turnSec).filter((x) => x !== null).map((x) => x * 1000))
+        const sum = core.crewGroupSummary(t.map((x) => x[kind].lagSec).filter((x) => x !== null).map((x) => x * 1000), t.map((x) => x[kind].turnSec).filter((x) => x !== null).map((x) => x * 1000), !useHandle)
         if (sum.kind !== 'within') bad.push(`plaats ${k + 1} ${kind}: ${sum.kind} (${sum.medianMs})`)
       }
     }
-    rows.push({ clip: 'J06', events: 'boordploeg', ...row('sweep geen alarm', bad.length ? 'fail' : 'pass', bad.length ? bad.join('; ') : '3 plaatsen x catch/finish: binnen de meetmarge', 'uniforme boordploeg (alternerende kanten) geeft nooit "mogelijk" of stellig') })
+    rows.push({ clip: 'J06', events: 'boordploeg', ...row('sweep geen alarm', bad.length ? 'fail' : 'pass', bad.length ? bad.join('; ') : '2 plaatsen (4-, per groep) x catch/finish: binnen de meetmarge', 'uniforme boordploeg (alternerende kanten) geeft nooit "mogelijk" of stellig') })
+    // groepen (6.1): kunstmatige boordploeg uit J06 (golden `expected.sweep`): twee groepen, verschuivingen per groep teruggevonden, afgekeerde groep nooit stellig
+    const sw = crew.expected.sweep
+    const gbad = []
+    if (sw.groups.length !== 2 || !sw.groups[1].far || sw.groups[0].far) gbad.push('groepen')
+    const shifts = sw.shiftsMs
+    let nm = 0
+    for (const g of sw.groups) for (const m of g.members) {
+      if (m.ref) continue
+      for (const kind of ['catch', 'finish']) {
+        const e = m.session[kind]
+        nm++
+        if (Math.abs(e.medianMs - (shifts[m.seat] - shifts[g.refSeat])) > 15) gbad.push(`plaats ${m.seat + 1} ${kind}: ${e.medianMs.toFixed(0)} ms`)
+        if (g.far && e.kind === 'statement') gbad.push(`plaats ${m.seat + 1} ${kind}: stellig aan de afgekeerde kant`)
+      }
+    }
+    rows.push({ clip: 'J06', events: 'boordgroepen', ...row('sweep groepen', gbad.length ? 'fail' : 'pass', gbad.length ? gbad.join('; ') : `${nm} uitkomsten binnen 15 ms van de ingevoerde verschuiving, afgekeerd nooit stellig`, 'per groep t.o.v. de eigen referentie; afgekeerd hoogstens "mogelijk"') })
   }
   const pad = (x, n) => String(x).padEnd(n)
   console.log(pad('clip', 5) + pad('markeringen', 12) + pad('toets', 17) + pad('', 6) + pad('waarde', 62) + 'grens / opmerking')

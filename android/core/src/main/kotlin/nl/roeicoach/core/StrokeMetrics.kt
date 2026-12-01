@@ -22,6 +22,7 @@ val KPI_IDS: List<String> = listOf(
     "trunkLength", "trunkPeak", "trunkPeakPos", "trunkMean",
     "armsLength", "armsPeak", "armsPeakPos", "armsMean",
     "placementMs", "extractionMs",
+    "legsExtPct", "restShare",
 )
 
 /** Kentallen per id; ontbrekend of null = niet te bepalen. */
@@ -51,6 +52,7 @@ val KPI_META: Map<String, KpiMeta> = mapOf(
     "armsLength" to m(KpiUnit.T, Better.Up, false), "armsPeak" to m(KpiUnit.TPerSec, Better.Up, false), "armsPeakPos" to m(KpiUnit.Percent, Better.Up, true),
     "armsMean" to m(KpiUnit.TPerSec, Better.Up, false),
     "placementMs" to m(KpiUnit.Ms, Better.Down, true), "extractionMs" to m(KpiUnit.Ms, Better.Down, false),
+    "legsExtPct" to m(KpiUnit.Percent, Better.Equal, true), "restShare" to m(KpiUnit.Percent, Better.Down, true),
 )
 
 data class KpiParams(
@@ -69,7 +71,8 @@ val DEFAULT_KPI_PARAMS = KpiParams()
 enum class KpiInvalidReason(val id: String) { Coverage("coverage"), Length("length"), Drift("drift"), Duration("duration"), Turning("turning") }
 
 typealias Curve = List<Double?>
-class ByPosition(val handle: Curve, val legs: Curve, val trunk: Curve, val arms: Curve) {
+/** `rest` = "niet toegewezen": de beensnelheid na het strekmoment (legs + rest + trunk + arms = handle). */
+class ByPosition(val handle: Curve, val legs: Curve, val trunk: Curve, val arms: Curve, val rest: Curve = emptyList()) {
     operator fun get(s: SegmentName): Curve = when (s) { SegmentName.Legs -> legs; SegmentName.Trunk -> trunk; SegmentName.Arms -> arms }
 }
 /** Snelheden (T/s) als functie van de handvatpositie (0..100% van de haallengte); drive positief, recover negatief. */
@@ -170,10 +173,15 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
         if (raw.count { it != null }.toDouble() / nn < p.minCoverage) return fail(KpiInvalidReason.Coverage)
         vals[s] = fillGaps(nodes, raw, p.maxGapSec) ?: return fail(KpiInvalidReason.Coverage)
     }
-    val vL = vals[SegmentName.Legs]!!
+    // strekmoment van de benen (rechte afstand heup-enkel stopt met groeien): daarna de benen n.v.t., het weggevallen deel is "niet toegewezen" (rest)
+    val vLRaw = vals[SegmentName.Legs]!!
+    val ext = legsExtension(series, c, f)
+    val cutL = cutLegs(nodes, vLRaw.toList(), ext.sec, f, n)
+    val vL = DoubleArray(nn) { cutL.legs[it]!! }
+    val vRest = DoubleArray(nn) { cutL.rest[it]!! }
     val vT = vals[SegmentName.Trunk]!!
     val vA = vals[SegmentName.Arms]!!
-    val vH = DoubleArray(nn) { vL[it] + vT[it] + vA[it] }
+    val vH = DoubleArray(nn) { vLRaw[it] + vT[it] + vA[it] }
     val pos = DoubleArray(nn)
     for (i in 1 until nn) pos[i] = pos[i - 1] + (vH[i] + vH[i - 1]) / 2 * (nodes[i] - nodes[i - 1])
     val len = pos[iF]
@@ -226,7 +234,7 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
     }
     val lens = HashMap<SegmentName, Double>()
     for ((id, s) in SEG_IDS) {
-        val v = vals[s]!!
+        val v = if (s == SegmentName.Legs) vL else vals[s]!!
         var l = 0.0
         for (i in 1..iF) l += (v[i] + v[i - 1]) / 2 * (nodes[i] - nodes[i - 1])
         lens[s] = l
@@ -237,6 +245,10 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
         kpis[id + "PeakPos"] = clampPct(x[im] * 100)
         kpis[id + "Mean"] = l / driveSec
     }
+    var restLen = 0.0
+    for (i in 1..iF) restLen += (vRest[i] + vRest[i - 1]) / 2 * (nodes[i] - nodes[i - 1])
+    kpis["legsExtPct"] = ext.sec?.let { clampPct((it - c) / driveSec * 100) }
+    kpis["restShare"] = restLen / len * 100
     val sum = lens[SegmentName.Legs]!! + lens[SegmentName.Trunk]!! + lens[SegmentName.Arms]!!
     if (sum > 0) {
         kpis["shareLegs"] = lens[SegmentName.Legs]!! / sum * 100
@@ -270,10 +282,10 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
     }
     val di = (0..iF).toList()
     val ri = (iF until nn).toList()
-    fun pick(idx: List<Int>) = listOf(idx.map { vH[it] }, idx.map { vL[it] }, idx.map { vT[it] }, idx.map { vA[it] })
+    fun pick(idx: List<Int>) = listOf(idx.map { vH[it] }, idx.map { vL[it] }, idx.map { vT[it] }, idx.map { vA[it] }, idx.map { vRest[it] })
     val dr = resampleByPosition(di.map { x[it] }, pick(di), p.gridPoints, 1)
     val rc = resampleByPosition(ri.map { x[it] }, pick(ri), p.gridPoints, -1)
-    val od = ODiagram(ByPosition(dr[0], dr[1], dr[2], dr[3]), ByPosition(rc[0], rc[1], rc[2], rc[3]))
+    val od = ODiagram(ByPosition(dr[0], dr[1], dr[2], dr[3], dr[4]), ByPosition(rc[0], rc[1], rc[2], rc[3], rc[4]))
     return StrokeKpiResult(true, null, kpis, od, drift)
 }
 
@@ -414,7 +426,7 @@ private fun meanCurve(list: List<Curve>): Curve {
 fun meanODiagram(list: List<ODiagram>): ODiagram? {
     if (list.isEmpty()) return null
     fun part(side: (ODiagram) -> ByPosition) = ByPosition(
-        meanCurve(list.map { side(it).handle }), meanCurve(list.map { side(it).legs }), meanCurve(list.map { side(it).trunk }), meanCurve(list.map { side(it).arms }),
+        meanCurve(list.map { side(it).handle }), meanCurve(list.map { side(it).legs }), meanCurve(list.map { side(it).trunk }), meanCurve(list.map { side(it).arms }), meanCurve(list.map { side(it).rest }),
     )
     return ODiagram(part { it.drive }, part { it.recovery })
 }

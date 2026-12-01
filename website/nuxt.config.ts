@@ -1,4 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { SITE } from './i18n/site'
+
+// De analysecode komt uit het lab (../lab/src), niet uit een kopie: website en lab blijven daardoor gelijk (zie README, "Analyse-pagina").
+// In Docker staat lab/src op dezelfde plek naast website/ (zie Dockerfile). @mediapipe/tasks-vision komt uit de node_modules van de website.
+const labSrc = fileURLToPath(new URL('../lab/src', import.meta.url))
+const tasksVision = fileURLToPath(new URL('./node_modules/@mediapipe/tasks-vision', import.meta.url))
 
 export default defineNuxtConfig({
   srcDir: '.',
@@ -20,10 +26,16 @@ export default defineNuxtConfig({
       ]
     }
   },
+  alias: { '@lab': labSrc },
+  vite: {
+    resolve: { alias: { '@mediapipe/tasks-vision': tasksVision } },
+    server: { fs: { allow: [labSrc, '.'] } },
+    optimizeDeps: { exclude: ['@mediapipe/tasks-vision'] }
+  },
   runtimeConfig: { public: { siteUrl: SITE.url } },
   experimental: { payloadExtraction: false },
   nitro: {
     output: { dir: process.env.NUXT_NITRO_OUTPUT_DIR || '.output' },
-    prerender: { routes: ['/', '/schermafbeeldingen/', '/privacy/', '/hulp/', '/404.html'], crawlLinks: true, failOnError: true }
+    prerender: { routes: ['/', '/analyse/', '/schermafbeeldingen/', '/privacy/', '/hulp/', '/404.html'], crawlLinks: true, failOnError: true }
   }
 })

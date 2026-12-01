@@ -66,6 +66,8 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     figures.add(fig("A.1", "spm")); figures.add(fig("A.2", "driveSec")); figures.add(fig("A.3", "recoverSec")); figures.add(fig("A.4", "rhythm"))
     figures.add(fig("A.5", "length")); figures.add(fig("A.6", "peakSpeed"))
     figures.add(fig("A.10", "placementMs")); figures.add(fig("A.11", "extractionMs"))
+    // benen gestrekt op X% van de haal (coachgetal); het niet-toegewezen deel staat alleen in de bron (A.12), niet in de kaarten
+    if (you?.get("legsExtPct") != null) figures.add(fig("A.12", "legsExtPct").let { KeyFigure(it.ref, it.label, it.value, texts.s(R.string.rp_key_legsext_unit), it.delta, it.deltaVerdict) })
     val sh = listOf("shareLegs" to SEG_LEGS, "shareTrunk" to SEG_TRUNK, "shareArms" to SEG_ARMS)
     figures.add(KeyFigure("A.7", texts.s(R.string.rp_key_share), "", "%", parts = sh.map { (id, c) -> texts.num(you?.get(id), 0) to c }))
     if (sel == null) figures.add(KeyFigure("A.8", texts.s(R.string.rp_key_used), "$n", texts.s(R.string.rp_key_unit_strokes)))
@@ -116,6 +118,8 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
             for (i in pi until l.size) { val v = l[i]; if (v != null && v < 0.15 * l[pi]!!) { legsDonePct = i; break } }
         }
     }
+    // het strekmoment (A.12, % van de drive) is de beste maat voor "uitgewerkt": daarna zijn de benen n.v.t.
+    d.kpiMean?.get("legsExtPct")?.let { legsDonePct = Math.round(it).toInt() }
     if (legShare != null) conc.add(
         if (legsDonePct != null) Conclusion("B.4", texts.s(R.string.rp_c_legs, texts.num(legShare, 0), "$legsDonePct"), Tone.Neutral)
         else Conclusion("B.4", texts.s(R.string.rp_c_legs_open, texts.num(legShare, 0)), Tone.Warn),
@@ -143,7 +147,8 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
         SourceNote("A.9", texts.s(R.string.rp_key_reliable), texts.s(R.string.rp_a_reliable)),
         SourceNote("A.10", texts.s(R.string.rp_key_placement), texts.s(R.string.rp_a_placement)),
         SourceNote("A.11", texts.s(R.string.rp_key_extraction), texts.s(R.string.rp_a_extraction)),
-    )
+        SourceNote("A.12", texts.s(R.string.rp_key_legsext), texts.s(R.string.rp_a_legsext, texts.num(you?.get("restShare"), 0))),
+    ).filter { it.ref != "A.12" || you?.get("legsExtPct") != null }
     val sel2 = d.selection
     val eligTxt = sel2.eligibleIndices.joinToString(", ") { "${it + 1}" }.ifEmpty { "—" }
     val judged = firmStrokes.joinToString(", ") { "${it.index + 1}" }.ifEmpty { "—" }

@@ -75,8 +75,9 @@ class AnalysisResult(
         for (p in assessed?.profiles ?: emptyList()) {
             if (!p.valid) continue
             for (i in p.legs.indices) {
-                pos.add(maxOf(0.0, p.legs[i] ?: 0.0) + maxOf(0.0, p.trunk[i] ?: 0.0) + maxOf(0.0, p.arms[i] ?: 0.0))
-                neg.add(minOf(0.0, p.legs[i] ?: 0.0) + minOf(0.0, p.trunk[i] ?: 0.0) + minOf(0.0, p.arms[i] ?: 0.0))
+                val rs = p.rest.getOrNull(i) ?: 0.0
+                pos.add(maxOf(0.0, p.legs[i] ?: 0.0) + maxOf(0.0, p.trunk[i] ?: 0.0) + maxOf(0.0, p.arms[i] ?: 0.0) + maxOf(0.0, rs))
+                neg.add(minOf(0.0, p.legs[i] ?: 0.0) + minOf(0.0, p.trunk[i] ?: 0.0) + minOf(0.0, p.arms[i] ?: 0.0) + minOf(0.0, rs))
             }
         }
         fun q(a: List<Double>, f: Double) = if (a.isEmpty()) 0.0 else a.sorted()[((a.size - 1) * f).toInt()]

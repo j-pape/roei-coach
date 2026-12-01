@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  armsBiased, assessedProfiles, sequenceTiming, CREW_SEGMENTS, bootstrapMedian, buildBoatFrame, crewMedianReference, crewSegmentDiff, crewSegmentSummary, defaultOarSides, cameraSide, crewConsistency, crewSessionSummary, crewStatement, cyclesFromEvents, derive, mulberry32, pairStrokes, parabolicPeak, pearson,
+  armsBiased, crewGroups, crewGroupComparable, crewGroupHasMedian, crewGroupMedianReference, crewGroupSummary, crewGroupTiming, assessedProfiles, sequenceTiming, CREW_SEGMENTS, bootstrapMedian, buildBoatFrame, crewMedianReference, crewSegmentDiff, crewSegmentSummary, defaultOarSides, cameraSide, crewConsistency, crewSessionSummary, crewStatement, cyclesFromEvents, derive, mulberry32, pairStrokes, parabolicPeak, pearson,
   quantile, seatSignals, smoothFrames, strokeTiming, turningTime, withDefaults, windowLag,
   type Frame, type RawFrame, type SeatSignals, type SequenceTiming,
 } from '../src/analysis'
@@ -253,6 +253,95 @@ describe('ploegtiming 5c: verschil per segment, referentie, boordroeien', () => 
   })
 })
 
+describe('ploegtiming 6.1: groepen per kant van de riem', () => {
+  it('crewGroups: twee groepen (even/oneven), referentie = de achterste plaats van de groep, kant van de camera bepaalt de afgekeerde groep', () => {
+    const g = crewGroups(defaultOarSides(8), 8, 1) // spiegel rechts: de camera ziet bakboord
+    expect(g).toEqual([
+      { oar: 'port', seats: [0, 2, 4, 6], refSeat: 0, far: false },
+      { oar: 'starboard', seats: [1, 3, 5, 7], refSeat: 1, far: true },
+    ])
+    const m = crewGroups(defaultOarSides(8), 8, -1) // gespiegeld: stuurboord is de zichtbare kant
+    expect(m.map((x) => x.far)).toEqual([true, false])
+    // 4-: slag en plaats 3 aan de ene kant, 2 en boeg aan de andere
+    expect(crewGroups(defaultOarSides(4), 4, 1).map((x) => [x.seats, x.refSeat])).toEqual([[[0, 2], 0], [[1, 3], 1]])
+  })
+  it('na een wissel van kant of een verloren plaats: nieuwe groepen en nieuwe referentie', () => {
+    // plaats 0 en 3 stuurboord, plaats 1 en 2 bakboord: de referentie van bakboord is plaats 1
+    const g = crewGroups(['starboard', 'port', 'port', 'starboard'], 4, 1)
+    expect(g.map((x) => [x.oar, x.seats, x.refSeat])).toEqual([['starboard', [0, 3], 0], ['port', [1, 2], 1]])
+    // alles aan dezelfde kant: één groep
+    expect(crewGroups(['port', 'port', 'port', 'port'], 4, 1)).toEqual([{ oar: 'port', seats: [0, 1, 2, 3], refSeat: 0, far: false }])
+    // een korte lijst (verloren plaats) telt als skullen voor de ontbrekende plaats: eigen groep
+    expect(crewGroups(['port'], 2, 1).map((x) => x.oar)).toEqual(['port', 'none'])
+  })
+  it('skullen (1x, 2x, 4x): één groep, slag als referentie, nooit afgekeerd', () => {
+    for (const d of [1, -1] as const) {
+      expect(crewGroups(['none', 'none', 'none', 'none'], 4, d)).toEqual([{ oar: 'none', seats: [0, 1, 2, 3], refSeat: 0, far: false }])
+      expect(crewGroups([], 2, d)).toEqual([{ oar: 'none', seats: [0, 1], refSeat: 0, far: false }])
+    }
+  })
+  it('een groep van één roeier (2-) heeft geen vergelijking; ploeggemiddelde pas vanaf drie', () => {
+    const two = crewGroups(defaultOarSides(2), 2, 1)
+    expect(two.map(crewGroupComparable)).toEqual([false, false])
+    const four = crewGroups(defaultOarSides(4), 4, 1)
+    expect(four.map(crewGroupComparable)).toEqual([true, true])
+    expect(four.map(crewGroupHasMedian)).toEqual([false, false])
+    const eight = crewGroups(defaultOarSides(8), 8, 1)
+    expect(eight.map(crewGroupHasMedian)).toEqual([true, true])
+    // 8+ met twee groepen van 4 en 3 roeiers (een plaats verloren): nog steeds beide met mediaan; met 2 niet
+    expect(crewGroupHasMedian({ oar: 'port', seats: [0, 2], refSeat: 0, far: false })).toBe(false)
+    expect(crewGroupHasMedian({ oar: 'port', seats: [0, 2, 4], refSeat: 0, far: false })).toBe(true)
+  })
+  it('crewGroupMedianReference: mediaan binnen de groep, alleen vanaf drie plaatsen', () => {
+    const three = [[0, 0, 0], [30, 40, null], [-10, 50, 20]]
+    expect(crewGroupMedianReference(three)).toEqual(crewMedianReference(three))
+    expect(crewGroupMedianReference(three)[1]).toEqual([30, 0, null])
+    expect(crewGroupMedianReference([[0, 0, 0], [10, 20, 30]])).toEqual([[null, null, null], [null, null, null]])
+  })
+  it('aan de afgekeerde kant: alleen heup en romp (pols telt niet), ook als de pols een eigen fase heeft', () => {
+    const f = (t: number) => Math.cos(2 * Math.PI * 0.45 * t)
+    const ref = mkSeat(f)
+    const oth = mkSeat((t) => f(t - 0.05), (t) => f(t - 0.2), (t) => f(t - 0.05))
+    const cy = { catchSec: 4.444, finishSec: 5.555, nextCatchSec: 6.666 }
+    const far = crewGroupTiming(ref, oth, cy, true).catch
+    const near = crewGroupTiming(ref, oth, cy, false).catch
+    expect(Math.abs(far.lagSec! - 0.05)).toBeLessThan(0.005)
+    expect(Math.abs(far.turnSec! - 0.05)).toBeLessThan(0.005)
+    expect(Math.abs(near.lagSec! - 0.05)).toBeGreaterThan(0.02) // dezelfde invoer met pols: de pols trekt eraan
+    // de referentie-pols doet ook niet mee: een vertekende referentie-pols verandert de afgekeerde schatting niet
+    const bad = mkSeat(f, (t) => f(t - 0.3), f)
+    expect(crewGroupTiming(bad, oth, cy, true).catch.lagSec).toBeCloseTo(far.lagSec!, 9)
+  })
+  it('aan de afgekeerde kant nooit stellig: hoogstens "mogelijk"; aan de zichtbare kant blijft de regel', () => {
+    const v = [120, 130, 110, 125, 115, 135, 140]
+    const turn = v.map(() => 120)
+    expect(crewGroupSummary(v, turn, false).kind).toBe('statement')
+    expect(crewGroupSummary(v, turn, true).kind).toBe('possible')
+    expect(crewGroupSummary(v.map((x) => -x), turn.map((x) => -x), true).kind).toBe('possible')
+    // de rest van het beleid blijft gelijk
+    expect(crewGroupSummary([10, -20, 30, 5, -10, 20], [], true).kind).toBe('within')
+    expect(crewGroupSummary([80, 90, 70, 85], [], true).kind).toBe('none')
+    expect(crewGroupSummary([80, 90, 70, 85, 75, 95], [80], true).kind).toBe('possible')
+  })
+})
+
+describe('ploegtiming 6.1: golden boordploeg (J06, kunstmatige verdeling)', () => {
+  const sw = JSON.parse(readFileSync(join(__dirname, '../../android/core/src/test/resources/golden/J06-crew.json'), 'utf8')).expected.sweep
+  it('twee groepen, de afgekeerde zonder pols, offsets per groep t.o.v. de eigen referentie teruggevonden', () => {
+    expect(sw.groups.map((g: any) => [g.oar, g.seats, g.refSeat, g.far, g.hasMedian])).toEqual([['port', [0, 2, 4], 0, false, true], ['starboard', [1, 3, 5], 1, true, true]])
+    const med = (g: number, seat: number, kind: string) => sw.groups[g].members.find((m: any) => m.seat === seat).session[kind].medianMs
+    // verschuivingen (ms) t.o.v. de eigen referentie: plaats 2 +40, 4 -20, 3 -30, 5 +130 (bij 5 telt de verschuiving van de referentie 0 mee)
+    expect(Math.abs(med(0, 2, 'catch') - 40)).toBeLessThan(15); expect(Math.abs(med(0, 4, 'finish') + 20)).toBeLessThan(15)
+    expect(Math.abs(med(1, 3, 'catch') + 30)).toBeLessThan(15); expect(Math.abs(med(1, 5, 'catch') - 130)).toBeLessThan(15)
+  })
+  it('aan de afgekeerde kant begrensd op "mogelijk": dezelfde reeks zou zonder begrenzing stellig zijn', () => {
+    const m5 = sw.groups[1].members.find((m: any) => m.seat === 5)
+    expect(m5.uncappedKinds).toEqual({ catch: 'statement', finish: 'statement' })
+    expect([m5.session.catch.kind, m5.session.finish.kind]).toEqual(['possible', 'possible'])
+    for (const g of sw.groups) for (const m of g.members) if (!m.ref && !g.far) expect(['within', 'possible', 'statement']).toContain(m.session.catch.kind)
+  })
+})
+
 describe('ploegtiming 5c: plausibiliteit segmentverschillen en boordploeg zonder vals alarm', () => {
   const crewGold = JSON.parse(readFileSync(join(__dirname, '../../android/core/src/test/resources/golden/J06-crew.json'), 'utf8'))
   const picks = ['driveOnset', 'drivePeak', 'recoveryOnset', 'recoveryPeak'] as const
@@ -273,18 +362,21 @@ describe('ploegtiming 5c: plausibiliteit segmentverschillen en boordploeg zonder
     const oar = defaultOarSides(8)
     const withBoat = (fs: RawFrame[]) => fs.map((f, i) => ({ ...f, ...(rawStroke[i]!.boat ? { boat: rawStroke[i]!.boat } : {}) }))
     const profRef = assessedProfiles(fr, 0, tr.side, tr.direction, W, H, 0.5, cycles, base.boat).profiles.map((p) => sequenceTiming(p))
-    for (const [s, shiftMs] of [0, 4, -6, 10, -3, 8, -10].entries()) {
-      const k = s + 1
-      const sm = smoothFrames(withBoat(shifted(shiftMs / 1000, sigma, 2000 + k)), base.smoothing)
-      const oth = seatSignals(sm, 0, tr.side, tr.direction, W, H, 0.5, boat)
-      const useHandle = !armsBiased(oar[0]!, tr.direction) && !armsBiased(oar[k]!, tr.direction)
-      const t = cycles.map((c) => strokeTiming(refSig, oth, c, undefined, undefined, useHandle))
+    // 6.1: groepen per kant; elke plaats t.o.v. de referentie van de eigen groep (de achterste plaats met dezelfde kant). Plaats 1 (shift 0) is de referentie van de tweede groep.
+    const groups = crewGroups(oar, 8, tr.direction)
+    const shifts = [0, 0, 4, -6, 10, -3, 8, -10]
+    const frs = shifts.map((ms, k) => smoothFrames(withBoat(shifted(ms / 1000, sigma, 2000 + k)), base.smoothing))
+    const sigs = frs.map((f, k) => (k === 0 ? refSig : seatSignals(f, 0, tr.side, tr.direction, W, H, 0.5, boat)))
+    for (let k = 1; k < 8; k++) {
+      const g = groups.find((x) => x.seats.includes(k))!
+      if (g.refSeat === k) continue
+      const t = cycles.map((c) => crewGroupTiming(sigs[g.refSeat]!, sigs[k]!, c, g.far))
       for (const kind of ['catch', 'finish'] as const) {
-        const sum = crewSessionSummary(t.map((x) => x[kind].lagSec).filter((x): x is number => x !== null).map((x) => x * 1000), t.map((x) => x[kind].turnSec).filter((x): x is number => x !== null).map((x) => x * 1000))
+        const sum = crewGroupSummary(t.map((x) => x[kind].lagSec).filter((x): x is number => x !== null).map((x) => x * 1000), t.map((x) => x[kind].turnSec).filter((x): x is number => x !== null).map((x) => x * 1000), g.far)
         expect(sum.kind, `plaats ${k} ${kind} ${sum.medianMs}`).toBe('within')
-        expect(Math.abs(sum.medianMs! - shiftMs)).toBeLessThan(15)
+        expect(Math.abs(sum.medianMs! - (shifts[k]! - shifts[g.refSeat]!))).toBeLessThan(15)
       }
-      const prof = assessedProfiles(sm, 0, tr.side, tr.direction, W, H, 0.5, cycles, base.boat).profiles.map((p) => sequenceTiming(p))
+      const prof = assessedProfiles(frs[k]!, 0, tr.side, tr.direction, W, H, 0.5, cycles, base.boat).profiles.map((p) => sequenceTiming(p))
       const d = cycles.map((c, i) => crewSegmentDiff(profRef[i]!, c.catchSec, prof[i]!, c.catchSec))
       for (const sg of CREW_SEGMENTS) for (const pk of picks) {
         const sum = crewSegmentSummary(d.map((x) => x[pk][sg]).filter((x): x is number => x !== null))

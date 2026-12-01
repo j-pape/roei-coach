@@ -134,7 +134,7 @@ class StrokeMetricsTest {
         assertEquals(140.0, kpiInMeters("rhythm", 140.0, 0.5))
         assertNull(kpiInMeters("length", null, 0.5))
         near(2.0 / 60, sessionQuality(60.0, 30.0).positionErrorT, 1e-9)
-        assertEquals(33, KPI_IDS.size)
+        assertEquals(35, KPI_IDS.size)
         assertEquals(3.0, percentile(listOf(1.0, 2.0, 3.0, 4.0, 5.0), 0.5))
         near(1.75, percentile(listOf(1.0, 2.0, 3.0, 4.0), 0.25), 1e-9)
         val times = List(100) { it / 10.0 }

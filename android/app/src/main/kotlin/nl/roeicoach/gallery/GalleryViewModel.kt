@@ -482,7 +482,8 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Maakt het PDF-rapport van de ploegsessie (sessie van de slag + ploegsectie) en opent het deelmenu. */
-    fun shareCrewReport(s: GalleryState.CrewDone, highlight: Int? = null, reference: nl.roeicoach.analysis.CrewReference = nl.roeicoach.analysis.CrewReference.Stroke) {
+    /** `references`: de gekozen referentie per groep van de ploeg (index = groep; ontbrekend = slag van de groep). */
+    fun shareCrewReport(s: GalleryState.CrewDone, highlight: Int? = null, references: List<nl.roeicoach.analysis.CrewReference> = emptyList()) {
         val id = s.sessionId ?: return
         viewModelScope.launch {
             try {
@@ -493,7 +494,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                     val texts = nl.roeicoach.sessions.Texts(app, d.torsoMeters, d.torsoFromHeight)
                     val dir = File(app.cacheDir, "shared").apply { mkdirs() }
                     val f = File(dir, "ploeg-${s.boatType}-rapport.pdf")
-                    nl.roeicoach.sessions.ReportPdf.write(f, o, null, null, emptyList(), texts, s.crew, highlight, reference)
+                    nl.roeicoach.sessions.ReportPdf.write(f, o, null, null, emptyList(), texts, s.crew, highlight, references)
                     if (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) f.copyTo(File(app.getExternalFilesDir(null), "ploeg-${s.boatType}-rapport.pdf"), true)
                     f
                 }

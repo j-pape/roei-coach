@@ -234,7 +234,7 @@ private fun Section(title: String, hint: String? = null, source: List<SourceNote
 }
 
 @Composable
-private fun toneColor(t: Tone): Color = when (t) { Tone.Good -> Color(0xFF27AE60); Tone.Warn -> SELECT_COLOR; Tone.Neutral -> MaterialTheme.colorScheme.outline }
+private fun toneColor(t: Tone): Color = when (t) { Tone.Good -> nl.roeicoach.ui.theme.Semantic.OkText; Tone.Warn -> SELECT_COLOR; Tone.Neutral -> MaterialTheme.colorScheme.outline }
 
 @Composable
 private fun FigureTile(f: KeyFigure, refLabel: String?, modifier: Modifier) {
@@ -403,9 +403,10 @@ private fun SelectionBar(vm: SessionsViewModel, o: OpenedSession, texts: Texts, 
         } else {
             val st = o.derived.strokes[sel]
             val reasons = st.reasons.mapNotNull { st.reasonRes(it) }.joinToString(", ") { texts.s(it) }
+            Box(Modifier.size(12.dp).clip(CircleShape).background(SELECT_COLOR))
             Text(
                 if (st.reliable) stringResource(R.string.ov_selected, sel + 1) else stringResource(R.string.ov_selected_unsure, sel + 1, reasons.ifEmpty { stringResource(R.string.ov_reason_unknown) }),
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (st.reliable) SELECT_COLOR else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (st.reliable) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             nl.roeicoach.ui.AppButton(onClick = { vm.play(gallery, sel) }, enabled = videoOk) { Text(stringResource(R.string.ov_play)) }
@@ -510,7 +511,7 @@ private fun OdCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts, height
             FilterChip(vm.odShowRef && ref?.od != null, { vm.odShowRef = !vm.odShowRef }, { Text(stringResource(R.string.ov_o_ref_on)) }, enabled = ref?.od != null)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            for ((name, color) in listOf(stringResource(R.string.ov_o_handle) to st.handle, texts.groupLabel("legs") to SEG_LEGS, texts.groupLabel("trunk") to SEG_TRUNK, texts.groupLabel("arms") to SEG_ARMS)) {
+            for ((name, color) in listOf(stringResource(R.string.ov_o_handle) to st.handle, texts.groupLabel("legs") to SEG_LEGS, texts.groupLabel("trunk") to SEG_TRUNK, texts.groupLabel("arms") to SEG_ARMS, stringResource(R.string.seg_rest) to SEG_REST)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { Box(Modifier.size(width = 14.dp, height = 3.dp).background(color)); Text(name, style = MaterialTheme.typography.labelMedium) }
             }
         }
@@ -576,7 +577,7 @@ private fun WebPickDialog(vm: SessionsViewModel, currentId: Long, onDismiss: () 
     )
 }
 
-private fun verdictColor(v: Verdict): Color = when (v) { Verdict.Good -> Color(0xFF27AE60); Verdict.Bad -> Color(0xFFEB5757); else -> Color(0xFF9AA1AB) }
+private fun verdictColor(v: Verdict): Color = when (v) { Verdict.Good -> nl.roeicoach.ui.theme.Semantic.OkText; Verdict.Bad -> nl.roeicoach.ui.theme.Semantic.Warn; else -> Color(0xFF9AA1AB) }
 
 @Composable
 private fun KpiCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts) {
@@ -702,11 +703,12 @@ private fun TimeCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts) {
     val profiles = remember(d) { d.averageIndices.mapNotNull { d.strokes[it].phaseProfile } }
     val avg = remember(profiles) { if (profiles.isEmpty()) null else nl.roeicoach.core.averageCycle(profiles, profiles.size - 1, profiles.size) } ?: return
     val sel = vm.selectedStroke?.takeIf { it in d.strokes.indices }?.let { d.strokes[it].phaseProfile }
-    val selHandle = sel?.let { p -> List(p.legs.size) { i -> val a = p.legs[i]; val b = p.trunk[i]; val c = p.arms[i]; if (a != null && b != null && c != null) a + b + c else null } }
+    val selHandle = sel?.let { p -> List(p.legs.size) { i -> val a = p.legs[i]; val b = p.trunk[i]; val c = p.arms[i]; if (a != null && b != null && c != null) a + b + c + (p.rest.getOrNull(i) ?: 0.0) else null } }
     val c = stringResource(R.string.ov_o_catch)
     val f = stringResource(R.string.ov_o_finish)
+    val legsExtLabel = stringResource(R.string.seg_legs_extended)
     Section(stringResource(R.string.ov_time_title), stringResource(R.string.ov_time_hint) + if (selHandle != null) " " + stringResource(R.string.ov_time_selected) else "") {
-        Canvas(Modifier.fillMaxWidth().height(200.dp)) { drawTimeCurves(avg.legs, avg.trunk, avg.arms, avg.finishFrac, selHandle, if (texts.meters) d.torsoMeters else 1.0, texts.speedUnit(), st, c, f) }
+        Canvas(Modifier.fillMaxWidth().height(200.dp)) { drawTimeCurves(avg.legs, avg.trunk, avg.arms, avg.finishFrac, selHandle, if (texts.meters) d.torsoMeters else 1.0, texts.speedUnit(), st, c, f, avg.rest, avg.legsExtFrac, legsExtLabel) }
     }
 }
 

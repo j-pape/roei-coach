@@ -880,8 +880,8 @@ export const segScale = computed(() => {
   for (const p of segProfiles.value) {
     if (!p.valid) continue
     for (let i = 0; i < p.legs.length; i++) {
-      pos.push(Math.max(0, p.legs[i] ?? 0) + Math.max(0, p.trunk[i] ?? 0) + Math.max(0, p.arms[i] ?? 0))
-      neg.push(Math.min(0, p.legs[i] ?? 0) + Math.min(0, p.trunk[i] ?? 0) + Math.min(0, p.arms[i] ?? 0))
+      pos.push(Math.max(0, p.legs[i] ?? 0) + Math.max(0, p.trunk[i] ?? 0) + Math.max(0, p.arms[i] ?? 0) + Math.max(0, p.rest[i] ?? 0))
+      neg.push(Math.min(0, p.legs[i] ?? 0) + Math.min(0, p.trunk[i] ?? 0) + Math.min(0, p.arms[i] ?? 0) + Math.min(0, p.rest[i] ?? 0))
     }
   }
   const q = (a: number[], f: number) => (a.length ? [...a].sort((x, y) => x - y)[Math.floor((a.length - 1) * f)]! : 0)

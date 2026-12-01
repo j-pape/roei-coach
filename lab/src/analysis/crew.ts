@@ -466,9 +466,10 @@ export interface CrewSessionSummary {
 /**
  * Sessie-niveau voor één plaats en één gebeurtenis. Minstens 5 betrouwbare halen, anders 'none'. |mediaan| < 60 ms: 'within'. 60-100 ms:
  * 'possible'. Vanaf 100 ms stellig ('statement') alleen als het 90%-interval 0 uitsluit en de keerpunt-mediaan (`turnOffsetsMs`) in dezelfde
- * richting ligt en binnen 40 ms van de mediaan; anders 'possible'.
+ * richting ligt en binnen 40 ms van de mediaan; anders 'possible'. `capPossible` (6.1: een groep roeiers aan de van de camera afgekeerde kant,
+ * alleen heup en romp): nooit stellig, hoogstens 'possible'.
  */
-export function crewSessionSummary(offsetsMs: number[], turnOffsetsMs: number[] = []): CrewSessionSummary {
+export function crewSessionSummary(offsetsMs: number[], turnOffsetsMs: number[] = [], capPossible = false): CrewSessionSummary {
   const n = offsetsMs.length
   const med = median(offsetsMs)
   const sd = stdev(offsetsMs)
@@ -480,7 +481,7 @@ export function crewSessionSummary(offsetsMs: number[], turnOffsetsMs: number[] 
   const excludesZero = !!ci && (ci.lo > 0 || ci.hi < 0)
   const tm = median(turnOffsetsMs)
   const turnAgrees = tm !== null && Math.sign(tm) === Math.sign(med) && Math.abs(tm - med) <= AGREE_MS
-  const firm = a >= CREW_SESSION_FIRM_MS && excludesZero && turnAgrees
+  const firm = a >= CREW_SESSION_FIRM_MS && excludesZero && turnAgrees && !capPossible
   return { n, medianMs: med, ci, kind: firm ? 'statement' : 'possible', sdMs: sd, p90Ms: p90 }
 }
 
@@ -530,8 +531,7 @@ export function crewSegmentDiff(ref: SequenceTiming, refCatchSec: number, oth: S
  * en nooit stellig: er is geen tweede schatter (keerpunt) voor een segmentpiek, dus `statement` komt hier niet voor.
  */
 export function crewSegmentSummary(valuesMs: number[]): CrewSessionSummary {
-  const s = crewSessionSummary(valuesMs, [])
-  return s.kind === 'statement' ? { ...s, kind: 'possible' } : s
+  return crewSessionSummary(valuesMs, [], true)
 }
 
 // ---- referentie: ploegmediaan (5c) ----
@@ -573,3 +573,59 @@ export function armsBiased(oar: OarSide, direction: Direction): boolean { return
 
 /** Standaardverdeling: afwisselend, de slag (plaats 0) op bakboord. */
 export function defaultOarSides(seats: number): OarSide[] { return Array.from({ length: seats }, (_, k) => (k % 2 === 0 ? 'port' : 'starboard')) }
+
+// ---- groepen per kant van de riem (6.1) ----
+
+/**
+ * Boordroeien: de gelijkheid (timing en consistentie) wordt alleen binnen een groep roeiers met de riem aan dezelfde kant bepaald, nooit tussen de groepen.
+ * `seats` zijn plaatsindices (0 = slag, daarna richting de boeg); `refSeat` = de achterste plaats van de groep (de laagste index): de "slag" van die groep.
+ * `far` = de groep hangt aan de van de camera afgekeerde kant: alleen heup en romp (geen pols/handvat) en uitspraken hoogstens "mogelijk".
+ */
+export interface CrewGroup {
+  oar: OarSide
+  seats: number[]
+  refSeat: number
+  far: boolean
+}
+
+/** Kleinste groep waarvoor de mediaan ("ploeggemiddelde") een "rest" heeft: de mediaan van twee is dat niet. */
+export const CREW_MEDIAN_MIN_SEATS = 3
+
+/**
+ * Verdeelt de plaatsen in groepen per kant van de riem. Skullen (geen kant, of alle plaatsen 'none') is één groep met de slag als referentie. Volgorde van de
+ * groepen: de groep met de achterste referentieplaats eerst (normaal die van de slag).
+ */
+export function crewGroups(oar: OarSide[], seats: number, direction: Direction): CrewGroup[] {
+  const by = new Map<OarSide, number[]>()
+  for (let k = 0; k < seats; k++) {
+    const o = oar[k] ?? 'none'
+    if (!by.has(o)) by.set(o, [])
+    by.get(o)!.push(k)
+  }
+  return [...by.entries()]
+    .map(([o, ks]) => ({ oar: o, seats: ks, refSeat: ks[0]!, far: armsBiased(o, direction) }))
+    .sort((a, b) => a.refSeat - b.refSeat)
+}
+
+/** Ploeggemiddelde (mediaan) alleen vanaf drie roeiers in de groep. */
+export const crewGroupHasMedian = (g: CrewGroup): boolean => g.seats.length >= CREW_MEDIAN_MIN_SEATS
+/** Een groep van één roeier heeft niets om mee te vergelijken. */
+export const crewGroupComparable = (g: CrewGroup): boolean => g.seats.length >= 2
+
+/** Timing van één haal van een plaats t.o.v. de referentie van de eigen groep: een groep aan de afgekeerde kant gebruikt alleen heup en romp (gewicht 1 en 1, pols 0). */
+export function crewGroupTiming(ref: SeatSignals, oth: SeatSignals, cy: Cycle, far: boolean, p: LagParams = DEFAULT_LAG_PARAMS, tp: TurnParams5 = DEFAULT_TURN5): StrokeTiming {
+  return strokeTiming(ref, oth, cy, p, tp, !far)
+}
+
+/** Sessie-niveau van een plaats in een groep: aan de afgekeerde kant begrensd op "mogelijk". */
+export function crewGroupSummary(offsetsMs: number[], turnOffsetsMs: number[], far: boolean): CrewSessionSummary {
+  return crewSessionSummary(offsetsMs, turnOffsetsMs, far)
+}
+
+/**
+ * Offsets per plaats van een groep t.o.v. de mediaan van die groep (`offsets[plaats in de groep][haal]`); alleen vanaf drie plaatsen, anders overal null.
+ */
+export function crewGroupMedianReference(offsets: (number | null)[][]): (number | null)[][] {
+  if (offsets.length < CREW_MEDIAN_MIN_SEATS) return offsets.map((o) => o.map(() => null))
+  return crewMedianReference(offsets)
+}

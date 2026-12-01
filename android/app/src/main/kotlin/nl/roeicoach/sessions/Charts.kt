@@ -28,8 +28,10 @@ import kotlin.math.sin
 val SEG_LEGS = Color(0xFF2F80ED)
 val SEG_TRUNK = Color(0xFFF2994A)
 val SEG_ARMS = Color(0xFFEB5757)
+/** "Niet toegewezen": beensnelheid na het strekmoment (dun, neutraal grijs). */
+val SEG_REST = Color(0xFF9CA3AF)
 val SELECT_COLOR = Color(0xFFFF8A00)
-val GPS_COLOR = Color(0xFF27AE60)
+val GPS_COLOR = nl.roeicoach.ui.theme.Semantic.Ok
 val SERIES_COLORS = listOf(Color(0xFF7B61FF), Color(0xFF00A6A6), Color(0xFFB0457A), Color(0xFF8D6E63), Color(0xFF5C6BC0))
 
 /** Kleuren en maten voor de getekende grafieken; `u` = pixels per dp (op het scherm de schermdichtheid, in de PDF een vaste waarde). */
@@ -144,9 +146,10 @@ class OdSeries(val od: ODiagram, val alpha: Float, val widthScale: Float, val da
 
 class OdLabels(val catchLabel: String, val driveLabel: String, val finishLabel: String, val recoverLabel: String, val unit: String)
 
-private fun curveColor(kind: Int, st: ChartStyle, gray: Boolean): Color = if (gray) st.muted else when (kind) { 0 -> st.handle; 1 -> SEG_LEGS; 2 -> SEG_TRUNK; else -> SEG_ARMS }
+private fun curveColor(kind: Int, st: ChartStyle, gray: Boolean): Color = if (gray) st.muted else when (kind) { 0 -> st.handle; 1 -> SEG_LEGS; 2 -> SEG_TRUNK; 3 -> SEG_ARMS; else -> SEG_REST }
 
-private fun ByPosition.curves() = listOf(handle, legs, trunk, arms)
+/** Vijfde curve (kind 4) = niet toegewezen: de beensnelheid na het strekmoment, dun grijs; alleen waar de segmentcurven samen getoond worden (geen `only`). */
+private fun ByPosition.curves() = if (rest.isNotEmpty()) listOf(handle, legs, trunk, arms, rest) else listOf(handle, legs, trunk, arms)
 
 /** Vorm van de lus: (positie, snelheid) langs de drive en terug langs de recover, als één gesloten pad per curve; null-waarden breken het pad. */
 internal fun odPath(drive: Curve, recovery: Curve, x0: Float, w: Float, yOf: (Double) -> Float): Path {
@@ -198,12 +201,13 @@ fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabe
     label(labels.driveLabel, box.left + box.width * 0.5f, box.top + ts + 2 * st.u, st.muted, ts, Paint.Align.CENTER, bold = true)
     label(labels.recoverLabel, box.left + box.width * 0.5f, box.top + box.height - 4 * st.u, st.muted, ts, Paint.Align.CENTER, bold = true)
     for (s in series) {
-        val widths = floatArrayOf(2.2f, 1.8f, 1.8f, 1.8f)
-        for (kind in 0..3) {
+        val widths = floatArrayOf(2.2f, 1.8f, 1.8f, 1.8f, 1.2f)
+        for (kind in s.od.drive.curves().indices) {
             if (s.only != null && s.only != kind) continue
+            if (kind == 4 && (s.only != null || s.tint != null || s.od.drive.rest.all { it == null || kotlin.math.abs(it) < 1e-9 })) continue
             val path = odPath(s.od.drive.curves()[kind], s.od.recovery.curves()[kind], box.left, box.width) { yOf(it) }
             drawPath(
-                path, (s.tint ?: curveColor(kind, st, s.gray)).copy(alpha = s.alpha),
+                path, (if (kind == 4) curveColor(kind, st, s.gray) else s.tint ?: curveColor(kind, st, s.gray)).copy(alpha = if (kind == 4) s.alpha * 0.7f else s.alpha),
                 style = Stroke(widths[kind] * s.widthScale * st.u, pathEffect = if (s.dashed) PathEffect.dashPathEffect(floatArrayOf(7 * st.u, 5 * st.u)) else null),
             )
         }
@@ -331,13 +335,13 @@ fun DrawScope.drawAngle(band: PhaseBand, selected: Curve?, finishFrac: Double?, 
 // ---------------------------------------------------------------- snelheden in de tijd
 
 /** Gemiddelde snelheden (T/s) van benen, rug en armen en hun som (handvat) van catch tot volgende catch op `n` punten; de stippellijn is de finish. */
-fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac: Double, selectedHandle: Curve?, scale: Double, unit: String, st: ChartStyle, catchLabel: String, finishLabel: String) {
+fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac: Double, selectedHandle: Curve?, scale: Double, unit: String, st: ChartStyle, catchLabel: String, finishLabel: String, rest: Curve? = null, legsExtFrac: Double? = null, legsExtLabel: String? = null) {
     val ts = 10 * st.u
     val box = PlotBox(34 * st.u, 8 * st.u + ts, size.width - 34 * st.u - 8 * st.u, size.height - 8 * st.u - ts - 22 * st.u)
     val m = legs.size
     if (m < 2) return
-    val handle: Curve = List(m) { i -> val a = legs[i]; val b = trunk[i]; val c = arms[i]; if (a != null && b != null && c != null) a + b + c else null }
-    val all = (legs + trunk + arms + handle + (selectedHandle ?: emptyList())).filterNotNull().map { it * scale }
+    val handle: Curve = List(m) { i -> val a = legs[i]; val b = trunk[i]; val c = arms[i]; if (a != null && b != null && c != null) a + b + c + (rest?.getOrNull(i) ?: 0.0) else null }
+    val all = (legs + trunk + arms + handle + (rest ?: emptyList()) + (selectedHandle ?: emptyList())).filterNotNull().map { it * scale }
     if (all.isEmpty()) return
     val step = niceStep(all.max() - all.min(), 5)
     val top = ceil(all.max() / step) * step
@@ -364,5 +368,12 @@ fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac:
         drawPath(p, color, style = Stroke(w * st.u))
     }
     line(handle, st.handle, 2.2f); line(legs, SEG_LEGS, 1.8f); line(trunk, SEG_TRUNK, 1.8f); line(arms, SEG_ARMS, 1.8f)
+    if (rest != null && rest.any { it != null && kotlin.math.abs(it) > 1e-9 }) line(rest, SEG_REST.copy(alpha = 0.8f), 1.2f)
+    // benen gestrekt: gestippelde marker op het gemiddelde strekmoment (tijd, als fractie van de haal)
+    if (legsExtFrac != null) {
+        val ex = box.left + box.width * legsExtFrac.toFloat()
+        drawLine(st.text, Offset(ex, box.top), Offset(ex, box.top + box.height), 1.2f * st.u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * st.u, 3 * st.u)))
+        if (legsExtLabel != null) label(legsExtLabel, ex, box.top + ts, st.text, ts, Paint.Align.CENTER)
+    }
     if (selectedHandle != null) line(selectedHandle, SELECT_COLOR, 2.4f)
 }

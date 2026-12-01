@@ -178,7 +178,7 @@ describe('samenvatten, web en vergelijking', () => {
     expect(kpiInMeters('rhythm', 140, 0.5)).toBe(140)
     expect(kpiInMeters('length', null, 0.5)).toBeNull()
     expect(sessionQuality(60, 30).positionErrorT).toBeCloseTo(2 / 60, 9)
-    expect(KPI_IDS.length).toBe(33)
+    expect(KPI_IDS.length).toBe(35)
   })
 })
 
@@ -245,7 +245,7 @@ describe.skipIf(!existsSync(GOLDEN) || !existsSync(GT))('O-diagram J06: fysiolog
       const o = r.odiagram!
       for (const side of [o.drive, o.recovery]) {
         side.handle.forEach((h, i) => {
-          const parts = [side.legs[i], side.trunk[i], side.arms[i]]
+          const parts = [side.legs[i], side.trunk[i], side.arms[i], side.rest[i]]
           if (h !== null && parts.every((x) => x !== null)) expect(parts.reduce((a, b) => a! + b!, 0)).toBeCloseTo(h, 9)
         })
       }

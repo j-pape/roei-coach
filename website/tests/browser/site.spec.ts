@@ -48,12 +48,19 @@ test('Play Store-knop is een placeholder', async ({ page }) => {
   await expect(page.getByTestId('playstore-soon').first()).toContainText('Binnenkort')
 })
 
-test('privacyverklaring noemt de echte machtigingen en bevat geen e-mailadres', async ({ page }) => {
+test('privacyverklaring noemt de echte machtigingen en toont het contactadres als mailto-link', async ({ page }) => {
   await page.goto('/privacy/')
   const text = await page.locator('main').innerText()
   for (const w of ['Camera', 'Microfoon', 'Locatie', 'MediaPipe', 'Geen account']) expect(text.toLowerCase()).toContain(w.toLowerCase())
-  expect(text).not.toMatch(/[\w.-]+@[\w-]+\.[a-z]{2,}/i)
-  await expect(page.getByTestId('contact-placeholder')).toBeVisible()
+  expect(text).toContain('Jos Pape')
+  await expect(page.getByTestId('contact-email')).toHaveAttribute('href', 'mailto:jospape@hotmail.com')
+})
+
+test('contactadres staat alleen op de privacypagina', async ({ page }) => {
+  for (const path of ['/', '/hulp/', '/schermafbeeldingen/']) {
+    await page.goto(path)
+    expect(await page.content()).not.toContain('jospape@hotmail.com')
+  }
 })
 
 test('toetsenbord: skip-link werkt en nav is bereikbaar', async ({ page }) => {

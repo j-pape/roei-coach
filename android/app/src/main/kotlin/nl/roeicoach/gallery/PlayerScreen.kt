@@ -270,12 +270,13 @@ internal fun followWindow(result: AnalysisResult, t: Double): nl.roeicoach.core.
     val track = result.track ?: return null
     if (t < result.raw.startSec - 0.1 || result.times.isEmpty()) return null
     val i = nl.roeicoach.video.FrameRaster.frameIndexAt(result.times, t)
-    val r0 = result.rois.getOrNull(i) ?: return null
+    fun roiAt(k: Int) = result.raw.frames.getOrNull(k)?.rois?.firstOrNull()?.roi  // direct (result.rois bouwt elke keer de hele lijst)
+    val r0 = roiAt(i) ?: return null
     fun wide(r: nl.roeicoach.core.Roi) = nl.roeicoach.core.wideWindow(
         r, nl.roeicoach.core.DEFAULT_ROI_PARAMS.roiWidthTorsos, track.direction, result.video.width.toDouble(), result.video.height.toDouble(),
     )
     val w0 = wide(r0)
-    val r1 = result.rois.getOrNull(i + 1) ?: return w0
+    val r1 = roiAt(i + 1) ?: return w0
     return nl.roeicoach.video.FollowWindow.lerp(w0, wide(r1), nl.roeicoach.video.FollowWindow.fraction(t, result.times[i], result.times[i + 1]))
 }
 

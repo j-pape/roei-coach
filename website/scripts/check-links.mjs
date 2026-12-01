@@ -24,6 +24,22 @@ while (queue.length) {
     queue.push(u.pathname)
   }
 }
+// bronnen in stylesheets (lettertypen, afbeeldingen via url(...)): moeten bestaan en mogen niet extern zijn (CSP font-src 'self')
+const sheets = new Set()
+for (const [path, html] of pages) for (const r of refs(html)) if (/\.css(\?|$)/.test(r)) sheets.add(new URL(r, base + path).pathname)
+let cssUrls = 0
+for (const sh of sheets) {
+  const css = await (await fetch(base + sh)).text()
+  for (const m of css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)) {
+    const r = m[1]
+    if (/^(data:|#)/.test(r)) continue
+    if (/^https?:\/\//.test(r) || r.startsWith('//')) { errors.push(`externe bron in css: ${sh} -> ${r}`); continue }
+    cssUrls++
+    const res = await fetch(new URL(r, base + sh))
+    if (!res.ok) errors.push(`${res.status} ${r} (in ${sh})`)
+  }
+}
+console.log(`${sheets.size} stylesheet(s), ${cssUrls} url()-bron(nen) gecontroleerd`)
 // ankers
 for (const [path, html] of pages) {
   for (const r of refs(html)) {

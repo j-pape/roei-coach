@@ -8,11 +8,29 @@ Pas uitvoeren na de go-ahead van de coach en nadat de punten onder "Voor publica
 
 ## Voor publicatie (blokkerend)
 
-1. **Toestemming voor de mensen in de schermafbeeldingen** bevestigd door de coach (zie `README.md`, TODO). Zo niet: beelden vervangen.
-2. **Contactadres** ingevuld in `i18n/site.ts` (`contactEmail`). Het staat bewust niet in de repo; vul het lokaal in vóór het bouwen.
-3. **Privacyverklaring** nagelopen tegen de app die in de Play Store komt (machtigingen, versie, datum in `i18n/site.ts`).
-4. Play Store-URL ingevuld (`playStoreUrl`) zodra die bestaat; tot dan blijft de knop "binnenkort".
-5. DNS van `roei-coach.nl` (A, optioneel AAAA) wijst naar de VPS en `www` is een CNAME naar de apex. Dat doet de coach zelf.
+1. [x] **Mensen in de schermafbeeldingen:** gedaan. De coach gaf toestemming om te publiceren onder de voorwaarde dat alle hoofden onherkenbaar zijn; die zijn geblurd in `public/screenshots/*.webp` (en in de Play Store-schermafbeeldingen). De ruwe originelen staan niet in de repo.
+2. [x] **Contactadres:** gedaan. Naam en adres (Jos Pape, `contactEmail` in `i18n/site.ts`) staan op de privacyverklaring, als mailto-link, en nergens anders op de site.
+3. [ ] **Privacyverklaring** nagelopen tegen de app die in de Play Store komt (machtigingen, versie, datum in `i18n/site.ts`).
+4. [ ] Play Store-URL ingevuld (`playStoreUrl`) zodra die bestaat; tot dan blijft de knop "binnenkort".
+5. [ ] DNS van `roei-coach.nl` (A, optioneel AAAA) wijst naar de VPS en `www` is een CNAME naar de apex. Dat doet de coach zelf.
+
+## Analysepagina: extra bestanden en Nginx-wijziging
+
+`/analyse/` draait volledig in de browser en heeft op de server alleen statische bestanden nodig. Een release is daardoor ca. 25 MB groter:
+`analyse/mediapipe/vision_wasm_internal.wasm` (14,7 MB), `vision_wasm_internal.js` (0,3 MB) en `pose_landmarker_full.task` (9,4 MB, Apache 2.0). Het deploy-archief wordt ca. 15 MB (de WASM comprimeert goed).
+De bestanden worden bij het bouwen klaargezet (`scripts/fetch-mediapipe.mjs`: WASM uit het npm-pakket, model van Google-opslag met SHA-256-controle); de build heeft dus internet nodig, de server niet.
+Met `KEEP_RELEASES=5` kost dat ca. 125 MB schijfruimte.
+
+**De Nginx-config moet eenmalig opnieuw geïnstalleerd worden** (de config verandert normaal niet bij een uitrol, maar nu wel): `deploy/nginx-https.conf` heeft een aangepaste CSP
+(`'wasm-unsafe-eval'` voor script-src, `media-src 'self' blob:`, `worker-src 'self' blob:`), `application/wasm` in `gzip_types` en een `location ^~ /analyse/mediapipe/` met een dag cache (zonder `immutable`: vaste bestandsnamen).
+Zonder de nieuwe CSP start de analyse niet (WASM wordt geblokkeerd) en speelt de lokale video niet af. Daarna:
+
+```sh
+install -m 0644 nginx-https.conf /etc/nginx/sites-available/roei-coach
+nginx -t && systemctl reload nginx
+```
+
+Controle: `curl -sI https://roei-coach.nl/analyse/mediapipe/vision_wasm_internal.wasm` geeft `200`, `Content-Type: application/wasm` en `Cache-Control`. De CSP laat nog steeds geen externe bronnen toe.
 
 ## Indeling op de VPS
 
@@ -71,6 +89,8 @@ bestaat, zet `current` atomair om (`ln -sfn` + `mv -T`) en ruimt op tot de laats
 ```sh
 curl -sI https://roei-coach.nl/            | head -1    # 200
 curl -sI https://roei-coach.nl/privacy/    | head -1    # 200
+curl -sI https://roei-coach.nl/analyse/    | head -1    # 200
+curl -sI https://roei-coach.nl/analyse/mediapipe/pose_landmarker_full.task | head -1   # 200
 curl -sI http://roei-coach.nl/             | head -3    # 301 naar https://roei-coach.nl/
 curl -sI https://www.roei-coach.nl/        | head -3    # 301 naar de apex
 curl -sI https://roei-coach.nl/bestaat-niet | head -1   # 404

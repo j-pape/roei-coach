@@ -21,7 +21,7 @@ function profile(drivePct: [number | null, number | null, number | null], recPct
   })
   return {
     strokeIndex: 0, catchSec: CATCH, finishSec: FINISH, nextCatchSec: NEXT, finishFrac: FRAC,
-    legs: curves[0]!, trunk: curves[1]!, arms: curves[2]!,
+    legs: curves[0]!, trunk: curves[1]!, arms: curves[2]!, rest: curves[0]!.map(() => 0), legsExtSec: null, legsExtUncertain: true,
     peakDrivePct: { legs: drivePct[0], trunk: drivePct[1], arms: drivePct[2] },
     peakRecoveryPct: { legs: recPct[0], trunk: recPct[1], arms: recPct[2] },
     valid: true, armsDerivedFraction: 0,

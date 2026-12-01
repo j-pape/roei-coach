@@ -1,6 +1,6 @@
 // Programmeerbare ingang voor de batch-evaluatie (lab/eval/run.mjs) en rooktests: dezelfde store
 // en dezelfde analysecode als de UI, zonder te hoeven klikken. Geen gegevens verlaten de browser.
-import { DEFAULT_ROI_PARAMS, DEFAULT_WIDE_FRAME, RoiTracker, torsoMeasure, wideWindow, type Frame, type Roi, type Side } from '../analysis'
+import { DEFAULT_ROI_PARAMS, DEFAULT_WIDE_FRAME, RoiTracker, summariseSession, torsoMeasure, wideWindow, type Frame, type Roi, type Side } from '../analysis'
 import { drawOverlay } from './overlay'
 import { drawSegmentChart } from './segmentChart'
 import { segmentColors, segmentLabels } from './segmentLabels'
@@ -12,12 +12,14 @@ import {
   cameraView,
   currentFrameIndex,
   delegate,
+  footTap,
   frames,
   importDocument,
   hullEnabled,
   minConfidence,
   modelName,
   strokes,
+  tracks,
   overlay,
   params,
   rangeEnd,
@@ -281,9 +283,12 @@ export const debugApi = {
     cameraView?: 'side' | 'top'
     minConfidence?: number
     hull?: boolean
+    /** Getikt voetenbord, genormaliseerd in het volledige beeld (voor vergelijking met de website). */
+    footTap?: { x: number; y: number } | null
   }): void {
     if (o.minConfidence !== undefined) minConfidence.value = o.minConfidence
     if (o.hull !== undefined) hullEnabled.value = o.hull
+    if (o.footTap !== undefined) footTap.value = o.footTap
     if (o.fps !== undefined) analysisFps.value = o.fps
     if (o.model) modelName.value = o.model
     if (o.delegate) delegate.value = o.delegate
@@ -305,6 +310,13 @@ export const debugApi = {
     video: { width: videoInfo.width, height: videoInfo.height, duration: videoInfo.duration },
   }),
   exportJson: () => buildExport(),
+  /** Sessie-samenvatting (zelfde functie als de website, zie analysis/session.ts) van de laatste analyse; voor pariteitscontroles. */
+  sessionSummary: () => {
+    const size = { width: videoInfo.width, height: videoInfo.height }
+    const ft = footTap.value ? { x: footTap.value.x * size.width, y: footTap.value.y * size.height } : null
+    const s = summariseSession({ frames: frames.value, tracks: tracks.value, strokes: strokes.value }, size, params, { fps: analysisFps.value, footTap: ft })
+    return s && { ...s, legs: undefined }
+  },
   snapshot,
   renderOverlayFrame,
   setLegs: (m: 'constrained' | 'detected') => { overlay.legs = m },

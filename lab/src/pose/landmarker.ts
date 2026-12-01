@@ -13,6 +13,10 @@ export interface LandmarkerConfig {
   numPoses: number
   /** Drempel (0..1) voor persoondetectie, aanwezigheid en volgen; standaard 0.5 (MediaPipe). */
   minConfidence?: number
+  /** Map met de WASM-bestanden (zonder slash aan het eind); standaard `<BASE_URL>wasm`. De website zet hier zijn eigen pad. */
+  wasmDir?: string
+  /** Volledig pad naar het modelbestand; standaard `<BASE_URL>models/<bestand>`. */
+  modelUrl?: string
 }
 
 export const MODEL_FILES: Record<ModelName, string> = {
@@ -31,10 +35,10 @@ const base = (): string => import.meta.env.BASE_URL
  * De aanroeper sluit de instantie met `close()`.
  */
 export async function createLandmarker(cfg: LandmarkerConfig): Promise<PoseLandmarker> {
-  const fileset = await FilesetResolver.forVisionTasks(`${base()}wasm`)
+  const fileset = await FilesetResolver.forVisionTasks(cfg.wasmDir ?? `${base()}wasm`)
   return PoseLandmarker.createFromOptions(fileset, {
     baseOptions: {
-      modelAssetPath: `${base()}models/${MODEL_FILES[cfg.model]}`,
+      modelAssetPath: cfg.modelUrl ?? `${base()}models/${MODEL_FILES[cfg.model]}`,
       delegate: cfg.delegate,
     },
     runningMode: cfg.runningMode ?? 'VIDEO',

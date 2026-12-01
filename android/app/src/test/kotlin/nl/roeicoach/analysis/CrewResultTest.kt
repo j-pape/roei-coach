@@ -77,25 +77,90 @@ class CrewResultTest {
         assertTrue(st.catchRows.all { it.kind != CrewKind.Possible || abs(it.offsetMs!!) >= 50 })
     }
 
-    @Test fun sweepSeatsFlagBiasedArmsAndKeepTheTimingDefined() {
+    @Test fun scullingIsOneGroupWithTheStrokeAsReference() {
+        val c = compute(listOf(stroke, bowRaw()))
+        assertTrue(!c.sweep)
+        assertEquals(1, c.groups.size)
+        assertEquals(listOf(0, 1), c.groups[0].seats)
+        assertEquals(0, c.groups[0].refSeat)
+        assertTrue(!c.groups[0].far)
+        assertEquals(0, c.seats[1].group)
+        // niets weggelaten voor skullen: kentallen en segmenten bestaan
+        assertNotNull(c.seats[1].derived)
+        assertEquals(12, c.seats[1].segmentSummaries.size)
+        assertEquals("2 (slag)", nl.roeicoach.gallery.CrewTexts.title(c, 0))
+    }
+
+    @Test fun sweepSplitsInTwoGroupsAndFarSideKeepsOnlyHipAndTrunk() {
         val bow = bowRaw()
-        // richting -1 (J06: roeiers kijken naar links): de camera ziet stuurboord; bakboord = riem aan de van de camera afgekeerde kant = vertekende arm
+        // J06: richting +1 (voeten rechts, spiegel rechts): de camera ziet bakboord. Starboard-groep (0, 2) hangt aan de afgekeerde kant; bakboord (1) is een groep van één roeier.
         val c = compute(listOf(stroke, bow, bow), listOf(OarSide.Starboard, OarSide.Port, OarSide.Starboard))
-        assertTrue(c.seats.map { it.armsBiased } == c.seats.map { nl.roeicoach.core.armsBiased(it.oar, c.stroke.result.track!!.direction) })
-        // met een vertekende arm bij plaats 1 telt de pols niet mee: de timing bestaat nog (heup en romp) en blijft binnen de meetmarge
-        assertNotNull(c.seats[1].catchSummary!!.medianMs)
-        assertTrue(abs(c.seats[1].catchSummary!!.medianMs!!) < 60)
+        assertTrue(c.sweep)
+        assertEquals(listOf(listOf(0, 2), listOf(1)), c.groups.map { it.seats })
+        assertEquals(listOf(true, false), c.groups.map { it.far })
+        assertEquals(listOf(0, 1), c.groups.map { it.refSeat })
+        // een groep van één roeier: geen vergelijking, geen tijdlijn
+        assertTrue(!c.groups[1].comparable)
+        assertNull(c.timeline(CrewReference.Stroke, 1))
+        assertTrue(c.seats[1].strokes.isEmpty())
+        // afgekeerd: de timing bestaat (heup en romp) en blijft binnen de meetmarge, nooit stellig; al het andere is niet berekend ("niet te beoordelen vanaf deze kant")
+        val far = c.seats[2]
+        assertTrue(far.armsBiased && far.farSide)
+        assertNotNull(far.catchSummary!!.medianMs)
+        assertTrue(abs(far.catchSummary!!.medianMs!!) < 60)
+        assertNull(far.derived); assertNull(far.placementMs); assertNull(far.extractionMs)
+        assertTrue(far.segments.isEmpty() && far.segmentSummaries.isEmpty())
+        assertNull(c.seats[0].derived)
+        // de zichtbare groep (alleen plaats 1) heeft de volledige analyse
+        assertNotNull(c.seats[1].derived)
+        assertEquals("Stuurboord: slag = plaats 3", nl.roeicoach.gallery.CrewTexts.groupTitle(c.groups[0], c))
+        assertEquals("Bakboord: slag = plaats 2", nl.roeicoach.gallery.CrewTexts.groupTitle(c.groups[1], c))
+    }
+
+    @Test fun sweepFourSeatsComparesWithinTheGroupOnly() {
+        val bow = bowRaw()
+        // 4-: groepen (0, 2) en (1, 3); plaats 2 t.o.v. plaats 0 (kopie van de slag: offset ca. 0), plaats 3 t.o.v. plaats 1 (boeg-kopieen); nooit tussen de groepen
+        val c = compute(listOf(stroke, bow, stroke, bow), nl.roeicoach.core.defaultOarSides(4))
+        assertEquals(listOf(listOf(0, 2), listOf(1, 3)), c.groups.map { it.seats })
+        assertNull(c.timeline(CrewReference.Stroke, 0)); assertNull(c.timeline(CrewReference.Stroke, 1))
+        assertNotNull(c.timeline(CrewReference.Stroke, 2)); assertNotNull(c.timeline(CrewReference.Stroke, 3))
+        for (k in listOf(2, 3)) {
+            val sum = c.seats[k].catchSummary!!
+            assertTrue("plaats $k ${sum.kind} ${sum.medianMs}", sum.kind == CrewSessionKind.Within && abs(sum.medianMs!!) < 15)
+        }
+        // ploeggemiddelde: geen groep heeft drie roeiers; de referentie valt terug op de slag van de groep
+        assertTrue(!c.hasCrewReference)
+        assertEquals(c.seats[2].catchSummary, c.timeline(CrewReference.Crew, 2)!!.catchSummary)
+        assertNull(c.timeline(CrewReference.Crew, 0))
+    }
+
+    @Test fun sweepSixSeatsGiveAGroupMedianPerGroup() {
+        val bow = bowRaw()
+        val c = compute(listOf(stroke, bow, stroke, bow, bow, stroke), nl.roeicoach.core.defaultOarSides(6))
+        assertEquals(listOf(listOf(0, 2, 4), listOf(1, 3, 5)), c.groups.map { it.seats })
+        assertTrue(c.groups.all { it.hasMedian })
+        for (k in 0 until 6) {
+            val t = c.timeline(CrewReference.Crew, k)
+            assertNotNull("plaats $k", t)
+            // de uitkomsten blijven nooit stellig; afgekeerd (stuurboord, plaatsen 1, 3, 5) hoogstens "mogelijk"
+            for (sum in listOfNotNull(t!!.catchSummary, t.finishSummary)) assertTrue(sum.kind != CrewSessionKind.Statement)
+        }
+        // groep van de bakboordplaatsen 0, 2, 4: 0 en 2 zijn de slag-reeks, 4 de boeg-reeks: de mediaan ligt bij de slag-reeks, dus de boeg wijkt af
+        val bowOffset = c.timeline(CrewReference.Stroke, 4)!!.catchSummary!!.medianMs!!
+        // (de mediaan per haal laat halen weg waar een plaats niet gemeten is: dichtbij, niet identiek)
+        assertEquals(bowOffset, c.timeline(CrewReference.Crew, 4)!!.catchSummary!!.medianMs!!, 15.0)
     }
 
     @Test fun uniformSweepCrewGivesNoFalseAlarm() {
         // elke plaats is een kopie van de slag (offsets exact 0): geen "mogelijk" of stellig, per plaats noch per segment
         val c = compute(List(4) { stroke }, nl.roeicoach.core.defaultOarSides(4))
-        for (k in 1 until 4) {
+        for (k in 2 until 4) {
             val s = c.seats[k]
             assertTrue("plaats $k ${c.verdict(k)}", c.verdict(k) == CrewVerdict.Within || c.verdict(k) == CrewVerdict.Uncertain)
             for ((key, sum) in s.segmentSummaries) assertTrue("plaats $k $key ${sum.kind} ${sum.medianMs}", sum.kind == CrewSessionKind.Within || sum.kind == CrewSessionKind.None)
         }
         for (k in 0 until 4) assertTrue(c.verdict(CrewReference.Crew, k) != CrewVerdict.Possible && c.verdict(CrewReference.Crew, k) != CrewVerdict.Statement)
         assertTrue(!c.strokeDeviatesFromMedian)
+        assertTrue(c.groups.none { c.isOutlier(it) })
     }
 }

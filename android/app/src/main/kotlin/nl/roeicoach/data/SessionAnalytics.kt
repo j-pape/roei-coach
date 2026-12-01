@@ -75,7 +75,7 @@ class SessionDerived(
 /** Leidt de kentallen, het O-diagram en de volgorde-timing per haal af uit een analyse; pure functie van het resultaat en de lengte van de roeier. */
 object SessionAnalytics {
     /** Versie van de rekenregels achter de opgeslagen samenvatting; hoog op bij een wijziging in de kentallen of de volgorde-regels. */
-    const val VERSION = 3
+    const val VERSION = 4
 
     fun kpiParams(riderHeightCm: Int?): KpiParams {
         val t = torsoMeters(riderHeightCm)

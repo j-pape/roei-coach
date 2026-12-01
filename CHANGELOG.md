@@ -1,7 +1,72 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.6.0. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.6.1. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 0.6.1
+
+Testversie voor de coach, bovenop 0.6.0: boordroeien per kant van de riem, benen alleen tot ze gestrekt zijn, een spoor dat meebeweegt met de camera, de huisstijl,
+en een website die de analyse in de browser draait.
+
+### Boordroeien: twee groepen per kant van de riem
+- Bij een boordboot (2-, 4-, 4+, 8+) worden de roeiers verdeeld naar de kant van de riem (standaard de even en de oneven plaatsen). De gelijkheid van catch en finish
+  (en de consistentie) wordt alleen **binnen** een groep bepaald, t.o.v. de achterste plaats van die groep; er is geen vergelijking tussen de groepen.
+  Bij een 8+ is dat plaats 8 (de slag) en plaats 7, bij een 4- plaats 4 en 3, bij een 2- plaats 2 en 1.
+- Het ploeggemiddelde (mediaan) bestaat per groep en alleen vanaf drie roeiers in de groep; anders staat er waarom niet. Een groep van één roeier krijgt
+  "geen vergelijking: enige roeier aan deze kant".
+- De groep aan de van de camera afgekeerde kant krijgt alleen **heup en romp** in de timing (de pols telt niet mee) en een uitspraak is hoogstens "mogelijk"; ook "binnen de
+  meetmarge" krijgt daar de aanvulling "(minder zeker: alleen heup en romp)", in scherm en PDF. Segmenten, O-diagram, web, handvat- en armgetallen en plaatsings- en uitdraaitijd staan voor
+  die groep als "niet te beoordelen vanaf deze kant", in plaats van met ≈.
+- Plaatsnummers volgen overal de nummering van de coach: de boeg is 1, de slag is het hoogste nummer, met "(slag)" en "(boeg)", ook bij skullen (keuzescherm, ploegscherm en PDF). Alleen
+  weergave; de indices, Room en de golden zijn niet veranderd.
+- Ploegscherm: twee herkenbare blokken ("Bakboord: slag = plaats 8", "Stuurboord: slag = plaats 7", het afgekeerde blok met "alleen heup en romp"), elk met eigen
+  tijdlijn, uitspraken, referentiekeuze, segmenttabel, O-diagram, web en curven; de kant van de riem per plaats staat in één kaart bovenaan en verdeelt bij een wissel
+  opnieuw (alleen de kern rekent opnieuw). De PDF volgt dezelfde indeling.
+- Een roeier alleen aan de zichtbare kant (groep van één) krijgt zijn eigen O-diagram met de melding "geen vergelijking: enige roeier aan deze kant", **zonder web** (zonder referentie zegt een web niets),
+  op het scherm en in de PDF. Aan de afgekeerde kant blijft het "niet te beoordelen vanaf deze kant".
+- Tijdlijn (scherm en PDF, skullen en boordroeien): punten buiten ±160 ms staan als driehoek aan de rand van het vlak en vallen niet meer over de haalnummers; bereiklabels en nummers hebben eigen stroken.
+- Skullen (1x, 2x, 4x) is verder ongewijzigd. Nieuw: `expected.sweep` in `J06-crew.json` (een kunstmatige boordploeg uit J06) en tests in lab, kern en app.
+  Methode en grenzen: `docs/analyse-algoritmes.md` 19.5. Nog niet gevalideerd op een echte boordopname; welke kant de camera ziet volgt uit de vaarrichting.
+
+### Benen alleen tot ze gestrekt zijn (besluit coach, optie C, met B-toewijzing)
+- Per haal wordt het moment bepaald waarop de benen gestrekt zijn: het eerste moment in de drive waarop de gladgestreken rechte afstand heup-enkel binnen 0,05 T van zijn maximum
+  komt (zonder betrouwbare enkel blijft de beenmeting zoals ze was, met ≈). Daarna zijn de benen n.v.t.: beensnelheid 0 in de segmentgrafiek, het O-diagram, de aandelen, de pieken en de
+  volgorde-uitspraken. De beweging die daarbij wegvalt gaat niet naar de rug maar staat als dun grijs vlak "niet toegewezen" in de grafieken (en als kental, in de bron A.12 van het rapport).
+- Aandelen over benen (tot het strekmoment), rug en armen, samen 100%: J06 39 / 38 / 23% (was 53 / 29 / 18). Nieuwe kentallen "benen gestrekt op X% van de haal" (kerngetal, ≈) en "niet toegewezen".
+- Marker "benen gestrekt" in de segmentgrafiek (app, lab en PDF); het overzicht en de PDF tonen de grijze band in O-diagram en tijdgrafiek.
+- Plausibiliteit: "som = handvat" is nu benen + rug + armen + niet toegewezen; nieuwe toetsen "beensnelheid na gestrekt" (FAIL) en "niet toegewezen" (WARN > 30%). Lab en kern golden-gelijk
+  (nieuwe velden `reach`, `rest`, `legsExtSec`). Opgeslagen sessies worden opnieuw berekend (analyseversie 4). Methode: `docs/analyse-algoritmes.md` 16.4b; uitleg: `docs/uitleg-benen-einde-haal.md`.
+- Nieuw kerngetal "benen gestrekt op ≈X% van de haal"; het aandeel "niet toegewezen" staat als grijze band in de segmentgrafiek, het O-diagram en de tijdgrafiek (app, lab, website en PDF).
+
+### Spoor aan het volgkader
+- Het spoor (Hand en Rug) wordt vastgelegd in coördinaten van het volgkader (de bijgesneden, ingezoomde weergave) waarin het is gemaakt en bij het tekenen via het kader van het huidige
+  beeld teruggerekend (`TrailMath.anchor`). Daardoor blijft het spoor staan ten opzichte van roeier en boot als de camera meedraait of zoomt. Geldt voor het afspeelscherm, de gedeelde analysevideo
+  en het ploegscherm (daar met het kader van de slag).
+
+### Huisstijl: "Verfijnd klassiek" met de roeier bij de vangst
+- Nieuw merkteken (variatie A): een blauwe roeiersilhouet bij de vangst met wit skelet en helderblauwe gewrichten, plus een bootlijn, op een marine tegel (#0B2A4A).
+  Bron en gebruiksregels: `docs/huisstijl.md` en `docs/huisstijl/` (merkteken, vierkante icoon-bron, woordmerk).
+- Launcher-icoon: adaptief, voorgrond als vectortekening binnen de veilige zone (66%), achtergrond marine, plus een eenkleurige laag voor thema-icoontjes (Android 13+; alleen
+  skelet en bootlijn). De oude roeiriem-tekening is vervangen; geen rasterbeelden in het icoon.
+- Thema: palet van de huisstijl (primair #0B5CAD, accent #5CC8FF, achtergrond #F6F9FC, tekst #12202E; tekst op primair 6,7:1) en een afgeleid donker thema. De app volgt niet
+  langer de dynamische kleuren (Material You) van het toestel, zodat het merk overal hetzelfde oogt. Grafiek- en overlaykleuren (benen, rug, armen) zijn ongewijzigd.
+- Semantische kleuren: de vaste oude groen- en roodtinten in schermen, grafieken en PDF's zijn vervangen door `Semantic.*` uit `Theme.kt`. Het label "Haal N gekozen" is nu in de tekstkleur
+  met een oranje bolletje (het oranje alleen was te licht als tekst).
+- Startscherm: het merkteken boven de titel. PDF-rapporten (sessie en drone): klein merkteken rechtsboven op de eerste pagina en de titel in het primaire blauw.
+- Play Store: nieuw `icon-512.png` (32-bit PNG met alfakanaal, 512 x 512), nieuwe feature graphic (merkteken plus woordmerk, geen personen) en de zes telefoonschermafbeeldingen opnieuw genomen in de nieuwe stijl (hoofden geblurd).
+
+### Website
+- Nieuw: `/analyse/`: een bezoeker kiest een lokale video, tikt op de roeier en krijgt in de browser tempo, haaloordeel, kerngetallen, aandelen, O-diagram en plaatsings- en uitdraaitijd, met een speler met skelet.
+  Er is geen upload en geen server; de analyse is de code van het lab, gedeeld via `@lab` (`lab/src/analysis/session.ts` is dezelfde keten als de app). MediaPipe en het pose-model staan op de eigen server.
+  De haaltabel past nu ook op 390 px breed.
+- Huisstijl op de hele site, ingezoomde volgspeler, hoofden geblurd in de schermafbeeldingen, alle schermafbeeldingen opnieuw genomen uit de nieuwe app, en in de privacyverklaring Jos Pape als contact.
+- Ubuntu Sans zelf gehost (`public/fonts/`, WOFF2 Latin en Latin Extended, variabel, `font-display: swap`; Ubuntu Font Licence 1.0 als `LICENCE-UbuntuFontLicence.txt` erbij); CSP met `font-src 'self'`;
+  de linkcheck controleert nu ook de `url()`-bronnen in de stylesheets. Nginx (`nginx.conf`, `deploy/nginx-https.conf`) kreeg de nieuwe CSP en een regel voor `/fonts/`; de productieconfig moet opnieuw worden geïnstalleerd.
+
+### Kleine verbeteringen en onderhoud
+- Procenttekens in teksten: de teksten met een kaal `%` zijn als `formatted="false"` gemarkeerd (ze worden zonder opmaakargumenten opgehaald, dus `%%` zou dubbel op het scherm staan); de test `StringsPercentTest` bewaakt dat er één `%` getoond wordt.
+- Eén analyseketen: `lab/eval/plausibility.mjs` gebruikt nu `summariseSession` (`lab/src/analysis/session.ts`, met de optionele `cycles` voor coach-markeringen) in plaats van een eigen kopie, zodat website, lab en plausibiliteitstoets dezelfde keten delen. Uitvoer voor en na is identiek.
+- Plausibiliteit: 79 pass, 10 warn, 0 fail. Lab 305 tests, kern 213, app 81 (zie de stand in PLAN.md).
 
 ## 0.6.0 (testversie voor de coach)
 

@@ -47,7 +47,8 @@ object CrewDebug {
             }
             so.put("frames", fr)
             so.put("cycles", JSONArray().also { a -> s.result.cycles.forEach { c -> a.put(JSONArray(listOf(c.catchSec, c.finishSec, c.nextCatchSec))) } })
-            if (k > 0) {
+            so.put("group", s.group)
+            if (!res.isGroupRef(k)) {
                 so.put("catch", sum(s.catchSummary)).put("finish", sum(s.finishSummary))
                 so.put("perStroke", JSONArray().also { a ->
                     s.strokes.forEach { cs ->
@@ -64,6 +65,7 @@ object CrewDebug {
             seats.put(so)
         }
         o.put("seats", seats)
+        o.put("groups", JSONArray().also { a -> res.groups.forEach { g -> a.put(JSONObject().put("oar", g.oar.id).put("seats", JSONArray(g.seats)).put("refSeat", g.refSeat).put("far", g.far).put("hasMedian", g.hasMedian).put("strokes", g.cycles.size)) } })
         o.put("strokeReliable", JSONArray(res.strokeReliable))
         o.put("strokeVerdictCrew", res.verdict(nl.roeicoach.analysis.CrewReference.Crew, 0).name).put("strokeDeviatesFromMedian", res.strokeDeviatesFromMedian)
         o.put("strokeIsOutlier", res.strokeIsOutlier)

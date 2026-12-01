@@ -439,26 +439,168 @@ class CrewTest {
         val sigma = measuredNoisePx(j)
         val oar = defaultOarSides(8)
         val tRef = segTimings(j, j.strokeFrames, j.side)
-        val shifts = listOf(0, 4, -6, 10, -3, 8, -10)
-        for ((s, shiftMs) in shifts.withIndex()) {
-            val k = s + 1
-            val raw = shifted(j, shiftMs / 1000.0, sigma, 2000 + k).mapIndexed { i, f -> RawFrame(f.index, f.timeSec, f.persons, null, j.rawStroke[i].boat) }
-            val fr = smoothFrames(raw, j.base.smoothing)
-            val oth = seatSignals(fr, 0, j.side, j.dir, W, H, 0.5, j.boat)
-            val useHandle = !armsBiased(oar[0], j.dir) && !armsBiased(oar[k], j.dir)
-            val t = j.cycles.map { strokeTiming(j.ref, oth, it, useHandle = useHandle) }
+        // 6.1: groepen per kant; elke plaats t.o.v. de referentie van de eigen groep. Plaats 1 (verschuiving 0) is de referentie van de tweede groep.
+        val groups = crewGroups(oar, 8, j.dir)
+        val shifts = listOf(0, 0, 4, -6, 10, -3, 8, -10)
+        val frs = shifts.mapIndexed { k, ms -> smoothFrames(shifted(j, ms / 1000.0, sigma, 2000 + k).mapIndexed { i, f -> RawFrame(f.index, f.timeSec, f.persons, null, j.rawStroke[i].boat) }, j.base.smoothing) }
+        val sigs = frs.mapIndexed { k, f -> if (k == 0) j.ref else seatSignals(f, 0, j.side, j.dir, W, H, 0.5, j.boat) }
+        for (k in 1 until 8) {
+            val g = groups.first { k in it.seats }
+            if (g.refSeat == k) continue
+            val t = j.cycles.map { crewGroupTiming(sigs[g.refSeat], sigs[k], it, g.far) }
+            val fr = frs[k]
             for (isCatch in listOf(true, false)) {
                 val offs = t.mapNotNull { (if (isCatch) it.catch else it.finish).lagSec }.map { it * 1000 }
                 val turns = t.mapNotNull { (if (isCatch) it.catch else it.finish).turnSec }.map { it * 1000 }
-                val sum = crewSessionSummary(offs, turns)
-                assertEquals(CrewSessionKind.Within, sum.kind, "plaats $k (kant ${oar[k]}, pols=$useHandle) ${if (isCatch) "catch" else "finish"}: ${sum.kind} mediaan ${sum.medianMs}")
-                assertTrue(abs(sum.medianMs!! - shiftMs) < 15, "plaats $k mediaan ${sum.medianMs} t.o.v. $shiftMs")
+                val sum = crewGroupSummary(offs, turns, g.far)
+                assertEquals(CrewSessionKind.Within, sum.kind, "plaats $k (kant ${oar[k]}, afgekeerd=${g.far}) ${if (isCatch) "catch" else "finish"}: ${sum.kind} mediaan ${sum.medianMs}")
+                assertTrue(abs(sum.medianMs!! - (shifts[k] - shifts[g.refSeat])) < 15, "plaats $k mediaan ${sum.medianMs} t.o.v. ${shifts[k]}")
             }
             val tt = segTimings(j, fr, j.side)
             val d = j.cycles.mapIndexed { i, cy -> crewSegmentDiff(tRef[i], cy.catchSec, tt[i], cy.catchSec) }
             for (sg in CREW_SEGMENTS) for (pick in listOf<(CrewSegmentDiff) -> SegDiff>({ it.driveOnset }, { it.drivePeak }, { it.recoveryOnset }, { it.recoveryPeak })) {
                 val sum = crewSegmentSummary(d.mapNotNull { pick(it)[sg] })
                 assertTrue(sum.kind == CrewSessionKind.Within || sum.kind == CrewSessionKind.None, "plaats $k ${sg.id}: ${sum.kind} mediaan ${sum.medianMs}")
+            }
+        }
+    }
+
+    // ---- 6.1: groepen per kant van de riem (spiegel van lab/tests/crew.test.ts) ----
+    private fun grp(oar: List<OarSide>, n: Int, dir: Int) = crewGroups(oar, n, dir).map { Triple(it.oar, it.seats, it.refSeat to it.far) }
+
+    @Test
+    fun groepenTweeGroepenEvenOnevenMetReferentieAchteraan() {
+        assertEquals(
+            listOf(Triple(OarSide.Port, listOf(0, 2, 4, 6), 0 to false), Triple(OarSide.Starboard, listOf(1, 3, 5, 7), 1 to true)),
+            grp(defaultOarSides(8), 8, 1),
+        )
+        assertEquals(listOf(true, false), crewGroups(defaultOarSides(8), 8, -1).map { it.far })
+        assertEquals(listOf(listOf(0, 2), listOf(1, 3)), crewGroups(defaultOarSides(4), 4, 1).map { it.seats })
+    }
+
+    @Test
+    fun groepenNaWisselVanKantEnBijSkullen() {
+        val g = crewGroups(listOf(OarSide.Starboard, OarSide.Port, OarSide.Port, OarSide.Starboard), 4, 1)
+        assertEquals(listOf(OarSide.Starboard to listOf(0, 3), OarSide.Port to listOf(1, 2)), g.map { it.oar to it.seats })
+        assertEquals(listOf(0, 1), g.map { it.refSeat })
+        assertEquals(1, crewGroups(listOf(OarSide.Port, OarSide.Port, OarSide.Port, OarSide.Port), 4, 1).size)
+        // een korte lijst: de ontbrekende plaats is skullen en krijgt een eigen groep
+        assertEquals(listOf(OarSide.Port, OarSide.None), crewGroups(listOf(OarSide.Port), 2, 1).map { it.oar })
+        for (d in listOf(1, -1)) {
+            val s = crewGroups(List(4) { OarSide.None }, 4, d)
+            assertEquals(1, s.size); assertEquals(listOf(0, 1, 2, 3), s[0].seats); assertEquals(0, s[0].refSeat); assertEquals(false, s[0].far)
+            assertEquals(1, crewGroups(emptyList(), 2, d).size)
+        }
+    }
+
+    @Test
+    fun groepVanEenRoeierEnPloeggemiddeldeAlleenVanafDrie() {
+        assertEquals(listOf(false, false), crewGroups(defaultOarSides(2), 2, 1).map { it.comparable })
+        assertEquals(listOf(true, true), crewGroups(defaultOarSides(4), 4, 1).map { it.comparable })
+        assertEquals(listOf(false, false), crewGroups(defaultOarSides(4), 4, 1).map { it.hasMedian })
+        assertEquals(listOf(true, true), crewGroups(defaultOarSides(8), 8, 1).map { it.hasMedian })
+        assertEquals(false, CrewGroup(OarSide.Port, listOf(0, 2), 0, false).hasMedian)
+        assertEquals(true, CrewGroup(OarSide.Port, listOf(0, 2, 4), 0, false).hasMedian)
+        val three = listOf(listOf(0.0, 0.0, 0.0), listOf(30.0, 40.0, null), listOf(-10.0, 50.0, 20.0))
+        assertEquals(crewMedianReference(three), crewGroupMedianReference(three))
+        assertEquals(listOf(listOf<Double?>(null, null, null), listOf<Double?>(null, null, null)), crewGroupMedianReference(listOf(listOf(0.0, 0.0, 0.0), listOf(10.0, 20.0, 30.0))))
+    }
+
+    @Test
+    fun afgekeerdeKantAlleenHeupEnRompEnNooitStellig() {
+        val f = { t: Double -> cos(2 * PI * 0.45 * t) }
+        val ref = mkSeat(f)
+        val oth = SeatSignals(grid, grid.map { f(it - 0.05) }, grid.map { f(it - 0.2) }, grid.map { f(it - 0.05) }, 60.0)
+        val cy = Cycle(4.444, 5.555, 6.666)
+        val far = crewGroupTiming(ref, oth, cy, true).catch
+        val near = crewGroupTiming(ref, oth, cy, false).catch
+        assertTrue(abs(far.lagSec!! - 0.05) < 0.005)
+        assertTrue(abs(far.turnSec!! - 0.05) < 0.005)
+        assertTrue(abs(near.lagSec!! - 0.05) > 0.02)
+        val bad = SeatSignals(grid, grid.map(f), grid.map { f(it - 0.3) }, grid.map(f), 60.0)
+        assertEquals(far.lagSec!!, crewGroupTiming(bad, oth, cy, true).catch.lagSec!!, 1e-9)
+        val v = listOf(120.0, 130.0, 110.0, 125.0, 115.0, 135.0, 140.0)
+        val turns = v.map { 120.0 }
+        assertEquals(CrewSessionKind.Statement, crewGroupSummary(v, turns, false).kind)
+        assertEquals(CrewSessionKind.Possible, crewGroupSummary(v, turns, true).kind)
+        assertEquals(CrewSessionKind.Possible, crewGroupSummary(v.map { -it }, turns.map { -it }, true).kind)
+        assertEquals(CrewSessionKind.Within, crewGroupSummary(listOf(10.0, -20.0, 30.0, 5.0, -10.0, 20.0), emptyList(), true).kind)
+        assertEquals(CrewSessionKind.None, crewGroupSummary(listOf(80.0, 90.0, 70.0, 85.0), emptyList(), true).kind)
+    }
+
+    /** Pariteit met het lab: kunstmatige boordploeg uit J06 (zes plaatsen, even = slag-reeks, oneven = boeg-reeks, verschoven met dezelfde `sampleAt`-verschuiving als het lab). */
+    @Test
+    fun j06BoordploegGelijkAanLab() {
+        val j = loadJ06()
+        val sw = j.gold["expected"]["sweep"]
+        val shifts = sw["shiftsMs"].arr().map { it.dbl() }
+        fun shiftSig(sg: Sig, times: List<Double>, dt: Double): Sig = times.map { sampleAt(times, sg, it - dt, 0.2) }
+        val sigs = shifts.mapIndexed { k, ms ->
+            val s = if (k % 2 == 0) j.ref else j.bow
+            SeatSignals(s.times, shiftSig(s.slide, s.times, ms / 1000.0), shiftSig(s.handle, s.times, ms / 1000.0), shiftSig(s.trunk, s.times, ms / 1000.0), s.torsoPx)
+        }
+        val oar = defaultOarSides(shifts.size)
+        assertEquals(sw["oar"].arr().map { it.str() }, oar.map { it.id })
+        val groups = crewGroups(oar, shifts.size, j.dir)
+        val eg = sw["groups"].arr()
+        assertEquals(eg.size, groups.size)
+        fun kindOf(k: CrewSessionKind) = k.name.lowercase()
+        groups.forEachIndexed { gi, g ->
+            val e = eg[gi]
+            assertEquals(e["oar"].str(), g.oar.id)
+            assertEquals(e["seats"].arr().map { it.int() }, g.seats)
+            assertEquals(e["refSeat"].int(), g.refSeat)
+            assertEquals(e["far"].bool(), g.far)
+            assertEquals(e["hasMedian"].bool(), g.hasMedian)
+            assertEquals(e["comparable"].bool(), g.comparable)
+            val lags = HashMap<String, MutableList<List<Double?>>>()
+            val turns = HashMap<String, MutableList<List<Double?>>>()
+            g.seats.forEachIndexed { mi, k ->
+                val em = e["members"].arr()[mi]
+                assertEquals(em["seat"].int(), k)
+                val ref = k == g.refSeat
+                assertEquals(em["ref"].bool(), ref)
+                val t = if (ref) null else j.cycles.map { crewGroupTiming(sigs[g.refSeat], sigs[k], it, g.far) }
+                for (kind in listOf("catch", "finish")) {
+                    val l = if (t == null) j.cycles.map { 0.0 } else t.map { (if (kind == "catch") it.catch else it.finish).lagSec?.times(1000) }
+                    val tu = if (t == null) j.cycles.map { 0.0 } else t.map { (if (kind == "catch") it.catch else it.finish).turnSec?.times(1000) }
+                    lags.getOrPut(kind) { ArrayList() }.add(l)
+                    turns.getOrPut(kind) { ArrayList() }.add(tu)
+                }
+                if (t == null) return@forEachIndexed
+                t.forEachIndexed { i, st ->
+                    for ((nm, ev) in listOf("catch" to st.catch, "finish" to st.finish)) {
+                        val x = em["timing"].arr()[i][nm]
+                        val w = "groep ${g.oar.id} plaats $k haal $i $nm"
+                        assertEquals(x["lag"].dblOrNull() == null, ev.lagSec == null, "$w lag aanwezig")
+                        x["lag"].dblOrNull()?.let { assertEquals(it, ev.lagSec!!, 1e-6, "$w lag") }
+                        assertEquals(x["turn"].dblOrNull() == null, ev.turnSec == null, "$w keerpunt aanwezig")
+                        x["turn"].dblOrNull()?.let { assertEquals(it, ev.turnSec!!, 1e-6, "$w keerpunt") }
+                        assertEquals(x["agree"].bool(), ev.agree, "$w eens")
+                    }
+                }
+                for (kind in listOf("catch", "finish")) {
+                    val s = crewGroupSummary(lags.getValue(kind).last().filterNotNull(), turns.getValue(kind).last().filterNotNull(), g.far)
+                    val es = em["session"][kind]
+                    assertEquals(es["n"].int(), s.n); assertEquals(es["medianMs"].dbl(), s.medianMs!!, 1e-4)
+                    assertEquals(es["kind"].str(), kindOf(s.kind), "$kind plaats $k")
+                    assertEquals(es["sdMs"].dbl(), s.sdMs!!, 1e-4)
+                    val unc = crewSessionSummary(lags.getValue(kind).last().filterNotNull(), turns.getValue(kind).last().filterNotNull())
+                    assertEquals(em["uncappedKinds"][kind].str(), kindOf(unc.kind), "ongecapt $kind plaats $k")
+                    if (g.far) assertTrue(s.kind != CrewSessionKind.Statement)
+                }
+            }
+            if (g.hasMedian) for (kind in listOf("catch", "finish")) {
+                val rel = crewGroupMedianReference(lags.getValue(kind))
+                val rt = crewGroupMedianReference(turns.getValue(kind))
+                g.seats.indices.forEach { mi ->
+                    val er = e["median"][kind]["rows"].arr()[mi].arr()
+                    er.forEachIndexed { i, v -> assertEquals(v.dblOrNull() == null, rel[mi][i] == null, "mediaan $kind plaats ${g.seats[mi]} haal $i aanwezig"); v.dblOrNull()?.let { assertEquals(it, rel[mi][i]!!, 1e-6) } }
+                    val s = crewGroupSummary(rel[mi].filterNotNull(), rt[mi].filterNotNull(), g.far)
+                    val es = e["median"][kind]["sessions"].arr()[mi]
+                    assertEquals(es["kind"].str(), kindOf(s.kind), "mediaan-sessie $kind plaats ${g.seats[mi]}")
+                    assertEquals(es["n"].int(), s.n)
+                }
             }
         }
     }

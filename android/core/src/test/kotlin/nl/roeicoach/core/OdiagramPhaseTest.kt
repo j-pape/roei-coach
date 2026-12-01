@@ -37,8 +37,8 @@ class OdiagramPhaseTest {
         for (r in o.valid) {
             val od = r.odiagram!!
             for (side in listOf(od.drive, od.recovery)) for (i in side.handle.indices) {
-                val h = side.handle[i]; val l = side.legs[i]; val t = side.trunk[i]; val a = side.arms[i]
-                if (h != null && l != null && t != null && a != null) assertEquals(h, l + t + a, 1e-9)
+                val h = side.handle[i]; val l = side.legs[i]; val t = side.trunk[i]; val a = side.arms[i]; val rs = side.rest[i] ?: 0.0
+                if (h != null && l != null && t != null && a != null) assertEquals(h, l + t + a + rs, 1e-9)
             }
         }
     }

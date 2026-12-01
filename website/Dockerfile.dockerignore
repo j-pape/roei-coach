@@ -1,0 +1,10 @@
+# Buildcontext is de repo-root: alleen de website en de analysebroncode van het lab meenemen (geen testdata, android, lab/node_modules enz.).
+*
+!website
+!lab/src
+website/node_modules
+website/.nuxt
+website/.output
+website/test-results
+website/playwright-report
+website/public/analyse/mediapipe

@@ -19,8 +19,8 @@ val KPI_GROUPS: List<Pair<String, List<String>>> = listOf(
     "rhythm" to listOf("spm", "driveSec", "recoverSec", "rhythm"),
     "catch" to listOf("pressureBuild", "catchAll", "catchBefore", "catchAfter"),
     "finish" to listOf("pressureDecay", "finishAll", "finishBefore", "finishAfter"),
-    "share" to listOf("shareLegs", "shareTrunk", "shareArms"),
-    "legs" to listOf("legsLength", "legsPeak", "legsPeakPos", "legsMean"),
+    "share" to listOf("shareLegs", "shareTrunk", "shareArms", "restShare"),
+    "legs" to listOf("legsLength", "legsPeak", "legsPeakPos", "legsMean", "legsExtPct"),
     "trunk" to listOf("trunkLength", "trunkPeak", "trunkPeakPos", "trunkMean"),
     "arms" to listOf("armsLength", "armsPeak", "armsPeakPos", "armsMean"),
     "turn" to listOf("placementMs", "extractionMs"),
@@ -37,6 +37,7 @@ private val KPI_LABEL = mapOf(
     "legsPeakPos" to R.string.kpi_seg_peakPos, "trunkPeakPos" to R.string.kpi_seg_peakPos, "armsPeakPos" to R.string.kpi_seg_peakPos,
     "legsMean" to R.string.kpi_seg_mean, "trunkMean" to R.string.kpi_seg_mean, "armsMean" to R.string.kpi_seg_mean,
     "placementMs" to R.string.kpi_placementMs, "extractionMs" to R.string.kpi_extractionMs,
+    "legsExtPct" to R.string.kpi_legsExtPct, "restShare" to R.string.kpi_restShare,
 )
 
 private val GROUP_LABEL = mapOf(
@@ -63,6 +64,7 @@ class Texts(val ctx: Context, val torsoM: Double, val meters: Boolean) {
         "peakSpeed" -> s(R.string.rp_key_peak)
         "placementMs" -> s(R.string.rp_key_placement)
         "extractionMs" -> s(R.string.rp_key_extraction)
+        "legsExtPct" -> s(R.string.rp_key_legsext)
         else -> kpiLabel(id).substringBefore(" (")
     }
     fun groupLabel(g: String): String = s(GROUP_LABEL.getValue(g))

@@ -61,7 +61,7 @@ class CrewTextsTest {
         assertTrue(CrewTexts.consistencyLine(stable, stable).contains("stabiel"))
         val wild = crewSessionSummary(listOf(40.0, -60.0, 100.0, -30.0, 70.0, -20.0))
         assertTrue(CrewTexts.consistencyLine(wild, stable).contains("wisselt sterk"))
-        assertEquals("1 (slag)", CrewTexts.title(0, 2)); assertEquals("2 (boeg)", CrewTexts.title(1, 2)); assertEquals("3", CrewTexts.title(2, 4))
+        assertEquals("2 (slag)", CrewTexts.title(0, 2)); assertEquals("1 (boeg)", CrewTexts.title(1, 2)); assertEquals("2", CrewTexts.title(2, 4))
         assertTrue(CrewTexts.coverageLine("boeg", 0.85).contains("85% van de video gevolgd"))
         assertTrue(CrewTexts.LABEL.contains("geen bladmeting"))
     }
@@ -96,5 +96,19 @@ class CrewTextsTest {
         assertTrue(s.sdMs!! > 40)
         val t = CrewTexts.eventLine("catch", s)
         assertTrue(t, t.contains("mogelijk") && !t.contains("zit gemiddeld"))
+    }
+
+    // ---- 6.1: groepen per kant
+    @Test
+    fun sweepUsesTheCoachNumberingAndOneLabelForFarSide() {
+        // plaatsnummers van de coach, overal (ook skullen): de boeg is 1 en de slag is n
+        assertEquals("8 (slag)", CrewTexts.title(0, 8)); assertEquals("7", CrewTexts.title(1, 8)); assertEquals("1 (boeg)", CrewTexts.title(7, 8))
+        assertEquals("4 slag", CrewTexts.short(0, 4)); assertEquals("1 boeg", CrewTexts.short(3, 4))
+        assertEquals(7, CrewTexts.seatNo(1, 8))
+        assertEquals("niet te beoordelen vanaf deze kant", CrewTexts.NOT_ASSESSABLE)
+        assertTrue(CrewTexts.ARMS_BIAS_NOTE.contains(CrewTexts.NOT_ASSESSABLE))
+        assertTrue(CrewTexts.SWEEP_APPENDIX.contains(CrewTexts.NOT_ASSESSABLE))
+        assertTrue(CrewTexts.refExplain(nl.roeicoach.analysis.CrewReference.Stroke, 7).contains("plaats 7"))
+        assertTrue(CrewTexts.refExplain(nl.roeicoach.analysis.CrewReference.Stroke).contains("de slag (offset"))
     }
 }

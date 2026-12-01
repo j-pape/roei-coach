@@ -79,9 +79,26 @@ class PlausibilityTest {
         var maxErr = 0.0
         for (i in idx) {
             val o = strokes[i].od.result.odiagram!!
-            for (side in listOf(o.drive, o.recovery)) side.handle.forEachIndexed { j, h -> val l = side.legs[j]; val t = side.trunk[j]; val a = side.arms[j]; if (h != null && l != null && t != null && a != null) maxErr = max(maxErr, abs(l + t + a - h)) }
+            for (side in listOf(o.drive, o.recovery)) side.handle.forEachIndexed { j, h -> val l = side.legs[j]; val t = side.trunk[j]; val a = side.arms[j]; val rs = side.rest[j]; if (h != null && l != null && t != null && a != null && rs != null) maxErr = max(maxErr, abs(l + t + a + rs - h)) }
         }
         out.add(row("som = handvat", if (maxErr <= sumTol) St.Pass else St.Fail, String.format("%.1e", maxErr)))
+        // beensnelheid na het strekmoment = 0 (zodra de benen 0 zijn blijven ze 0; de overgang tussen twee beelden is lineair geinterpoleerd)
+        var maxLegAfter = 0.0
+        var nCut = 0
+        var rampMax = 0
+        for (i in idx) {
+            val d = strokes[i].od.result.odiagram!!.drive
+            val first = d.rest.indexOfFirst { it != null && abs(it) > 1e-12 }
+            if (first < 0) continue
+            nCut++
+            val z = d.legs.indices.firstOrNull { it > first && d.legs[it] != null && abs(d.legs[it]!!) <= 1e-9 }
+            if (z == null) { maxLegAfter = Double.POSITIVE_INFINITY; continue }
+            rampMax = max(rampMax, z - first)
+            for (j in z until d.legs.size) d.legs[j]?.let { maxLegAfter = max(maxLegAfter, abs(it)) }
+        }
+        out.add(row("beensnelheid na gestrekt", if (maxLegAfter <= 1e-9 && rampMax <= 6) St.Pass else St.Fail, "%.1e T/s ($nCut van ${idx.size} halen met strekmoment, overgang $rampMax punten)".format(maxLegAfter)))
+        val rs = k["restShare"]
+        out.add(row("niet toegewezen", if (rs == null || rs > 30) St.Warn else St.Pass, if (rs == null) "n/a" else "%.1f %% van de handvatverplaatsing; benen gestrekt op %s van de haal".format(rs, k["legsExtPct"]?.let { "%.0f %%".format(it) } ?: "n/a")))
         val h0 = od.drive.handle[0]
         val h1 = od.drive.handle[100]
         out.add(row("lus sluit", if (h0 != null && h1 != null && abs(h0) <= loopMax && abs(h1) <= loopMax) St.Pass else St.Fail, "${f2(h0)} / ${f2(h1)} T/s"))

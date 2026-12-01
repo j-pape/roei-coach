@@ -6,7 +6,7 @@ usePageSeo(p.seoTitle, p.seoDescription, '/privacy/')
 const sections = [
   ['who', p.whoTitle, p.who], ['ondevice', p.onDeviceTitle, p.onDevice], ['delen', p.sharingTitle, p.sharing],
   ['tracking', p.noTrackingTitle, p.noTracking], ['mensen', p.peopleTitle, p.people], ['kinderen', p.childrenTitle, p.children],
-  ['website', p.websiteTitle, p.website]
+  ['webanalyse', p.webAnalyseTitle, p.webAnalyse], ['website', p.websiteTitle, p.website]
 ] as const
 </script>
 <template>
@@ -40,8 +40,8 @@ const sections = [
     <p>{{ p.rights }}</p>
     <p>
       <strong>{{ p.contactLabel }}:</strong>
-      <a v-if="SITE.contactEmail" :href="`mailto:${SITE.contactEmail}`">{{ SITE.contactEmail }}</a>
-      <span v-else class="todo" data-testid="contact-placeholder">{{ p.contactPlaceholder }}</span>
+      {{ SITE.contactName }},
+      <a :href="`mailto:${SITE.contactEmail}`" data-testid="contact-email">{{ SITE.contactEmail }}</a>
     </p>
 
     <h2>{{ p.changesTitle }}</h2>

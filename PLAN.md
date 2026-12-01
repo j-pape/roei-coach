@@ -93,26 +93,28 @@ Regels:
 
 Elke fase eindigt met iets wat jij kunt testen.
 
-### Stand per fase (1 december 2026, versie 0.6.0, testversie voor de coach)
+### Stand per fase (1 december 2026, versie 0.6.1, testversie voor de coach)
 
 | Fase | Stand |
 |---|---|
 | 0 Fundament en testmateriaal | Klaar: repo, structuur, testvideo's van de coach (niet in git). |
-| 1, 1c Web-analyselab en betere herkenning | Klaar: lab met tests (283 Vitest), plausibiliteitstoets, golden data. Het beslismoment is gehaald (MediaPipe werkt op roeibeeld met volgkader). |
+| 1, 1c Web-analyselab en betere herkenning | Klaar: lab met tests (305 Vitest), plausibiliteitstoets (79 pass, 10 warn, 0 fail), golden data. Het beslismoment is gehaald (MediaPipe werkt op roeibeeld met volgkader). |
 | 1d Blad-volgcamera | Alleen als haalbaarheidsprototype in het lab (zie `docs/blade-tracking.md`, `docs/fase-1d-*.md`); niet in de app. Bladdetectie blijft fase 7. |
-| 1e Krachtbron benen/rug/armen | Klaar en in de app (area-grafiek, O-diagram, beenmodel heup t.o.v. voetenbord). De beenbijdrage aan het eind van de drive is indicatief. |
+| 1e Krachtbron benen/rug/armen | Klaar en in de app (area-grafiek, O-diagram, beenmodel heup t.o.v. voetenbord). 0.6.1: de benen tellen tot ze gestrekt zijn ("benen gestrekt op ≈X%"), de rest staat als grijze band "niet toegewezen"; J06 benen 39%, net onder het literatuurbereik. |
 | 2 Android-basis, opname analyseren | Klaar: dezelfde uitkomst als het lab (golden-test), bediening opgeknapt in 0.6.0. |
 | 3 Live | Gebouwd en op de emulator getest (virtuele camera, mock-gps, opname). **Nog niet gedaan:** duurtest van 30 tot 60 minuten op een telefoon (accu, warmte) en gebruik op het water. De bediening is opgeknapt in 0.6.0. |
 | 4 Analyse | Klaar: lijst, overzicht, O-diagram, web, kentallen, PDF-rapport, bronnenbijlage; plaatsings- en uitdraaitijd. |
-| 5 Meermansboten | Gebouwd (5a, 5c): 1x, 2x, 4x en boordroeien, uitlichten, segmenten, O-diagram en web per roeier, referentie slag of ploeggemiddelde, riemkant wisselen zonder opnieuw analyseren. Beperkt op J03 en J08, zie open punten. |
+| 5 Meermansboten | Gebouwd (5a, 5c): 1x, 2x, 4x en boordroeien, uitlichten, segmenten, O-diagram en web per roeier, referentie slag of ploeggemiddelde, riemkant wisselen zonder opnieuw analyseren. 0.6.1: boordroeien in twee groepen per kant van de riem (afgekeerde kant alleen heup en romp, hoogstens "mogelijk"; een roeier alleen aan een kant krijgt alleen zijn O-diagram) en plaatsnummers volgens de coach (boeg = 1). Nog niet gevalideerd op een echte boordopname. Beperkt op J03 en J08, zie open punten. |
 | 5b Drone-modus | Gebouwd, **experimenteel**: alleen een skiff recht van boven; "onzeker" bij een slechte opname. |
-| 6 Website | Lokaal klaar (Playwright 16 groen), **niet uitgerold**; wacht op de coach (contactadres, toestemming beelden, Play Store-URL). |
+| 6 Website | Lokaal klaar, **niet uitgerold**; 0.6.1: huisstijl, zelf gehost lettertype, nieuwe schermafbeeldingen en `/analyse/` (analyse in de browser met de code van het lab). Wacht op de coach (SSH-toegang voor de uitrol, `nginx-https.conf` opnieuw installeren, toestemming beelden, Play Store-URL). |
 | 7 Nice-to-haves | Niet begonnen (bladdetectie, steelbuiging). |
-| 8 Play Store-release | Voorbereiding klaar (release met R8, icoon, geen INTERNET, Data safety, store-teksten); **niets geüpload**. De coach heeft nog een account, uploadsleutel, 12 testers en de toestemmingen nodig (`docs/play-store/checklist-coach.md`). |
+| 8 Play Store-release | Voorbereiding klaar (release met R8, nieuwe huisstijl-icoon en -schermafbeeldingen, geen INTERNET, Data safety, store-teksten); **niets geüpload**. De coach heeft nog een account, uploadsleutel, 12 testers en de toestemmingen nodig (`docs/play-store/checklist-coach.md`). |
 
-**Open punten (eerlijk, 0.6.0):**
+**Open punten (eerlijk, 0.6.1):**
 - *Niet op een echt toestel getest in deze ronde:* alles is op de emulator getest (debug en release). Camera, gps, GPU-delegate, warmte en accu op de telefoon van de coach en op het water zijn nog open. R8 en 16 KB-pagina's zijn alleen op de emulator gecontroleerd.
 - *Live:* de duurtest en een toestel met vier zoomknoppen (de knoppenkolom is dan hoger dan op de emulator; nog niet gezien op een telefoon).
+- *Boordroeien:* welke kant de camera ziet volgt uit de vaarrichting en is niet op een echte boordopname gevalideerd (alleen op J06-kunstploegen en op J03 als 4-).
+- *Website:* `/analyse/` draait op de processor van de bezoeker en is traag; MediaPipe probeert statistieken naar Google te sturen, wat de CSP blokkeert (geen netwerkverkeer, wel een melding in de console).
 - *Ploegen:* J03 verliest rond 9 tot 10 s plaatsen (plaats 3 komt niet altijd terug), J08 (8+) weigert plaats 4 vaak; het automatische plaatsvoorstel is niet altijd goed (de coach moet corrigeren); de arm-vertekening bij boordroeien is een hypothese; de segmentverschillen zijn ruw (alleen "binnen de meetmarge" of "mogelijk").
 - *Drone:* ≈ (mediaan 3 tot 7 graden), alleen een skiff recht van boven op ongeveer 19 px/m, rigkalibratie gevoelig voor een andere skiff, geen ploegen.
 - *Meetgrenzen:* "lichaam/handvat-timing" is geen bladmeting; de beenbijdrage aan het eind van de drive is indicatief.

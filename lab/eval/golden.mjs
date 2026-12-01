@@ -81,7 +81,7 @@ function scenario(frames, tr, W, H, mv, params, cycles, tapPoint) {
     thighT: m.thighT, shankT: m.shankT, torsoPx: m.torsoPx, clampedFraction: m.clampedFraction, strokes: m.strokes,
     anchor: { fromAnkle: pt(m.anchorInfo.fromAnkle), fromCatch: pt(m.anchorInfo.fromCatch), disagreementT: m.anchorInfo.disagreementT, used: m.anchorInfo.used, boatSource: m.anchorInfo.boatSource, est: m.anchorInfo.estimate ? { value: pt(m.anchorInfo.estimate.value), confidence: m.anchorInfo.estimate.confidence, source: m.anchorInfo.estimate.source } : null },
   })
-  const serOut = (s) => ({ legs: s.legs, trunk: s.trunk, arms: s.arms, handle: s.handle, torsoPx: s.torsoPx, armsDerived: s.armsDerived.map((b) => (b ? 1 : 0)) })
+  const serOut = (s) => ({ legs: s.legs, trunk: s.trunk, arms: s.arms, handle: s.handle, torsoPx: s.torsoPx, armsDerived: s.armsDerived.map((b) => (b ? 1 : 0)), reach: s.reach })
   const profiles = assessed.profiles.map(profileOut)
   const n = 5
   // kentallen en O-diagram per haal (strokeMetrics.ts) uit de segmentreeks van de gekozen bron, volgorde/timing in ms (segments.ts)

@@ -150,9 +150,9 @@ private fun DrawScope.drawSide(pose: Pose, side: Side, main: Boolean, kneeModel:
 
 
 /** Een spoor tekenen op volledig-beeld-afbeelding (de ploegweergave): één spoor per plaats in de kleur van de plaats. */
-internal fun DrawScope.drawSeatTrail(result: AnalysisResult, t: Double, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, widthScale: Float = 1f) {
+internal fun DrawScope.drawSeatTrail(result: AnalysisResult, t: Double, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, widthScale: Float = 1f, cropSource: AnalysisResult = result) {
     if (mode == nl.roeicoach.core.TrailMode.Normal) return
-    drawTrail(result, t, Mapper(0f, 0f, size.width, size.height), color, mode, durationSec, 0.8.dp.toPx() * widthScale, 1.2.dp.toPx() * widthScale)
+    drawTrail(result, t, Mapper(0f, 0f, size.width, size.height), color, mode, durationSec, 0.8.dp.toPx() * widthScale, 1.2.dp.toPx() * widthScale, cropSource)
 }
 
 /** Maximale tijd tussen twee beelden waarover nog een lijn getrokken wordt (daarboven is het een gat). */
@@ -162,10 +162,17 @@ private const val TRAIL_MAX_GAP_SEC = 0.12
  * Hand-modus: elk beeld laat het handpunt (pols) achter; rug-modus: elk beeld laat de lijn schouder-heup achter. De dekking daalt lineair van 1 (nu) naar 0 over één haal
  * (`TrailMath.window`, elke keer opnieuw uit de beelden opgebouwd). Beelden met een lage zichtbaarheid of een gat worden overgeslagen: geen lijnen over gaten.
  */
-private fun DrawScope.drawTrail(result: AnalysisResult, t: Double, m: Mapper, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, lineW: Float, dotR: Float) {
+private fun DrawScope.drawTrail(result: AnalysisResult, t: Double, m: Mapper, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, lineW: Float, dotR: Float, cropSource: AnalysisResult = result) {
     val track = result.track ?: return
     val idx = sideIndices(track.side)
     val win = nl.roeicoach.core.TrailMath.window(result.times, t, durationSec)
+    // verankering: elk spoorpunt wordt in het ingezoomde kader (volgvenster) van zijn eigen beeld vastgelegd en via het kader van nu getekend,
+    // zodat het spoor op roeier en boot blijft staan als de camera pant of zoomt (zelfde kader als de ingezoomde weergave)
+    val cropNow = followWindow(cropSource, t)
+    fun anchored(x: Double, y: Double, ts: Double): Offset {
+        val a = nl.roeicoach.core.TrailMath.anchor(x, y, followWindow(cropSource, ts), cropNow)
+        return Offset(m.x(a.u), m.y(a.v))
+    }
     var prev: Offset? = null
     var prevT = 0.0
     for (smp in win) {
@@ -176,7 +183,7 @@ private fun DrawScope.drawTrail(result: AnalysisResult, t: Double, m: Mapper, co
         if (mode == nl.roeicoach.core.TrailMode.Hand) {
             val w = pose[idx.wrist]
             if (w.v < MIN_VISIBILITY) { prev = null; continue }
-            val p = Offset(m.x(w.x), m.y(w.y))
+            val p = anchored(w.x, w.y, ts)
             if (prev != null && ts - prevT <= TRAIL_MAX_GAP_SEC) drawLine(color.copy(alpha = a * color.alpha), prev, p, lineW, StrokeCap.Round)
             drawCircle(color.copy(alpha = a * color.alpha), dotR, p)
             prev = p; prevT = ts
@@ -184,7 +191,7 @@ private fun DrawScope.drawTrail(result: AnalysisResult, t: Double, m: Mapper, co
             val sh = pose[idx.shoulder]
             val hp = pose[idx.hip]
             if (sh.v < MIN_VISIBILITY || hp.v < MIN_VISIBILITY) continue
-            drawLine(color.copy(alpha = a * color.alpha), Offset(m.x(hp.x), m.y(hp.y)), Offset(m.x(sh.x), m.y(sh.y)), lineW, StrokeCap.Round)
+            drawLine(color.copy(alpha = a * color.alpha), anchored(hp.x, hp.y, ts), anchored(sh.x, sh.y, ts), lineW, StrokeCap.Round)
         }
     }
 }

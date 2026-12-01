@@ -196,7 +196,6 @@ private fun ColumnScope.SelectContent(s: GalleryState.Selecting, vm: GalleryView
 /** Het stilstaande beeld met de aanwijskaders (roeier, ploegmarkeringen, voetenbord of de drone-tik). */
 @Composable
 private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modifier: Modifier) {
-    val seatOne = stringResource(R.string.crew_seat_stroke)
     Box(modifier = modifier) {
         Image(
             bitmap = s.preview.asImageBitmap(), contentDescription = stringResource(R.string.gallery_preview_cd), contentScale = ContentScale.Fit,
@@ -238,7 +237,7 @@ private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modif
                     val r = (if (c.selected == k) 16.dp else 13.dp).toPx()
                     drawCircle(col, r, ctr, style = Stroke(width = 3.dp.toPx(), pathEffect = if (m.found) null else PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
                     drawContext.canvas.nativeCanvas.drawText(
-                        if (k == 0) seatOne else "${k + 1}", ctr.x - r, ctr.y - r - 6.dp.toPx(),
+                        CrewTexts.short(k, c.seats.size), ctr.x - r, ctr.y - r - 6.dp.toPx(),
                         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = col.toArgb(); textSize = 14.sp.toPx(); isFakeBoldText = true; setShadowLayer(3f, 0f, 0f, android.graphics.Color.WHITE) },
                     )
                 }
@@ -293,24 +292,23 @@ private fun CrewPickPanel(s: GalleryState.Selecting, vm: GalleryViewModel) {
         if (c.spec.id.endsWith("+")) append(" ").append(stringResource(R.string.crew_no_cox))
     }
     Text(seatsHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val seatOne = stringResource(R.string.crew_seat_stroke)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         c.seats.forEachIndexed { k, _ ->
-            AppChip(c.selected == k, { vm.selectSeat(if (c.selected == k) null else k) }, if (k == 0) seatOne else "${k + 1}", color = CrewTexts.color(k))
+            AppChip(c.selected == k, { vm.selectSeat(if (c.selected == k) null else k) }, CrewTexts.short(k, c.seats.size), color = CrewTexts.color(k))
         }
         AppActionChip(vm::addSeatMode, stringResource(if (c.add) R.string.crew_add_tap else R.string.crew_add_seat))
         val sel = c.selected
-        if (sel != null && sel > 0) AppActionChip({ vm.removeSeat(sel) }, stringResource(R.string.crew_remove_seat, sel + 1))
+        if (sel != null && sel > 0) AppActionChip({ vm.removeSeat(sel) }, stringResource(R.string.crew_remove_seat, CrewTexts.seatNo(sel, c.seats.size)))
     }
     val sel = c.selected
-    if (sel != null && sel > 0) Text(stringResource(R.string.crew_move_hint, sel + 1), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (sel != null && sel > 0) Text(stringResource(R.string.crew_move_hint, CrewTexts.seatNo(sel, c.seats.size)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (c.spec.sweep) {
         // boordroeien: de kant van de riem per plaats; tik om te wisselen
         Text(CrewTexts.SWEEP_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val sides = c.oarSides()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             sides.forEachIndexed { k, o ->
-                AppChip(true, { vm.toggleOar(k) }, (if (k == 0) "$seatOne: " else "${k + 1}: ") + CrewTexts.oarLabel(o), color = CrewTexts.color(k))
+                AppChip(true, { vm.toggleOar(k) }, CrewTexts.short(k, c.seats.size) + ": " + CrewTexts.oarLabel(o), color = CrewTexts.color(k))
             }
         }
         c.direction?.let { d ->

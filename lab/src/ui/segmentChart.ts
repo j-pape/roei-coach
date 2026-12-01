@@ -12,6 +12,8 @@ export interface SegmentChartColors {
   driveTint: string
   recoveryTint: string
   line: string
+  /** Neutraal grijs voor "niet toegewezen" (de beensnelheid na het strekmoment). */
+  rest?: string
 }
 
 export interface SegmentChartLabels {
@@ -33,11 +35,16 @@ export interface SegmentChartLabels {
   unsure: string
   /** Terugval op het heupgemiddelde (geen romp-volgen beschikbaar). */
   fallback: string
+  /** Optioneel (nieuw): label en uitleg van de grijze band, marker en onzeker-tekst voor het strekmoment van de benen. */
+  rest?: string
+  restHint?: string
+  legsExtended?: string
+  legsExtUnsure?: string
 }
 
 export interface SegmentChartInput {
   profile: CycleProfile | null
-  average: { legs: (number | null)[]; trunk: (number | null)[]; arms: (number | null)[]; finishFrac: number } | null
+  average: { legs: (number | null)[]; trunk: (number | null)[]; arms: (number | null)[]; rest?: (number | null)[]; finishFrac: number } | null
   /** Tot welk deel van de cyclus (0..1) getekend wordt: de lopende cyclus wordt gaandeweg opgebouwd. */
   upTo: number
   mode: 'abs' | 'share'
@@ -48,7 +55,7 @@ export interface SegmentChartInput {
 
 const ORDER: SegmentName[] = ['legs', 'trunk', 'arms']
 const GREYS = ['#8b929c', '#5f6670', '#c3c8d0']
-type Curves = { legs: (number | null)[]; trunk: (number | null)[]; arms: (number | null)[] }
+type Curves = { legs: (number | null)[]; trunk: (number | null)[]; arms: (number | null)[]; rest?: (number | null)[] }
 
 /**
  * Gestapelde waarden op punt i. Gesigneerd (positief = drive-richting): positieve bijdragen stapelen omhoog, negatieve omlaag.
@@ -57,15 +64,17 @@ type Curves = { legs: (number | null)[]; trunk: (number | null)[]; arms: (number
 function stacks(c: Curves, i: number, mode: 'abs' | 'share', isDrive: boolean): { pos: number[]; neg: number[] } {
   const v = ORDER.map((k) => Math.max(0, c[k][i] ?? 0))
   const n = ORDER.map((k) => Math.min(0, c[k][i] ?? 0))
+  // "niet toegewezen" staat als vierde, grijze laag bovenop (absolute weergave); het telt niet mee in de aandelen
+  const rv = Math.max(0, c.rest?.[i] ?? 0), rn = Math.min(0, c.rest?.[i] ?? 0)
   if (mode === 'share') {
     if (isDrive) {
       const tot = v.reduce((a, b) => a + b, 0)
-      return { pos: v.map((x) => (tot > 1e-9 ? (100 * x) / tot : 0)), neg: [0, 0, 0] }
+      return { pos: [...v.map((x) => (tot > 1e-9 ? (100 * x) / tot : 0)), 0], neg: [0, 0, 0, 0] }
     }
     const tot = n.reduce((a, b) => a + b, 0)
-    return { pos: [0, 0, 0], neg: n.map((x) => (tot < -1e-9 ? (100 * x) / -tot : 0)) }
+    return { pos: [0, 0, 0, 0], neg: [...n.map((x) => (tot < -1e-9 ? (100 * x) / -tot : 0)), 0] }
   }
-  return { pos: v, neg: n }
+  return { pos: [...v, rv], neg: [...n, rn] }
 }
 
 /** Tekent de gestapelde areagrafiek over de hele slagcyclus (catch -> finish -> volgende catch) in een rechthoek. Eén functie voor UI en video. */
@@ -95,12 +104,24 @@ export function drawSegmentChart(
     ctx.fillText(labels[k], lx + fontPx * 1.0, ly)
     lx += fontPx * 1.0 + ctx.measureText(labels[k]).width + fontPx * 0.8
   }
+  const p = input.profile
+  const ok = !!p && p.valid
+  const hasRest = ok && !!labels.rest && !!p!.rest && p!.rest.some((v) => v !== null && Math.abs(v) > 1e-9)
+  if (hasRest) {
+    ctx.fillStyle = colors.rest ?? '#9ca3af'
+    ctx.fillRect(lx, ly + fontPx * 0.15, fontPx * 0.8, fontPx * 0.8)
+    ctx.fillStyle = colors.text
+    ctx.fillText(labels.rest!, lx + fontPx * 1.0, ly)
+    if (labels.restHint) {
+      ctx.font = `${fontPx * 0.8}px sans-serif`
+      if (ctx.measureText(labels.restHint).width < w - fontPx) ctx.fillText(labels.restHint, x + fontPx * 0.5, ly + fontPx * 1.15)
+      ctx.font = `${fontPx}px sans-serif`
+    }
+  }
   const px = x + fontPx * 3.2
   const pw = w - fontPx * 4
   const py = y + fontPx * 4.6
   const ph = h - fontPx * 9.9
-  const p = input.profile
-  const ok = !!p && p.valid
   const unsure = ok && !!p!.quality && p!.quality.source === 'hull' && !p!.quality.reliable
   const fallback = ok && !!p!.quality && p!.quality.source === 'hipMean'
   const share = input.mode === 'share'
@@ -143,7 +164,8 @@ export function drawSegmentChart(
     const last = Math.min(n - 1, Math.round(input.upTo * (n - 1)))
     const driveEnd = Math.round(finishFrac * (n - 1))
     const layers = (sign: 'pos' | 'neg') => {
-      for (let s = 0; s < 3; s++) {
+      for (let s = 0; s < 4; s++) {
+        if (s === 3 && !hasRest) break
         ctx.beginPath()
         for (let i = 0; i <= last; i++) {
           const st = stacks(p!, i, input.mode, i <= driveEnd)[sign]
@@ -156,8 +178,9 @@ export function drawSegmentChart(
         }
         ctx.closePath()
         ctx.globalAlpha = 0.85
-        ctx.fillStyle = unsure ? GREYS[s]! : colors[ORDER[s]!]
-        if (unsure) ctx.globalAlpha = 0.55
+        ctx.fillStyle = s === 3 ? colors.rest ?? '#9ca3af' : unsure ? GREYS[s]! : colors[ORDER[s]!]
+        if (s === 3) ctx.globalAlpha = 0.45
+        else if (unsure) ctx.globalAlpha = 0.55
         ctx.fill()
       }
       ctx.globalAlpha = 1
@@ -199,6 +222,26 @@ export function drawSegmentChart(
   ctx.textAlign = 'center'
   ctx.fillText(labels.finish, X(finishFrac), py + ph - fontPx * 1.1)
 
+  // benen gestrekt: stippellijn op het strekmoment (tijd -> positie in de cyclus); onzeker (terugval) = ≈-tekst
+  if (ok && labels.legsExtended) {
+    if (p!.legsExtSec !== null && p!.legsExtSec !== undefined) {
+      const f = (p!.legsExtSec - p!.catchSec) / (p!.nextCatchSec - p!.catchSec)
+      ctx.strokeStyle = colors.text
+      ctx.lineWidth = Math.max(1.5, fontPx / 8)
+      ctx.setLineDash([fontPx * 0.35, fontPx * 0.25])
+      ctx.beginPath(); ctx.moveTo(X(f), py + fontPx * 1.2); ctx.lineTo(X(f), py + ph); ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = colors.text
+      ctx.textAlign = 'center'
+      ctx.fillText(labels.legsExtended, X(f), py + fontPx * 1.2)
+    } else if (labels.legsExtUnsure) {
+      ctx.fillStyle = colors.text
+      ctx.textAlign = 'left'
+      ctx.globalAlpha = 0.7
+      ctx.fillText(labels.legsExtUnsure, px + fontPx * 0.3, py + fontPx * 1.2)
+      ctx.globalAlpha = 1
+    }
+  }
   // cursor
   if (input.upTo < 1) {
     ctx.strokeStyle = colors.cursor

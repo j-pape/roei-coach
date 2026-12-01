@@ -28,7 +28,7 @@ class OpenedCrew(val entity: SessionEntity, val seats: List<SeatEntity>, val cre
 fun seatLabel(k: Int, n: Int): String = when {
     k == 0 -> "slag"
     k == n - 1 -> "boeg"
-    else -> "${k + 1}"
+    else -> "${n - k}"
 }
 
 /** Instellingen van de analyse die nodig zijn om de rekenkern bij het heropenen op dezelfde manier te draaien. */
@@ -219,14 +219,14 @@ object SessionJson {
     private fun curveFrom(a: JSONArray): List<Double?> = List(a.length()) { if (a.isNull(it)) null else a.getDouble(it) }
 
     fun odiagram(o: nl.roeicoach.core.ODiagram): String {
-        fun side(b: nl.roeicoach.core.ByPosition) = JSONObject().put("handle", curve(b.handle)).put("legs", curve(b.legs)).put("trunk", curve(b.trunk)).put("arms", curve(b.arms))
+        fun side(b: nl.roeicoach.core.ByPosition) = JSONObject().put("handle", curve(b.handle)).put("legs", curve(b.legs)).put("trunk", curve(b.trunk)).put("arms", curve(b.arms)).also { if (b.rest.isNotEmpty()) it.put("rest", curve(b.rest)) }
         return JSONObject().put("drive", side(o.drive)).put("recovery", side(o.recovery)).toString()
     }
 
     fun odiagramFrom(s: String?): nl.roeicoach.core.ODiagram? {
         if (s == null) return null
         val o = JSONObject(s)
-        fun side(j: JSONObject) = nl.roeicoach.core.ByPosition(curveFrom(j.getJSONArray("handle")), curveFrom(j.getJSONArray("legs")), curveFrom(j.getJSONArray("trunk")), curveFrom(j.getJSONArray("arms")))
+        fun side(j: JSONObject) = nl.roeicoach.core.ByPosition(curveFrom(j.getJSONArray("handle")), curveFrom(j.getJSONArray("legs")), curveFrom(j.getJSONArray("trunk")), curveFrom(j.getJSONArray("arms")), if (j.has("rest")) curveFrom(j.getJSONArray("rest")) else emptyList())
         return nl.roeicoach.core.ODiagram(side(o.getJSONObject("drive")), side(o.getJSONObject("recovery")))
     }
 

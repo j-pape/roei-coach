@@ -1,3 +1,6 @@
+/* Ubuntu Sans (Canonical, Ubuntu Font Licence 1.0, zie public/fonts/LICENCE-UbuntuFontLicence.txt): zelf gehost, variabel (wght 100-800), Latin en Latin Extended als WOFF2. */
+@font-face { font-family: 'Ubuntu Sans'; font-style: normal; font-weight: 100 800; font-display: swap; src: url('/fonts/UbuntuSans-latin-ext-wght.woff2') format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+@font-face { font-family: 'Ubuntu Sans'; font-style: normal; font-weight: 100 800; font-display: swap; src: url('/fonts/UbuntuSans-latin-wght.woff2') format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 :root {
   --bg: #f6f9fc;
   --surface: #ffffff;
@@ -12,7 +15,8 @@
   --warn-ink: #5c3d00;
   --radius: 14px;
   --max: 68rem;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Huisstijl (docs/huisstijl.md): Ubuntu Sans, terugval Liberation Sans of Arial. Het lettertype is zelf gehost (@font-face bovenaan, font-display: swap); tot het geladen is geldt de terugval. */
+  font-family: 'Ubuntu Sans', 'Liberation Sans', Arial, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
@@ -22,7 +26,7 @@ img { max-width: 100%; height: auto; display: block; }
 a { color: var(--accent); text-underline-offset: 0.15em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid #ff9f1a; outline-offset: 3px; border-radius: 4px; }
-h1, h2, h3 { line-height: 1.2; color: var(--navy); margin: 0 0 0.6em; }
+h1, h2, h3 { line-height: 1.2; color: var(--navy); margin: 0 0 0.6em; font-weight: 700; }
 h1 { font-size: clamp(1.9rem, 5vw, 3rem); }
 h2 { font-size: clamp(1.4rem, 3.4vw, 1.9rem); margin-top: 0; }
 h3 { font-size: 1.15rem; }
@@ -33,7 +37,9 @@ p { margin: 0 0 1em; }
 .site-header { background: var(--navy); color: #fff; }
 .site-header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1.5rem; padding-top: 0.75rem; padding-bottom: 0.75rem; }
 .brand { display: flex; align-items: center; gap: 0.6rem; color: #fff; text-decoration: none; font-weight: 700; font-size: 1.2rem; }
-.brand img { width: 2rem; height: 2rem; }
+.brand img { width: 2.5rem; height: 2.5rem; }
+.wordmark { font-weight: 600; letter-spacing: 0.01em; }
+.wordmark .dash { color: var(--sky); }
 .nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; list-style: none; margin: 0; padding: 0; }
 .nav a { color: #fff; text-decoration: none; padding: 0.4rem 0.1rem; display: inline-block; border-bottom: 2px solid transparent; }
 .nav a:hover, .nav a[aria-current='page'] { border-bottom-color: var(--sky); }
@@ -80,7 +86,6 @@ th, td { text-align: left; vertical-align: top; padding: 0.7rem; border: 1px sol
 th { background: #e3ecf5; color: var(--navy); }
 dl.terms dt { font-weight: 700; color: var(--navy); margin-top: 1rem; }
 dl.terms dd { margin: 0.2rem 0 0; }
-.todo { background: var(--warn-bg); color: var(--warn-ink); border: 1px dashed #b88400; padding: 0.1rem 0.4rem; border-radius: 4px; }
 .site-footer { background: var(--navy); color: #dbe8f5; padding: 2rem 0; margin-top: 2rem; font-size: 0.95rem; }
 .site-footer a { color: #fff; }
 .site-footer ul { list-style: none; padding: 0; margin: 0.6rem 0 0; display: flex; gap: 1.2rem; flex-wrap: wrap; }

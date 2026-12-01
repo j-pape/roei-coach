@@ -49,6 +49,36 @@ const profS = core.assessedProfiles(fs, 0, tr.side, tr.direction, W, H, 0.5, cyc
 const profB = core.assessedProfiles(fb, 0, sideB, tr.direction, W, H, 0.5, cycles, base.boat).profiles
 const segDiffs = cycles.map((cy, i) => core.crewSegmentDiff(core.sequenceTiming(profS[i]), cy.catchSec, core.sequenceTiming(profB[i]), cy.catchSec))
 out.expected.segments = segDiffs
+// 6.1: boordroeien: kunstmatige verdeling over twee groepen uit de J06-signalen (geen echte boordopname). Zes plaatsen, afwisselend bakboord/stuurboord (de slag op bakboord):
+// even plaatsen = de slag-reeks, oneven = de boeg-reeks, elk met een eigen verschuiving (signalen, niet de skeletten: Kotlin past dezelfde `sampleAt`-verschuiving toe).
+// J06 heeft richting +1 (spiegel rechts): de camera ziet bakboord, dus de groep stuurboord (1, 3, 5) is afgekeerd en gebruikt alleen heup en romp.
+const SWEEP_SHIFTS_MS = [0, 0, 40, -30, -20, 130]
+const shiftSig = (s, dt) => ({ times: s.times, torsoPx: s.torsoPx, ...Object.fromEntries(['slide', 'handle', 'trunk'].map((k) => [k, s.times.map((t) => core.sampleAt(s.times, s[k], t - dt, 0.2))])) })
+const sweepSigs = SWEEP_SHIFTS_MS.map((ms, k) => shiftSig(k % 2 === 0 ? sS : sB, ms / 1000))
+const sweepOar = core.defaultOarSides(6)
+const groupsOut = core.crewGroups(sweepOar, 6, tr.direction).map((g) => {
+  const lagMs = (st, kind) => (st[kind].lagSec === null ? null : st[kind].lagSec * 1000)
+  const per = g.seats.map((k) => (k === g.refSeat ? null : cycles.map((cy) => core.crewGroupTiming(sweepSigs[g.refSeat], sweepSigs[k], cy, g.far))))
+  const rows = (kind) => g.seats.map((k, i) => (per[i] === null ? cycles.map(() => 0) : per[i].map((st) => lagMs(st, kind))))
+  const turns = (kind) => g.seats.map((k, i) => (per[i] === null ? cycles.map(() => 0) : per[i].map((st) => (st[kind].turnSec === null ? null : st[kind].turnSec * 1000))))
+  const sess = (v, t) => core.crewGroupSummary(v.filter((x) => x !== null), t.filter((x) => x !== null), g.far)
+  return {
+    ...g, hasMedian: core.crewGroupHasMedian(g), comparable: core.crewGroupComparable(g),
+    members: g.seats.map((k, i) => (per[i] === null ? { seat: k, ref: true } : {
+      seat: k, ref: false,
+      timing: per[i].map((st) => ({ catch: ev1(st.catch), finish: ev1(st.finish) })),
+      session: { catch: sess(rows('catch')[i], turns('catch')[i]), finish: sess(rows('finish')[i], turns('finish')[i]) },
+      // zonder begrenzing (alleen ter controle van de begrenzing op "mogelijk" aan de afgekeerde kant)
+      uncappedKinds: { catch: core.crewSessionSummary(rows('catch')[i].filter((x) => x !== null), turns('catch')[i].filter((x) => x !== null)).kind, finish: core.crewSessionSummary(rows('finish')[i].filter((x) => x !== null), turns('finish')[i].filter((x) => x !== null)).kind },
+    })),
+    median: core.crewGroupHasMedian(g) ? Object.fromEntries(['catch', 'finish'].map((kind) => {
+      const rel = core.crewGroupMedianReference(rows(kind))
+      const rt = core.crewGroupMedianReference(turns(kind))
+      return [kind, { rows: rel, sessions: g.seats.map((_, i) => sess(rel[i], rt[i])) }]
+    })) : null,
+  }
+})
+out.expected.sweep = { note: 'kunstmatige boordploeg uit J06: zes plaatsen, even = slag-reeks, oneven = boeg-reeks, verschoven met `shiftsMs` (signalen)', shiftsMs: SWEEP_SHIFTS_MS, oar: sweepOar, groups: groupsOut }
 const clean = (o) => JSON.parse(JSON.stringify(o, (k, v) => (typeof v === 'number' ? dec(v) : v)))
 writeFileSync(join(GOLD, 'J06-crew.json'), JSON.stringify(clean(out)))
 console.log('J06-crew.json geschreven:', (JSON.stringify(out).length / 1e6).toFixed(2), 'MB', 'sessie catch', JSON.stringify(out.expected.session.catch), 'finish', JSON.stringify(out.expected.session.finish))

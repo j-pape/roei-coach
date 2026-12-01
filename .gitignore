@@ -44,3 +44,6 @@ android/signing/
 
 # testpakket voor de coach (APK's, handleiding, schermafdrukken): wordt lokaal samengesteld, niet in git
 testpakket/
+
+# huisstijlvoorstellen (voorstelronde, lokaal)
+huisstijl-voorstellen/

@@ -54,6 +54,8 @@ class SegmentSeries(
     val torsoPx: Double,
     /** Per frame: de pols is afgeleid uit elleboog + onderarm (niet gemeten). */
     val armsDerived: List<Boolean>,
+    /** Per frame: rechte afstand heup-enkel in T (zichtbaarheid >= 0,5), null als een van beide ontbreekt. Leeg in handgemaakte reeksen (dan geen strekmoment). */
+    val reach: List<Double?> = emptyList(),
 )
 
 private fun fillAndSmooth(samples: List<Sample>, times: List<Double>, maxGap: Double, sigma: Double): List<Double?> {
@@ -121,6 +123,7 @@ fun segmentSeries(
     val shX = arrayOfNulls<Double>(n)
     val wrX = arrayOfNulls<Double>(n)
     val armsDerived = BooleanArray(n)
+    val reachPx = arrayOfNulls<Double>(n)
     frames.forEachIndexed { i, f ->
         val pose = f.persons.getOrNull(personIndex)?.smoothed ?: return@forEachIndexed
         fun pt(k: Int): Pt? = if (pose[k].v >= minVisibility) Pt(pose[k].x * width, pose[k].y * height) else null
@@ -134,6 +137,9 @@ fun segmentSeries(
         if (useBoat) { val an = pt(idx.ankle); if (an != null) ankleBX[i] = an.x - boat.offset[i].x }
         if (hp != null) hipX[i] = hp.x
         if (sh != null) shX[i] = sh.x
+        if (pose[idx.hip].v >= DEFAULT_LEGS_EXT.minVisibility && pose[idx.ankle].v >= DEFAULT_LEGS_EXT.minVisibility) {
+            reachPx[i] = kotlin.math.hypot((pose[idx.hip].x - pose[idx.ankle].x) * width, (pose[idx.hip].y - pose[idx.ankle].y) * height)
+        }
         if (wr != null && torso > 1e-6) { wrX[i] = wr.x; if (wrist.source[i] == WristSource.Forearm) armsDerived[i] = true }
     }
     val torsoPx = if (torsos.isNotEmpty()) upperMedian(torsos) else 1.0
@@ -183,7 +189,7 @@ fun segmentSeries(
     val trunk = vel(trunkS)
     val arms = vel(armsS)
     val handle = times.indices.map { i -> val l = legs[i]; val t = trunk[i]; val a = arms[i]; if (l != null && t != null && a != null) l + t + a else null }
-    return SegmentSeries(times, legs, trunk, arms, handle, torsoPx, armsDerived.toList())
+    return SegmentSeries(times, legs, trunk, arms, handle, torsoPx, armsDerived.toList(), reachPx.map { if (it == null) null else it / torsoPx })
 }
 
 class Drive(val catchSec: Double, val finishSec: Double)
@@ -308,6 +314,7 @@ class CycleProfile(
     /** Aandeel van de cyclus (0..1) waar de finish ligt: de drive-fractie (echte tijdsverhoudingen). */
     val finishFrac: Double,
     /** Curven op `cyclePoints` punten over de hele cyclus (0..100%, echte tijd); null = ontbreekt. */
+    /** De benen zijn 0 vanaf het strekmoment (`legsExtSec`). */
     val legs: List<Double?>,
     val trunk: List<Double?>,
     val arms: List<Double?>,
@@ -320,9 +327,15 @@ class CycleProfile(
     val armsDerivedFraction: Double,
     /** Betrouwbaarheid van het bootkader over deze slag. */
     val quality: StrokeQuality?,
+    /** "Niet toegewezen": de beensnelheid die na het strekmoment is weggevallen (legs + rest + trunk + arms = handvat). 0 zonder strekmoment. */
+    val rest: List<Double?> = emptyList(),
+    /** Strekmoment van de benen (s, tijdas van de video) volgens het keerpuntvenster van de drive; null = niet vast te stellen (dan ongewijzigd, ≈). */
+    val legsExtSec: Double? = null,
+    val legsExtUncertain: Boolean = true,
 ) {
     fun copy(valid: Boolean = this.valid, quality: StrokeQuality? = this.quality) = CycleProfile(
         strokeIndex, catchSec, finishSec, nextCatchSec, finishFrac, legs, trunk, arms, peakDrivePct, peakRecoveryPct, valid, armsDerivedFraction, quality,
+        rest, legsExtSec, legsExtUncertain,
     )
 }
 
@@ -347,9 +360,14 @@ fun cycleProfiles(
         }
         return if (ok.toDouble() / points >= p.minCoverage) smoothCurve(c, 3) else List(points) { null }
     }
-    val legs = curve(series.legs)
+    // strekmoment op het keerpuntvenster van de drive (zelfde moment als de kentallen), daarna de benen n.v.t.
+    val turn = turningCycle(series, cy)
+    val ext = legsExtension(series, turn?.catchSec ?: cy.catchSec, turn?.finishSec ?: cy.finishSec)
+    val cut = cutLegs(series.times, series.legs, ext.sec, cy.finishSec, cy.nextCatchSec)
+    val legs = curve(cut.legs)
     val trunk = curve(series.trunk)
     val arms = curve(series.arms)
+    val rest = curve(cut.rest)
     val iF = jsRound(finishFrac * (points - 1))
     val all = listOf(legs, trunk, arms)
     val maxDrive = all.flatMap { it.take(iF + 1).nonNull() }.fold(0.0) { m, x -> max(m, x) }
@@ -379,11 +397,11 @@ fun cycleProfiles(
         strokeIndex, cy.catchSec, cy.finishSec, cy.nextCatchSec, finishFrac, legs, trunk, arms,
         mapOf(SegmentName.Legs to peakD(legs), SegmentName.Trunk to peakD(trunk), SegmentName.Arms to peakD(arms)),
         mapOf(SegmentName.Legs to peakR(legs), SegmentName.Trunk to peakR(trunk), SegmentName.Arms to peakR(arms)),
-        valid, armsDerivedFraction, quality?.invoke(cy),
+        valid, armsDerivedFraction, quality?.invoke(cy), rest, ext.sec, ext.uncertain,
     )
 }
 
-class CycleAverage(val legs: List<Double?>, val trunk: List<Double?>, val arms: List<Double?>, val finishFrac: Double)
+class CycleAverage(val legs: List<Double?>, val trunk: List<Double?>, val arms: List<Double?>, val finishFrac: Double, val rest: List<Double?> = emptyList(), val legsExtFrac: Double? = null)
 
 /** Gemiddelde (per punt) van de laatste `n` geldige cycli vóór en inclusief `upTo`. */
 fun averageCycle(profiles: List<CycleProfile>, upTo: Int, n: Int): CycleAverage? {
@@ -394,7 +412,8 @@ fun averageCycle(profiles: List<CycleProfile>, upTo: Int, n: Int): CycleAverage?
             val v = use.mapNotNull { get(it)[i] }
             if (v.isNotEmpty()) v.fold(0.0) { a, b -> a + b } / v.size else null
         }
-    return CycleAverage(avg { it.legs }, avg { it.trunk }, avg { it.arms }, use.fold(0.0) { a, q -> a + q.finishFrac } / use.size)
+    val ef = use.filter { it.legsExtSec != null }.map { (it.legsExtSec!! - it.catchSec) / (it.nextCatchSec - it.catchSec) }
+    return CycleAverage(avg { it.legs }, avg { it.trunk }, avg { it.arms }, use.fold(0.0) { a, q -> a + q.finishFrac } / use.size, avg { it.rest }, if (ef.isNotEmpty()) ef.sum() / ef.size else null)
 }
 
 /**

@@ -2,9 +2,8 @@
 // (of maak het opnieuw met scripts/make-screenshots.sh) en pas hier zo nodig de maten aan.
 // Teksten (alt, bijschrift) staan in i18n/nl.ts onder shots.items.
 //
-// TODO(coach): de beelden met mensen (`people: true`) komen uit de testvideo's van de coach en tonen echte roeiers.
-// Voor publicatie moet de coach bevestigen dat die mensen toestemming hebben gegeven. Zonder toestemming:
-// vervang de bestanden of zet `people` op true en `hidden: true` om ze van de site te halen.
+// De beelden met mensen (`people: true`) komen uit testvideo's van de coach. Op die beelden zijn alle hoofden
+// onherkenbaar gemaakt (geblurd) voordat ze in de repo kwamen. Vervang je zo'n bestand, maak dan ook de hoofden onherkenbaar.
 export type Shot = { id: string; file: string; width: number; height: number; group: 'live' | 'analyse' | 'crew'; people: boolean; hidden?: boolean }
 
 export const SHOTS: Shot[] = [

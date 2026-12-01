@@ -1,12 +1,12 @@
-// Instellingen die de coach nog moet invullen of bevestigen. Eén plek, zodat er niets verspreid in pagina's staat.
+// Instellingen van de site. Eén plek, zodat er niets verspreid in pagina's staat.
 export const SITE = {
   url: 'https://roei-coach.nl',
-  // TODO(coach): contactadres voor privacyvragen. Bewust leeg: het adres staat niet in de repo.
-  // Zolang dit leeg is toont de privacyverklaring een zichtbare invulplek.
-  contactEmail: '',
+  // Contact voor privacyvragen: alleen op de privacyverklaring getoond (door de coach opgegeven voor de website).
+  contactName: 'Jos Pape',
+  contactEmail: 'jospape@hotmail.com',
   // TODO(coach): Play Store-URL zodra de app live is. Leeg = knop "binnenkort" (niet klikbaar).
   playStoreUrl: '',
-  // TODO(coach): datum van de laatste wijziging van de privacyverklaring.
+  // Datum van de laatste wijziging van de privacyverklaring (nalopen voor publicatie).
   privacyUpdated: '1 december 2026',
   appVersion: '0.6.0'
 }

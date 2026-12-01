@@ -81,7 +81,6 @@
     <string name="side_starboard_lc">stuurboord</string>
 
     <!-- Ploegkeuze en ploegscherm -->
-    <string name="crew_seat_stroke">1 slag</string>
     <string name="crew_busy">Plaatsen voorstellen…</string>
     <string name="crew_seats_hint">Plaatsen: bevestig of corrigeer. De slag is de roeier die je aantikte; gestippeld = geen roeier gevonden op die plek.</string>
     <string name="crew_check_seats">Controleer %1$d plek(ken).</string>
@@ -90,24 +89,21 @@
     <string name="crew_add_tap">Tik op de nieuwe roeier</string>
     <string name="crew_remove_seat">Verwijder %1$d</string>
     <string name="crew_move_hint">Tik op het beeld om plaats %1$d te verplaatsen.</string>
-    <string name="crew_camera_side">De camera kijkt naar de %1$szijde van de boot; een riem aan de andere kant maakt de zichtbare arm minder betrouwbaar (armgetallen krijgen ≈).</string>
+    <string name="crew_camera_side">De camera kijkt naar de %1$szijde van de boot. Roeiers met de riem aan de andere kant worden apart vergeleken en alleen op heup en romp beoordeeld.</string>
     <string name="crew_title">Ploeganalyse %1$s</string>
     <string name="crew_highlight_label">Uitlichten:</string>
     <string name="crew_none">geen</string>
     <string name="crew_highlight_note">Uitgelicht: plaats %1$s: volle kleur en dikke lijn; de andere plaatsen zijn grijs en dun, ook in de video.</string>
     <string name="crew_ref_label">Referentie:</string>
     <string name="crew_timeline_title">Tijdlijn per haal: offset t.o.v. %1$s (ms)</string>
-    <string name="crew_timeline_hint">Punt = catch (vol) en finish (ring); donkergrijs = binnen de meetmarge (±50 ms), lichter = mogelijk (tot ±100 ms); geel = de gekozen haal voor de curven. Tik op een haal om erheen te gaan.</string>
+    <string name="crew_timeline_hint">Punt = catch (vol) en finish (ring); donkergrijs = binnen de meetmarge (±50 ms), lichter = mogelijk (tot ±100 ms); geel = de gekozen haal voor de curven. Een driehoek aan de rand betekent: buiten ±160 ms. Tik op een haal om erheen te gaan.</string>
     <string name="crew_vs_crew"> t.o.v. het ploeggemiddelde</string>
     <string name="crew_avg_spm">Gemiddelde SPM: %1$s (slag %2$s)</string>
-    <string name="crew_arm_approx"> — ≈ (arm)</string>
-    <string name="crew_oar_label">Riem:</string>
-    <string name="crew_oar_hint">Een andere kant rekent de ploeganalyse opnieuw uit de bewaarde gegevens; de video wordt niet opnieuw geanalyseerd.</string>
+    <string name="crew_oar_hint">Een andere kant verdeelt de plaatsen opnieuw in groepen en rekent de ploeganalyse opnieuw uit de bewaarde gegevens; de video wordt niet opnieuw geanalyseerd.</string>
     <string name="crew_oar_busy">Opnieuw berekenen…</string>
     <string name="crew_n_strokes">n = %1$d halen met een betrouwbare haal bij de slag en de plaats</string>
-    <string name="crew_arms_approx_note">Armen ≈: riem aan de van de camera afgekeerde kant (zie hieronder).</string>
     <string name="crew_metric_per_stroke">%1$s: %2$s per haal</string>
-    <string name="crew_od_title">O-diagram per roeier t.o.v. de slag</string>
+    <string name="crew_od_title">O-diagram per roeier t.o.v. de slag van de groep</string>
     <string name="crew_od_hint">Het gemiddelde van de gekozen halen (elke plaats kiest zijn eigen beste halen volgens dezelfde regels als bij één roeier) van de gekozen plaats over dat van de slag (grijs). Eén curve tegelijk, zodat de kleuren van de plaatsen te onderscheiden blijven.</string>
     <string name="crew_od_handle">Handvat</string>
     <string name="crew_od_legs">Benen</string>
@@ -116,10 +112,10 @@
     <string name="crew_od_empty">Geen O-diagram te vergelijken: te weinig betrouwbare halen met een gemeten bootreferentie bij de slag of bij plaats %1$d.</string>
     <string name="crew_od_legend_stroke">slag (%1$d halen)</string>
     <string name="crew_od_legend_seat">%1$s (%2$d halen)</string>
-    <string name="crew_web_title">Web per roeier t.o.v. de slag</string>
-    <string name="crew_web_hint">Elke as is een kental als % van dezelfde waarde bij de slag (100% = de slag); gemiddelde van de gekozen halen per plaats.</string>
+    <string name="crew_web_title">Web per roeier t.o.v. de slag van de groep</string>
+    <string name="crew_web_hint" formatted="false">Elke as is een kental als % van dezelfde waarde bij de slag (100% = de slag); gemiddelde van de gekozen halen per plaats.</string>
     <string name="crew_web_empty">Geen web te tekenen: te weinig betrouwbare halen met een gemeten bootreferentie.</string>
-    <string name="crew_curves_title">Curven van haal %1$d (alle plaatsen, één tijdas)</string>
+    <string name="crew_curves_title">Curven van haal %1$d (plaatsen van deze groep, één tijdas)</string>
     <string name="crew_prev">‹ vorige</string>
     <string name="crew_next">volgende ›</string>
     <string name="crew_curve_hip">Heup (slide, T)</string>
@@ -127,6 +123,11 @@
     <string name="crew_curve_trunk">Romp (graden)</string>
     <string name="crew_share_pdf">PDF-rapport delen</string>
     <string name="crew_share_hl">Uitgelicht: %1$s · referentie: %2$s</string>
+    <string name="crew_share_hl_only">Uitgelicht: %1$s</string>
+    <string name="crew_sides_title">Kant van de riem per plaats</string>
+    <string name="crew_far_card_title">Segmenten, O-diagram en web</string>
+    <string name="crew_handle_timing_label">Handvat-timing</string>
+    <string name="crew_solo_od_title">O-diagram van %1$s (zonder vergelijking)</string>
     <string name="crew_share_ref">Referentie: %1$s</string>
     <string name="crew_chart_later">later dan</string>
     <string name="crew_chart_earlier">eerder dan</string>
@@ -233,6 +234,10 @@
     <string name="seg_legs">benen</string>
     <string name="seg_trunk">rug</string>
     <string name="seg_arms">armen</string>
+    <string name="seg_rest">niet toegewezen</string>
+    <string name="seg_rest_hint">beweging die we niet betrouwbaar aan benen of rug kunnen toewijzen</string>
+    <string name="seg_legs_extended">benen gestrekt</string>
+    <string name="seg_legs_ext_unsure">≈ moment benen gestrekt onzeker</string>
     <string name="seg_none">Nog geen haal om te tonen.</string>
     <string name="seg_hipmean">· bootref. heupgem.</string>
     <string name="seg_boatref">· bootref.: %1$s</string>
@@ -412,7 +417,7 @@
     <string name="ov_height_none">niet ingevuld: lengtes in T (romplengte), snelheid in T/s</string>
     <string name="ov_height_edit">Lengte invullen</string>
     <string name="ov_height_hint">Lengte in cm</string>
-    <string name="ov_height_dialog">Met de lengte van de roeier rekent de app T (de afstand schouder-heup) om naar meters: T is ongeveer 0,29 x de lichaamslengte, met een onzekerheid van ca. 7%. Laat leeg om in T te blijven.</string>
+    <string name="ov_height_dialog" formatted="false">Met de lengte van de roeier rekent de app T (de afstand schouder-heup) om naar meters: T is ongeveer 0,29 x de lichaamslengte, met een onzekerheid van ca. 7%. Laat leeg om in T te blijven.</string>
     <string name="ov_figures">Kerncijfers</string>
     <string name="ov_f_strokes">Halen</string>
     <string name="ov_f_strokes_v">%1$d (%2$d betrouwbaar, %3$d onzeker)</string>
@@ -441,7 +446,7 @@
     <string name="ov_tempo_spm">spm</string>
     <string name="ov_tempo_kmh">km/u (GPS)</string>
     <string name="ov_o_title">O-diagram</string>
-    <string name="ov_o_hint">Horizontaal: waar het handvat in de haal is (0% = inpik, 100% = uitpik). Verticaal: snelheid. De haal loopt boven de nul, de recover eronder; zwart is het handvat, blauw de benen, oranje de rug, rood de armen. Zo zie je wie wanneer werk doet.</string>
+    <string name="ov_o_hint" formatted="false">Horizontaal: waar het handvat in de haal is (0% = inpik, 100% = uitpik). Verticaal: snelheid. De haal loopt boven de nul, de recover eronder; zwart is het handvat, blauw de benen, oranje de rug, rood de armen, grijs is niet toegewezen: beweging die we niet betrouwbaar aan benen of rug kunnen toewijzen (na het moment dat de benen gestrekt zijn; de benen zijn dan n.v.t.). Zo zie je wie wanneer werk doet.</string>
     <string name="ov_o_mean">Gemiddeld</string>
     <string name="ov_o_selected">Gekozen haal</string>
     <string name="ov_o_all">Alle halen</string>
@@ -461,12 +466,12 @@
     <string name="ov_o_unsure_note">Onzekere haal: de bootreferentie klopt niet zeker; de vorm is indicatief.</string>
     <string name="ov_o_ref_note">Gestippeld: referentie (%1$s).</string>
     <string name="ov_web_title">Web</string>
-    <string name="ov_web_hint">Elke as is een kental als percentage van de referentie (de middelste ring is 100%). Een pijl geeft aan welke kant beter is: ↑ hoger, ↓ lager, = gelijk aan de referentie. Hoe dichter bij de ring, hoe meer je beweegt als de referentie.</string>
+    <string name="ov_web_hint" formatted="false">Elke as is een kental als percentage van de referentie (de middelste ring is 100%). Een pijl geeft aan welke kant beter is: ↑ hoger, ↓ lager, = gelijk aan de referentie. Hoe dichter bij de ring, hoe meer je beweegt als de referentie.</string>
     <string name="ov_web_ref">Referentie</string>
     <string name="ov_web_ref_self">Gemiddelde van deze sessie</string>
     <string name="ov_web_choose">Referentie en sessies kiezen</string>
     <string name="ov_web_choose_title">Web: referentie en sessies</string>
-    <string name="ov_web_choose_ref">Referentie (100%)</string>
+    <string name="ov_web_choose_ref" formatted="false">Referentie (100%)</string>
     <string name="ov_web_choose_extra">Ook tonen</string>
     <string name="ov_web_no_others">Er zijn nog geen andere analyses om mee te vergelijken.</string>
     <string name="ov_web_you_stroke">Haal %1$d</string>
@@ -477,7 +482,7 @@
     <string name="ov_kpi_you_mean">Gemiddeld</string>
     <string name="ov_kpi_ref">Referentie</string>
     <string name="ov_kpi_diff">Verschil</string>
-    <string name="ov_kpi_note">Het bolletje: groen = beter dan de referentie, rood = slechter, grijs = binnen 10% of niet te beoordelen. De richting van "beter" is een richtlijn (zie de uitleg per groep).</string>
+    <string name="ov_kpi_note" formatted="false">Het bolletje: groen = beter dan de referentie, rood = slechter, grijs = binnen 10% of niet te beoordelen. De richting van "beter" is een richtlijn (zie de uitleg per groep).</string>
     <string name="ov_laps_title">Haaloverzicht</string>
     <string name="ov_laps_total">Totaal</string>
     <string name="ov_laps_hint">Kentallen per haal. Onzekere halen staan tussen haakjes en tellen niet mee in het totaal.</string>
@@ -519,26 +524,26 @@
     <!-- kentallen -->
     <string name="kpi_length">Lengte</string>
     <string name="kpi_peakSpeed">Maximale snelheid</string>
-    <string name="kpi_peakPos">Op positie in de haal (%)</string>
+    <string name="kpi_peakPos" formatted="false">Op positie in de haal (%)</string>
     <string name="kpi_meanSpeed">Gemiddelde snelheid</string>
     <string name="kpi_spm">Tempo (spm)</string>
     <string name="kpi_driveSec">Stuwtijd (s)</string>
     <string name="kpi_recoverSec">Recovertijd (s)</string>
-    <string name="kpi_rhythm">Ritme (recover als % van stuwtijd)</string>
-    <string name="kpi_pressureBuild">Drukopbouw (% haal)</string>
-    <string name="kpi_catchAll">Snelheid complete inpik (%)</string>
-    <string name="kpi_catchBefore">Voor de inpik (% recover)</string>
-    <string name="kpi_catchAfter">Na de inpik (% stuwtijd)</string>
-    <string name="kpi_pressureDecay">Drukafbouw (% haal)</string>
-    <string name="kpi_finishAll">Snelheid complete uitpik (%)</string>
-    <string name="kpi_finishBefore">Voor de uitpik (% stuwtijd)</string>
-    <string name="kpi_finishAfter">Na de uitpik (% recover)</string>
-    <string name="kpi_shareLegs">Aandeel benen (%)</string>
-    <string name="kpi_shareTrunk">Aandeel rug (%)</string>
-    <string name="kpi_shareArms">Aandeel armen (%)</string>
+    <string name="kpi_rhythm" formatted="false">Ritme (recover als % van stuwtijd)</string>
+    <string name="kpi_pressureBuild" formatted="false">Drukopbouw (% haal)</string>
+    <string name="kpi_catchAll" formatted="false">Snelheid complete inpik (%)</string>
+    <string name="kpi_catchBefore" formatted="false">Voor de inpik (% recover)</string>
+    <string name="kpi_catchAfter" formatted="false">Na de inpik (% stuwtijd)</string>
+    <string name="kpi_pressureDecay" formatted="false">Drukafbouw (% haal)</string>
+    <string name="kpi_finishAll" formatted="false">Snelheid complete uitpik (%)</string>
+    <string name="kpi_finishBefore" formatted="false">Voor de uitpik (% stuwtijd)</string>
+    <string name="kpi_finishAfter" formatted="false">Na de uitpik (% recover)</string>
+    <string name="kpi_shareLegs" formatted="false">Aandeel benen (%)</string>
+    <string name="kpi_shareTrunk" formatted="false">Aandeel rug (%)</string>
+    <string name="kpi_shareArms" formatted="false">Aandeel armen (%)</string>
     <string name="kpi_seg_length">Lengte</string>
     <string name="kpi_seg_peak">Maximale snelheid</string>
-    <string name="kpi_seg_peakPos">Op positie in de haal (%)</string>
+    <string name="kpi_seg_peakPos" formatted="false">Op positie in de haal (%)</string>
     <string name="kpi_seg_mean">Gemiddelde snelheid</string>
     <string name="kpig_stroke">Haal</string>
     <string name="kpig_rhythm">Ritme</string>
@@ -551,15 +556,19 @@
     <string name="kpig_turn">Keerpunten (handvat)</string>
     <string name="kpi_placementMs">Plaatsingstijd (handvat) (ms)</string>
     <string name="kpi_extractionMs">Uitdraaitijd (handvat) (ms)</string>
+    <string name="kpi_legsExtPct" formatted="false">Benen gestrekt op (% van de haal)</string>
+    <string name="kpi_restShare" formatted="false">Niet toegewezen (% van de handvatverplaatsing)</string>
     <string name="rp_key_placement">Plaatsingstijd (handvat)</string>
     <string name="rp_key_extraction">Uitdraaitijd (handvat)</string>
+    <string name="rp_key_legsext">Benen gestrekt op</string>
+    <string name="rp_key_legsext_unit" formatted="false">% van de haal</string>
     <string name="kpih_turn">Gemeten op het handvat, niet aan het blad: de tijd van het keerpunt (handen het verst naar voren bij de catch, het verst naar achteren bij de finish) tot het handvat echt 0,05 T terug- of vooruit is gegaan. Plaatsingstijd is indicatief (spreiding rond een beeld of meer).</string>
     <string name="rp_a_placement">Plaatsingstijd (handvat) = tijd van het keerpunt waar de handen het verst naar voren staan tot het handvat 0,05 T (ca. 2,5 cm) naar achteren is gegaan, lineair geïnterpoleerd tussen de beelden (1 beeld = 33 ms). Gemeten op het HANDVAT, niet aan het blad: op J06 ligt de blad-in-markering van de coach ca. 0,25 s ná dit keerpunt, dus dit is geen bladmeting. Indicatief: de spreiding tussen halen is 15 tot 70 ms, een beeld of meer. Geen waarde als het keerpunt niet te vinden is of het handvat niet binnen 0,6 s 0,05 T verplaatst.</string>
     <string name="rp_a_extraction">Uitdraaitijd (handvat) = tijd van het keerpunt waar de handen het verst naar achteren staan tot het handvat 0,05 T naar voren is gegaan, lineair geïnterpoleerd. Gemeten op het HANDVAT, niet aan het blad: op J06 ligt de blad-uit-markering van de coach ca. 0,25 s vóór dit keerpunt, dus dit is geen bladmeting. Spreiding tussen halen 5 tot 10 ms (J06, J03), op J07 ca. 65 ms.</string>
     <string name="kpih_stroke">Hoe lang de handen in de drive afleggen (lengte), hoe snel het handvat maximaal gaat en op welk punt in de haal dat is. Langer is beter, en de topsnelheid liefst laat in de haal. De gemiddelde snelheid zegt iets over het geleverde vermogen, ook bij vergelijkbare splits.</string>
     <string name="kpih_rhythm">Tempo, de duur van drive en recover en hoeveel langer de recover duurt dan de drive. Een rustiger ritme (hogere verhouding) geeft meer tijd om te herstellen, maar het hangt samen met het tempo: bij hoger tempo daalt de verhouding vanzelf.</string>
-    <string name="kpih_catch">Hoe snel de beweging bij de inpik keert en hoe snel de druk wordt opgebouwd (de plek in de haal waar 70% van de topsnelheid is gehaald). Snel keren en snel opbouwen is beter. Gevoelig voor de precieze catch-tijd, dus indicatief.</string>
-    <string name="kpih_finish">Hoe lang de druk blijft staan (de plek waar nog 90% van de topsnelheid aanwezig is: later is beter) en hoe snel de beweging bij de uitpik keert. Gevoelig voor de precieze finish-tijd, dus indicatief.</string>
+    <string name="kpih_catch" formatted="false">Hoe snel de beweging bij de inpik keert en hoe snel de druk wordt opgebouwd (de plek in de haal waar 70% van de topsnelheid is gehaald). Snel keren en snel opbouwen is beter. Gevoelig voor de precieze catch-tijd, dus indicatief.</string>
+    <string name="kpih_finish" formatted="false">Hoe lang de druk blijft staan (de plek waar nog 90% van de topsnelheid aanwezig is: later is beter) en hoe snel de beweging bij de uitpik keert. Gevoelig voor de precieze finish-tijd, dus indicatief.</string>
     <string name="kpih_share">Welk deel van de handvatlengte door benen, rug en armen komt. Een lager aandeel van één deel wordt altijd aangevuld door de andere; kijk dus naar wat minder wordt ingezet dan bij de referentie.</string>
     <string name="kpih_legs">Wat de benen bijdragen: de slide, hun topsnelheid en op welk punt in de haal die valt (eerder is beter: de benen starten de haal).</string>
     <string name="kpih_trunk">Wat de rug bijdraagt. De rug komt na de benen; de piek ligt ongeveer halverwege de haal. De lengte hangt af van hoeveel de roeier in- en uitbuigt.</string>
@@ -639,17 +648,18 @@
     <string name="rp_a_drive">Stuwtijd = tijd van catch tot finish. Gedetecteerde markeringen, vroeger gelegd met de calibratie (handmethode: catch en finish 0,29 s; cyclusmethode: 0,06 s en 0,26 s) omdat de detectie het blad-in en blad-uit te laat ziet. Tijdkentallen (tempo, stuwtijd, recovertijd, ritme) staan op deze markeringen, de handvatkentallen op de keerpunten.</string>
     <string name="rp_a_recover">Recovertijd = tijd van finish tot de volgende catch (zelfde markeringen als de stuwtijd).</string>
     <string name="rp_a_rhythm">Ritme = recovertijd als percentage van de stuwtijd. Is zo goed als de finish-detectie: de finish ligt bij MediaPipe structureel 200-300 ms te laat, calibratie haalt dat er grotendeels uit.</string>
-    <string name="rp_a_length">Haallengte = integraal van de handvatsnelheid (benen + rug + armen, t.o.v. de boot) van het meest voorwaartse tot het meest achterwaartse punt van het handvat (de keerpunten, zie B.5), in T (afstand schouder-heup) of in m met de lengte van de roeier. Een drift van de bootreferentie wordt gecorrigeerd en boven 25% afgekeurd.</string>
+    <string name="rp_a_length" formatted="false">Haallengte = integraal van de handvatsnelheid (benen + rug + armen, t.o.v. de boot) van het meest voorwaartse tot het meest achterwaartse punt van het handvat (de keerpunten, zie B.5), in T (afstand schouder-heup) of in m met de lengte van de roeier. Een drift van de bootreferentie wordt gecorrigeerd en boven 25% afgekeurd.</string>
     <string name="rp_a_peak">Maximale handvatsnelheid in de drive tussen de keerpunten, na een Gauss van 0,06 s (zero-phase). De piek is daardoor iets te laag.</string>
-    <string name="rp_a_share">Aandeel = netto verplaatsing van het segment over de haal (tussen de keerpunten) gedeeld door de haallengte. Benen = heup t.o.v. het voetanker (zie B.4). Armen worden vaak onderschat omdat de pols-poort de pols weglaat.</string>
+    <string name="rp_a_legsext">Benen gestrekt op = het eerste moment in de drive waarop de rechte afstand heup-enkel (gladgestreken over 5 beelden) binnen 0,05 T van zijn maximum in de drive komt: daarna groeit het been niet meer. Als %% van de drive tussen de keerpunten van het handvat (≈, hangt af van de enkelmeting). Zonder betrouwbare enkel (te weinig punten, geen groei, of een afstand boven 1,8 T) is er geen waarde en blijft de beenmeting zoals ze was (≈). Na dit moment zijn de benen n.v.t. (besluit coach, optie C). Niet toegewezen: %1$s%% van de handvatverplaatsing; die beweging kunnen we niet betrouwbaar aan benen of rug toewijzen en is niet in de aandelen opgenomen.</string>
+    <string name="rp_a_share">Aandeel = netto verplaatsing van het segment over de haal (tussen de keerpunten) gedeeld door de som van benen (tot het strekmoment), rug en armen; de beweging die niet aan de benen wordt toegewezen (na het strekmoment, zie A.12) telt niet mee. Benen = heup t.o.v. het voetanker (zie B.4). Armen worden vaak onderschat omdat de pols-poort de pols weglaat.</string>
     <string name="rp_a_used">De halen van het gemiddelde: zie bijlage C. Auto: de 5 meest consistente halen met gemeten bootreferentie en geldige handvatbaan.</string>
-    <string name="rp_a_reliable">Betrouwbare halen: halen die de controles op de bootreferentie halen (slide, kniehoek, monotonie, enkelspreiding) én een geldige handvatbaan hebben (keerpunten gevonden, drift onder 25%), beoordeeld op het gecalibreerde venster; tegenover alle gedetecteerde halen.</string>
+    <string name="rp_a_reliable" formatted="false">Betrouwbare halen: halen die de controles op de bootreferentie halen (slide, kniehoek, monotonie, enkelspreiding) én een geldige handvatbaan hebben (keerpunten gevonden, drift onder 25%), beoordeeld op het gecalibreerde venster; tegenover alle gedetecteerde halen.</string>
     <string name="rp_b_used_auto">Keuze: alleen halen die betrouwbaar zijn, een gemeten bootreferentie hebben (romp of voetenbord, niet het heupgemiddelde) en een geldige handvatbaan (kentallen én O-diagram). In aanmerking: %1$s. Van die halen zijn de 5 gekozen die het meest op elkaar lijken: de afstand tot de mediaan van (1) het handvatsnelheidsprofiel, (2) de stuwtijd en (3) de haallengte, bij elkaar opgeteld; de laagste scores winnen.</string>
     <string name="rp_b_used_manual">Keuze door de coach aangepast (de schakelaars in de halenlijst). In aanmerking: %1$s; gekozen: %2$s. De automatische keuze zou zijn: %3$s.</string>
     <string name="rp_b_used_few">Bij minder dan 3 halen is een gemiddelde niet betrouwbaar; scherm en rapport waarschuwen daarom.</string>
     <string name="rp_b_seq">Volgorde: de piektijden van benen, rug en armen uit het cyclusprofiel op het gecalibreerde venster. Een verschil onder 50 ms telt niet (meetruis van de piekkeuze, ca. 25 ms, en het profielraster van 12 ms), van 50 tot 100 ms staat er "mogelijk", vanaf 100 ms stellig (een venster dat 0,15 s te laat begint verschuift het verschil tot 45 ms). Alleen halen met gemeten bootreferentie, gemeten armen (hooguit 50%% afgeleid) en betrouwbaar. Beoordeeld: halen %1$s. De volgorde-uitspraken gebruiken hun eigen, eerder getoetste definitie (heupgebaseerde benen op het gecalibreerde venster, niet de keerpunten): dat gaf in de tests meer kloppende uitspraken.</string>
     <string name="rp_b_rec">Recover: armen en rug mogen door elkaar lopen; de benen (slide) komen laatst. Dezelfde marges (50/100 ms) en dezelfde beoordeelde halen als B.2.</string>
-    <string name="rp_b_legs">Benen: de beweging van de heup t.o.v. het voetanker in de boot (de gemeten slide); rug: schouder t.o.v. heup; armen: pols t.o.v. schouder. De som is het handvat. Aandeel = netto verplaatsing over de haal tussen de keerpunten. Uitgewerkt = eerste punt na de benenpiek waar de benen onder 15%% van hun piek komen (≈, gevoelig voor de piekkeuze). Getest en verworpen: benen uit de kniehoek (stoppen als het been gestrekt is); dat gaf de benen 11%% van de haal en de rug 60%%, ver buiten wat de literatuur verwacht (docs 16.4).</string>
+    <string name="rp_b_legs" formatted="false">Benen: de beweging van de heup t.o.v. het voetanker in de boot (de gemeten slide); rug: schouder t.o.v. heup; armen: pols t.o.v. schouder. De som is het handvat. Aandeel = netto verplaatsing over de haal tussen de keerpunten; benen na het strekmoment (rechte afstand heup-enkel stopt met groeien) zijn n.v.t. en de bijbehorende beweging staat als "niet toegewezen" apart, dus benen + rug + armen + niet toegewezen = handvat. Uitgewerkt = eerste punt na de benenpiek waar de benen onder 15% van hun piek komen (≈, gevoelig voor de piekkeuze). Getest en verworpen: benen uit de kniehoek (stoppen als het been gestrekt is); dat gaf de benen 11% van de haal en de rug 60%, ver buiten wat de literatuur verwacht (docs 16.4).</string>
     <string name="rp_b_closed">Het O-diagram loopt van het meest voorwaartse tot het meest achterwaartse punt van het handvat, gezocht binnen ± 0,45 s rond de gecalibreerde catch, finish en volgende catch; daar is de handvatsnelheid per constructie ~0. Gemeten op het gemiddelde: %1$s bij 0%% en %2$s bij 100%% (grens 0,5 T/s). Gebruikte keerpunten per haal: bijlage C.</string>
     <string name="rp_b_rhythm">Ritme: gemiddelde stuwtijd en recovertijd van de halen van het gemiddelde (zie A.2 en A.3). Is zo goed als de finish-detectie.</string>
     <string name="rp_c_head">Haal · in gemiddelde · bron boot · catch/finish gedetecteerd · gecalibreerd · keerpunten (catch/finish/volgende)</string>
@@ -657,9 +667,9 @@
     <string name="rp_c_in_no">nee</string>
     <string name="rp_c_in_na">n.v.t.</string>
     <string name="rp_c_note">Bootbron: hull = romp-volgen, tap = getikt voetenbord, hipMean = heupgemiddelde (een benadering, alleen als terugval). Tijden in s vanaf het begin van de video. Gedetecteerd = de speler en SPM; gecalibreerd = het venster van kentallen en volgorde; keerpunten = het venster van het O-diagram.</string>
-    <string name="rp_d_margins">Marges: verschillen in de volgorde onder 50 ms tellen niet; 50-100 ms is "mogelijk"; vanaf 100 ms stellig. Een gemiddelde van minder dan 3 halen krijgt een waarschuwing. Het verschil met de referentie is neutraal binnen 10%.</string>
+    <string name="rp_d_margins" formatted="false">Marges: verschillen in de volgorde onder 50 ms tellen niet; 50-100 ms is "mogelijk"; vanaf 100 ms stellig. Een gemiddelde van minder dan 3 halen krijgt een waarschuwing. Het verschil met de referentie is neutraal binnen 10%.</string>
     <string name="rp_d_indicative">Indicatief (≈): positie van het maximum (handvat en segmenten), drukopbouw, drukafbouw en de keersnelheid bij inpik en uitpik. Ze hangen af van de catch/finish-tijden (fout -150 tot +250 ms per clip) en van de piekkeuze op een afgevlakte curve; de keersnelheid over 10 cm is op 30 beelden/s maar een paar beelden.</string>
-    <string name="rp_d_arms">Armen worden vaak onderschat (de pols-poort laat de pols weg); bij meer dan 50% afgeleide armsamples doet de volgorde-uitspraak niets over de armen.</string>
+    <string name="rp_d_arms" formatted="false">Armen worden vaak onderschat (de pols-poort laat de pols weg); bij meer dan 50% afgeleide armsamples doet de volgorde-uitspraak niets over de armen.</string>
     <string name="rp_e_t">T = afstand schouder-heup in het beeld. T = 0,29 x lichaamslengte (Drillis en Contini), spreiding tussen personen ca. 7%%; een schuin standpunt of gedraaide romp maakt T korter. Meters en m/s hebben dus ca. 7%% systematische onzekerheid bovenop de meetruis; verhoudingen (%%, aandelen, posities, tijden) niet. Lengte roeier: %1$s.</string>
     <string name="rp_e_quality">Beeldkwaliteit: romp %1$d px, %2$s beelden/s, geschatte positiefout %3$s (aangenomen 2 px ruis per punt; niet gemeten tegen een referentie).</string>
     <string name="rp_e_versions">Versies: app %1$s, analyseregels %2$d, haaldetectie %3$s. Gemaakt met Roei-coach.</string>

@@ -8,9 +8,12 @@
     "typecheck": "nuxt typecheck",
     "generate": "nuxt generate",
     "check:links": "node scripts/check-links.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "predev": "node scripts/fetch-mediapipe.mjs",
+    "pregenerate": "node scripts/fetch-mediapipe.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3",
     "nuxt": "^4.6.4",
     "vue": "^3.5.22",
     "vue-router": "^5.4.0"

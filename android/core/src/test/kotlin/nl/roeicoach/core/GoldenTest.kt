@@ -267,6 +267,7 @@ class GoldenTest {
             for (i in mine.indices) r.num(q, "$name[$i]", mine[i], a[i].dblOrNull(), 1e-4)
         }
         cmp("legs", s.legs); cmp("trunk", s.trunk); cmp("arms", s.arms); cmp("handle", s.handle)
+        cmp("reach", s.reach)
         r.num(r.q("$label.torsoPx", "1e-6 abs+rel"), "torsoPx", s.torsoPx, e["torsoPx"].dbl(), 1e-6, 1e-6)
         val qa = r.q("$label.armsDerived", "exact")
         for (i in s.armsDerived.indices) r.exact(qa, "armsDerived[$i]", s.armsDerived[i], e["armsDerived"].arr()[i].int() == 1)
@@ -361,6 +362,9 @@ class GoldenTest {
             profileSeries(c, "legs", p.legs, x["legs"], qc, "p$i.legs")
             profileSeries(c, "trunk", p.trunk, x["trunk"], qc, "p$i.trunk")
             profileSeries(c, "arms", p.arms, x["arms"], qc, "p$i.arms")
+            profileSeries(c, "rest", p.rest, x["rest"], qc, "p$i.rest")
+            r.num(qp, "p$i.legsExtSec", p.legsExtSec, x["legsExtSec"].dblOrNull(), 1e-6)
+            r.exact(qq, "p$i.legsExtUncertain", p.legsExtUncertain, x["legsExtUncertain"].bool())
             for (s in SegmentName.entries) {
                 r.num(qp, "p$i.driveP.${s.id}", p.peakDrivePct[s], x["peakDrivePct"][s.id].dblOrNull(), 1e-6)
                 r.num(qp, "p$i.recoveryP.${s.id}", p.peakRecoveryPct[s], x["peakRecoveryPct"][s.id].dblOrNull(), 1e-6)
@@ -425,6 +429,7 @@ class GoldenTest {
             for ((side2, bp) in listOf("drive" to o.drive, "recovery" to o.recovery)) {
                 cmpCurve("$where.$side2.handle", bp.handle, ex[side2]["handle"]); cmpCurve("$where.$side2.legs", bp.legs, ex[side2]["legs"])
                 cmpCurve("$where.$side2.trunk", bp.trunk, ex[side2]["trunk"]); cmpCurve("$where.$side2.arms", bp.arms, ex[side2]["arms"])
+                cmpCurve("$where.$side2.rest", bp.rest, ex[side2]["rest"])
             }
         }
         od.forEachIndexed { k, o ->
@@ -490,6 +495,7 @@ class GoldenTest {
             for ((side, bp) in listOf("drive" to od.drive, "recovery" to od.recovery)) {
                 cmpCurve("$where.$side.handle", bp.handle, ex[side]["handle"]); cmpCurve("$where.$side.legs", bp.legs, ex[side]["legs"])
                 cmpCurve("$where.$side.trunk", bp.trunk, ex[side]["trunk"]); cmpCurve("$where.$side.arms", bp.arms, ex[side]["arms"])
+                cmpCurve("$where.$side.rest", bp.rest, ex[side]["rest"])
             }
         }
         val results = cycles.mapIndexed { k, cy -> strokeKpis(assessed.series[k], cy) }

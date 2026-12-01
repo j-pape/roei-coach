@@ -1,18 +1,23 @@
 name: roei-coach-website
 services:
   # Productie-achtige build, alleen op 127.0.0.1. Poort 5175 (5173/5174 zijn het lab).
+  # Buildcontext is de repo-root, want de analysepagina gebruikt ../lab/src (zie Dockerfile en Dockerfile.dockerignore).
+  # Eigen poort (bijv. voor een tweede exemplaar): SITE_PORT=5176 docker compose -p roei-web-b up -d --build site
   site:
-    build: .
+    build:
+      context: ..
+      dockerfile: website/Dockerfile
     ports:
-      - "127.0.0.1:5175:80"
+      - "127.0.0.1:${SITE_PORT:-5175}:80"
     init: true
   # Bouwt alleen de statische bestanden naar ./.output/public (voor deploy), zonder te serveren.
   build:
     build:
-      context: .
+      context: ..
+      dockerfile: website/Dockerfile
       target: build
     profiles: ["build"]
-    command: sh -c "rm -rf /out/* && cp -r /app/.output/public/. /out/"
+    command: sh -c "rm -rf /out/* && cp -r /app/website/.output/public/. /out/"
     volumes:
       - ./.output/public:/out
   # Playwright-controle, linkcheck en Lighthouse tegen de draaiende site.
@@ -31,5 +36,7 @@ services:
     volumes:
       - ./test-results:/app/test-results
       - ${SHOT_DIR:-./test-results/shots}:/shots
+      # Testvideo's voor de analyse-test (optioneel; de test slaat over als de map of het bestand ontbreekt). Blijft lokaal, nooit in git.
+      - ${TESTDATA_DIR:-../testdata}:/testdata:ro
     init: true
     shm_size: 1gb

@@ -414,8 +414,8 @@ enum class CrewSessionKind { None, Within, Possible, Statement }
 
 class CrewSessionSummary(val n: Int, val medianMs: Double?, val ci: Interval?, val kind: CrewSessionKind, val sdMs: Double?, val p90Ms: Double?)
 
-/** Sessie-niveau voor één plaats en één gebeurtenis; zie lab `crewSessionSummary`. */
-fun crewSessionSummary(offsetsMs: List<Double>, turnOffsetsMs: List<Double> = emptyList()): CrewSessionSummary {
+/** Sessie-niveau voor één plaats en één gebeurtenis; zie lab `crewSessionSummary`. `capPossible`: nooit stellig, hoogstens "mogelijk" (groep aan de afgekeerde kant, 6.1). */
+fun crewSessionSummary(offsetsMs: List<Double>, turnOffsetsMs: List<Double> = emptyList(), capPossible: Boolean = false): CrewSessionSummary {
     val n = offsetsMs.size
     val med = crewMedian(offsetsMs)
     val sd = crewStdev(offsetsMs)
@@ -427,7 +427,7 @@ fun crewSessionSummary(offsetsMs: List<Double>, turnOffsetsMs: List<Double> = em
     val excludesZero = ci != null && (ci.lo > 0 || ci.hi < 0)
     val tm = crewMedian(turnOffsetsMs)
     val turnAgrees = tm != null && sign(tm) == sign(med) && abs(tm - med) <= AGREE_MS
-    val firm = a >= CREW_SESSION_FIRM_MS && excludesZero && turnAgrees
+    val firm = a >= CREW_SESSION_FIRM_MS && excludesZero && turnAgrees && !capPossible
     return CrewSessionSummary(n, med, ci, if (firm) CrewSessionKind.Statement else CrewSessionKind.Possible, sd, p90)
 }
 
@@ -485,8 +485,7 @@ fun crewSegmentDiff(ref: SequenceTiming, refCatchSec: Double, oth: SequenceTimin
 
 /** Sessie-niveau van een segmentverschil: dezelfde marges als de timing, minstens 5 halen, nooit stellig (geen tweede schatter voor een segmentpiek). */
 fun crewSegmentSummary(valuesMs: List<Double>): CrewSessionSummary {
-    val s = crewSessionSummary(valuesMs, emptyList())
-    return if (s.kind == CrewSessionKind.Statement) CrewSessionSummary(s.n, s.medianMs, s.ci, CrewSessionKind.Possible, s.sdMs, s.p90Ms) else s
+    return crewSessionSummary(valuesMs, emptyList(), true)
 }
 
 // ---- referentie: ploegmediaan (5c) ----
@@ -533,3 +532,37 @@ enum class BoatSpec(val id: String, val seats: Int, val sweep: Boolean) {
     Pair("2-", 2, true), Four("4-", 4, true), FourCox("4+", 4, true), Eight("8+", 8, true);
     companion object { fun of(id: String?): BoatSpec? = entries.firstOrNull { it.id == id } }
 }
+
+// ---- groepen per kant van de riem (6.1); zie lab crew.ts ----
+
+/**
+ * Boordroeien: de gelijkheid wordt alleen binnen een groep roeiers met de riem aan dezelfde kant bepaald, nooit tussen de groepen. `seats` = plaatsindices (0 = slag, daarna
+ * richting de boeg); `refSeat` = de achterste plaats van de groep (laagste index): de "slag" van die groep. `far` = de groep hangt aan de van de camera afgekeerde kant:
+ * alleen heup en romp (geen pols) en uitspraken hoogstens "mogelijk".
+ */
+class CrewGroup(val oar: OarSide, val seats: List<Int>, val refSeat: Int, val far: Boolean) {
+    /** Ploeggemiddelde (mediaan) alleen vanaf drie roeiers in de groep. */
+    val hasMedian: Boolean get() = seats.size >= CREW_MEDIAN_MIN_SEATS
+    /** Een groep van één roeier heeft niets om mee te vergelijken. */
+    val comparable: Boolean get() = seats.size >= 2
+}
+
+const val CREW_MEDIAN_MIN_SEATS = 3
+
+/** Groepen per kant van de riem; skullen (geen kant) is één groep met de slag als referentie. Volgorde: de groep met de achterste referentieplaats eerst. */
+fun crewGroups(oar: List<OarSide>, seats: Int, direction: Int): List<CrewGroup> {
+    val by = LinkedHashMap<OarSide, MutableList<Int>>()
+    for (k in 0 until seats) by.getOrPut(oar.getOrNull(k) ?: OarSide.None) { ArrayList() }.add(k)
+    return by.map { (o, ks) -> CrewGroup(o, ks, ks[0], armsBiased(o, direction)) }.sortedBy { it.refSeat }
+}
+
+/** Timing van één haal t.o.v. de referentie van de eigen groep: aan de afgekeerde kant alleen heup en romp (pols 0). */
+fun crewGroupTiming(ref: SeatSignals, oth: SeatSignals, cy: Cycle, far: Boolean, p: LagParams = DEFAULT_LAG_PARAMS, tp: TurnParams5 = DEFAULT_TURN5): StrokeTiming =
+    strokeTiming(ref, oth, cy, p, tp, !far)
+
+/** Sessie-niveau van een plaats in een groep: aan de afgekeerde kant begrensd op "mogelijk". */
+fun crewGroupSummary(offsetsMs: List<Double>, turnOffsetsMs: List<Double>, far: Boolean): CrewSessionSummary = crewSessionSummary(offsetsMs, turnOffsetsMs, far)
+
+/** Offsets per plaats van een groep t.o.v. de mediaan van die groep; alleen vanaf drie plaatsen, anders overal null. */
+fun crewGroupMedianReference(offsets: List<List<Double?>>): List<List<Double?>> =
+    if (offsets.size < CREW_MEDIAN_MIN_SEATS) offsets.map { o -> o.map { null } } else crewMedianReference(offsets)

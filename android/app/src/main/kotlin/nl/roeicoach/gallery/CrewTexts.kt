@@ -29,19 +29,39 @@ object CrewTexts {
 
     const val LABEL = "lichaam/handvat-timing (geen bladmeting)"
 
-    fun title(k: Int, n: Int) = when { k == 0 -> "1 (slag)"; k == n - 1 -> "${k + 1} (boeg)"; else -> "${k + 1}" }
-    fun short(k: Int, n: Int) = if (k == 0) "1 slag" else if (k == n - 1) "${k + 1} boeg" else "${k + 1}"
+    /**
+     * Plaatsnummer zoals de coach telt (alleen weergave): de boeg is 1 en de slag is n (8+: slag 8; 4-: slag 4; 2x: slag 2), bij skullen en boordroeien. De index `k` (0 = slag, daarna
+     * richting de boeg) blijft intern ongewijzigd, ook in Room en de golden.
+     */
+    fun seatNo(k: Int, n: Int) = n - k
+    fun title(k: Int, n: Int) = when { k == 0 -> "${seatNo(k, n)} (slag)"; k == n - 1 -> "${seatNo(k, n)} (boeg)"; else -> "${seatNo(k, n)}" }
+    fun short(k: Int, n: Int) = if (k == 0) "${seatNo(k, n)} slag" else if (k == n - 1) "${seatNo(k, n)} boeg" else "${seatNo(k, n)}"
+    fun title(crew: nl.roeicoach.analysis.CrewResult, k: Int) = title(k, crew.seats.size)
+    fun short(crew: nl.roeicoach.analysis.CrewResult, k: Int) = short(k, crew.seats.size)
+
+    // ---- groepen per kant van de riem (6.1)
+    /** Het ene label voor alles wat vanaf de van de camera afgekeerde kant niet te zien is (segmenten, O-diagram, web, handvat- en armgetallen, plaatsing/uitdraai). */
+    const val NOT_ASSESSABLE = "niet te beoordelen vanaf deze kant"
+    /** Aan de afgekeerde kant is ook "binnen de meetmarge" minder zeker: er zijn maar twee van de drie signalen. */
+    const val FAR_LESS_SURE = "(minder zeker: alleen heup en romp)"
+    const val FAR_ONLY_BODY = "alleen heup en romp"
+    const val NO_COMPARISON = "geen vergelijking: enige roeier aan deze kant"
+    const val MEDIAN_UNAVAILABLE = "Ploeggemiddelde pas vanaf 3 roeiers aan deze kant."
+    /** Kop van een groep: "Bakboord: slag = plaats 8". `refSeat` = index van de referentieplaats van de groep. */
+    fun groupTitle(g: nl.roeicoach.analysis.CrewGroupResult, crew: nl.roeicoach.analysis.CrewResult) = oarLabel(g.oar).replaceFirstChar { it.uppercase() } + ": slag = plaats " + seatNo(g.refSeat, crew.seats.size)
+    const val GROUP_NOTE = "Boordroeien: de gelijkheid van de timing wordt alleen binnen een groep bepaald (roeiers met de riem aan dezelfde kant), t.o.v. de achterste plaats van die groep. Er is geen vergelijking tussen de groepen."
+    const val FAR_NOTE = "Riem aan de van de camera afgekeerde kant: de zichtbare arm reikt over het lichaam naar het handvat, dus de pols en alles op basis van de arm (handvat, armen, segmenten, O-diagram, web, plaatsing en uitdraai) zijn niet te beoordelen vanaf deze kant. De timing gebruikt alleen heup en romp en een uitspraak is hoogstens \"mogelijk\"."
 
     private fun side(ms: Double, n: String) = if (ms > 0) "$n ms na de slag" else "$n ms voor de slag"
     private fun late(ms: Double) = if (ms > 0) "achter" else "voor"
 
     /** Eén regel per gebeurtenis (catch/finish) voor één plaats, bijv. "catch gemiddeld 20 ms na de slag — binnen de meetmarge". */
-    fun eventLine(name: String, s: CrewSessionSummary?): String {
+    fun eventLine(name: String, s: CrewSessionSummary?, far: Boolean = false): String {
         if (s == null || s.kind == CrewSessionKind.None || s.medianMs == null) return "$name: te weinig betrouwbare halen voor een uitspraak"
         val ms = s.medianMs!!
         val n = abs(ms).roundToInt().toString()
         return when (s.kind) {
-            CrewSessionKind.Within -> "$name gemiddeld ${side(ms, n)} — binnen de meetmarge"
+            CrewSessionKind.Within -> "$name gemiddeld ${side(ms, n)} — binnen de meetmarge" + (if (far) " $FAR_LESS_SURE" else "")
             CrewSessionKind.Possible -> "$name: mogelijk ca. $n ms ${late(ms)} (nog niet zeker)"
             // een stellige mediaan bij een timing die per haal wisselt (spreiding boven de grens) is het oordeel "onzeker": dan ook in de tekst niet stellig (J03 na het herstel, 5c)
             CrewSessionKind.Statement -> if (crewStable(s.sdMs, name == "catch") == false) "$name: mogelijk ca. $n ms ${late(ms)} (de timing wisselt per haal: nog niet zeker)" else "zit gemiddeld ca. $n ms ${late(ms)} ($name)"
@@ -49,15 +69,15 @@ object CrewTexts {
         }
     }
 
-    fun verdictLine(v: CrewVerdict) = when (v) {
+    fun verdictLine(v: CrewVerdict, far: Boolean = false) = when (v) {
         CrewVerdict.Uncertain -> "onzeker: te weinig betrouwbare halen of de timing wisselt te sterk"
-        CrewVerdict.Within -> "binnen de meetmarge"
+        CrewVerdict.Within -> "binnen de meetmarge" + (if (far) " $FAR_LESS_SURE" else "")
         CrewVerdict.Possible -> "mogelijk een verschil (nog niet zeker)"
         CrewVerdict.Statement -> "duidelijk verschil in timing"
     }
 
     fun verdictColor(v: CrewVerdict) = when (v) {
-        CrewVerdict.Uncertain -> Color(0xFF9AA1AB); CrewVerdict.Within -> Color(0xFF27AE60); CrewVerdict.Possible -> Color(0xFFF2994A); CrewVerdict.Statement -> Color(0xFFEB5757)
+        CrewVerdict.Uncertain -> Color(0xFF9AA1AB); CrewVerdict.Within -> nl.roeicoach.ui.theme.Semantic.OkText; CrewVerdict.Possible -> nl.roeicoach.ui.theme.Semantic.Caution; CrewVerdict.Statement -> nl.roeicoach.ui.theme.Semantic.Warn
     }
 
     /**
@@ -88,9 +108,12 @@ object CrewTexts {
     const val OUTLIER_MEDIAN = "slag wijkt af van de rest (t.o.v. het ploeggemiddelde)"
 
     fun refLabel(r: CrewReference) = when (r) { CrewReference.Stroke -> "slag"; CrewReference.Crew -> "ploeggemiddelde" }
-    fun refExplain(r: CrewReference) = when (r) {
-        CrewReference.Stroke -> "Referentie: de slag (offset van elke plaats t.o.v. de slag)."
-        CrewReference.Crew -> "Referentie: het ploeggemiddelde = de mediaan van alle plaatsen per haal (de slag telt mee). Een plaats of de slag die ernaast ligt, wijkt af van de rest."
+    /** `groupRefNo` (boordroeien, 6.1): het plaatsnummer van de referentieplaats van de groep; dan geldt de referentie alleen binnen de groep. */
+    fun refExplain(r: CrewReference, groupRefNo: Int? = null) = when {
+        groupRefNo != null && r == CrewReference.Stroke -> "Referentie: de slag van deze groep (plaats $groupRefNo, de achterste plaats met de riem aan deze kant): offset van elke plaats van de groep t.o.v. die plaats."
+        groupRefNo != null -> "Referentie: het ploeggemiddelde van deze groep = de mediaan van alle plaatsen van de groep per haal (plaats $groupRefNo telt mee). Een plaats die ernaast ligt, wijkt af van de rest van de groep."
+        r == CrewReference.Stroke -> "Referentie: de slag (offset van elke plaats t.o.v. de slag)."
+        else -> "Referentie: het ploeggemiddelde = de mediaan van alle plaatsen per haal (de slag telt mee). Een plaats of de slag die ernaast ligt, wijkt af van de rest."
     }
 
     // ---- lichaam-timing per segment (5c)
@@ -111,18 +134,23 @@ object CrewTexts {
         return if (approx) "≈$t" else t
     }
     fun segCellColor(s: CrewSessionSummary?) = when (s?.kind) {
-        CrewSessionKind.Within -> Color(0xFF27AE60); CrewSessionKind.Possible, CrewSessionKind.Statement -> Color(0xFFF2994A); else -> Color(0xFF9AA1AB)
+        CrewSessionKind.Within -> nl.roeicoach.ui.theme.Semantic.OkText; CrewSessionKind.Possible, CrewSessionKind.Statement -> nl.roeicoach.ui.theme.Semantic.Caution; else -> Color(0xFF9AA1AB)
     }
     const val SEGMENT_LEGEND = "Groen = binnen de meetmarge (< 60 ms), oranje met ? = mogelijk (nog niet zeker), — = te weinig betrouwbare halen (minder dan 5). Stippen per haal: grijs = binnen 50 ms, gekleurd = mogelijk."
 
     // ---- boordroeien (5c)
     fun oarLabel(o: OarSide) = when (o) { OarSide.Port -> "bakboord"; OarSide.Starboard -> "stuurboord"; OarSide.None -> "skullen" }
     const val SWEEP_HINT = "Boordroeien: kies per plaats de kant van de riem (standaard afwisselend, de slag op bakboord). Tik op een plaats om de kant te wisselen."
-    const val ARMS_BIAS_NOTE = "Riem aan de van de camera afgekeerde kant: de zichtbare arm reikt over het lichaam naar het handvat en de pols kan vertekend zijn (hypothese, niet gevalideerd). Voor deze plaats telt de pols niet mee in de timing (heup en romp wel) en zijn armgetallen \"≈\"."
+    const val ARMS_BIAS_NOTE = "Riem aan de van de camera afgekeerde kant: " + NOT_ASSESSABLE + " (alleen heup en romp)."
     const val SWEEP_APPENDIX =
-        "Boordroeien: de camera ziet één kant van de boot (altijd de bakboordzijde als de spiegel rechts in beeld staat, anders stuurboord). Bij een roeier met de riem aan de kant die van de camera af kijkt " +
-            "reikt de zichtbare arm over het lichaam naar het handvat; de pols (en alles wat op de arm gebaseerd is: armen-segment, handvat, plaatsings- en uitdraaitijd) kan daardoor een eigen fase hebben die niet de timing van de roeier is. " +
-            "Voor zulke plaatsen laat de app de pols weg uit de timing (kruiscorrelatie en keerpunt gebruiken heup en romp) en zijn armgetallen met ≈ gemarkeerd. Dit is een hypothese uit de geometrie: er is geen opname met bekende bladtiming van een boordboot om het te valideren."
+        "Boordroeien: de roeiers worden in twee groepen verdeeld naar de kant van de riem (bakboord en stuurboord, dus bij de standaardverdeling de even en de oneven plaatsen). " +
+            "De gelijkheid van de timing (catch, finish en consistentie) wordt alleen binnen een groep bepaald, t.o.v. de achterste plaats van die groep (voor de ene groep de slag, voor de andere de plaats ervoor); " +
+            "er is geen vergelijking tussen de groepen. Het ploeggemiddelde (mediaan) bestaat alleen vanaf drie roeiers in een groep; een groep van één roeier heeft geen vergelijking. " +
+            "De camera ziet één kant van de boot (altijd de bakboordzijde als de spiegel rechts in beeld staat, anders stuurboord, afgeleid uit de richting van de voeten van de slag). Bij een roeier met de riem aan de kant die van de camera af kijkt " +
+            "reikt de zichtbare arm over het lichaam naar het handvat; de pols (en alles wat op de arm gebaseerd is) kan daardoor een eigen fase hebben die niet de timing van de roeier is. " +
+            "Voor die groep gebruikt de timing alleen heup en romp, is een uitspraak hoogstens \"mogelijk\" (met minder signalen is de onzekerheid groter en de controle met het keerpunt gebruikt dan alleen de heup), " +
+            "en staat er voor segmenten, O-diagram, web, handvat- en armgetallen en plaatsings- en uitdraaitijd \"niet te beoordelen vanaf deze kant\". Dit is een hypothese uit de geometrie: " +
+            "er is geen opname met bekende bladtiming van een boordboot om het te valideren."
 
 
     /** Tekst voor de bijlage (gewone taal): waarom een vast verschil onder ca. 0,1 s geen uitspraak krijgt. */

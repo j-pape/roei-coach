@@ -30,6 +30,24 @@ object TrailMath {
         return out
     }
 
+    /** Een punt in kader-genormaliseerde coördinaten (0..1 binnen het ingezoomde kader van het beeld waarin het is vastgelegd). */
+    class CropPoint(val u: Double, val v: Double)
+
+    /** Legt een punt (genormaliseerd volledig beeld) vast in coördinaten van het ingezoomde kader `crop` van datzelfde beeld. */
+    fun recordInCrop(x: Double, y: Double, crop: Roi): CropPoint = CropPoint((x - crop.x) / crop.w, (y - crop.y) / crop.h)
+
+    /** Tekent een vastgelegd kaderpunt via het kader `crop` van het huidige beeld terug naar genormaliseerd volledig beeld (positie en schaal). */
+    fun renderViaCrop(p: CropPoint, crop: Roi): CropPoint = CropPoint(crop.x + p.u * crop.w, crop.y + p.v * crop.h)
+
+    /**
+     * Spoorpunt (genormaliseerd volledig beeld in het beeld waarin het is vastgelegd, kader `recorded`) naar het huidige beeld (kader `current`). Zonder een van beide
+     * kaders blijft het punt ongewijzigd (beeldcoördinaten). Zo blijft het spoor staan ten opzichte van roeier en boot als de camera meedraait of zoomt.
+     */
+    fun anchor(x: Double, y: Double, recorded: Roi?, current: Roi?): CropPoint {
+        if (recorded == null || current == null || recorded.w <= 0 || recorded.h <= 0) return CropPoint(x, y)
+        return renderViaCrop(recordInCrop(x, y, recorded), current)
+    }
+
     /** Haalduur voor het spoor: catch tot volgende catch van de haal waarin `t` valt; anders 60 / gemiddelde SPM van de sessie; anders 2,2 s. */
     fun durationAt(cycles: List<Cycle>, t: Double, meanSpm: Double?): Double {
         val c = cycles.firstOrNull { t >= it.catchSec && t < it.nextCatchSec }

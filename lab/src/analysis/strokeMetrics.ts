@@ -1,6 +1,7 @@
 // Kentallen per haal, O-diagram, web en vergelijking (fase 4). Pure functies op de segmentsnelheden uit segments.ts.
 // Definities en onderbouwing: docs/analyse-algoritmes.md hoofdstuk 16 en docs/fase-4-notities.md. Kotlin: android/core/.../StrokeMetrics.kt.
 // Eenheden: lengtes in T (romplengte schouder-heup), snelheden in T/s, tijden in s, posities en aandelen in %.
+import { cutLegs, legsExtension } from './legsExtension'
 import type { Cycle, SegmentName, SegmentSeries } from './segments'
 
 export const KPI_IDS = [
@@ -13,6 +14,7 @@ export const KPI_IDS = [
   'trunkLength', 'trunkPeak', 'trunkPeakPos', 'trunkMean',
   'armsLength', 'armsPeak', 'armsPeakPos', 'armsMean',
   'placementMs', 'extractionMs',
+  'legsExtPct', 'restShare',
 ] as const
 export type KpiId = (typeof KPI_IDS)[number]
 export type Kpis = Record<KpiId, number | null>
@@ -55,6 +57,8 @@ export const KPI_META: Record<KpiId, { unit: KpiUnit; better: Better; indicative
   armsMean: { unit: 'T/s', better: 'up', indicative: false },
   placementMs: { unit: 'ms', better: 'down', indicative: true },
   extractionMs: { unit: 'ms', better: 'down', indicative: false },
+  legsExtPct: { unit: '%', better: 'equal', indicative: true },
+  restShare: { unit: '%', better: 'down', indicative: true },
 }
 
 export interface KpiParams {
@@ -81,7 +85,8 @@ export const DEFAULT_KPI_PARAMS: KpiParams = {
 export type KpiInvalidReason = 'coverage' | 'length' | 'drift' | 'duration' | 'turning'
 
 type Curve = (number | null)[]
-export interface ByPosition { handle: Curve; legs: Curve; trunk: Curve; arms: Curve }
+/** `rest` = "niet toegewezen": de beensnelheid na het strekmoment (legs + rest + trunk + arms = handle). */
+export interface ByPosition { handle: Curve; legs: Curve; trunk: Curve; arms: Curve; rest: Curve }
 /** Snelheden (T/s) als functie van de handvatpositie (0..100% van de haallengte); drive positief, recover negatief. */
 export interface ODiagram { drive: ByPosition; recovery: ByPosition }
 
@@ -187,7 +192,12 @@ export function strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFA
     if (!filled) return fail('coverage')
     vals[s] = filled
   }
+  // strekmoment van de benen (rechte afstand heup-enkel stopt met groeien): daarna de benen n.v.t., het weggevallen deel is "niet toegewezen" (rest)
+  const ext = legsExtension(series, c, f)
+  const cut = cutLegs(nodes, vals.legs, ext.sec, f, n)
+  const vRest = cut.rest as number[]
   const vH = nodes.map((_, i) => vals.legs[i]! + vals.trunk[i]! + vals.arms[i]!)
+  vals.legs = cut.legs as number[]
   const pos = new Array<number>(N)
   pos[0] = 0
   for (let i = 1; i < N; i++) pos[i] = pos[i - 1]! + ((vH[i]! + vH[i - 1]!) / 2) * (nodes[i]! - nodes[i - 1]!)
@@ -252,6 +262,10 @@ export function strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFA
     kpis[`${s}PeakPos` as KpiId] = Math.min(100, Math.max(0, x[im]! * 100))
     kpis[`${s}Mean` as KpiId] = len / driveSec
   }
+  let restLen = 0
+  for (let i = 1; i <= iF; i++) restLen += ((vRest[i]! + vRest[i - 1]!) / 2) * (nodes[i]! - nodes[i - 1]!)
+  kpis.legsExtPct = ext.sec === null ? null : Math.min(100, Math.max(0, ((ext.sec - c) / driveSec) * 100))
+  kpis.restShare = (restLen / L) * 100
   const sum = lens.legs + lens.trunk + lens.arms
   if (sum > 0) { kpis.shareLegs = (lens.legs / sum) * 100; kpis.shareTrunk = (lens.trunk / sum) * 100; kpis.shareArms = (lens.arms / sum) * 100 }
   // keersnelheid: tijd voor de laatste d vóór en de eerste d na het keerpunt (inpik = catch, uitpik = finish)
@@ -281,10 +295,10 @@ export function strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFA
   // O-diagram: snelheden als functie van de handvatpositie
   const di = Array.from({ length: iF + 1 }, (_, i) => i)
   const ri = Array.from({ length: N - iF }, (_, i) => iF + i)
-  const pick = (idx: number[]) => [idx.map((i) => vH[i]!), idx.map((i) => vals.legs[i]!), idx.map((i) => vals.trunk[i]!), idx.map((i) => vals.arms[i]!)]
-  const [dH, dL, dT, dA] = resampleByPosition(di.map((i) => x[i]!), pick(di), p.gridPoints, 1) as [Curve, Curve, Curve, Curve]
-  const [rH, rL, rT, rA] = resampleByPosition(ri.map((i) => x[i]!), pick(ri), p.gridPoints, -1) as [Curve, Curve, Curve, Curve]
-  const odiagram: ODiagram = { drive: { handle: dH, legs: dL, trunk: dT, arms: dA }, recovery: { handle: rH, legs: rL, trunk: rT, arms: rA } }
+  const pick = (idx: number[]) => [idx.map((i) => vH[i]!), idx.map((i) => vals.legs[i]!), idx.map((i) => vals.trunk[i]!), idx.map((i) => vals.arms[i]!), idx.map((i) => vRest[i]!)]
+  const [dH, dL, dT, dA, dR] = resampleByPosition(di.map((i) => x[i]!), pick(di), p.gridPoints, 1) as [Curve, Curve, Curve, Curve, Curve]
+  const [rH, rL, rT, rA, rR] = resampleByPosition(ri.map((i) => x[i]!), pick(ri), p.gridPoints, -1) as [Curve, Curve, Curve, Curve, Curve]
+  const odiagram: ODiagram = { drive: { handle: dH, legs: dL, trunk: dT, arms: dA, rest: dR }, recovery: { handle: rH, legs: rL, trunk: rT, arms: rA, rest: rR } }
   return { valid: true, reason: null, kpis, odiagram, drift }
 }
 
@@ -455,7 +469,7 @@ export function meanODiagram(list: ODiagram[]): ODiagram | null {
   if (!list.length) return null
   const part = (side: 'drive' | 'recovery'): ByPosition => ({
     handle: meanCurve(list.map((o) => o[side].handle)), legs: meanCurve(list.map((o) => o[side].legs)),
-    trunk: meanCurve(list.map((o) => o[side].trunk)), arms: meanCurve(list.map((o) => o[side].arms)),
+    trunk: meanCurve(list.map((o) => o[side].trunk)), arms: meanCurve(list.map((o) => o[side].arms)), rest: meanCurve(list.map((o) => o[side].rest)),
   })
   return { drive: part('drive'), recovery: part('recovery') }
 }

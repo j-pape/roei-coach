@@ -5,6 +5,8 @@ import { DEFAULT_WRIST_GATE, wristTrack } from './gates'
 import { dist, slidingMean } from './geometry'
 import { SIDE_INDICES } from './landmarks'
 import { gaussSmooth } from './strokes'
+import { cutLegs, DEFAULT_LEGS_EXT, legsExtension } from './legsExtension'
+import { turningCycle } from './strokeMetrics'
 import type { Direction, Frame, Side } from './types'
 
 export interface SegmentParams {
@@ -70,6 +72,8 @@ export interface SegmentSeries {
   torsoPx: number
   /** Per frame: de pols is afgeleid uit elleboog + onderarm (niet gemeten). */
   armsDerived: boolean[]
+  /** Per frame: rechte afstand heup-enkel in T (zichtbaarheid >= 0,5), null als een van beide ontbreekt. Voor het strekmoment van de benen (legsExtension.ts). Ontbreekt in handgemaakte reeksen. */
+  reach?: (number | null)[]
 }
 
 interface S { t: number; v: number }
@@ -130,6 +134,7 @@ export function segmentSeries(
   const shX: (number | null)[] = new Array(n).fill(null)
   const wrX: (number | null)[] = new Array(n).fill(null)
   const armsDerived: boolean[] = new Array(n).fill(false)
+  const reachPx: (number | null)[] = new Array(n).fill(null)
   frames.forEach((f, i) => {
     const pose = f.persons[personIndex]?.smoothed
     if (!pose) return
@@ -143,6 +148,10 @@ export function segmentSeries(
     if (useBoat) { const an = pt(idx.ankle); if (an) ankleBX[i] = an.x - boat!.offset[i]!.x }
     if (hp) hipX[i] = hp.x
     if (sh) shX[i] = sh.x
+    {
+      const hv = pose[idx.hip]![3], av = pose[idx.ankle]![3]
+      if (hv >= DEFAULT_LEGS_EXT.minVisibility && av >= DEFAULT_LEGS_EXT.minVisibility) reachPx[i] = Math.hypot((pose[idx.hip]![0] - pose[idx.ankle]![0]) * width, (pose[idx.hip]![1] - pose[idx.ankle]![1]) * height)
+    }
     if (wr && torso > 1e-6) { wrX[i] = wr.x; if (wrist.source[i] === 'onderarm') armsDerived[i] = true }
   })
   const torsoPx = torsos.length ? [...torsos].sort((a, b) => a - b)[torsos.length >> 1]! : 1
@@ -188,7 +197,8 @@ export function segmentSeries(
     derivative(times, fillAndSmooth(samples, times, p.maxGapSec, p.smoothingSigmaSec), Math.max(step * 3, p.maxGapSec)).map((v) => (v === null ? null : v * sign))
   const legs = vel(legsS), trunk = vel(trunkS), arms = vel(armsS)
   const handle = times.map((_, i) => (legs[i] !== null && trunk[i] !== null && arms[i] !== null ? legs[i]! + trunk[i]! + arms[i]! : null))
-  return { times, legs, trunk, arms, handle, torsoPx, armsDerived }
+  const reach = reachPx.map((r) => (r === null ? null : r / torsoPx))
+  return { times, legs, trunk, arms, handle, torsoPx, armsDerived, reach }
 }
 
 export interface Drive {
@@ -310,10 +320,15 @@ export interface CycleProfile {
   nextCatchSec: number
   /** Aandeel van de cyclus (0..1) waar de finish ligt: de drive-fractie (echte tijdsverhoudingen). */
   finishFrac: number
-  /** Curven op `cyclePoints` punten over de hele cyclus (0..100%, echte tijd); null = ontbreekt. */
+  /** Curven op `cyclePoints` punten over de hele cyclus (0..100%, echte tijd); null = ontbreekt. De benen zijn 0 vanaf het strekmoment (`legsExtSec`). */
   legs: (number | null)[]
   trunk: (number | null)[]
   arms: (number | null)[]
+  /** "Niet toegewezen": de beensnelheid die na het strekmoment is weggevallen (legs + rest + trunk + arms = handvat). 0 zonder strekmoment. */
+  rest: (number | null)[]
+  /** Strekmoment van de benen (s, op de tijdas van de video) volgens het keerpuntvenster van de drive; null = niet vast te stellen (dan ongewijzigd, ≈). */
+  legsExtSec: number | null
+  legsExtUncertain: boolean
   /** Piektijd in de drive: % van de drive waar de snelheid (positief) het hoogst is. */
   peakDrivePct: Record<SegmentName, number | null>
   /** Piektijd in de recover: % van de recover waar de snelheid het meest negatief is (het segment beweegt dan het snelst terug). */
@@ -347,7 +362,11 @@ export function cycleProfiles(
       }
       return ok / points >= p.minCoverage ? smoothCurve(c, 3) : (new Array(points).fill(null) as (number | null)[])
     }
-    const legs = curve(series.legs), trunk = curve(series.trunk), arms = curve(series.arms)
+    // strekmoment op het keerpuntvenster van de drive (zelfde moment als de kentallen), daarna de benen n.v.t.
+    const turn = turningCycle(series, cy)
+    const ext = legsExtension(series, turn ? turn.catchSec : cy.catchSec, turn ? turn.finishSec : cy.finishSec)
+    const cut = cutLegs(series.times, series.legs, ext.sec, cy.finishSec, cy.nextCatchSec)
+    const legs = curve(cut.legs), trunk = curve(series.trunk), arms = curve(series.arms), rest = curve(cut.rest)
     const iF = Math.round(finishFrac * (points - 1))
     const all = [legs, trunk, arms]
     const maxDrive = Math.max(0, ...all.flatMap((c) => c.slice(0, iF + 1).filter((x): x is number => x !== null)))
@@ -364,7 +383,7 @@ export function cycleProfiles(
     const valid = legs.some((x) => x !== null) && trunk.some((x) => x !== null)
     return {
       strokeIndex, catchSec: cy.catchSec, finishSec: cy.finishSec, nextCatchSec: cy.nextCatchSec, finishFrac,
-      legs, trunk, arms,
+      legs, trunk, arms, rest, legsExtSec: ext.sec, legsExtUncertain: ext.uncertain,
       peakDrivePct: { legs: peakD(legs), trunk: peakD(trunk), arms: peakD(arms) },
       peakRecoveryPct: { legs: peakR(legs), trunk: peakR(trunk), arms: peakR(arms) },
       valid,
@@ -379,15 +398,16 @@ export function cycleProfiles(
 }
 
 /** Gemiddelde (per punt) van de laatste `n` geldige cycli vóór en inclusief `upTo`. */
-export function averageCycle(profiles: CycleProfile[], upTo: number, n: number): { legs: (number | null)[]; trunk: (number | null)[]; arms: (number | null)[]; finishFrac: number } | null {
+export function averageCycle(profiles: CycleProfile[], upTo: number, n: number): { legs: (number | null)[]; trunk: (number | null)[]; arms: (number | null)[]; rest: (number | null)[]; finishFrac: number; legsExtFrac: number | null } | null {
   const use = profiles.slice(0, upTo + 1).filter((q) => q.valid).slice(-n)
   if (use.length === 0) return null
-  const avg = (key: SegmentName) =>
+  const avg = (key: SegmentName | 'rest') =>
     use[0]![key].map((_, i) => {
       const v = use.map((q) => q[key][i]).filter((x): x is number => x !== null)
       return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
     })
-  return { legs: avg('legs'), trunk: avg('trunk'), arms: avg('arms'), finishFrac: use.reduce((a, q) => a + q.finishFrac, 0) / use.length }
+  const ef = use.filter((q) => q.legsExtSec !== null).map((q) => (q.legsExtSec! - q.catchSec) / (q.nextCatchSec - q.catchSec))
+  return { legs: avg('legs'), trunk: avg('trunk'), arms: avg('arms'), rest: avg('rest'), finishFrac: use.reduce((a, q) => a + q.finishFrac, 0) / use.length, legsExtFrac: ef.length ? ef.reduce((a, b) => a + b, 0) / ef.length : null }
 }
 
 /**

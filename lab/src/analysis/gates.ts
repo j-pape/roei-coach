@@ -112,7 +112,7 @@ export function wristTrack(
   const lens: number[] = []
   for (let i = 0; i < n; i++) if (ok[i] && el[i] && meas[i]) lens.push(Math.hypot(meas[i]!.x - el[i]!.x, meas[i]!.y - el[i]!.y))
   const L = lens.length >= 5 ? [...lens].sort((a, b) => a - b)[lens.length >> 1]! : null
-  for (let i = 0; i < n; i++) if (ok[i]) { pos[i] = meas[i]; source[i] = 'gemeten' }
+  for (let i = 0; i < n; i++) if (ok[i]) { pos[i] = meas[i] ?? null; source[i] = 'gemeten' }
   if (L === null) return { pos, source }
   const times = frames.map((f) => f.timeSec)
   for (let i = 0; i < n; i++) {

@@ -47,7 +47,7 @@ object DroneReportPdf {
         var y = M
         val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.5f; color = Color.rgb(30, 30, 30) }
         val small = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.5f; color = Color.rgb(90, 90, 90) }
-        val h1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 18f; typeface = Typeface.DEFAULT_BOLD; color = Color.rgb(20, 40, 70) }
+        val h1 = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 18f; typeface = Typeface.DEFAULT_BOLD; color = Color.rgb(11, 92, 173) }
         val h2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12.5f; typeface = Typeface.DEFAULT_BOLD; color = Color.rgb(20, 40, 70) }
         val th = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9.5f; typeface = Typeface.DEFAULT_BOLD; color = Color.rgb(20, 40, 70) }
         fun next() { doc.finishPage(page); page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, doc.pages.size + 1).create()); c = page.canvas; y = M }
@@ -76,6 +76,7 @@ object DroneReportPdf {
         val doc = PdfDocument()
         val res = o.result
         val p = Page(doc)
+        nl.roeicoach.ui.theme.BrandMark.draw(p.c, W - M - 26f, p.y - 2f, 26f)
         p.text("Drone-rapport (bovenaanzicht, experimenteel)", p.h1, gap = 6f)
         p.text("${o.fileName}\nAnalyse van ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale("nl", "NL")).format(Date())} · app ${BuildConfig.VERSION_NAME} · ${res.times.size} beelden, ${String.format(Locale.US, "%.0f", res.fps)} fps · boot: skiff", p.small, gap = 8f)
         val ok = res.precheck.level == PrecheckLevel.OK

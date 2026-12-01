@@ -12,7 +12,7 @@ const hero = SHOTS.find((s) => s.id === 'home')!
         <div>
           <h1 id="h-hero">{{ h.heroTitle }}</h1>
           <p class="lead">{{ h.heroLead }}</p>
-          <div class="btn-row"><PlayStoreButton /></div>
+          <div class="btn-row"><PlayStoreButton /><NuxtLink to="/analyse/" class="btn light" data-testid="home-analyse">{{ h.webAnalyseButton }}</NuxtLink></div>
         </div>
         <figure>
           <img class="phone" :src="`/screenshots/${hero.file}`" :alt="h.heroAlt" :width="hero.width" :height="hero.height" fetchpriority="high" />
@@ -26,6 +26,14 @@ const hero = SHOTS.find((s) => s.id === 'home')!
         <ul class="cards">
           <li v-for="i in h.freeItems" :key="i.title" class="card"><h3>{{ i.title }}</h3><p>{{ i.text }}</p></li>
         </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-web">
+      <div class="wrap prose">
+        <h2 id="h-web">{{ h.webAnalyseTitle }}</h2>
+        <p>{{ h.webAnalyseText }}</p>
+        <p><NuxtLink to="/analyse/">{{ h.ctaLinks.analyse }}</NuxtLink></p>
       </div>
     </section>
 
@@ -65,6 +73,7 @@ const hero = SHOTS.find((s) => s.id === 'home')!
         <p>{{ h.ctaText }}</p>
         <PlayStoreButton />
         <p class="btn-row">
+          <NuxtLink to="/analyse/">{{ h.ctaLinks.analyse }}</NuxtLink>
           <NuxtLink to="/schermafbeeldingen/">{{ h.ctaLinks.shots }}</NuxtLink>
           <NuxtLink to="/hulp/">{{ h.ctaLinks.help }}</NuxtLink>
         </p>
