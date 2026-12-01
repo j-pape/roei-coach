@@ -1,7 +1,18 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.6.1. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.6.2. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 0.6.2
+
+Kleine testversie bovenop 0.6.1: een duidelijker voetenbord-symbool in Live en een groter app-icoon.
+
+- **Live, voetenbord aanwijzen:** de knop die het beeld bevriest (om daarna het voetenbord aan te tikken) toont een schoen in plaats van een sneeuwvlok en heet "Voetenbord aanwijzen".
+  Het aangewezen voetenbord krijgt kort (3 s) een richtkruis op het live-beeld.
+- **Richtkruis als markering:** cirkel, vier korte streepjes en een middenpunt, in dezelfde kleur als eerst. Het is nu één symbool in Live, de speler, het ploegscherm en bij het aanwijzen in de galerij (`ui/FootIcons.kt`).
+- **App-icoon:** de roeier is groter uitgesneden (schaal 0,92 in plaats van 0,684, binnen de veilige zone) op de marine achtergrond; ook in de monochrome laag (thema-icoon), het Play-icoon (`icon-512.png`) en, iets minder groot (0,86), het merkteken op het startscherm en in de pdf's.
+- **Website:** nieuwe transparante favicon (`favicon.svg` met lichte en donkere variant, `favicon.ico` 16/32/48).
+- Debug: bij `debug_live_replay` werkt "Voetenbord aanwijzen" nu ook (het bevroren beeld is dan het afgespeelde beeld).
 
 ## 0.6.1
 

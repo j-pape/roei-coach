@@ -17,6 +17,7 @@ import nl.roeicoach.core.Pose
 import nl.roeicoach.core.Roi
 import nl.roeicoach.core.Side
 import nl.roeicoach.core.sideIndices
+import nl.roeicoach.ui.drawTarget
 import nl.roeicoach.video.FrameRaster
 
 private val LINE = Color(0xDD4DD0E1)
@@ -73,13 +74,11 @@ fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: L
             style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
         )
     }
-    // getrackt bootpunt (voetenbord of boeg): klein cirkeltje met kruis, alleen als de coach er een heeft aangewezen en de overlay het toont
+    // getrackt bootpunt (voetenbord of boeg): klein richtkruis (cirkel met streepjes en middenpunt), alleen als de coach er een heeft aangewezen en de overlay het toont
     if (showTap) result.tapPointAt(i)?.let { tp ->
         val c = Offset(m.x(tp.x / vw), m.y(tp.y / vh))
         val r = 3.5.dp.toPx()
-        drawCircle(TAP, r, c, style = Stroke(width = 1.2.dp.toPx()))
-        drawLine(TAP, Offset(c.x - r * 1.8f, c.y), Offset(c.x + r * 1.8f, c.y), 1.dp.toPx())
-        drawLine(TAP, Offset(c.x, c.y - r * 1.8f), Offset(c.x, c.y + r * 1.8f), 1.dp.toPx())
+        drawTarget(TAP, c, r, 1.2.dp.toPx())
     }
     // spoor (hand of rug) onder het huidige skelet, zelfde afbeelding als het skelet
     if (trail != nl.roeicoach.core.TrailMode.Normal) {
@@ -124,8 +123,7 @@ internal fun DrawScope.drawHipFootboard(result: AnalysisResult, i: Int, pose: Po
     val h = Offset(m.x(pose[hipIdx].x), m.y(pose[hipIdx].y))
     drawLine(color, h, f, lineW, StrokeCap.Round)
     val r = dotR * 1.4f
-    drawLine(color, Offset(f.x - r, f.y), Offset(f.x + r, f.y), lineW)
-    drawLine(color, Offset(f.x, f.y - r), Offset(f.x, f.y + r), lineW)
+    drawTarget(color, f, r * 0.8f, lineW)
 }
 
 private fun DrawScope.drawSide(pose: Pose, side: Side, main: Boolean, kneeModel: Offset?, footModel: Offset?, m: Mapper, lineW: Float, dotR: Float, legsUncertain: Boolean = false) {

@@ -33,7 +33,7 @@ object BrandMark {
         c.scale(size / 72f, size / 72f)
         c.drawRoundRect(RectF(0f, 0f, 72f, 72f), 16f, 16f, p(Paint.Style.FILL, NAVY))
         c.translate(-18f, -18f)
-        c.translate(54f, 54f); c.scale(0.684f, 0.684f); c.translate(-54f, -54.5f)
+        c.translate(54f, 54f); c.scale(0.86f, 0.86f); c.translate(-51f, -55.5f)
         c.drawLine(26f, 82f, 76f, 82f, p(Paint.Style.STROKE, CYAN, 2.6f).apply { alpha = 230 })
         for (s in SEGMENTS) c.drawLine(s[0], s[1], s[2], s[3], p(Paint.Style.STROKE, BLUE, s[4]))
         c.drawCircle(58f, 27f, 8.45f, p(Paint.Style.FILL, BLUE))

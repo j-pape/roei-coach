@@ -51,6 +51,8 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
     var cameraError by mutableStateOf<String?>(null)
     var zoom by mutableStateOf(1f)
     var frozen by mutableStateOf<Bitmap?>(null)
+    /** Het zojuist aangewezen voetenbord (genormaliseerd in het getoonde beeld), een paar seconden als richtkruis getoond; null = niets. */
+    var footMarker by mutableStateOf<Pt?>(null)
     private var frozenAtSec = 0.0
     var recNoAudio by mutableStateOf(false)
     /** Schermdraaiing zoals de camera die gebruikt (voor de Analyse-info). */
@@ -119,9 +121,9 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
         when (e) {
             is LiveEvent.Catch -> lastCatchMs = SystemClock.uptimeMillis()
             is LiveEvent.Finish -> lastFinishMs = SystemClock.uptimeMillis()
-            LiveEvent.Lost -> { lostNotice = true; rowerTap = null }
+            LiveEvent.Lost -> { lostNotice = true; rowerTap = null; footMarker = null }
             LiveEvent.Started -> lostNotice = false
-            LiveEvent.ViewChanged -> { rowerTap = null; lostNotice = false }
+            LiveEvent.ViewChanged -> { rowerTap = null; lostNotice = false; footMarker = null }
         }
     }
 
@@ -129,6 +131,7 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
         frozen?.let {
             // bevroren beeld: deze tik wijst het voetenbord aan
             engine.seedFoot(Pt(x, y), frozenAtSec)
+            footMarker = Pt(x, y)
             frozen = null
             return
         }
@@ -137,7 +140,7 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
         engine.selectRower(x, y)
     }
 
-    fun clearRower() { rowerTap = null; engine.clearSelection(); view = null }
+    fun clearRower() { rowerTap = null; footMarker = null; engine.clearSelection(); view = null }
 
     fun freeze(bitmap: Bitmap?) { if (bitmap != null) { frozenAtSec = view?.timeSec ?: 0.0; frozen = bitmap } }
     fun unfreeze() { frozen = null }

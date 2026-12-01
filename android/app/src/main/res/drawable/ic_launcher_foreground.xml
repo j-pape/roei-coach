@@ -2,8 +2,8 @@
 <!-- Launcher-voorgrond: roeier bij de vangst (huisstijl, variatie A). Bron: docs/huisstijl/roeier-merk.svg. De achtergrond is @color/ic_launcher_background. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Merkteken-geometrie in viewBox 108, geschaald om (54,54.5) zodat alles binnen de veilige zone (cirkel van 72 van de 108) blijft. -->
-    <group android:scaleX="0.684" android:scaleY="0.684" android:pivotX="54" android:pivotY="54.5" android:translateY="-0.5">
+    <!-- Merkteken-geometrie in viewBox 108, geschaald 0.92 om (51,55.5) en naar het midden verschoven: de tekening vult de veilige zone (cirkel van 72 van de 108) zonder erbuiten te komen. -->
+    <group android:scaleX="0.92" android:scaleY="0.92" android:pivotX="51" android:pivotY="55.5" android:translateX="3" android:translateY="-1.5">
         <path android:pathData="M26,82 L76,82"
             android:strokeColor="#5CC8FF"
             android:strokeWidth="2.6"

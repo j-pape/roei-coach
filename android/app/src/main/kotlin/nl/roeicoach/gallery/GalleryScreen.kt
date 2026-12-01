@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalConfiguration
 import android.content.res.Configuration
+import nl.roeicoach.ui.drawTarget
 import nl.roeicoach.ui.AppActionChip
 import nl.roeicoach.ui.AppButton
 import nl.roeicoach.ui.AppChip
@@ -242,13 +243,11 @@ private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modif
                     )
                 }
             }
-            // getikt voetenbord: cirkel met kruis in de bootpunt-kleur
+            // getikt voetenbord: richtkruis in de bootpunt-kleur
             s.footTap?.let { f ->
                 val c = Offset(left + f.x.toFloat() * dw, top + f.y.toFloat() * dh)
                 val r = 9.dp.toPx()
-                drawCircle(TAP_COLOR, r, c, style = Stroke(width = 3.dp.toPx()))
-                drawLine(TAP_COLOR, Offset(c.x - r * 1.6f, c.y), Offset(c.x + r * 1.6f, c.y), 2.dp.toPx())
-                drawLine(TAP_COLOR, Offset(c.x, c.y - r * 1.6f), Offset(c.x, c.y + r * 1.6f), 2.dp.toPx())
+                drawTarget(TAP_COLOR, c, r, 2.5.dp.toPx())
             }
         }
     }

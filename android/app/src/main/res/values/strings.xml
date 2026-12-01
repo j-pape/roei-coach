@@ -159,7 +159,7 @@
     <string name="drone_heading_value">spreiding %1$s° · bereik %2$s° · maximale draaisnelheid %3$s°/s</string>
     <string name="live_cd_back">Terug naar het startscherm</string>
     <string name="live_cd_zoom">Zoom %1$s keer</string>
-    <string name="live_cd_freeze">Beeld bevriezen</string>
+    <string name="live_cd_freeze">Voetenbord aanwijzen</string>
     <string name="live_cd_unfreeze">Beeld weer laten lopen</string>
     <string name="live_cd_clear_rower">Andere roeier kiezen</string>
     <string name="live_cd_settings">Live-instellingen</string>

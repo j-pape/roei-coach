@@ -81,6 +81,7 @@ import nl.roeicoach.R
 import nl.roeicoach.gallery.LegMode
 import nl.roeicoach.gallery.SegmentChart
 import nl.roeicoach.gallery.drawSkeleton
+import nl.roeicoach.ui.drawTarget
 
 private val WARN = Color(0xFFFFB300)
 private val BAD = Color(0xFFE53935)
@@ -201,6 +202,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit) {
     var boxSize by remember { mutableStateOf(IntSize(1, 1)) }
     val view = vm.view
     var tick by remember { mutableStateOf(0L) }
+    LaunchedEffect(vm.footMarker) { if (vm.footMarker != null) { delay(3000); vm.footMarker = null } }
     LaunchedEffect(recording) { while (recording) { delay(500); tick = SystemClock.elapsedRealtime() } }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -221,6 +223,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit) {
                 val v = view
                 val res = v?.result
                 if (v != null && res != null && v.hasPerson) drawSkeleton(res, v.timeSec, vm.legMode, null, false, false, showTap = vm.showDebug)
+                vm.footMarker?.let { f -> drawTarget(Color(0xFF00E5FF), Offset((f.x * size.width).toFloat(), (f.y * size.height).toFloat()), 10.dp.toPx(), 2.5.dp.toPx()) }
                 if (v != null && vm.rowerTap != null) v.roi?.let {
                     drawRect(
                         Color(0x99FFC107), Offset((it.x * size.width).toFloat(), (it.y * size.height).toFloat()), Size((it.w * size.width).toFloat(), (it.h * size.height).toFloat()),
@@ -358,18 +361,18 @@ private fun Controls(vm: LiveViewModel, camera: LiveCamera, previewView: Preview
                 .pointerInput(recording, rec) { detectTapGestures { if (recording) vm.stopRecording(camera) else if (rec !is RecState.Saving && rec !is RecState.Starting) { vm.dismissRec(); vm.startRecording(camera) } } },
             contentAlignment = Alignment.Center,
         ) { if (recording) Box(Modifier.size(20.dp).background(Color.White)) }
-        SmallBtn(if (vm.frozen != null) "▶" else "❄", stringResource(if (vm.frozen != null) R.string.live_cd_unfreeze else R.string.live_cd_freeze), { if (vm.frozen != null) vm.unfreeze() else vm.freeze(previewView.bitmap) })
+        SmallBtn(if (vm.frozen != null) "▶" else "", stringResource(if (vm.frozen != null) R.string.live_cd_unfreeze else R.string.live_cd_freeze), { if (vm.frozen != null) vm.unfreeze() else vm.freeze(previewView.bitmap ?: vm.replayFrame) }, icon = if (vm.frozen != null) null else nl.roeicoach.ui.FootIcon)
         if (vm.rowerTap != null) SmallBtn("↺", stringResource(R.string.live_cd_clear_rower), { vm.clearRower() })
         SmallBtn("⚙", stringResource(R.string.live_cd_settings), onSettings)
     }
 }
 
 @Composable
-private fun SmallBtn(label: String, description: String, onClick: () -> Unit, selected: Boolean = false) {
+private fun SmallBtn(label: String, description: String, onClick: () -> Unit, selected: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     Button(
         onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(width = 52.dp, height = 36.dp).semantics { contentDescription = description },
         colors = ButtonDefaults.buttonColors(containerColor = if (selected) Color(0xFFFFC107) else Color(0xAA222222), contentColor = if (selected) Color.Black else Color.White),
-    ) { Text(label, fontSize = 14.sp) }
+    ) { if (icon != null) androidx.compose.material3.Icon(icon, null, Modifier.size(22.dp)) else Text(label, fontSize = 14.sp) }
 }
 
 @Composable

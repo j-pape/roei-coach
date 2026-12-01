@@ -12,7 +12,7 @@ Video's verlaten je computer niet.
 
 ```
 PLAN.md          projectplan (met de stand van elke fase en de open punten)
-CHANGELOG.md     wijzigingen per versie (0.4.1 tot 0.6.1)
+CHANGELOG.md     wijzigingen per versie (0.4.1 tot 0.6.2)
 lab/             web-analyselab (Vite + TypeScript + Vue 3)
   src/analysis/  rekenkern: pure TypeScript, geen DOM of MediaPipe (wordt later naar Kotlin overgezet)
   src/pose/      MediaPipe-koppeling (video frame voor frame analyseren)
@@ -115,7 +115,7 @@ docker compose --profile build run --rm app-release   # release-AAB en -APK met 
 
 **Installeren:** de debug-APK gebruikt een vaste debug-sleutel (volume `android-home`), dus een nieuwe debug-APK installeert over de vorige (`adb install -r app-debug.apk`). Een release-APK met een andere sleutel vraagt eerst om de debug-app te verwijderen.
 
-**Stand 0.6.1:** huisstijl "Verfijnd klassiek" (`ui/theme/Theme.kt`, `docs/huisstijl.md`), boordroeien per kant van de riem, benen tot het strekmoment (`core/LegsExtension.kt`, lab `legsExtension.ts`), spoor aan het volgkader (`TrailMath.anchor`) en de website-analyse `/analyse/` (deelt `lab/src/analysis/session.ts` met het lab en de plausibiliteitstoets). Zie [`CHANGELOG.md`](CHANGELOG.md).
+**Stand 0.6.2:** huisstijl "Verfijnd klassiek" (`ui/theme/Theme.kt`, `docs/huisstijl.md`), boordroeien per kant van de riem, benen tot het strekmoment (`core/LegsExtension.kt`, lab `legsExtension.ts`), spoor aan het volgkader (`TrailMath.anchor`) en de website-analyse `/analyse/` (deelt `lab/src/analysis/session.ts` met het lab en de plausibiliteitstoets). Zie [`CHANGELOG.md`](CHANGELOG.md).
 
 **Bediening (0.6.0):** startscherm met Live, Opname analyseren en Analyse; rechtsboven Instellingen (`ui/SettingsScreen.kt`, `ui/AppSettings.kt`: GPU/CPU, standaardlengte, standaard spoor-modus) en Hulp en over (`ui/HelpScreen.kt`). Gemeenschappelijke bouwstenen (kaart, schermkop, knoppen, chips) staan in `ui/Components.kt`, de typeschaal in `ui/theme/Theme.kt`. Alle schermteksten staan in `app/src/main/res/values/strings.xml`; de teksten van de PDF-rapporten (`ReportPdf`, `DroneReportPdf`), van de ploegkaarten (`gallery/CrewTexts.kt`) en van de voorcontrole van de drone (`:core`, `DronePrecheck`) staan nog in code (zie open punten in PLAN.md).
 

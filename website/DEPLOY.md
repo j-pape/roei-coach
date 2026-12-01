@@ -1,10 +1,13 @@
-# Uitrol roei-coach.nl (runbook, nog NIET uitgevoerd)
+# Uitrol roei-coach.nl (runbook, uitgevoerd op 2026-12-01)
 
 Statisch gegenereerde Nuxt-site. Productie heeft alleen Nginx en de bestaande Certbot op de Ubuntu-VPS nodig: geen Node, PHP,
 database of Docker. Zelfde aanpak als `../jospape`: release-mappen, een `current`-symlink en terugdraaien in één stap.
 
-**Status:** voorbereid, niet uitgerold. Er is geen verbinding met een server gemaakt, geen SSH gebruikt en geen DNS aangeraakt.
-Pas uitvoeren na de go-ahead van de coach en nadat de punten onder "Voor publicatie" zijn afgehandeld.
+**Status (2026-12-01):** uitgerold en live op https://roei-coach.nl. Release `20261201T2146Z` (`current` wijst ernaar), certificaat voor `roei-coach.nl` + `www.roei-coach.nl`
+(Let's Encrypt, geldig tot 2027-03-01, Certbot vernieuwt automatisch), HTTPS-vhost (`nginx-https.conf`) en deploy-hook geïnstalleerd, `certbot renew --cert-name roei-coach.nl --dry-run` geslaagd.
+Controles na de uitrol geslaagd: 200 op `/`, `/privacy/`, `/analyse/`, `/hulp/`, `/schermafbeeldingen/`, favicon, lettertype, MediaPipe-wasm (`application/wasm`) en `.task`; CSP aanwezig; http naar https en www naar apex geven 301; onbekend pad 404;
+linkcheck tegen productie OK; Playwright (desktop + mobiel) tegen productie, inclusief de J06-analyse (800 beelden, 11 halen). De andere sites op de VPS reageerden vóór en na identiek.
+Afwijkingen: (1) de DNS had eerst een verkeerd A- en AAAA-adres; certbot is pas gedraaid na correctie (A en AAAA wijzen nu naar de VPS). (2) `deploy.sh` kent geen sleuteloptie; het is gedraaid met `ssh`/`scp`-wrappers die een tijdelijke ssh-config (`-F`) gebruiken, niets permanent in `~/.ssh/config`. (3) De eerste en de echte run vielen in dezelfde minuut en delen dus dit release-ID. (4) De Playwright-run tegen productie gebruikte `--host-resolver-rules` omdat de lokale resolver nog het oude adres cachede.
 
 ## Voor publicatie (blokkerend)
 

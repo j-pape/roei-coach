@@ -29,9 +29,11 @@ De app gebruikt geen dynamische (Material You) kleuren. Grafiekkleuren (benen bl
 
 - Bron in de repo: `docs/huisstijl/roeier-merk.svg` (afgeronde tegel), `docs/huisstijl/roeier-icoon-vierkant.svg` (randloos vierkant, bron voor het Play-icoon),
   `docs/huisstijl/logo-woordmerk.svg` (merkteken plus woordmerk). Het woordmerk is live tekst (Ubuntu Sans 600, terugval Liberation Sans/Arial); voor drukwerk eerst naar contouren omzetten.
+  Favicon (transparant, alleen de roeier met bootlijn, lichte en donkere tabbladen, zonder botten onder 24 px): `docs/huisstijl/roeier-favicon.svg` = `website/public/favicon.svg` (de `favicon.ico` met 16/32/48 is daaruit gerenderd; `apple-touch-icon.png` en `public/icon.svg` blijven op de marine tegel).
 - In de app: `res/drawable/ic_launcher_foreground.xml` (adaptief icoon), `ic_launcher_monochrome.xml` (thema-icoon), `logo_merk.xml` (startscherm); voor PDF's tekent `ui/theme/BrandMark.kt` hetzelfde merkteken op een canvas.
   Wijzigt het merkteken, dan moeten SVG's, drawables en `BrandMark.kt` samen mee.
 - **Veilige zone:** alle inhoud van het adaptieve icoon ligt binnen een cirkel met een diameter van 66% van het icoon (72 van 108 dp); het systeem snijdt daarbuiten af.
+- **Schaal van het merkteken:** launcher- en Play-icoon (voorgrond, monochrome laag, `roeier-icoon-vierkant.svg`) tekenen de roeier op schaal 0,92 om (51; 55,5), zodat de tekening de veilige zone vult; de tegel-versies (`logo_merk.xml`, `BrandMark.kt`, `roeier-merk.svg`, `logo-woordmerk.svg`) gebruiken 0,86 zodat de roeier op kleine formaten niet tegen de rand loopt. (`website/public/icon.svg` en de feature graphic staan nog op 0,684.)
 - **Minimale grootte:** 24 px (skelet en gewrichten blijven dan nog leesbaar); in een PDF-kop 26 pt. Onder 24 px alleen de silhouet en de bootlijn gebruiken.
 - Vrije ruimte rond de tegel: minstens een kwart van de tegelbreedte.
 

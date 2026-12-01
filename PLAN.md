@@ -93,7 +93,7 @@ Regels:
 
 Elke fase eindigt met iets wat jij kunt testen.
 
-### Stand per fase (1 december 2026, versie 0.6.1, testversie voor de coach)
+### Stand per fase (1 december 2026, versie 0.6.2, testversie voor de coach)
 
 | Fase | Stand |
 |---|---|
@@ -110,7 +110,7 @@ Elke fase eindigt met iets wat jij kunt testen.
 | 7 Nice-to-haves | Niet begonnen (bladdetectie, steelbuiging). |
 | 8 Play Store-release | Voorbereiding klaar (release met R8, nieuwe huisstijl-icoon en -schermafbeeldingen, geen INTERNET, Data safety, store-teksten); **niets geüpload**. De coach heeft nog een account, uploadsleutel, 12 testers en de toestemmingen nodig (`docs/play-store/checklist-coach.md`). |
 
-**Open punten (eerlijk, 0.6.1):**
+**Open punten (eerlijk, 0.6.2):**
 - *Niet op een echt toestel getest in deze ronde:* alles is op de emulator getest (debug en release). Camera, gps, GPU-delegate, warmte en accu op de telefoon van de coach en op het water zijn nog open. R8 en 16 KB-pagina's zijn alleen op de emulator gecontroleerd.
 - *Live:* de duurtest en een toestel met vier zoomknoppen (de knoppenkolom is dan hoger dan op de emulator; nog niet gezien op een telefoon).
 - *Boordroeien:* welke kant de camera ziet volgt uit de vaarrichting en is niet op een echte boordopname gevalideerd (alleen op J06-kunstploegen en op J03 als 4-).
