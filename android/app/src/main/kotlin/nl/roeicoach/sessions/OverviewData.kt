@@ -54,7 +54,7 @@ fun buildCompare(o: OpenedSession, selected: Int?, ref: Reference?): List<Compar
 
 class AnglesData(val knee: PhaseBand, val hip: PhaseBand, val elbow: PhaseBand, val selKnee: Curve?, val selHip: Curve?, val selElbow: Curve?, val finishFrac: Double?)
 
-/** Hoeken in de tijd (knie, heup/romp, elleboog) genormaliseerd op de haal: band over de betrouwbare halen en de gekozen haal. Null zonder zekere halen of zonder persoon. */
+/** Slide heup-voetenbord (T) en hoeken (heup/romp, elleboog) in de tijd genormaliseerd op de haal: band over de betrouwbare halen en de gekozen haal. Null zonder zekere halen of zonder persoon. */
 fun buildAngles(o: OpenedSession, selected: Int?): AnglesData? {
     val track = o.result.track ?: return null
     val d = o.derived
@@ -62,13 +62,23 @@ fun buildAngles(o: OpenedSession, selected: Int?): AnglesData? {
     val times = o.result.times.toList()
     fun curves(sig: List<Double?>, idx: List<Int>) = idx.map { phaseCurve(times, sig, d.strokes[it].cycle) }
     val s = track.signals
+    // benen (0.5.0): slide = afstand heup-voetenbord langs de bootas in T (geen kniehoek); null als er voor het beeld geen gemeten bootreferentie is
+    val lm = o.result.legs
+    val w = o.result.video.width.toDouble(); val hgt = o.result.video.height.toDouble()
+    val idxS = nl.roeicoach.core.sideIndices(track.side)
+    val slide: List<Double?> = o.result.frames.indices.map { i ->
+        val foot = lm?.foot?.getOrNull(i)
+        val pose = o.result.frames[i].persons.firstOrNull()?.smoothed
+        if (lm == null || foot == null || pose == null || pose[idxS.hip].v < 0.5 || lm.ref.getOrNull(i) == nl.roeicoach.core.BoatKind.HipMean || lm.torsoPx <= 0) null
+        else track.direction * (foot.x - pose[idxS.hip].x * w) / lm.torsoPx
+    }
     val idx = d.averageIndices
     val sel = selected?.takeIf { it in d.strokes.indices }
     fun one(sig: List<Double?>) = sel?.let { phaseCurve(times, sig, d.strokes[it].cycle) }
     val ff = idx.map { d.strokes[it].cycle.let { c -> (c.finishSec - c.catchSec) / (c.nextCatchSec - c.catchSec) } }.average()
     return AnglesData(
-        phaseBand(curves(s.kneeAngleDeg, idx)), phaseBand(curves(s.hipAngleDeg, idx)), phaseBand(curves(s.elbowAngleDeg, idx)),
-        one(s.kneeAngleDeg), one(s.hipAngleDeg), one(s.elbowAngleDeg), ff,
+        phaseBand(curves(slide, idx)), phaseBand(curves(s.hipAngleDeg, idx)), phaseBand(curves(s.elbowAngleDeg, idx)),
+        one(slide), one(s.hipAngleDeg), one(s.elbowAngleDeg), ff,
     )
 }
 

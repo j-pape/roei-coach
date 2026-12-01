@@ -142,6 +142,8 @@ export interface BoatParams {
   nearEventFrames: number
   /** Venster (±s) voor het voetanker in bootcoördinaten. */
   anchorWindowSec: number
+  /** Voetenbordcontrole `anchorMoves` op de spreiding van het gevolgde voetenbordpunt zelf (tap-metingen t.o.v. de romp) in plaats van de enkel; de enkel blijft de terugval zonder gemeten punt. */
+  footPointSpread?: boolean
   // ---- plausibiliteit per slag (onafhankelijk van de eigen ok-vlag van het volgen; zie docs hoofdstuk 14) ----
   /** Heupverplaatsing t.o.v. de boot per drive (romplengtes): ondergrens en bovengrens. */
   slideMinT: number
@@ -229,10 +231,12 @@ export const DEFAULT_BOAT_PARAMS: BoatParams = {
   minStrokeOkFraction: 0.8,
   nearEventFrames: 3,
   anchorWindowSec: 4,
+  footPointSpread: true,
   slideMinT: 0.8,
   slideMaxT: 1.7,
-  finishKneeMinDeg: 150,
-  catchKneeMaxDeg: 75,
+  // knie-controles (benen gestrekt bij finish / niet te gestrekt bij catch) staan sinds 0.5.0 uit (niet-bindende waarden): de benen worden alleen nog beoordeeld op de afstand heup-voetenbord (slideShort/slideLong)
+  finishKneeMinDeg: 0,
+  catchKneeMaxDeg: 180,
   monotonicMin: 0.8,
   ankleSpreadMaxT: 0.8,
   minAnkleFrames: 10,

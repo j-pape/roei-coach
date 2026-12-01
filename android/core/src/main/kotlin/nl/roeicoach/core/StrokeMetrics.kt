@@ -8,6 +8,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
+/** Afstand (T) die het handvat vanaf het keerpunt moet afleggen (plaatsings-/uitdraaitijd) en de langste tijd daarvoor. */
+const val PLACE_DISTANCE_T = 0.05
+const val PLACE_MAX_SEC = 0.6
+
 val KPI_IDS: List<String> = listOf(
     "length", "peakSpeed", "peakPos", "meanSpeed",
     "spm", "driveSec", "recoverSec", "rhythm",
@@ -17,13 +21,14 @@ val KPI_IDS: List<String> = listOf(
     "legsLength", "legsPeak", "legsPeakPos", "legsMean",
     "trunkLength", "trunkPeak", "trunkPeakPos", "trunkMean",
     "armsLength", "armsPeak", "armsPeakPos", "armsMean",
+    "placementMs", "extractionMs",
 )
 
 /** Kentallen per id; ontbrekend of null = niet te bepalen. */
 typealias Kpis = Map<String, Double?>
 
 enum class Better { Up, Down, Equal }
-enum class KpiUnit { T, TPerSec, Percent, Sec, Spm }
+enum class KpiUnit { T, TPerSec, Percent, Sec, Spm, Ms }
 class KpiMeta(val unit: KpiUnit, val better: Better, val indicative: Boolean)
 
 private fun m(u: KpiUnit, b: Better, i: Boolean) = KpiMeta(u, b, i)
@@ -45,6 +50,7 @@ val KPI_META: Map<String, KpiMeta> = mapOf(
     "trunkMean" to m(KpiUnit.TPerSec, Better.Up, false),
     "armsLength" to m(KpiUnit.T, Better.Up, false), "armsPeak" to m(KpiUnit.TPerSec, Better.Up, false), "armsPeakPos" to m(KpiUnit.Percent, Better.Up, true),
     "armsMean" to m(KpiUnit.TPerSec, Better.Up, false),
+    "placementMs" to m(KpiUnit.Ms, Better.Down, true), "extractionMs" to m(KpiUnit.Ms, Better.Down, false),
 )
 
 data class KpiParams(
@@ -179,6 +185,21 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
     val x = DoubleArray(nn) { posC[it] / len }
     fun clampPct(v: Double) = min(100.0, max(0.0, v))
     kpis["length"] = len
+    // plaatsingstijd (catch) en uitdraaitijd (finish), gemeten op het HANDVAT (geen blad): zie lab strokeMetrics.ts
+    fun timeAt(i0: Int, i1: Int, dir: Int): Double? {
+        val ref = posC[i0]
+        for (i in i0 + 1..i1) {
+            val a = dir * (posC[i - 1] - ref)
+            val b = dir * (posC[i] - ref)
+            if (a < PLACE_DISTANCE_T && b >= PLACE_DISTANCE_T) {
+                val t = crossTime(nodes[i - 1], nodes[i], a, b, PLACE_DISTANCE_T)
+                return if (t - nodes[i0] <= PLACE_MAX_SEC) (t - nodes[i0]) * 1000 else null
+            }
+        }
+        return null
+    }
+    kpis["placementMs"] = timeAt(0, iF, 1)
+    kpis["extractionMs"] = timeAt(iF, nn - 1, -1)
     var ip = 0
     for (i in 1..iF) if (vH[i] > vH[ip]) ip = i
     val vmax = vH[ip]

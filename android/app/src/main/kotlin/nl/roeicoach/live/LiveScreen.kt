@@ -66,6 +66,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -165,6 +168,12 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit) {
     val replay = vm.replay
     var showSettings by remember { mutableStateOf(false) }
     val recording = vm.rec is RecState.Recording || vm.rec is RecState.Saving || vm.rec is RecState.Starting
+    // terug tijdens een opname verliest nooit werk: eerst vragen, dan de opname stoppen en bewaren voordat het scherm sluit
+    var confirmExit by remember { mutableStateOf(false) }
+    var exitAfterSave by remember { mutableStateOf(false) }
+    val tryBack = { if (vm.rec is RecState.Recording) confirmExit = true else if (vm.rec !is RecState.Saving) onBack() }
+    BackHandler(onBack = tryBack)
+    LaunchedEffect(vm.rec, exitAfterSave) { if (exitAfterSave && (vm.rec is RecState.Saved || vm.rec is RecState.Failed || vm.rec is RecState.Idle)) onBack() }
 
     // camera binden en bij pauze/herconfigureren loslaten
     DisposableEffect(owner, vm.lensId, vm.record4k, vm.stabilization, replay) {
@@ -227,7 +236,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit) {
             }
         }
         Hud(vm, tick)
-        Controls(vm, camera, previewView, onBack, onSettings = { showSettings = true }, Modifier.align(Alignment.CenterEnd))
+        Controls(vm, camera, previewView, tryBack, onSettings = { showSettings = true }, Modifier.align(Alignment.CenterEnd))
         // krachtbron van de laatste haal
         val v = view
         val ci = v?.chartIndex
@@ -238,6 +247,11 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit) {
         vm.cameraError?.let { Text(stringResource(R.string.live_camera_error, it), color = BAD, modifier = Modifier.align(Alignment.Center).background(PANEL).padding(8.dp)) }
         if (vm.frozen != null) Text(stringResource(R.string.live_freeze_hint), color = Color.White, fontSize = 18.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 48.dp).background(PANEL).padding(8.dp))
     }
+    if (confirmExit) AlertDialog(
+        onDismissRequest = { confirmExit = false }, title = { Text(stringResource(R.string.live_exit_title)) }, text = { Text(stringResource(R.string.live_exit_msg)) },
+        confirmButton = { TextButton(onClick = { confirmExit = false; exitAfterSave = true; vm.stopRecording(camera) }) { Text(stringResource(R.string.live_exit_stop)) } },
+        dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(stringResource(R.string.analysing_continue)) } },
+    )
     if (showSettings) SettingsDialog(vm, recording) { showSettings = false; vm.saveSettings() }
 }
 
@@ -326,32 +340,34 @@ private fun Controls(vm: LiveViewModel, camera: LiveCamera, previewView: Preview
     val rec = vm.rec
     val recording = rec is RecState.Recording
     Column(modifier.safeDrawingPadding().padding(end = 6.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
-        SmallBtn("‹", onBack)
+        SmallBtn("‹", stringResource(R.string.live_cd_back), onBack)
         // zoom
         val caps = vm.caps
         if (caps != null) {
             val presets = listOf(0.5f, 1f, 2f, 3f, 5f, 10f).filter { it >= caps.minZoom - 0.01f && it <= caps.maxZoom + 0.01f }
             for (z in presets.take(4)) {
                 val sel = kotlin.math.abs(vm.zoom - z) < 0.15f
-                SmallBtn((if (z < 1f) "0,5" else "%.0f".format(z)) + "×", { camera.setZoom(z) }, sel)
+                SmallBtn((if (z < 1f) "0,5" else "%.0f".format(z)) + "×", stringResource(R.string.live_cd_zoom, if (z < 1f) "0,5" else "%.0f".format(z)), { camera.setZoom(z) }, sel)
             }
         }
         // opnameknop
+        val recDesc = stringResource(if (recording) R.string.live_cd_rec_stop else R.string.live_cd_rec_start)
         Box(
             Modifier.size(56.dp).clip(CircleShape).background(Color.White).padding(5.dp).clip(CircleShape).background(if (recording) Color(0xFF424242) else BAD)
+                .semantics { contentDescription = recDesc; role = androidx.compose.ui.semantics.Role.Button }
                 .pointerInput(recording, rec) { detectTapGestures { if (recording) vm.stopRecording(camera) else if (rec !is RecState.Saving && rec !is RecState.Starting) { vm.dismissRec(); vm.startRecording(camera) } } },
             contentAlignment = Alignment.Center,
         ) { if (recording) Box(Modifier.size(20.dp).background(Color.White)) }
-        SmallBtn(if (vm.frozen != null) "▶" else "❄", { if (vm.frozen != null) vm.unfreeze() else vm.freeze(previewView.bitmap) })
-        if (vm.rowerTap != null) SmallBtn("↺", { vm.clearRower() })
-        SmallBtn("⚙", onSettings)
+        SmallBtn(if (vm.frozen != null) "▶" else "❄", stringResource(if (vm.frozen != null) R.string.live_cd_unfreeze else R.string.live_cd_freeze), { if (vm.frozen != null) vm.unfreeze() else vm.freeze(previewView.bitmap) })
+        if (vm.rowerTap != null) SmallBtn("↺", stringResource(R.string.live_cd_clear_rower), { vm.clearRower() })
+        SmallBtn("⚙", stringResource(R.string.live_cd_settings), onSettings)
     }
 }
 
 @Composable
-private fun SmallBtn(label: String, onClick: () -> Unit, selected: Boolean = false) {
+private fun SmallBtn(label: String, description: String, onClick: () -> Unit, selected: Boolean = false) {
     Button(
-        onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(width = 52.dp, height = 36.dp),
+        onClick = onClick, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp), modifier = Modifier.size(width = 52.dp, height = 36.dp).semantics { contentDescription = description },
         colors = ButtonDefaults.buttonColors(containerColor = if (selected) Color(0xFFFFC107) else Color(0xAA222222), contentColor = if (selected) Color.Black else Color.White),
     ) { Text(label, fontSize = 14.sp) }
 }
@@ -381,10 +397,10 @@ private fun SettingsDialog(vm: LiveViewModel, recording: Boolean, onClose: () ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(stringResource(R.string.live_set_legs))
                     for (m in LegMode.entries) OutlinedButton(onClick = { vm.legMode = m }, enabled = vm.legMode != m) {
-                        Text(stringResource(when (m) { LegMode.Model -> R.string.legs_model; LegMode.Measured -> R.string.legs_measured; LegMode.Hybrid -> R.string.legs_hybrid }), fontSize = 12.sp)
+                        Text(stringResource(when (m) { LegMode.Model -> R.string.legs_model; LegMode.Measured -> R.string.legs_measured; LegMode.Hybrid -> R.string.legs_hybrid }), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 }
-                Text(stringResource(R.string.live_set_applied), fontSize = 11.sp)
+                Text(stringResource(R.string.live_set_applied), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.live_info_title), style = MaterialTheme.typography.titleSmall)
                     TextButton(onClick = {
@@ -393,7 +409,7 @@ private fun SettingsDialog(vm: LiveViewModel, recording: Boolean, onClose: () ->
                         android.widget.Toast.makeText(ctx, R.string.info_copied, android.widget.Toast.LENGTH_SHORT).show()
                     }) { Text(stringResource(R.string.info_copy)) }
                 }
-                Text(info, fontSize = 10.sp, lineHeight = 13.sp, fontFamily = FontFamily.Monospace)
+                Text(info, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace)
             }
         },
     )

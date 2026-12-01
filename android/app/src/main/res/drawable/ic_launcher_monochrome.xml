@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eenkleurige laag voor thema-icoontjes (Android 13+); het systeem kleurt deze in. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="-3" android:translateY="-2">
+        <path android:pathData="M27,66 A28,28 0 0,0 80,64" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" />
+        <path android:pathData="M85.5,50 L89.5,66 L72,61 Z" android:fillColor="#FFFFFF" android:strokeColor="#FFFFFF" android:strokeWidth="2" android:strokeLineJoin="round" />
+        <group android:rotation="-45" android:pivotX="54" android:pivotY="50">
+            <path android:pathData="M16.5,47.5 H53.5 A2.5,2.5 0 0,1 53.5,52.5 H16.5 A2.5,2.5 0 0,1 16.5,47.5 Z" android:fillColor="#FFFFFF" />
+            <path android:pathData="M61,41 H73 A9,9 0 0,1 73,59 H61 A9,9 0 0,1 61,41 Z" android:fillColor="#FFFFFF" />
+        </group>
+    </group>
+</vector>

@@ -43,6 +43,8 @@ class ExportOptions(
     val bitrate: Int = 5_000_000,
     val legsModel: nl.roeicoach.gallery.LegMode = nl.roeicoach.gallery.LegMode.Hybrid,
     val bothSides: Boolean = false,
+    /** Spoor-modus (Normaal / Hand / Rug), dezelfde tekencode als de speler. */
+    val trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal,
 )
 
 private class StopExport : RuntimeException()
@@ -239,11 +241,11 @@ private class FrameComposer(private val result: AnalysisResult, private val opts
         // hoofdbeeld
         YuvCrop.cropToArgb(frame, mainRoi, rot, w, h, mainPx)
         main.setPixels(mainPx, 0, w, 0, 0, w, h)
-        withDraw(main) { drawSkeleton(result, t, opts.legsModel, if (win != null) mainRoi else null, false, opts.bothSides) }
+        withDraw(main) { drawSkeleton(result, t, opts.legsModel, if (win != null) mainRoi else null, false, opts.bothSides, false, opts.trail) }
         // klein venster met het volle beeld
         YuvCrop.cropToArgb(frame, fullRoi, rot, sw, sh, smallPx)
         small.setPixels(smallPx, 0, sw, 0, 0, sw, sh)
-        withDraw(small) { drawSkeleton(result, t, opts.legsModel, null, false, opts.bothSides) }
+        withDraw(small) { drawSkeleton(result, t, opts.legsModel, null, false, opts.bothSides, false, opts.trail) }
         val margin = 12f
         mainCanvas.drawBitmap(small, margin, h - sh - margin, null)
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = 0xCCFFFFFF.toInt()

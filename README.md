@@ -11,7 +11,8 @@ Video's verlaten je computer niet.
 ## Structuur
 
 ```
-PLAN.md          projectplan
+PLAN.md          projectplan (met de stand van elke fase en de open punten)
+CHANGELOG.md     wijzigingen per versie (0.4.1 tot 0.6.0)
 lab/             web-analyselab (Vite + TypeScript + Vue 3)
   src/analysis/  rekenkern: pure TypeScript, geen DOM of MediaPipe (wordt later naar Kotlin overgezet)
   src/pose/      MediaPipe-koppeling (video frame voor frame analyseren)
@@ -22,11 +23,13 @@ lab/             web-analyselab (Vite + TypeScript + Vue 3)
   scripts/       model/WASM ophalen, testclip maken
   eval/          batch-evaluatie op de echte video's (manifest, runner, rapport; uitvoer in eval/out, niet in git)
 android/         Android-project: :core (Kotlin-analysekern, port van lab/src/analysis) en :app (Compose)
-docs/            golden-data.md, keypoints-schema.md (JSON-contract), analyse-algoritmes.md
+website/         promotiesite roei-coach.nl (Nuxt, statisch)
+docs/            play-store/ (Play Store-pakket en checklist), fase-*-notities.md, golden-data.md, keypoints-schema.md (JSON-contract), analyse-algoritmes.md
+testpakket/      (niet in git) wat de coach nodig heeft om te testen: debug-APK, release-APK met testsleutel, TESTHANDLEIDING.md, schermafdrukken
 testdata/        je eigen testvideo's en exports (niet in git), zie testdata/README.md
 ```
 
-`android/` (Kotlin-app en analysekern, zie hieronder) en `website/` (later).
+`android/` (Kotlin-app en analysekern, zie hieronder) en `website/` (promotiesite roei-coach.nl, Nuxt statisch; zie [`website/README.md`](website/README.md), lokaal op http://127.0.0.1:5175, uitrol-runbook in `website/DEPLOY.md`, nog niet uitgerold).
 
 ## Het lab draaien
 
@@ -105,13 +108,20 @@ cd android
 docker compose run --rm core-test     # JVM-unittests van :core, incl. vergelijking met de golden data uit het lab
 docker compose run --rm app-build     # debug-APK: android/app/build/outputs/apk/debug/app-debug.apk
 docker compose run --rm gradle :core:test --tests '*GoldenTest*'   # willekeurige Gradle-opdracht
+docker compose --profile build run --rm app-release   # release-AAB en -APK met R8 (ondertekend als keystore.properties of ROEI_*-variabelen er zijn)
 ```
+
+**App-tests (`:app:testDebugUnitTest`, Robolectric):** `docker compose --profile tools run --rm gradle :app:testDebugUnitTest`. Robolectric downloadt zijn Android-jar bij de eerste run; zonder netwerk kan de jar van buiten de repo worden gemount (`-Drobolectric.offline=true -Drobolectric.dependency.dir=...`). De release-APK ondertekenen en de R8-test staan in [`docs/play-store/release-bouwen.md`](docs/play-store/release-bouwen.md).
+
+**Installeren:** de debug-APK gebruikt een vaste debug-sleutel (volume `android-home`), dus een nieuwe debug-APK installeert over de vorige (`adb install -r app-debug.apk`). Een release-APK met een andere sleutel vraagt eerst om de debug-app te verwijderen.
+
+**Bediening (0.6.0):** startscherm met Live, Opname analyseren en Analyse; rechtsboven Instellingen (`ui/SettingsScreen.kt`, `ui/AppSettings.kt`: GPU/CPU, standaardlengte, standaard spoor-modus) en Hulp en over (`ui/HelpScreen.kt`). Gemeenschappelijke bouwstenen (kaart, schermkop, knoppen, chips) staan in `ui/Components.kt`, de typeschaal in `ui/theme/Theme.kt`. Alle schermteksten staan in `app/src/main/res/values/strings.xml`; de teksten van de PDF-rapporten (`ReportPdf`, `DroneReportPdf`), van de ploegkaarten (`gallery/CrewTexts.kt`) en van de voorcontrole van de drone (`:core`, `DronePrecheck`) staan nog in code (zie open punten in PLAN.md).
 
 De golden data maak je in het lab met `npm run golden` (zie [`docs/golden-data.md`](docs/golden-data.md)). Versies: Gradle 9.9.3, AGP 9.5.3, Kotlin 2.4.21, compileSdk 37.1 en targetSdk 37 (Android 17), minSdk 29.
 
 ### Stand 2 "Galerij" (fase 2b)
 
-Galerij-knop, Android Photo Picker (alleen video's, geen opslagrechten), tik op de roeier (of de app kiest de grootste, meest centrale persoon), voortgangsbalk met annuleerknop, daarna afspelen (Media3 ExoPlayer) met skelet, HUD (tijd, SPM), flits bij catch/finish en een lijst met halen en onzeker-redenen. Elke analyse wordt daarna als sessie bewaard (zie Stand 3 "Analyse").
+Knop "Opname analyseren" (tot 0.5 "Galerij"), Android Photo Picker (alleen video's, geen opslagrechten), tik op de roeier (of de app kiest de grootste, meest centrale persoon), voortgangsbalk met annuleerknop, daarna afspelen (Media3 ExoPlayer) met skelet, HUD (tijd, SPM), flits bij catch/finish en een lijst met halen en onzeker-redenen. Elke analyse wordt daarna als sessie bewaard (zie Stand 3 "Analyse").
 
 - **Decoderen:** `MediaExtractor` + `MediaCodec` naar buffers, op het 30 fps-analyseraster van het lab (`video/FrameRaster.kt`: frame `i` = laatste bronframe met pts <= `i/30 + 3 ms`, `timeSec` = werkelijke pts). `MediaMetadataRetriever` geeft geen pts per frame en decodeert elk verzoek opnieuw vanaf een sleutelframe. De volgcamera-uitsnede wordt op volle resolutie uit het YUV-frame geknipt (`video/YuvCrop.kt`, met videorotatie) en op 512 px lange zijde aan MediaPipe gegeven. Valt de standaarddecoder uit (de emulator-decoder `c2.goldfish` doet dat), dan volgt een terugval op de software-decoder.
 - **Model:** MediaPipe Tasks Vision 1.2.3 (zelfde versie als het lab), `pose_landmarker_full`, VIDEO-modus, CPU. Het model staat niet in git: de Gradle-taak `fetchPoseModel` downloadt het (zelfde URL en SHA-256 als `lab/scripts/fetch-models.mjs`) naar `app/build/generated/poseModel` en voegt het als asset toe.

@@ -1,0 +1,35 @@
+name: roei-coach-website
+services:
+  # Productie-achtige build, alleen op 127.0.0.1. Poort 5175 (5173/5174 zijn het lab).
+  site:
+    build: .
+    ports:
+      - "127.0.0.1:5175:80"
+    init: true
+  # Bouwt alleen de statische bestanden naar ./.output/public (voor deploy), zonder te serveren.
+  build:
+    build:
+      context: .
+      target: build
+    profiles: ["build"]
+    command: sh -c "rm -rf /out/* && cp -r /app/.output/public/. /out/"
+    volumes:
+      - ./.output/public:/out
+  # Playwright-controle, linkcheck en Lighthouse tegen de draaiende site.
+  qa:
+    build:
+      context: .
+      dockerfile: Dockerfile.browser
+    profiles: ["qa"]
+    depends_on:
+      site:
+        condition: service_healthy
+    environment:
+      BASE_URL: http://site
+      PLAYWRIGHT_CHROME_CHANNEL: chrome
+      SHOT_DIR: /shots
+    volumes:
+      - ./test-results:/app/test-results
+      - ${SHOT_DIR:-./test-results/shots}:/shots
+    init: true
+    shm_size: 1gb

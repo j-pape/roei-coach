@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+
+# Certbot roept deploy-hooks aan voor elk vernieuwd certificaat. Alleen herladen voor deze site;
+# nooit Nginx herstarten of de config van andere sites aanraken.
+if [ "${RENEWED_LINEAGE:-}" != "/etc/letsencrypt/live/roei-coach.nl" ]; then
+    exit 0
+fi
+
+/usr/sbin/nginx -t
+/usr/bin/systemctl reload nginx

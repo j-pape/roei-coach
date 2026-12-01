@@ -19,6 +19,8 @@ export const LIMITS = {
   legsLateFraction: 0.5, // benen in de laatste 30% van de drive: gemiddelde <= zoveel van hun piek
   lengthT: [2.4, 3.6],
   rhythm: [100, 300],
+  // handvat-timing (geen blad): gemeten J06 (slag, boeg) 139/152, J07 114, J03 160 ms (plaatsing) en 66/73, 73, 85 ms (uitdraai); literatuur (catch slip / bladplaatsing) ca. 0,1-0,2 s, niet hier geverifieerd
+  placementMs: [0, 250], extractionMs: [0, 150],
   driveSec: [0.6, 1.2],
   spmTolWarn: 0.5, spmTolFail: 1.5,
 }
@@ -117,6 +119,11 @@ export function checks(s) {
   out.push(row('haallengte', range(k.length, LIMITS.lengthT) ? 'pass' : 'fail', `${f2(k.length)} T`, `${LIMITS.lengthT[0]}-${LIMITS.lengthT[1]} T (skiff/twee)`))
   out.push(row('ritme', range(k.rhythm, LIMITS.rhythm) ? 'pass' : 'fail', `${k.rhythm.toFixed(0)}%`, `${LIMITS.rhythm[0]}-${LIMITS.rhythm[1]}%`))
   out.push(row('stuwtijd', range(k.driveSec, LIMITS.driveSec) ? 'pass' : 'fail', `${f2(k.driveSec)} s`, `${LIMITS.driveSec[0]}-${LIMITS.driveSec[1]} s`))
+  // handvat-timing: waarschuwing buiten het bereik of zonder waarde (geen gok)
+  for (const [id, name] of [['placementMs', 'plaatsingstijd'], ['extractionMs', 'uitdraaitijd']]) {
+    const v = k[id]
+    out.push(row(name, v === null || v === undefined ? 'warn' : range(v, LIMITS[id]) ? 'pass' : 'warn', v === null || v === undefined ? 'geen waarde' : `${v.toFixed(0)} ms (handvat)`, `${LIMITS[id][0]}-${LIMITS[id][1]} ms`))
+  }
   // 10 tempo: de drie berekeningen
   const spmKpi = k.spm
   const spmEvents = mean(s.averageIndices.map((i) => s.strokes[i].spm))
@@ -158,6 +165,49 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const s = summarise(doc, gt, events)
       for (const r of applyDowngrade(clip.id, checks(s))) rows.push({ clip: clip.id, events, ...r })
     }
+  }
+  // ---- ploeg (5c): verschillen per segment en boordploeg zonder vals alarm (J06: slag + boeg uit golden/J06-crew.json); de zwaardere variant met ruis staat in tests/crew.test.ts en CrewTest.kt
+  const cg = join(GOLDEN, 'J06-crew.json')
+  if (existsSync(cg)) {
+    const crew = JSON.parse(readFileSync(cg, 'utf8'))
+    const segs = crew.expected.segments
+    const picks = ['driveOnset', 'drivePeak', 'recoveryOnset', 'recoveryPeak']
+    const problems = []
+    let n = 0, firm = 0
+    for (const sg of core.CREW_SEGMENTS) for (const pk of picks) {
+      const v = segs.map((d) => d[pk][sg]).filter((x) => x !== null)
+      n += v.length
+      if (v.some((x) => Math.abs(x) >= 500)) problems.push(`${sg} ${pk}: waarde buiten een halve haal`)
+      const sum = core.crewSegmentSummary(v)
+      if (sum.kind === 'statement') problems.push(`${sg} ${pk}: stellig op sessieniveau`)
+      if (sum.n >= 5 && Math.abs(sum.medianMs) >= 250) problems.push(`${sg} ${pk}: mediaan ${sum.medianMs.toFixed(0)} ms`)
+      for (const x of v) if (!['within', 'possible'].includes(core.crewStatement({ offsetMs: x, strokeReliable: true }).kind)) firm++
+    }
+    if (firm) problems.push(`${firm} stellige uitspraken per haal`)
+    rows.push({ clip: 'J06', events: 'ploeg', ...row('ploeg segmenten', problems.length ? 'fail' : 'pass', problems.length ? problems.join('; ') : `${n} verschillen (slag vs boeg), 0 stellig`, 'elk < 500 ms, sessie-mediaan < 250 ms, nooit stellig') })
+    // boordploeg: kopieen van de slag (uniform roeien), alternerende kanten; de pols telt niet mee bij een vertekende arm. Een kopie heeft offset 0: nooit "mogelijk".
+    const oar = core.defaultOarSides(4)
+    const dir = crew.direction
+    const bad = []
+    for (let k = 1; k < 4; k++) {
+      const useHandle = !core.armsBiased(oar[0], dir) && !core.armsBiased(oar[k], dir)
+      const cyc = crew.cycles
+      const g = JSON.parse(readFileSync(join(GOLDEN, 'J06.json'), 'utf8'))
+      const base = core.withDefaults(g.params.base)
+      if (k === 1) {
+        var raw = g.input.frames.map((f) => ({ index: f.i, timeSec: f.t, persons: f.persons.map((p) => { const a = []; for (let i = 0; i < p.length; i += 3) a.push([p[i], p[i + 1], 0, p[i + 2]]); return a }), ...(f.boat ? { boat: { tx: f.boat[0], ty: f.boat[1], ok: !!f.boat[2], inliers: f.boat[3] } } : {}) }))
+        var fs = core.smoothFrames(raw, base.smoothing)
+        var tr = core.derive(fs, { width: 1920, height: 1080 }, base).tracks[0]
+        var boat = core.buildBoatFrame(fs, 0, tr.side, 1920, 1080, base.boat)
+        var sig = core.seatSignals(fs, 0, tr.side, tr.direction, 1920, 1080, 0.5, boat)
+      }
+      const t = cyc.map((c) => core.strokeTiming(sig, sig, c, undefined, undefined, useHandle))
+      for (const kind of ['catch', 'finish']) {
+        const sum = core.crewSessionSummary(t.map((x) => x[kind].lagSec).filter((x) => x !== null).map((x) => x * 1000), t.map((x) => x[kind].turnSec).filter((x) => x !== null).map((x) => x * 1000))
+        if (sum.kind !== 'within') bad.push(`plaats ${k + 1} ${kind}: ${sum.kind} (${sum.medianMs})`)
+      }
+    }
+    rows.push({ clip: 'J06', events: 'boordploeg', ...row('sweep geen alarm', bad.length ? 'fail' : 'pass', bad.length ? bad.join('; ') : '3 plaatsen x catch/finish: binnen de meetmarge', 'uniforme boordploeg (alternerende kanten) geeft nooit "mogelijk" of stellig') })
   }
   const pad = (x, n) => String(x).padEnd(n)
   console.log(pad('clip', 5) + pad('markeringen', 12) + pad('toets', 17) + pad('', 6) + pad('waarde', 62) + 'grens / opmerking')

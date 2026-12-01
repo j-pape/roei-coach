@@ -1,0 +1,7 @@
+# Playwright (zoals de lab-qa) plus Lighthouse. Past bij de vastgezette @playwright/test.
+FROM mcr.microsoft.com/playwright:v1.65.0-noble
+WORKDIR /app
+COPY package.json package-lock.json* ./
+RUN npm ci && npx playwright install chrome && npm install --no-save --no-audit --no-fund lighthouse@12.8.2
+COPY . .
+CMD ["npx", "playwright", "test"]

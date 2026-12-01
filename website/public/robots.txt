@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://roei-coach.nl/sitemap.xml

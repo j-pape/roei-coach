@@ -65,6 +65,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     val figures = ArrayList<KeyFigure>()
     figures.add(fig("A.1", "spm")); figures.add(fig("A.2", "driveSec")); figures.add(fig("A.3", "recoverSec")); figures.add(fig("A.4", "rhythm"))
     figures.add(fig("A.5", "length")); figures.add(fig("A.6", "peakSpeed"))
+    figures.add(fig("A.10", "placementMs")); figures.add(fig("A.11", "extractionMs"))
     val sh = listOf("shareLegs" to SEG_LEGS, "shareTrunk" to SEG_TRUNK, "shareArms" to SEG_ARMS)
     figures.add(KeyFigure("A.7", texts.s(R.string.rp_key_share), "", "%", parts = sh.map { (id, c) -> texts.num(you?.get(id), 0) to c }))
     if (sel == null) figures.add(KeyFigure("A.8", texts.s(R.string.rp_key_used), "$n", texts.s(R.string.rp_key_unit_strokes)))
@@ -140,6 +141,8 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
         SourceNote("A.7", texts.s(R.string.rp_key_share), texts.s(R.string.rp_a_share)),
         SourceNote("A.8", texts.s(R.string.rp_key_used), texts.s(R.string.rp_a_used)),
         SourceNote("A.9", texts.s(R.string.rp_key_reliable), texts.s(R.string.rp_a_reliable)),
+        SourceNote("A.10", texts.s(R.string.rp_key_placement), texts.s(R.string.rp_a_placement)),
+        SourceNote("A.11", texts.s(R.string.rp_key_extraction), texts.s(R.string.rp_a_extraction)),
     )
     val sel2 = d.selection
     val eligTxt = sel2.eligibleIndices.joinToString(", ") { "${it + 1}" }.ifEmpty { "—" }

@@ -20,6 +20,16 @@ object DebugAutoRun {
     fun handle(context: Context, intent: Intent, vm: GalleryViewModel): Boolean {
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return false
         val path = intent.getStringExtra("debug_video") ?: return false
+        if (intent.getStringExtra("debug_select") == "1") { vm.debugSelect(Uri.fromFile(File(path)), intent.getStringExtra("debug_top") == "1", intent.getStringExtra("debug_start")?.toDouble() ?: 1.0); return true }
+        intent.getStringExtra("debug_crew")?.let { spec ->
+            val seeds = spec.split("/").map { q -> q.split(",").map { it.trim().toDouble() }.let { Roi(it[0], it[1], it[2], it[3]) } }
+            val oar = intent.getStringExtra("debug_oar")?.let { o -> if (o == "alt") nl.roeicoach.core.defaultOarSides(seeds.size) else o.split(",").map { nl.roeicoach.core.OarSide.of(when (it.trim()) { "p" -> "port"; "s" -> "starboard"; else -> "none" }) } } ?: emptyList()
+            // `--es debug_boat 4x`: loopt de echte UI-route (opslaan als ploegsessie en het ploegscherm tonen) in plaats van alleen een JSON te schrijven
+            val boat = intent.getStringExtra("debug_boat")
+            if (boat != null) { vm.runCrewAnalysis(Uri.fromFile(File(path)), seeds, intent.getStringExtra("debug_start")?.toDouble() ?: 0.0, boat, oar); return true }
+            vm.debugCrew(Uri.fromFile(File(path)), seeds, intent.getStringExtra("debug_start")?.toDouble() ?: 0.0, intent.getStringExtra("debug_export") ?: "crew", intent.getStringExtra("debug_mode") == "offline", oar)
+            return true
+        }
         val roi = intent.getStringExtra("debug_roi")?.split(",")?.map { it.trim().toDouble() }?.takeIf { it.size == 4 }
             ?.let { Roi(it[0], it[1], it[2], it[3]) } ?: Roi(0.4, 0.4, 0.15, 0.2)
         val method = when (intent.getStringExtra("debug_method")) {
@@ -36,6 +46,7 @@ object DebugAutoRun {
         }
         vm.debugHullTracking = intent.getStringExtra("debug_hull") != "off"
         vm.debugExportVideo = intent.getStringExtra("debug_video_export") == "1"
+        vm.debugTrail = when (intent.getStringExtra("debug_trail")) { "hand" -> nl.roeicoach.core.TrailMode.Hand; "back" -> nl.roeicoach.core.TrailMode.Back; else -> nl.roeicoach.core.TrailMode.Normal }
         vm.useGpu = intent.getStringExtra("debug_delegate") == "gpu"
         vm.debugRun(Uri.fromFile(File(path)), roi, intent.getStringExtra("debug_start")?.toDouble() ?: 0.0, method, intent.getStringExtra("debug_export"), intent.getStringExtra("debug_mode") == "offline", foot)
         return true

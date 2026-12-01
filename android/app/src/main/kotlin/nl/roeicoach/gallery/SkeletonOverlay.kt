@@ -32,7 +32,7 @@ private const val MIN_VISIBILITY = 0.5
 enum class LegMode { Measured, Model, Hybrid }
 
 /** Afbeelding van genormaliseerde beeldcoördinaten naar het canvas: (x - ox) * sx. Zonder uitsnede de hele video. */
-private class Mapper(val ox: Float, val oy: Float, val sx: Float, val sy: Float) {
+internal class Mapper(val ox: Float, val oy: Float, val sx: Float, val sy: Float) {
     fun x(v: Double) = (v.toFloat() - ox) * sx
     fun y(v: Double) = (v.toFloat() - oy) * sy
 }
@@ -46,15 +46,15 @@ private class Mapper(val ox: Float, val oy: Float, val sx: Float, val sy: Float)
 @Composable
 fun SkeletonOverlay(
     result: AnalysisResult, timeSec: Double, legsModel: LegMode, modifier: Modifier = Modifier.fillMaxSize(), window: Roi? = null, showRoi: Boolean = true, bothSides: Boolean = false,
-    showTap: Boolean = false,
+    showTap: Boolean = false, trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal,
 ) {
-    Canvas(modifier = modifier) { drawSkeleton(result, timeSec, legsModel, window, showRoi, bothSides, showTap) }
+    Canvas(modifier = modifier) { drawSkeleton(result, timeSec, legsModel, window, showRoi, bothSides, showTap, trail) }
 }
 
 /**
  * De tekencode van het skelet (één bron van waarheid): gebruikt door de Compose-overlay én door de MP4-export (via `CanvasDrawScope` op een bitmap).
  */
-fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: LegMode, window: Roi?, showRoi: Boolean, bothSides: Boolean, showTap: Boolean = false) {
+fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: LegMode, window: Roi?, showRoi: Boolean, bothSides: Boolean, showTap: Boolean = false, trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal) {
     val i = FrameRaster.frameIndexAt(result.times, timeSec)
     // vóór het beginbeeld van de analyse (of daarna, na het laatste frame) is er geen skelet
     if (i < 0 || timeSec < result.times[0] - 0.1 || timeSec > result.times.last() + 0.2) return
@@ -81,6 +81,11 @@ fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: L
         drawLine(TAP, Offset(c.x - r * 1.8f, c.y), Offset(c.x + r * 1.8f, c.y), 1.dp.toPx())
         drawLine(TAP, Offset(c.x, c.y - r * 1.8f), Offset(c.x, c.y + r * 1.8f), 1.dp.toPx())
     }
+    // spoor (hand of rug) onder het huidige skelet, zelfde afbeelding als het skelet
+    if (trail != nl.roeicoach.core.TrailMode.Normal) {
+        val dur = nl.roeicoach.core.TrailMath.durationAt(result.cycles, timeSec, result.strokeList.map { it.spmRobust }.filter { !it.isNaN() }.let { l -> if (l.isEmpty()) null else l.average() })
+        drawTrail(result, timeSec, m, if (trail == nl.roeicoach.core.TrailMode.Hand) HAND else LINE, trail, dur, 0.8.dp.toPx(), 1.2.dp.toPx())
+    }
     val pose = result.frames[i].persons.firstOrNull()?.smoothed ?: return
     val track = result.track ?: return
     // zoals lab/src/ui/overlay.ts (strokeSizes): dikte evenredig met de getoonde romplengte (schouder-heup) in schermpixels, met grenzen;
@@ -98,30 +103,29 @@ fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: L
     val other = if (track.side == Side.Left) Side.Right else Side.Left
     // standaard alleen de kant die naar de camera wijst (de zijde van de analyse, per clip vast uit de zichtbaarheid); optioneel ook de andere kant
     if (bothSides) drawSide(pose, other, false, null, null, m, line * 0.7f, dot * 0.7f)
-    var kneeO: Offset? = null
-    var footO: Offset? = null
-    var legsUncertain = false
-    if (legsModel != LegMode.Measured) {
-        // het been dat getekend wordt komt uit `displayLeg` (:core): altijd mogelijk (vaste dij en scheen, heup-voet 0,25–1,0 x been,
-        // knie omhoog en niet achter de heup). Is het model niet bruikbaar of onzeker, dan de gemeten knie en enkel in de onzeker-kleur.
-        val hipPt = nl.roeicoach.core.Pt(pose[mainIdx.hip].x * vw, pose[mainIdx.hip].y * vh)
-        val dl = result.legs?.let { nl.roeicoach.core.displayLeg(it, i, hipPt, track.direction, result.times[i]) }
-        val lm = result.legs
-        // hybride: de gemeten knie en enkel als die er zijn en mogelijk zijn; het model alleen voor uitgevallen of onmogelijke beelden
-        val useMeasured = legsModel == LegMode.Hybrid && lm != null && lm.thighT != null && lm.shankT != null &&
-            pose[mainIdx.hip].v >= MIN_VISIBILITY && pose[mainIdx.knee].v >= MIN_VISIBILITY && pose[mainIdx.ankle].v >= MIN_VISIBILITY &&
-            nl.roeicoach.core.measuredLegPlausible(
-                hipPt, nl.roeicoach.core.Pt(pose[mainIdx.knee].x * vw, pose[mainIdx.knee].y * vh), nl.roeicoach.core.Pt(pose[mainIdx.ankle].x * vw, pose[mainIdx.ankle].y * vh),
-                lm.thighT!! * lm.torsoPx, lm.shankT!! * lm.torsoPx, track.direction,
-            )
-        if (useMeasured) {
-            // kneeO/footO blijven null: drawSide tekent dan de gemeten knie en enkel (in de gewone kleur)
-        } else if (dl != null) {
-            kneeO = Offset(m.x(dl.knee.x / vw), m.y(dl.knee.y / vh))
-            footO = Offset(m.x(dl.foot.x / vw), m.y(dl.foot.y / vh))
-        } else legsUncertain = legsModel == LegMode.Model || pose[mainIdx.knee].v < MIN_VISIBILITY || pose[mainIdx.ankle].v < MIN_VISIBILITY
-    }
-    drawSide(pose, track.side, true, kneeO, footO, m, line, dot, legsUncertain)
+    // benen (0.5.0): alleen de afstand heup-voetenbord; geen dij, scheen, knie, enkel of voet. Het voetenbordpunt is het bootpunt dat de analyse gebruikt
+    // (getikt, automatisch gezaaid of het hull-anker); zonder gemeten bootreferentie in dit beeld geen been tekenen (geen gok).
+    drawHipFootboard(result, i, pose, mainIdx.hip, m, line, dot)
+    drawSide(pose, track.side, true, null, null, m, line, dot)
+}
+
+/** Kleur van de benen (zoals in het O-diagram). */
+internal val LEGS_COLOR = Color(0xFF2F80ED)
+
+/** Heup naar voetenbord: dunne lijn in de benenkleur met een klein kruisje op het voetenbord; niets als er voor dit beeld geen gemeten bootreferentie is. */
+internal fun DrawScope.drawHipFootboard(result: AnalysisResult, i: Int, pose: Pose, hipIdx: Int, m: Mapper, lineW: Float, dotR: Float, color: Color = LEGS_COLOR) {
+    val lm = result.legs ?: return
+    val foot = lm.foot.getOrNull(i) ?: return
+    if (lm.ref.getOrNull(i) == nl.roeicoach.core.BoatKind.HipMean) return
+    if (pose[hipIdx].v < MIN_VISIBILITY) return
+    val vw = result.video.width.toDouble()
+    val vh = result.video.height.toDouble()
+    val f = Offset(m.x(foot.x / vw), m.y(foot.y / vh))
+    val h = Offset(m.x(pose[hipIdx].x), m.y(pose[hipIdx].y))
+    drawLine(color, h, f, lineW, StrokeCap.Round)
+    val r = dotR * 1.4f
+    drawLine(color, Offset(f.x - r, f.y), Offset(f.x + r, f.y), lineW)
+    drawLine(color, Offset(f.x, f.y - r), Offset(f.x, f.y + r), lineW)
 }
 
 private fun DrawScope.drawSide(pose: Pose, side: Side, main: Boolean, kneeModel: Offset?, footModel: Offset?, m: Mapper, lineW: Float, dotR: Float, legsUncertain: Boolean = false) {
@@ -133,22 +137,6 @@ private fun DrawScope.drawSide(pose: Pose, side: Side, main: Boolean, kneeModel:
     fun point(o: Offset, c: Color, r: Float) = drawCircle(c, r, o)
 
     if (main) {
-        if (vis(idx.hip) && kneeModel != null && footModel != null) {
-            // beenmodel: vaste voet, constante beenlengtes
-            seg(pt(idx.hip), kneeModel, true)
-            seg(kneeModel, footModel, true)
-            point(kneeModel, POINT, dotR)
-            point(footModel, POINT, dotR)
-        } else if (vis(idx.hip) && vis(idx.knee)) {
-            // gemeten knie en enkel; in de onzeker-kleur als het beenmodel niet kon worden getekend
-            val ok = !legsUncertain
-            seg(pt(idx.hip), pt(idx.knee), ok)
-            point(pt(idx.knee), if (ok) POINT else LOW, dotR)
-            if (vis(idx.ankle)) {
-                seg(pt(idx.knee), pt(idx.ankle), ok)
-                point(pt(idx.ankle), if (ok) POINT else LOW, dotR)
-            }
-        }
         if (vis(idx.hip) && vis(idx.shoulder)) seg(pt(idx.shoulder), pt(idx.hip), true)
         if (vis(idx.hip)) point(pt(idx.hip), POINT, dotR)
     }
@@ -158,4 +146,45 @@ private fun DrawScope.drawSide(pose: Pose, side: Side, main: Boolean, kneeModel:
     if (shoulderOk) point(pt(idx.shoulder), POINT, dotR)
     if (vis(idx.elbow)) point(pt(idx.elbow), POINT, dotR)
     if (vis(idx.wrist)) point(pt(idx.wrist), HAND, dotR * 1.3f)
+}
+
+
+/** Een spoor tekenen op volledig-beeld-afbeelding (de ploegweergave): één spoor per plaats in de kleur van de plaats. */
+internal fun DrawScope.drawSeatTrail(result: AnalysisResult, t: Double, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, widthScale: Float = 1f) {
+    if (mode == nl.roeicoach.core.TrailMode.Normal) return
+    drawTrail(result, t, Mapper(0f, 0f, size.width, size.height), color, mode, durationSec, 0.8.dp.toPx() * widthScale, 1.2.dp.toPx() * widthScale)
+}
+
+/** Maximale tijd tussen twee beelden waarover nog een lijn getrokken wordt (daarboven is het een gat). */
+private const val TRAIL_MAX_GAP_SEC = 0.12
+
+/**
+ * Hand-modus: elk beeld laat het handpunt (pols) achter; rug-modus: elk beeld laat de lijn schouder-heup achter. De dekking daalt lineair van 1 (nu) naar 0 over één haal
+ * (`TrailMath.window`, elke keer opnieuw uit de beelden opgebouwd). Beelden met een lage zichtbaarheid of een gat worden overgeslagen: geen lijnen over gaten.
+ */
+private fun DrawScope.drawTrail(result: AnalysisResult, t: Double, m: Mapper, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, lineW: Float, dotR: Float) {
+    val track = result.track ?: return
+    val idx = sideIndices(track.side)
+    val win = nl.roeicoach.core.TrailMath.window(result.times, t, durationSec)
+    var prev: Offset? = null
+    var prevT = 0.0
+    for (smp in win) {
+        val pose = result.frames[smp.index].persons.firstOrNull()?.smoothed
+        val ts = result.times[smp.index]
+        if (pose == null) { prev = null; continue }
+        val a = smp.alpha.toFloat()
+        if (mode == nl.roeicoach.core.TrailMode.Hand) {
+            val w = pose[idx.wrist]
+            if (w.v < MIN_VISIBILITY) { prev = null; continue }
+            val p = Offset(m.x(w.x), m.y(w.y))
+            if (prev != null && ts - prevT <= TRAIL_MAX_GAP_SEC) drawLine(color.copy(alpha = a * color.alpha), prev, p, lineW, StrokeCap.Round)
+            drawCircle(color.copy(alpha = a * color.alpha), dotR, p)
+            prev = p; prevT = ts
+        } else {
+            val sh = pose[idx.shoulder]
+            val hp = pose[idx.hip]
+            if (sh.v < MIN_VISIBILITY || hp.v < MIN_VISIBILITY) continue
+            drawLine(color.copy(alpha = a * color.alpha), Offset(m.x(hp.x), m.y(hp.y)), Offset(m.x(sh.x), m.y(sh.y)), lineW, StrokeCap.Round)
+        }
+    }
 }

@@ -5,10 +5,168 @@
     <string name="home_title">Kies een stand</string>
     <string name="mode_live">Live</string>
     <string name="mode_live_desc">Camera met skelet, tempo, snelheid en split</string>
-    <string name="mode_gallery">Galerij</string>
-    <string name="mode_gallery_desc">Een opname uit de galerij analyseren</string>
+    <string name="mode_gallery">Opname analyseren</string>
+    <string name="mode_gallery_desc">Een video uit de galerij: één roeier, een ploeg of (experimenteel) bovenaanzicht</string>
     <string name="mode_analysis">Analyse</string>
     <string name="mode_analysis_desc">Bewaarde analyses: tempo, O-diagram, web, kentallen en volgorde</string>
+
+    <!-- Home, instellingen, hulp en over -->
+    <string name="home_settings">Instellingen</string>
+    <string name="home_help">Hulp en over</string>
+    <string name="home_version">Versie %1$s</string>
+    <string name="settings_title">Instellingen</string>
+    <string name="settings_intro">Standaardwaarden voor nieuwe analyses en weergaven. Per analyse blijft alles aanpasbaar.</string>
+    <string name="settings_analysis">Analyse van een opname</string>
+    <string name="settings_gpu">GPU voor pose-herkenning proberen</string>
+    <string name="settings_gpu_hint">Met terugval op de CPU. Schakel uit als de analyse op jouw toestel vastloopt of afwijkt.</string>
+    <string name="settings_height">Standaardlengte van de roeier</string>
+    <string name="settings_height_hint">Lengte in cm (100 tot 230). Leeg: de app rekent met een standaard rompmaat. Per analyse te wijzigen.</string>
+    <string name="settings_height_field">Lengte (cm)</string>
+    <string name="settings_display">Weergave in het afspeelscherm</string>
+    <string name="settings_trail">Spoor</string>
+    <string name="settings_live">Live en camera</string>
+    <string name="settings_live_hint">Lens, 4K, stabilisatie en auto-zoom stel je in bij Live (tandwiel), want ze hangen af van de camera van je toestel.</string>
+    <string name="trail_normal">Normaal</string>
+    <string name="trail_hand">Hand</string>
+    <string name="trail_back">Rug</string>
+    <string name="help_title">Hulp en over</string>
+    <string name="help_lead">De kwaliteit van de analyse hangt vooral af van het beeld.</string>
+    <string name="help_camera_title">Camerapositie</string>
+    <string name="help_camera_1">Zijaanzicht: de camera staat loodrecht op de vaarrichting. Schuin van voren of achteren werkt veel slechter.</string>
+    <string name="help_camera_2">Telefoon liggend, dichtbij genoeg dat de roeier duidelijk in beeld is. Een klein figuurtje geeft onbetrouwbare cijfers.</string>
+    <string name="help_camera_3">Stabiel: telefoonhouder of klem. Meebewegen op de fiets of in de coachboot mag.</string>
+    <string name="help_camera_4">Houd de roeier de hele tijd in beeld, minstens tien halen achter elkaar.</string>
+    <string name="help_tap_title">De roeier aantikken</string>
+    <string name="help_tap_text">Live en bij Opname analyseren tik je op de roeier die je wilt volgen. Het gestippelde kader is het startkader van de volgcamera. Bij een ploeg kies je 2x of 4x, bevestig je de plaatsen en is de slag de referentie.</string>
+    <string name="help_read_title">Banden, stippen en het teken ≈</string>
+    <string name="help_read_band_t">Grijze band</string>
+    <string name="help_read_band">de middelste helft (p25 tot p75) van de betrouwbare halen; de lijn is de mediaan. Smal is regelmatig, breed is wisselend.</string>
+    <string name="help_read_dot_t">Open of grijze stip</string>
+    <string name="help_read_dot">een onzekere haal. Hij telt niet mee in het gemiddelde.</string>
+    <string name="help_read_approx_t">≈ (indicatief)</string>
+    <string name="help_read_approx">het getal is gevoelig voor de catch- en finishtijden of de piekkeuze. Gebruik het als richting, niet als meting.</string>
+    <string name="help_read_color_t">Groen en rood</string>
+    <string name="help_read_color">beter of slechter dan de referentie. Het zegt niets over goed of fout roeien op zich.</string>
+    <string name="help_read_blade_t">Handvat-timing</string>
+    <string name="help_read_blade">plaatsings- en uitdraaitijd worden aan het handvat gemeten, niet aan het blad.</string>
+    <string name="help_share_title">Delen</string>
+    <string name="help_share_text">Een analysevideo of PDF-rapport deel je via het deelmenu van je telefoon. Er wordt niets gedeeld zonder dat jij dat kiest.</string>
+    <string name="about_title">Over Roei-coach</string>
+    <string name="about_version">Versie %1$s</string>
+    <string name="about_text">Een gratis hulpmiddel voor de roeicoach. Alles draait op je toestel: de app stuurt geen video, locatie of gegevens naar internet.</string>
+    <string name="about_privacy">Privacyverklaring</string>
+    <string name="about_privacy_note">De website staat nog niet online; het adres is voorlopig.</string>
+    <string name="about_privacy_url" translatable="false">https://roei-coach.nl/privacy</string>
+    <string name="about_privacy_open_failed">Er is geen app om de privacyverklaring te openen.</string>
+    <string name="cd_settings">Instellingen openen</string>
+    <string name="cd_help">Hulp en over openen</string>
+
+    <!-- Algemeen -->
+    <string name="close">Sluiten</string>
+    <string name="ok">OK</string>
+    <string name="unknown">onbekend</string>
+    <string name="trail_prefix">Spoor: %1$s</string>
+    <string name="gallery_preview_cd">Stilstaand beeld van de video: tik op de roeier</string>
+    <string name="gallery_view_side">Zijaanzicht</string>
+    <string name="gallery_view_top">Bovenaanzicht (drone, experimenteel)</string>
+    <string name="gallery_start_crew">Analyseer ploeg (%1$d plaatsen)</string>
+    <string name="analysing_cancel_title">Analyse afbreken?</string>
+    <string name="analysing_cancel_msg">De voortgang gaat verloren en een afgebroken analyse wordt niet bewaard.</string>
+    <string name="analysing_stop">Afbreken</string>
+    <string name="analysing_continue">Doorgaan</string>
+    <string name="stroke_handle_timing">Handvat: plaatsing ≈%1$s ms, uitdraai %2$s ms</string>
+    <string name="side_port">Bakboord</string>
+    <string name="side_starboard">Stuurboord</string>
+    <string name="side_port_lc">bakboord</string>
+    <string name="side_starboard_lc">stuurboord</string>
+
+    <!-- Ploegkeuze en ploegscherm -->
+    <string name="crew_seat_stroke">1 slag</string>
+    <string name="crew_busy">Plaatsen voorstellen…</string>
+    <string name="crew_seats_hint">Plaatsen: bevestig of corrigeer. De slag is de roeier die je aantikte; gestippeld = geen roeier gevonden op die plek.</string>
+    <string name="crew_check_seats">Controleer %1$d plek(ken).</string>
+    <string name="crew_no_cox">Het stuur telt niet mee: kies alleen de roeiers.</string>
+    <string name="crew_add_seat">+ plaats</string>
+    <string name="crew_add_tap">Tik op de nieuwe roeier</string>
+    <string name="crew_remove_seat">Verwijder %1$d</string>
+    <string name="crew_move_hint">Tik op het beeld om plaats %1$d te verplaatsen.</string>
+    <string name="crew_camera_side">De camera kijkt naar de %1$szijde van de boot; een riem aan de andere kant maakt de zichtbare arm minder betrouwbaar (armgetallen krijgen ≈).</string>
+    <string name="crew_title">Ploeganalyse %1$s</string>
+    <string name="crew_highlight_label">Uitlichten:</string>
+    <string name="crew_none">geen</string>
+    <string name="crew_highlight_note">Uitgelicht: plaats %1$s: volle kleur en dikke lijn; de andere plaatsen zijn grijs en dun, ook in de video.</string>
+    <string name="crew_ref_label">Referentie:</string>
+    <string name="crew_timeline_title">Tijdlijn per haal: offset t.o.v. %1$s (ms)</string>
+    <string name="crew_timeline_hint">Punt = catch (vol) en finish (ring); donkergrijs = binnen de meetmarge (±50 ms), lichter = mogelijk (tot ±100 ms); geel = de gekozen haal voor de curven. Tik op een haal om erheen te gaan.</string>
+    <string name="crew_vs_crew"> t.o.v. het ploeggemiddelde</string>
+    <string name="crew_avg_spm">Gemiddelde SPM: %1$s (slag %2$s)</string>
+    <string name="crew_arm_approx"> — ≈ (arm)</string>
+    <string name="crew_oar_label">Riem:</string>
+    <string name="crew_oar_hint">Een andere kant rekent de ploeganalyse opnieuw uit de bewaarde gegevens; de video wordt niet opnieuw geanalyseerd.</string>
+    <string name="crew_oar_busy">Opnieuw berekenen…</string>
+    <string name="crew_n_strokes">n = %1$d halen met een betrouwbare haal bij de slag en de plaats</string>
+    <string name="crew_arms_approx_note">Armen ≈: riem aan de van de camera afgekeerde kant (zie hieronder).</string>
+    <string name="crew_metric_per_stroke">%1$s: %2$s per haal</string>
+    <string name="crew_od_title">O-diagram per roeier t.o.v. de slag</string>
+    <string name="crew_od_hint">Het gemiddelde van de gekozen halen (elke plaats kiest zijn eigen beste halen volgens dezelfde regels als bij één roeier) van de gekozen plaats over dat van de slag (grijs). Eén curve tegelijk, zodat de kleuren van de plaatsen te onderscheiden blijven.</string>
+    <string name="crew_od_handle">Handvat</string>
+    <string name="crew_od_legs">Benen</string>
+    <string name="crew_od_back">Rug</string>
+    <string name="crew_od_arms">Armen</string>
+    <string name="crew_od_empty">Geen O-diagram te vergelijken: te weinig betrouwbare halen met een gemeten bootreferentie bij de slag of bij plaats %1$d.</string>
+    <string name="crew_od_legend_stroke">slag (%1$d halen)</string>
+    <string name="crew_od_legend_seat">%1$s (%2$d halen)</string>
+    <string name="crew_web_title">Web per roeier t.o.v. de slag</string>
+    <string name="crew_web_hint">Elke as is een kental als % van dezelfde waarde bij de slag (100% = de slag); gemiddelde van de gekozen halen per plaats.</string>
+    <string name="crew_web_empty">Geen web te tekenen: te weinig betrouwbare halen met een gemeten bootreferentie.</string>
+    <string name="crew_curves_title">Curven van haal %1$d (alle plaatsen, één tijdas)</string>
+    <string name="crew_prev">‹ vorige</string>
+    <string name="crew_next">volgende ›</string>
+    <string name="crew_curve_hip">Heup (slide, T)</string>
+    <string name="crew_curve_handle">Handvat (T)</string>
+    <string name="crew_curve_trunk">Romp (graden)</string>
+    <string name="crew_share_pdf">PDF-rapport delen</string>
+    <string name="crew_share_hl">Uitgelicht: %1$s · referentie: %2$s</string>
+    <string name="crew_share_ref">Referentie: %1$s</string>
+    <string name="crew_chart_later">later dan</string>
+    <string name="crew_chart_earlier">eerder dan</string>
+    <string name="crew_chart_above_later">boven = later dan de slag</string>
+
+    <!-- Drone (bovenaanzicht, experimenteel) -->
+    <string name="drone_title">Drone (experimenteel)</string>
+    <string name="drone_select_hint">Tik op de boot in het beeld. Kies met de schuifbalk een beeld waarop de boot goed te zien is; de drone moet recht boven de boot vliegen, de boeg ongeveer omhoog.</string>
+    <string name="drone_experimental">Experimenteel: alleen skiff. De hoeken zijn een schatting (≈): zie het rapport voor de nauwkeurigheid. De analyse duurt ongeveer even lang als de video (hooguit 60 s).</string>
+    <string name="drone_start">Analyseer bovenaanzicht (skiff)</string>
+    <string name="drone_uncertain_title">Onzeker: de hoeken worden niet getoond</string>
+    <string name="drone_uncertain_intro">Deze opname is niet goed genoeg voor betrouwbare riemhoeken. Reden(en):</string>
+    <string name="drone_guide_title">Zo neem je een bruikbare dronevideo op</string>
+    <string name="drone_chart_title">Riemhoek over de tijd (0° = loodrecht op de boot; negatief = naar de boeg, positief = naar achteren)</string>
+    <string name="drone_table_title">Catch, finish en boog per riem (gemiddeld over de halen)</string>
+    <string name="drone_angle_note">Hoeken zijn een schatting (≈): op de hand gemeten opnames wijkt de app mediaan 3 tot 7 graden af (uitschieters tot 20 graden).</string>
+    <string name="drone_crew_title">Ploegen</string>
+    <string name="drone_report">Rapport (PDF)</string>
+    <string name="drone_run_info">Analyse %1$d s · %2$d beelden · %3$s fps</string>
+    <string name="drone_spm_title">Slagfrequentie</string>
+    <string name="drone_spm_value">%1$s slagen per minuut</string>
+    <string name="drone_spm_detail">%1$d halen gemeten · tweede methode (autocorrelatie): %2$s</string>
+    <string name="drone_catch_finish">catch / finish</string>
+    <string name="drone_col_oar">Riem</string>
+    <string name="drone_col_strokes">Halen</string>
+    <string name="drone_col_arc">Boog</string>
+    <string name="drone_both_oars">Samen (gemiddelde van beide)</string>
+    <string name="drone_heading_title">Koersvastheid</string>
+    <string name="drone_heading_value">spreiding %1$s° · bereik %2$s° · maximale draaisnelheid %3$s°/s</string>
+    <string name="live_cd_back">Terug naar het startscherm</string>
+    <string name="live_cd_zoom">Zoom %1$s keer</string>
+    <string name="live_cd_freeze">Beeld bevriezen</string>
+    <string name="live_cd_unfreeze">Beeld weer laten lopen</string>
+    <string name="live_cd_clear_rower">Andere roeier kiezen</string>
+    <string name="live_cd_settings">Live-instellingen</string>
+    <string name="live_cd_rec_start">Opname starten</string>
+    <string name="live_cd_rec_stop">Opname stoppen</string>
+    <string name="live_exit_title">Opname stoppen?</string>
+    <string name="live_exit_msg">Er loopt een opname. Stoppen bewaart de opname en de analyse; daarna ga je terug naar het startscherm.</string>
+    <string name="live_exit_stop">Stoppen en bewaren</string>
     <string name="not_available_yet">Nog niet beschikbaar</string>
 
     <!-- Galerij (stand 2) -->
@@ -230,6 +388,15 @@
     <string name="session_item_info_none">Geen halen gevonden</string>
     <string name="session_source_gallery">Galerij</string>
     <string name="session_source_live">Live-opname</string>
+    <string name="session_rename_short">Naam</string>
+    <string name="sessions_delete_all">Alles wissen</string>
+    <string name="sessions_delete_all_title">Alle analyses verwijderen?</string>
+    <string name="sessions_delete_all_msg">Alle %1$d bewaarde analyses worden uit de app verwijderd, ook de ploegsessies. De video\'s zelf blijven staan. Dit kun je niet ongedaan maken.</string>
+    <string name="sessions_delete_all_confirm">Alles verwijderen</string>
+    <string name="session_drone_prefix">Drone · bovenaanzicht (experimenteel)</string>
+    <string name="session_drone_uncertain">onzeker, geen hoeken</string>
+    <string name="session_drone_info">%1$d halen · %2$s spm</string>
+    <string name="ov_open_crew">Open ploeganalyse (%1$s)</string>
     <string name="session_open">Openen</string>
     <string name="session_rename">Naam wijzigen</string>
     <string name="session_rename_hint">Naam (bijvoorbeeld de roeier)</string>
@@ -321,7 +488,7 @@
     <string name="ov_seq_peaks">pieken vanaf de catch: benen %1$s ms, rug %2$s ms, armen %3$s ms</string>
     <string name="ov_angles_title">Hoeken in de tijd</string>
     <string name="ov_angles_hint">Van catch tot volgende catch. Grijze band: de middelste helft (p25-p75) van de betrouwbare halen, lijn: mediaan, oranje: de gekozen haal.</string>
-    <string name="ang_knee">Knie (°)</string>
+    <string name="ang_knee">Slide heup–voetenbord (T)</string>
     <string name="ang_hip">Heup/romp (°)</string>
     <string name="ang_elbow">Elleboog (°)</string>
     <string name="ang_catch">catch</string>
@@ -381,6 +548,14 @@
     <string name="kpig_legs">Benen</string>
     <string name="kpig_trunk">Rug</string>
     <string name="kpig_arms">Armen</string>
+    <string name="kpig_turn">Keerpunten (handvat)</string>
+    <string name="kpi_placementMs">Plaatsingstijd (handvat) (ms)</string>
+    <string name="kpi_extractionMs">Uitdraaitijd (handvat) (ms)</string>
+    <string name="rp_key_placement">Plaatsingstijd (handvat)</string>
+    <string name="rp_key_extraction">Uitdraaitijd (handvat)</string>
+    <string name="kpih_turn">Gemeten op het handvat, niet aan het blad: de tijd van het keerpunt (handen het verst naar voren bij de catch, het verst naar achteren bij de finish) tot het handvat echt 0,05 T terug- of vooruit is gegaan. Plaatsingstijd is indicatief (spreiding rond een beeld of meer).</string>
+    <string name="rp_a_placement">Plaatsingstijd (handvat) = tijd van het keerpunt waar de handen het verst naar voren staan tot het handvat 0,05 T (ca. 2,5 cm) naar achteren is gegaan, lineair geïnterpoleerd tussen de beelden (1 beeld = 33 ms). Gemeten op het HANDVAT, niet aan het blad: op J06 ligt de blad-in-markering van de coach ca. 0,25 s ná dit keerpunt, dus dit is geen bladmeting. Indicatief: de spreiding tussen halen is 15 tot 70 ms, een beeld of meer. Geen waarde als het keerpunt niet te vinden is of het handvat niet binnen 0,6 s 0,05 T verplaatst.</string>
+    <string name="rp_a_extraction">Uitdraaitijd (handvat) = tijd van het keerpunt waar de handen het verst naar achteren staan tot het handvat 0,05 T naar voren is gegaan, lineair geïnterpoleerd. Gemeten op het HANDVAT, niet aan het blad: op J06 ligt de blad-uit-markering van de coach ca. 0,25 s vóór dit keerpunt, dus dit is geen bladmeting. Spreiding tussen halen 5 tot 10 ms (J06, J03), op J07 ca. 65 ms.</string>
     <string name="kpih_stroke">Hoe lang de handen in de drive afleggen (lengte), hoe snel het handvat maximaal gaat en op welk punt in de haal dat is. Langer is beter, en de topsnelheid liefst laat in de haal. De gemiddelde snelheid zegt iets over het geleverde vermogen, ook bij vergelijkbare splits.</string>
     <string name="kpih_rhythm">Tempo, de duur van drive en recover en hoeveel langer de recover duurt dan de drive. Een rustiger ritme (hogere verhouding) geeft meer tijd om te herstellen, maar het hangt samen met het tempo: bij hoger tempo daalt de verhouding vanzelf.</string>
     <string name="kpih_catch">Hoe snel de beweging bij de inpik keert en hoe snel de druk wordt opgebouwd (de plek in de haal waar 70% van de topsnelheid is gehaald). Snel keren en snel opbouwen is beter. Gevoelig voor de precieze catch-tijd, dus indicatief.</string>

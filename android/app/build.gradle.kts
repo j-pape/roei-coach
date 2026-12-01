@@ -3,6 +3,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -55,15 +56,36 @@ android {
         applicationId = "nl.roeicoach"
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
-        versionCode = 1
-        versionName = "0.4.1"
+        versionName = "0.6.0"
+        // versionCode volgt uit versionName (zie docs/play-store/release-bouwen.md): major*1.000.000 + minor*10.000 + patch*100 + herbouw (-PversionBuild=N, 0-99)
+        versionCode = versionName!!.split(".").map { it.toInt() }.let { (ma, mi, pa) -> ma * 1_000_000 + mi * 10_000 + pa * 100 } +
+            ((project.findProperty("versionBuild") as String?)?.toInt() ?: 0)
         // bouwtijd voor de analyse-info (de git-hash is in de Docker-build niet beschikbaar: alleen android/ is gemount)
         buildConfigField("String", "BUILD_TIME", "\"" + ZonedDateTime.now(ZoneId.of("Europe/Amsterdam")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\"")
     }
 
+    // Ondertekening: nooit in git. Bron: android/keystore.properties (gitignored; storeFile, storePassword, keyAlias, keyPassword)
+    // of de omgevingsvariabelen ROEI_KEYSTORE_FILE, ROEI_KEYSTORE_PASSWORD, ROEI_KEY_ALIAS, ROEI_KEY_PASSWORD. Zonder beide is de release-build niet ondertekend.
+    val keystoreProps = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+    fun signingValue(prop: String, env: String): String? = System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+    val releaseStoreFile = signingValue("storeFile", "ROEI_KEYSTORE_FILE")
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = signingValue("storePassword", "ROEI_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "ROEI_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "ROEI_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

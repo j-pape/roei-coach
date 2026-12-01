@@ -101,6 +101,11 @@ class PlausibilityTest {
         out.add(row("haallengte", if (inRange(k["length"], lengthRange)) St.Pass else St.Fail, "${f2(k["length"])} T"))
         out.add(row("ritme", if (inRange(k["rhythm"], rhythmRange)) St.Pass else St.Fail, "${f2(k["rhythm"])}%"))
         out.add(row("stuwtijd", if (inRange(k["driveSec"], driveRange)) St.Pass else St.Fail, "${f2(k["driveSec"])} s"))
+        // handvat-timing (geen blad): waarschuwing buiten het bereik of zonder waarde (J06 139/152, J07 114, J03 160 ms plaatsing; 66-85 ms uitdraai)
+        for ((id, name, hi) in listOf(Triple("placementMs", "plaatsingstijd", 250.0), Triple("extractionMs", "uitdraaitijd", 150.0))) {
+            val v = k[id]
+            out.add(row(name, if (v == null || v < 0 || v > hi) St.Warn else St.Pass, if (v == null) "geen waarde" else "${"%.0f".format(v)} ms (handvat)"))
+        }
         val spmKpi = k["spm"]!!
         val spmEvents = idx.map { strokes[it].spm }.average()
         val spmDet = spmDetected?.let { s -> idx.map { s[it] }.average() } ?: spmEvents

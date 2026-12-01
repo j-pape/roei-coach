@@ -68,6 +68,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import nl.roeicoach.ui.ScreenHeader
 import androidx.compose.ui.unit.sp
 import nl.roeicoach.R
 import nl.roeicoach.core.Verdict
@@ -103,10 +105,10 @@ fun SessionsScreen(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () 
                 }
                 vm.failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.session_failed), style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = vm::closeSession) { Text(stringResource(R.string.back)) }
+                    nl.roeicoach.ui.AppButton(onClick = vm::closeSession) { Text(stringResource(R.string.back)) }
                 }
                 o != null -> Overview(vm, o, gallery)
-                else -> SessionList(vm, onBack)
+                else -> SessionList(vm, gallery, onBack)
             }
         }
     }
@@ -115,19 +117,25 @@ fun SessionsScreen(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () 
 // ---------------------------------------------------------------- lijst
 
 @Composable
-private fun SessionList(vm: SessionsViewModel, onBack: () -> Unit) {
+private fun SessionList(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () -> Unit) {
     val list by vm.sessions.collectAsState()
     var renaming by remember { mutableStateOf<SessionEntity?>(null) }
     var deleting by remember { mutableStateOf<SessionEntity?>(null) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-        Text(stringResource(R.string.sessions_title), style = MaterialTheme.typography.headlineMedium)
+    var deletingAll by remember { mutableStateOf(false) }
+    ScreenHeader(stringResource(R.string.sessions_title), onBack) {
+        if (list.isNotEmpty()) TextButton(onClick = { deletingAll = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.sessions_delete_all), color = MaterialTheme.colorScheme.error, maxLines = 1, softWrap = false) }
     }
-    Text(stringResource(R.string.sessions_intro), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 8.dp))
-    if (list.isEmpty()) Text(stringResource(R.string.sessions_empty), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 24.dp))
+    Text(stringResource(R.string.sessions_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+    if (list.isEmpty()) Text(stringResource(R.string.sessions_empty), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 24.dp))
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(list, key = { it.id }) { s -> SessionRow(vm, s, onRename = { renaming = s }, onDelete = { deleting = s }) }
+        items(list, key = { it.id }) { s -> SessionRow(vm, gallery, s, onRename = { renaming = s }, onDelete = { deleting = s }) }
     }
+    if (deletingAll) AlertDialog(
+        onDismissRequest = { deletingAll = false }, title = { Text(stringResource(R.string.sessions_delete_all_title)) },
+        text = { Text(stringResource(R.string.sessions_delete_all_msg, list.size)) },
+        confirmButton = { TextButton(onClick = { vm.deleteAll(); deletingAll = false }) { Text(stringResource(R.string.sessions_delete_all_confirm), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = { deletingAll = false }) { Text(stringResource(R.string.cancel)) } },
+    )
     renaming?.let { s -> RenameDialog(s.name ?: "", { renaming = null }) { vm.rename(s.id, it); renaming = null } }
     deleting?.let { s ->
         AlertDialog(
@@ -140,31 +148,36 @@ private fun SessionList(vm: SessionsViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun SessionRow(vm: SessionsViewModel, s: SessionEntity, onRename: () -> Unit, onDelete: () -> Unit) {
-    val ctx = LocalContext.current
+private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: SessionEntity, onRename: () -> Unit, onDelete: () -> Unit) {
     val thumb = remember(s.id, s.thumbFile) { vm.store.thumbOf(s)?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath) }.getOrNull() } }
-    Card(modifier = Modifier.fillMaxWidth().clickable { vm.openSession(s.id) }) {
+    val drone = s.viewMode == nl.roeicoach.data.VIEW_TOP
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable { if (drone) vm.openDrone(gallery, s.id) else vm.openSession(s.id) }, shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(modifier = Modifier.size(width = 96.dp, height = 60.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2A2F36))) {
                 if (thumb != null) Image(thumb.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(s.displayName(), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(s.displayName(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale("nl", "NL")).format(Date(s.createdAt))
                 Text("$date · " + stringResource(if (s.source == "live") R.string.session_source_live else R.string.session_source_gallery), style = MaterialTheme.typography.bodySmall)
-                Text(
+                if (drone) Text(
+                    stringResource(R.string.session_drone_prefix) + " · " + if (s.strokeCount == 0) stringResource(R.string.session_drone_uncertain) else stringResource(R.string.session_drone_info, s.strokeCount, String.format(Locale.US, "%.1f", s.meanSpm ?: 0.0).replace('.', ',')),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary,
+                ) else Text(
                     if (s.strokeCount == 0) stringResource(R.string.session_item_info_none)
                     else stringResource(R.string.session_item_info, s.strokeCount, String.format(Locale.US, "%.1f", s.meanSpm ?: 0.0).replace('.', ','), Math.round(100.0 * s.reliableCount / s.strokeCount).toInt()),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = onRename) { Text(stringResource(R.string.session_rename), fontSize = 12.sp) }
-                TextButton(onClick = onDelete) { Text(stringResource(R.string.session_delete), fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onRename) { Text(stringResource(R.string.session_rename_short), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.session_delete), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.error) }
             }
         }
     }
-    @Suppress("UNUSED_VARIABLE") val unused = ctx
 }
 
 @Composable
@@ -200,18 +213,12 @@ private fun HeightDialog(initial: Int?, onDismiss: () -> Unit, onSave: (Int?) ->
 @Composable
 private fun Section(title: String, hint: String? = null, source: List<SourceNote>? = null, content: @Composable () -> Unit) {
     var showSource by remember { mutableStateOf(false) }
-    Card(
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    nl.roeicoach.ui.AppCard(title, hint) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             content()
             if (!source.isNullOrEmpty()) {
                 TextButton(onClick = { showSource = !showSource }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
-                    Text(stringResource(if (showSource) R.string.rp_source_hide else R.string.rp_source), fontSize = 12.sp)
+                    Text(stringResource(if (showSource) R.string.rp_source_hide else R.string.rp_source), style = MaterialTheme.typography.labelLarge)
                 }
                 if (showSource) Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(12.dp)) {
                     source.forEach { n ->
@@ -320,7 +327,7 @@ private fun StrokesCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts) {
         }
         if (!d.selection.auto) {
             Text(stringResource(R.string.rp_strokes_manual), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedButton(onClick = vm::resetSelection) { Text(stringResource(R.string.rp_strokes_auto_btn)) }
+            nl.roeicoach.ui.AppOutlinedButton(onClick = vm::resetSelection) { Text(stringResource(R.string.rp_strokes_auto_btn)) }
         } else Text(stringResource(R.string.rp_strokes_auto, nl.roeicoach.core.BEST_STROKE_COUNT), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -338,20 +345,20 @@ private fun ColumnScope.Overview(vm: SessionsViewModel, o: OpenedSession, galler
     val videoOk = remember(e.id) { vm.videoAvailable(e) }
     androidx.compose.runtime.LaunchedEffect(e.id) { if (vm.debugReport) { vm.debugReport = false; vm.shareReport(texts) } }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick = vm::closeSession) { Text(stringResource(R.string.back)) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        nl.roeicoach.ui.AppIconButton(nl.roeicoach.gallery.PlayerIcons.ArrowBack, stringResource(R.string.back), vm::closeSession)
         Column(modifier = Modifier.weight(1f)) {
-            Text(e.displayName(), style = MaterialTheme.typography.titleLarge, maxLines = 1)
-            Text(e.videoName, style = MaterialTheme.typography.bodySmall, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(e.displayName(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(e.videoName, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        TextButton(onClick = { renaming = true }) { Text(stringResource(R.string.session_rename), fontSize = 12.sp) }
-        TextButton(onClick = { deleting = true }) { Text(stringResource(R.string.session_delete), fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+        TextButton(onClick = { renaming = true }) { Text(stringResource(R.string.session_rename_short), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false) }
+        TextButton(onClick = { deleting = true }) { Text(stringResource(R.string.session_delete), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.error) }
     }
     SelectionBar(vm, o, texts, videoOk, gallery)
     val model = remember(o, vm.selectedStroke, vm.refId, texts) { buildReport(o, vm.selectedStroke?.takeIf { it in d.strokes.indices }, vm.reference(vm.refId), texts) }
     Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (d.strokes.isEmpty()) {
-            Text(stringResource(R.string.ov_nothing), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.ov_nothing), style = MaterialTheme.typography.bodyMedium)
             OtherCard(vm, o, texts) { heightDialog = true }
         } else if (landscape) {
             KeyFiguresCard(vm, model, 5)
@@ -371,7 +378,8 @@ private fun ColumnScope.Overview(vm: SessionsViewModel, o: OpenedSession, galler
             TempoCard(vm, o); OdCard(vm, o, texts, 340); TimeCard(vm, o, texts); WebCard(vm, o, texts, 340); KpiCard(vm, o, texts); SeqCard(vm, o, texts); LapsCard(vm, o, texts); AnglesCard(vm, o)
             OtherCard(vm, o, texts) { heightDialog = true }
         }
-        Button(onClick = { vm.shareReport(texts) }, enabled = !vm.reportBusy && d.strokes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+        if (e.boatType != null) nl.roeicoach.ui.AppButton(onClick = { vm.openCrew(gallery, e.id) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ov_open_crew, e.boatType ?: "")) }
+        nl.roeicoach.ui.AppButton(onClick = { vm.shareReport(texts) }, enabled = !vm.reportBusy && d.strokes.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(if (vm.reportBusy) R.string.ov_share_busy else R.string.ov_share))
         }
         if (vm.reportFailed) Text(stringResource(R.string.ov_share_failed), color = MaterialTheme.colorScheme.error)
@@ -400,8 +408,8 @@ private fun SelectionBar(vm: SessionsViewModel, o: OpenedSession, texts: Texts, 
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (st.reliable) SELECT_COLOR else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            Button(onClick = { vm.play(gallery, sel) }, enabled = videoOk) { Text(stringResource(R.string.ov_play)) }
-            OutlinedButton(onClick = { vm.selectedStroke = null; vm.odMode = OdMode.Mean }) { Text(stringResource(R.string.ov_clear)) }
+            nl.roeicoach.ui.AppButton(onClick = { vm.play(gallery, sel) }, enabled = videoOk) { Text(stringResource(R.string.ov_play)) }
+            nl.roeicoach.ui.AppOutlinedButton(onClick = { vm.selectedStroke = null; vm.odMode = OdMode.Mean }) { Text(stringResource(R.string.ov_clear)) }
         }
     }
     if (sel != null && !videoOk) Text(stringResource(R.string.session_video_missing), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -433,8 +441,7 @@ private fun OtherCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts, onH
             val sd = if (v.size > 1) Math.sqrt(v.sumOf { (it - m) * (it - m) } / (v.size - 1)) else 0.0
             return texts.s(R.string.ov_f_deg, texts.num(m, 0), texts.num(sd, 0))
         }
-        deg { it.kneeCatchDeg }?.let { row(stringResource(R.string.ov_f_knee_catch), it) }
-        deg { it.kneeFinishDeg }?.let { row(stringResource(R.string.ov_f_knee_finish), it) }
+        // kniehoeken zijn sinds 0.5.0 uit de kerngetallen (de benen worden alleen nog beoordeeld op de afstand heup-voetenbord); de kolommen blijven in Room
         val speeds = d.strokes.mapNotNull { it.gpsSpeedMps }
         if (speeds.isNotEmpty()) {
             val v = speeds.average()
@@ -452,7 +459,7 @@ private fun OtherCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts, onH
 }
 
 @Composable
-private fun chartStyle(): ChartStyle {
+internal fun chartStyle(): ChartStyle {
     val u = LocalContext.current.resources.displayMetrics.density
     return if (isSystemInDarkTheme()) ChartStyle.dark(u) else ChartStyle.light(u)
 }
@@ -538,7 +545,7 @@ private fun WebCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts, heigh
             web.series.forEach { s -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { Box(Modifier.size(10.dp).clip(CircleShape).background(s.color)); Text(s.label, style = MaterialTheme.typography.bodySmall) } }
             Text(stringResource(R.string.ov_web_ref) + ": " + web.refLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        OutlinedButton(onClick = { pick = true }) { Text(stringResource(R.string.ov_web_choose)) }
+        nl.roeicoach.ui.AppOutlinedButton(onClick = { pick = true }) { Text(stringResource(R.string.ov_web_choose)) }
     }
     if (pick) WebPickDialog(vm, o.entity.id) { pick = false }
 }
@@ -565,7 +572,7 @@ private fun WebPickDialog(vm: SessionsViewModel, currentId: Long, onDismiss: () 
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
 

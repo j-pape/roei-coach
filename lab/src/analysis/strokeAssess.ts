@@ -63,6 +63,18 @@ export function strokePlausibility(
   m.catchKneeDeg = angAt(cy.catchSec)
   if (m.finishKneeDeg !== null && m.finishKneeDeg < p.finishKneeMinDeg) codes.push('legsNotExtended')
   if (m.catchKneeDeg !== null && m.catchKneeDeg > p.catchKneeMaxDeg) codes.push('catchTooOpen')
+  // voetenbord: spreiding van het gevolgde bootpunt (tap-meting) t.o.v. de romp in de boot: het punt hoort stil te staan in de boot. Zonder gemeten punt (of zonder romp-kader): de enkel.
+  if (p.footPointSpread && boat.source === 'hull') {
+    const dx: number[] = []
+    for (const i of whole) { const f = frames[i]!; if (f.tap?.ok && f.boat?.ok) dx.push(f.tap.tx - f.boat.tx) }
+    if (dx.length >= p.minAnkleFrames) {
+      const med = median(dx)!
+      const mad = median(dx.map((v) => Math.abs(v - med)))!
+      m.ankleSpreadT = (1.4826 * mad) / T
+      if (m.ankleSpreadT > p.ankleSpreadMaxT) codes.push('anchorMoves')
+      return { codes, metrics: m }
+    }
+  }
   // voetanker: zekere enkels in bootcoördinaten (alleen als de enkel betrouwbaar is)
   const ax: number[] = []
   for (const i of whole) { const q = frames[i]!.persons[personIndex]?.smoothed; if (q && q[idx.ankle]![3] >= 0.5) ax.push(q[idx.ankle]![0] * width - boat.offset[i]!.x) }

@@ -68,6 +68,10 @@ import nl.roeicoach.video.LoopLogic
 import nl.roeicoach.video.PlaybackMath
 import nl.roeicoach.video.RepeatKind
 import java.util.Locale
+import nl.roeicoach.ui.AppButton
+import nl.roeicoach.ui.AppCard
+import nl.roeicoach.ui.AppOutlinedButton
+import nl.roeicoach.ui.ScreenHeader
 
 private val SPEEDS = floatArrayOf(1f, 0.5f, 0.25f)
 
@@ -84,13 +88,16 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
     var playing by remember { mutableStateOf(player.isPlaying) }
     var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOfFirst { it == player.playbackParameters.speed }.coerceAtLeast(0)) }
     // beenweergave: het beenmodel (vast voetanker, constante beenlengtes) of de gemeten knie en enkel
+    val appSettings = nl.roeicoach.ui.AppSettings.get(androidx.compose.ui.platform.LocalContext.current)
     var legMode by rememberSaveable { mutableStateOf(LegMode.Hybrid) }
     // skelet: alleen de zichtbare kant (standaard) of beide kanten
     var bothSides by rememberSaveable { mutableStateOf(false) }
     // het getrackte bootpunt (voetenbord) klein in beeld: optioneel aan/uit (alleen als de coach er een heeft aangewezen)
     var showTap by rememberSaveable { mutableStateOf(true) }
+    // spoor: Normaal / Hand-modus / Rug-modus (zoals de andere weergave-instellingen alleen voor deze sessie van het scherm onthouden)
+    var trail by rememberSaveable { mutableStateOf(appSettings.trail) }
     var showExportOptions by rememberSaveable { mutableStateOf(false) }
-    ExportUi(vm, showExportOptions, { showExportOptions = false }, legMode, bothSides)
+    ExportUi(vm, showExportOptions, { showExportOptions = false }, legMode, bothSides, trail)
     // hoofdbeeld: de ingezoomde roeier (standaard) of het volle beeld; overleeft draaien van het scherm
     var zoomMain by rememberSaveable { mutableStateOf(true) }
     // herhalen: uit / hele video / huidige haal (catch tot volgende catch); `loopStroke` = de te herhalen haal (index) of -1
@@ -134,7 +141,7 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
 
     val strokeIdx = stroke?.let { result.strokeList.indexOf(it) }?.takeIf { it >= 0 }
     val video: @Composable (Modifier) -> Unit = { m ->
-        VideoWithOverlay(player, inset, result, position, catches, finishes, stroke, strokeIdx, landscape, legMode, bothSides, zoomMain, { zoomMain = !zoomMain }, m, showTap)
+        VideoWithOverlay(player, inset, result, position, catches, finishes, stroke, strokeIdx, landscape, legMode, bothSides, zoomMain, { zoomMain = !zoomMain }, m, showTap, trail)
     }
     val onRepeat = {
         val n = repeat.next()
@@ -146,7 +153,7 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
     val controls: @Composable ColumnScope.(Modifier) -> Unit = { m ->
         Controls(player, playing, position, duration, speedIndex, { speedIndex = it }, repeat, onRepeat)
         if (!landscape) SegmentChart(result, strokeIdx, position, compact = false, modifier = Modifier.fillMaxWidth().height(130.dp))
-        Summary(result, legMode, { legMode = it }, bothSides, { bothSides = it }, showTap, { showTap = it })
+        Summary(result, legMode, { legMode = it }, bothSides, { bothSides = it }, showTap, { showTap = it }, trail, { trail = it })
         LazyColumn(modifier = m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item { InfoCard(result) }
             itemsIndexed(result.strokeList) { i, s ->
@@ -162,10 +169,10 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onReselect, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_other_rower)) }
-            OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_other)) }
+            AppOutlinedButton(onClick = onReselect, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_other_rower)) }
+            AppOutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_other)) }
         }
-        Button(onClick = { showExportOptions = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_button)) }
+        AppButton(onClick = { showExportOptions = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_button)) }
     }
     if (landscape) {
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -175,10 +182,14 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
                     SeekBar(player, position, duration, catches, { position = it })
                 }
             }
-            Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) { controls(Modifier.weight(1f)) }
+            Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ScreenHeader(result.fileName, onClose)
+                controls(Modifier.weight(1f))
+            }
         }
     } else {
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ScreenHeader(result.fileName, onClose)
             video(Modifier.fillMaxWidth().aspectRatio(ar))
             SeekBar(player, position, duration, catches, { position = it })
             controls(Modifier.weight(1f))
@@ -190,7 +201,7 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
 private fun VideoWithOverlay(
     player: ExoPlayer, inset: ExoPlayer, result: AnalysisResult, position: Double, catches: List<Double>, finishes: List<Double>,
     stroke: Stroke?, strokeIdx: Int?, landscape: Boolean, legsModel: LegMode, bothSides: Boolean, zoomMain: Boolean, onSwap: () -> Unit, modifier: Modifier,
-    showTap: Boolean,
+    showTap: Boolean, trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal,
 ) {
     val flash = PlaybackMath.flashAt(catches, finishes, position)
     val win = followWindow(result, position)
@@ -199,7 +210,7 @@ private fun VideoWithOverlay(
     val smallWin = if (zoomMain) null else win
     Box(modifier = modifier.background(Color.Black)) {
         VideoLayer(player, mainWin, result, Modifier.fillMaxSize())
-        SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = mainWin, showRoi = true, bothSides = bothSides, showTap = showTap)
+        SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = mainWin, showRoi = true, bothSides = bothSides, showTap = showTap, trail = trail)
         if (position >= result.raw.startSec && !result.hasPersonAt(position)) {
             Text(
                 stringResource(R.string.hud_lost), color = Color(0xFFFFC107), fontWeight = FontWeight.Bold, fontSize = 12.sp,
@@ -242,7 +253,7 @@ private fun VideoWithOverlay(
                 .aspectRatio(if (zoomMain) ar else 16f / 9f).background(Color.Black).clickable(onClick = onSwap),
         ) {
             VideoLayer(inset, smallWin, result, Modifier.fillMaxSize())
-            SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = smallWin, showRoi = false, bothSides = bothSides, showTap = showTap)
+            SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = smallWin, showRoi = false, bothSides = bothSides, showTap = showTap, trail = trail)
         }
         if (landscape) {
             SegmentChart(result, strokeIdx, position, compact = true, modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp).fillMaxWidth(0.34f).fillMaxHeight(0.30f))
@@ -357,7 +368,7 @@ private fun SeekBar(player: ExoPlayer, position: Double, duration: Double, catch
 }
 
 @Composable
-private fun Summary(r: AnalysisResult, legsModel: LegMode, onLegs: (LegMode) -> Unit, bothSides: Boolean, onSides: (Boolean) -> Unit, showTap: Boolean, onTap: (Boolean) -> Unit) {
+private fun Summary(r: AnalysisResult, legsModel: LegMode, onLegs: (LegMode) -> Unit, bothSides: Boolean, onSides: (Boolean) -> Unit, showTap: Boolean, onTap: (Boolean) -> Unit, trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal, onTrail: (nl.roeicoach.core.TrailMode) -> Unit = {}) {
     val n = r.strokeList.size
     Column {
         r.raw.stoppedAtSec?.let {
@@ -368,16 +379,16 @@ private fun Summary(r: AnalysisResult, legsModel: LegMode, onLegs: (LegMode) -> 
         } else {
             val mean = r.strokeList.map { it.spmRobust }.average()
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.result_summary, n, "%.1f".format(Locale.US, mean)), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.result_summary, n, "%.1f".format(Locale.US, mean)), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                    androidx.compose.material3.TextButton(onClick = { onTrail(nl.roeicoach.core.TrailMode.entries[(trail.ordinal + 1) % nl.roeicoach.core.TrailMode.entries.size]) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
+                        Text(stringResource(R.string.trail_prefix, stringResource(nl.roeicoach.ui.trailLabelRes(trail))), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                    }
                     androidx.compose.material3.TextButton(onClick = { onSides(!bothSides) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(if (bothSides) R.string.skeleton_both else R.string.skeleton_one), style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(if (bothSides) R.string.skeleton_both else R.string.skeleton_one), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                     if (r.footTapPx != null) androidx.compose.material3.TextButton(onClick = { onTap(!showTap) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(if (showTap) R.string.tap_shown else R.string.tap_hidden), style = MaterialTheme.typography.labelMedium)
-                    }
-                    androidx.compose.material3.TextButton(onClick = { onLegs(LegMode.entries[(legsModel.ordinal + 1) % LegMode.entries.size]) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(when (legsModel) { LegMode.Model -> R.string.legs_model; LegMode.Measured -> R.string.legs_measured; LegMode.Hybrid -> R.string.legs_hybrid }), style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(if (showTap) R.string.tap_shown else R.string.tap_hidden), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -415,6 +426,17 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
             stringResource(R.string.stroke_row, i + 1, "%.1f".format(Locale.US, s.spmRobust), "%.2f".format(Locale.US, s.catchTimeSec), "%.2f".format(Locale.US, s.finishTimeSec)),
             style = MaterialTheme.typography.bodyMedium,
         )
+        // handvat-timing (geen blad): plaatsingstijd (catch, indicatief) en uitdraaitijd (finish); alleen als het keerpunt van de haal te vinden is
+        val ht = androidx.compose.runtime.remember(r, i) {
+            val ser = r.assessed?.series?.getOrNull(i)
+            val cy = r.cycles.getOrNull(i)
+            if (ser == null || cy == null) null else nl.roeicoach.core.strokeOdiagram(ser, nl.roeicoach.core.calibrateCycle(cy, nl.roeicoach.core.PhaseCalibrations.forMethod(r.params.strokes.method))).result.kpis
+        }
+        val pl = ht?.get("placementMs"); val ex = ht?.get("extractionMs")
+        if (pl != null || ex != null) Text(
+            stringResource(R.string.stroke_handle_timing, pl?.let { "%.0f".format(Locale.US, it) } ?: "—", ex?.let { "%.0f".format(Locale.US, it) } ?: "—"),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(note, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -449,9 +471,9 @@ private fun InfoCard(result: AnalysisResult) {
     val context = LocalContext.current
     var open by rememberSaveable { mutableStateOf(AnalysisInfo.isDebuggable(context)) }
     val text = remember(result) { AnalysisInfo.text(context, result) }
-    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp)) {
+    AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.info_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.info_title), style = MaterialTheme.typography.titleMedium)
             Row {
                 androidx.compose.material3.TextButton(onClick = {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
@@ -463,13 +485,13 @@ private fun InfoCard(result: AnalysisResult) {
                 }
             }
         }
-        if (open) Text(text, style = MaterialTheme.typography.labelSmall, fontSize = 10.sp, lineHeight = 13.sp)
+        if (open) Text(text, style = MaterialTheme.typography.labelSmall, fontSize = 11.sp, lineHeight = 14.sp)
     }
 }
 
 /** Export-dialogen: opties (720p of 1080p), voortgang met annuleren, en na afloop het deelmenu. */
 @Composable
-private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions: () -> Unit, legsModel: LegMode, bothSides: Boolean) {
+private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions: () -> Unit, legsModel: LegMode, bothSides: Boolean, trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal) {
     val state by vm.exportState.collectAsState()
     val context = LocalContext.current
     var hd by rememberSaveable { mutableStateOf(false) }
@@ -491,7 +513,7 @@ private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions:
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     onCloseOptions()
-                    vm.startExport(if (hd) nl.roeicoach.export.ExportOptions(1920, 1080, 8_000_000, legsModel, bothSides) else nl.roeicoach.export.ExportOptions(1280, 720, 5_000_000, legsModel, bothSides))
+                    vm.startExport(if (hd) nl.roeicoach.export.ExportOptions(1920, 1080, 8_000_000, legsModel, bothSides, trail) else nl.roeicoach.export.ExportOptions(1280, 720, 5_000_000, legsModel, bothSides, trail))
                 }) { Text(stringResource(R.string.export_start)) }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = onCloseOptions) { Text(stringResource(R.string.cancel)) } },

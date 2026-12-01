@@ -57,7 +57,14 @@ data class SessionEntity(
     val odiagramJson: String?,
     /** Door de coach gekozen halen voor het gemiddelde (JSON-array van indexen); null = automatisch (de 5 meest consistente). Sinds schema 2. */
     val selectionJson: String? = null,
+    /** Bootsoort van een ploegsessie ("1x", "2x", "4x", en sinds 0.5.1 "2-", "4-", "4+", "8+"); null = een gewone sessie van één roeier. De sessie zelf is dan de slag (plaats 0). Sinds schema 3. */
+    val boatType: String? = null,
+    /** Kijkhoek van de opname: "zijaanzicht" (standaard) of "bovenaanzicht" (drone, experimenteel). Sinds schema 5. */
+    @ColumnInfo(defaultValue = "zijaanzicht") val viewMode: String = VIEW_SIDE,
 )
+
+const val VIEW_SIDE = "zijaanzicht"
+const val VIEW_TOP = "bovenaanzicht"
 
 @Entity(
     tableName = "strokes",
@@ -97,3 +104,30 @@ data class StrokeEntity(
     val gpsSpeedMps: Double?,
     val gpsSplitSec: Double?,
 )
+
+/**
+ * Plaats in een ploegsessie (schema 3). Plaats 0 is de slag en deelt het ruwe bestand van de sessie (`rawFile` leeg); de andere plaatsen hebben elk hun eigen
+ * `raw.json.gz` in de sessiemap. `direction`, `vetoed` en `missing` zijn de uitkomsten van het ploeg-volgen die de rekenkern bij het heropenen nodig heeft.
+ */
+@Entity(
+    tableName = "seats",
+    foreignKeys = [ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("sessionId")],
+)
+data class SeatEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    /** 0 = slag, daarna richting de boeg. */
+    val seat: Int,
+    val label: String,
+    val rawFile: String,
+    val direction: Int,
+    val vetoed: Int,
+    val missing: Int,
+    val detectedFraction: Double,
+    /** Kant van de riem (boordroeien, schema 4): "port" (bakboord), "starboard" (stuurboord) of "none" (skullen). */
+    @androidx.room.ColumnInfo(defaultValue = "none") val oarSide: String = "none",
+)
+
+/** Standaardwaarden van [SessionEntity] voor tests en migraties. */
+object SessionEntityDefaults { const val viewMode = VIEW_SIDE }

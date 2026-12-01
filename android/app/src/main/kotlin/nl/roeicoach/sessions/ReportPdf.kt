@@ -17,6 +17,7 @@ import nl.roeicoach.R
 import nl.roeicoach.core.Verdict
 import nl.roeicoach.core.SequenceStatement
 import nl.roeicoach.core.WEB_AXES
+import nl.roeicoach.core.webValues
 import nl.roeicoach.data.OpenedSession
 import java.io.File
 import java.text.DateFormat
@@ -122,7 +123,11 @@ object ReportPdf {
 
     private fun verdictInt(v: Verdict?) = when (v) { Verdict.Good -> 0xFF27AE60.toInt(); Verdict.Bad -> 0xFFEB5757.toInt(); else -> 0xFF9AA1AB.toInt() }
 
-    fun write(file: File, o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts) {
+    fun write(
+        file: File, o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts, crew: nl.roeicoach.analysis.CrewResult? = null,
+        /** Ploeg (5c): de uitgelichte plaats (volle kleur, dikke lijn; de rest grijs en dun) en de referentie van tijdlijn en samenvatting. */
+        crewHighlight: Int? = null, crewReference: nl.roeicoach.analysis.CrewReference = nl.roeicoach.analysis.CrewReference.Stroke,
+    ) {
         val doc = PdfDocument()
         val ctx = Ctx(doc, texts, o)
         val d = o.derived
@@ -351,6 +356,9 @@ object ReportPdf {
             para(c, "* " + texts.s(R.string.rp_stroke_in) + ". " + note, x, y + 4f, w, paint(7.5f, false, GRAY))
         }
 
+        // ---- ploeg (fase 5a): oordeel per plaats, tijdlijn per haal
+        if (crew != null) crewSection(ctx, crew, crewHighlight?.takeIf { it in crew.seats.indices }, if (crew.hasCrewReference) crewReference else nl.roeicoach.analysis.CrewReference.Stroke)
+
         // ---- bijlagen
         pg = ctx.next()
         pg.c.drawText(texts.s(R.string.rp_ap_title), M, pg.y + 16f, paint(16f, true))
@@ -403,10 +411,177 @@ object ReportPdf {
         }
         notes(texts.s(R.string.rp_ap_d), model.margins.mapIndexed { i, t -> SourceNote("D.${i + 1}", "", t) })
         notes(texts.s(R.string.rp_ap_e), model.unitNotes.mapIndexed { i, t -> SourceNote("E.${i + 1}", "", t) })
+        if (crew != null) notes("Ploeganalyse: methode en grenzen", listOf(
+            SourceNote("F.1", "Methode", nl.roeicoach.gallery.CrewTexts.APPENDIX_METHOD),
+            SourceNote("F.2", "Waarom geen stellige uitspraak over kleine vaste verschillen", nl.roeicoach.gallery.CrewTexts.APPENDIX_WHY),
+            SourceNote("F.3", "Label", "Alle timing in dit rapport is " + nl.roeicoach.gallery.CrewTexts.LABEL + ". Per haal worden alleen \"binnen de meetmarge\" (< 50 ms) of \"mogelijk\" (>= 50 ms) gemeld. Een plaats die in een haal minder dan 90% gevolgd is krijgt voor die haal geen uitspraak."),
+            SourceNote("F.4", "Lichaam-timing per segment", "Per haal en plaats worden start en piek van benen, rug en armen vergeleken met die van de slag, op de gemeenschappelijke tijdas (beide roeiers staan in dezelfde beelden, dus de detectievertraging valt weg). De benen van elke plaats zijn de heup t.o.v. de eigen bootreferentie. Per haal nooit een stellige uitspraak (stippen: grijs = binnen 50 ms); per sessie de mediaan over de betrouwbare halen met de marges (binnen 60 ms = binnen de meetmarge, daarboven \"mogelijk\"), minstens 5 halen, nooit stellig: er is voor een segmentpiek geen tweede schatter. Label: " + nl.roeicoach.gallery.CrewTexts.SEGMENT_LABEL + "."),
+            SourceNote("F.5", "Referentie", "De referentie is de slag (\"de slag is de waarheid\") of het ploeggemiddelde: de mediaan van alle plaatsen per haal, de slag meegeteld. Daarmee is zichtbaar dat de slag afwijkt van de rest. De mediaan van twee plaatsen is geen \"rest\": het ploeggemiddelde bestaat vanaf drie plaatsen."),
+        ) + (if (crew.seats.any { it.oar != nl.roeicoach.core.OarSide.None }) listOf(SourceNote("F.6", "Boordroeien", nl.roeicoach.gallery.CrewTexts.SWEEP_APPENDIX)) else emptyList()))
         ctx.pg.finish()
 
         file.outputStream().use { doc.writeTo(it) }
         doc.close()
+    }
+
+    private fun hlColor(k: Int, hl: Int?) = nl.roeicoach.gallery.CrewTexts.argbHl(k, hl)
+
+    /** Ploegsectie (5c): kaart per plaats met tijdlijn (referentie slag of ploeggemiddelde, uitgelichte plaats), lichaam-timing per segment, O-diagram en web per roeier. */
+    private fun crewSection(ctx: Ctx, crew: nl.roeicoach.analysis.CrewResult, hl: Int?, ref: nl.roeicoach.analysis.CrewReference) {
+        val n = crew.seats.size
+        val CT = nl.roeicoach.gallery.CrewTexts
+        var pg = ctx.next()
+        pg.c.drawText("Ploeganalyse", M, pg.y + 16f, paint(16f, true))
+        pg.y += 22f
+        pg.c.drawText(CT.LABEL, M, pg.y + 9f, paint(8.5f, false, GRAY))
+        pg.y += 14f
+        val w0 = W - 2 * M - 2 * PAD
+        val head = CT.refExplain(ref) + (if (hl != null) " Uitgelicht: plaats ${CT.title(hl, n)} (volle kleur, dikke lijn; de andere plaatsen grijs en dun)." else "")
+        pg.y = para(pg.c, head, M, pg.y, W - 2 * M, paint(8.5f)) + 6f
+        val seatsShown = if (ref == nl.roeicoach.analysis.CrewReference.Crew) 0 until n else 1 until n
+        for (k in seatsShown) {
+            val tl = crew.timeline(ref, k) ?: continue
+            val seat = crew.seats[k]
+            val lines = listOf(
+                CT.eventLine("catch", tl.catchSummary), CT.eventLine("finish", tl.finishSummary), CT.consistencyLine(tl.catchSummary, tl.finishSummary), CT.coverageShort(seat.detectedFraction),
+            ) + listOfNotNull(if (k > 0) CT.handleTimingLine(seat.placementMs, seat.extractionMs, crew.stroke.placementMs, crew.stroke.extractionMs)?.let { it + if (seat.armsBiased) " — ≈ (arm)" else "" } else null) +
+                listOfNotNull(if (seat.armsBiased) CT.ARMS_BIAS_NOTE else null, if (seat.oar != nl.roeicoach.core.OarSide.None) "Riem: " + CT.oarLabel(seat.oar) else null)
+            val textH = lines.sumOf { textH(it, w0, paint(9f)).toDouble() }.toFloat()
+            val chartH = 70f
+            val (x, y, w) = card(ctx, CT.title(k, n) + (if (ref == nl.roeicoach.analysis.CrewReference.Crew) " t.o.v. het ploeggemiddelde" else "") + ": " + CT.verdictLine(tl.verdict), textH + chartH + 14f)
+            var yy = y
+            for (l in lines) { yy = para(ctx.pg.c, l, x, yy, w, paint(9f, false, if (hl != null && hl != k) GRAY else INK)); }
+            drawCrewTimeline(ctx.pg.c, crew, tl, k, hl, ref, x, yy + 6f, w, chartH)
+        }
+        if (ref == nl.roeicoach.analysis.CrewReference.Stroke && crew.strokeIsOutlier) { ctx.ensure(20f); ctx.pg.c.drawText(CT.OUTLIER, M, ctx.pg.y + 12f, paint(10f, true, 0xFFEB5757.toInt())); ctx.pg.y += 18f }
+        if (ref == nl.roeicoach.analysis.CrewReference.Crew && crew.strokeDeviatesFromMedian) { ctx.ensure(20f); ctx.pg.c.drawText(CT.OUTLIER_MEDIAN, M, ctx.pg.y + 12f, paint(10f, true, 0xFFEB5757.toInt())); ctx.pg.y += 18f }
+
+        // ---- lichaam-timing per segment
+        pg = ctx.next()
+        pg.c.drawText("Lichaam-timing per segment", M, pg.y + 14f, paint(14f, true))
+        pg.y += 20f
+        pg.y = para(pg.c, CT.SEGMENT_HINT + " " + CT.SEGMENT_LEGEND, M, pg.y, W - 2 * M, paint(8f, false, GRAY)) + 4f
+        for (k in 1 until n) {
+            val seat = crew.seats[k]
+            val dimmed = hl != null && hl != k
+            val colW = (w0 - 54f) / 4f
+            val rowH = 12f
+            val nOk = seat.segments.count { it != null }
+            val noteLines = listOfNotNull("n = $nOk halen met een betrouwbare haal bij de slag en de plaats", if (seat.armsBiased) "Armen ≈: " + CT.ARMS_BIAS_NOTE else null)
+            val noteH = noteLines.sumOf { textH(it, w0, paint(7.5f)).toDouble() }.toFloat()
+            val dotsH = 84f
+            val (x, y, w) = card(ctx, CT.title(k, n) + (if (seat.oar != nl.roeicoach.core.OarSide.None) " (" + CT.oarLabel(seat.oar) + ")" else "") + ": " + CT.metricLabel(nl.roeicoach.analysis.SegMetric.DrivePeak) + " per haal", rowH * 4 + 6f + noteH + 8f + dotsH + 10f)
+            val c = ctx.pg.c
+            val hdr = paint(7.5f, true, GRAY)
+            for ((i, m) in nl.roeicoach.analysis.SegMetric.entries.withIndex()) c.drawText(CT.metricLabel(m), x + 54f + colW * i, y + 8f, hdr)
+            for ((r, sg) in nl.roeicoach.core.CREW_SEGMENTS.withIndex()) {
+                val yy = y + rowH * (r + 1)
+                c.drawText(CT.segName(sg), x, yy + 9f, paint(8.5f, false, if (dimmed) GRAY else INK))
+                for ((i, m) in nl.roeicoach.analysis.SegMetric.entries.withIndex()) {
+                    val sum = seat.segmentSummaries[nl.roeicoach.analysis.CrewResult.segKey(m, sg)]
+                    c.drawText(CT.segCell(sum, seat.armsBiased && sg == nl.roeicoach.core.SegmentName.Arms), x + 54f + colW * i, yy + 9f, paint(9f, true, CT.segCellColor(sum).toArgb()))
+                }
+            }
+            var yy = y + rowH * 4 + 6f
+            for (l in noteLines) yy = para(c, l, x, yy, w, paint(7.5f, false, GRAY))
+            chart(c, x, yy + 8f, w, dotsH) { drawSegmentDotsPdf(crew, k, hl) }
+        }
+
+        // ---- O-diagram per roeier t.o.v. de slag
+        val odStroke = crew.stroke.derived?.odiagram
+        pg = ctx.next()
+        pg.c.drawText("O-diagram per roeier t.o.v. de slag", M, pg.y + 14f, paint(14f, true))
+        pg.y += 20f
+        pg.y = para(pg.c, "Het gemiddelde van de gekozen halen van elke plaats (elke plaats kiest zijn eigen beste halen volgens dezelfde regels) in de plaatskleur, over dat van de slag (grijs). Handvat, benen, rug en armen apart." + (if (hl != null) " Uitgelicht: plaats ${CT.title(hl, n)}." else ""), M, pg.y, W - 2 * M, paint(8f, false, GRAY)) + 4f
+        val labels = OdLabels(ctx.texts.s(R.string.ov_o_catch), ctx.texts.s(R.string.ov_o_drive), ctx.texts.s(R.string.ov_o_finish), ctx.texts.s(R.string.ov_o_recover), ctx.texts.speedUnit())
+        val names = listOf("Handvat", "Benen", "Rug", "Armen")
+        for (k in 1 until n) {
+            val od = crew.seats[k].derived?.odiagram
+            val cw = (w0 - 8f) / 2f
+            val ch = 130f
+            val (x, y, w) = card(ctx, CT.title(k, n) + " t.o.v. de slag (" + (crew.seats[k].derived?.averageIndices?.size ?: 0) + " halen, slag " + (crew.stroke.derived?.averageIndices?.size ?: 0) + ")", if (od == null || odStroke == null) 14f else 2 * (ch + 14f))
+            if (od == null || odStroke == null) { ctx.pg.c.drawText("Geen O-diagram: te weinig betrouwbare halen met een gemeten bootreferentie.", x, y + 10f, paint(9f)); continue }
+            for (kind in 0..3) {
+                val cx = x + (kind % 2) * (cw + 8f)
+                val cy = y + (kind / 2) * (ch + 14f)
+                ctx.pg.c.drawText(names[kind], cx + 34f, cy + 8f, paint(8.5f, true))
+                val series = listOf(
+                    OdSeries(odStroke, 0.9f, 0.8f, gray = true, tint = Color(0xFF8E96A0), only = kind),
+                    OdSeries(od, 1f, if (hl == k) 2.0f else 1.3f, tint = if (hl == null || hl == k) nl.roeicoach.gallery.CrewTexts.color(k) else Color(0xFF9AA1AB), only = kind),
+                )
+                chart(ctx.pg.c, cx, cy + 10f, cw, ch) { drawODiagram(series, if (ctx.texts.meters) crew.stroke.derived?.torsoMeters ?: 1.0 else 1.0, labels, st) }
+            }
+        }
+
+        // ---- web per roeier
+        pg = ctx.next()
+        run {
+            val texts = ctx.texts
+            val axes = WEB_AXES.map { WebAxisLabel(texts.webLabel(it.id), it.better) }
+            val refK = crew.stroke.derived?.kpiMean
+            val series = (1 until n).mapNotNull { k -> val m = crew.seats[k].derived?.kpiMean; if (refK == null || m == null) null else k to webValues(m, refK) }
+            val (x, y0, w) = card(ctx, "Web per roeier t.o.v. de slag", 20f + 420f + series.size * 14f + 20f)
+            var y = para(ctx.pg.c, "Elke as is een kental als % van dezelfde waarde bij de slag (100% = de slag, de middelste ring); gemiddelde van de gekozen halen per plaats." + (if (hl != null) " Uitgelicht: plaats ${CT.title(hl, n)}." else ""), x, y0, w, paint(8.5f, false, GRAY)) + 8f
+            if (series.isEmpty()) ctx.pg.c.drawText(texts.s(R.string.ov_web_nodata), x, y + 10f, paint(10f))
+            else {
+                val ws = series.sortedBy { if (it.first == hl) 1 else 0 }.map { (k, v) -> WebSeries(v, nl.roeicoach.gallery.CrewTexts.seatColor(k, hl), hl == null || hl == k, hl == k) }
+                chart(ctx.pg.c, x, y, w, 410f) { drawWeb(ws, axes, st) }
+                y += 418f
+                for ((k, _) in series) {
+                    ctx.pg.c.drawCircle(x + 5f, y + 5f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = hlColor(k, hl) })
+                    ctx.pg.c.drawText(CT.title(k, n), x + 14f, y + 8f, paint(9.5f)); y += 14f
+                }
+            }
+        }
+    }
+
+    /** Stippen per haal voor benen, rug en armen (de piek in de drive), op het PDF-canvas. */
+    private fun DrawScope.drawSegmentDotsPdf(crew: nl.roeicoach.analysis.CrewResult, k: Int, hl: Int?) {
+        val seat = crew.seats[k]
+        val cnt = crew.strokeCycles.size
+        if (cnt == 0) return
+        val labelW = 34f
+        val w = size.width - labelW
+        val rowH = size.height / 3f
+        val range = 160.0
+        val cw = w / cnt
+        val col = nl.roeicoach.gallery.CrewTexts.seatColor(k, hl)
+        for ((r, sg) in nl.roeicoach.core.CREW_SEGMENTS.withIndex()) {
+            val y0 = rowH * r
+            fun y(ms: Double) = (y0 + rowH / 2 - (ms.coerceIn(-range, range) / range) * (rowH / 2 - 2f)).toFloat()
+            drawRect(Color(0x30808080), androidx.compose.ui.geometry.Offset(labelW, y(50.0)), Size(w, y(-50.0) - y(50.0)))
+            drawLine(Color(0xFF9AA1AB), androidx.compose.ui.geometry.Offset(labelW, y(0.0)), androidx.compose.ui.geometry.Offset(size.width, y(0.0)), 0.8f)
+            label(nl.roeicoach.gallery.CrewTexts.segName(sg) + if (seat.armsBiased && sg == nl.roeicoach.core.SegmentName.Arms) " ≈" else "", 0f, y0 + rowH / 2 + 3f, Color(0xFF6B7380), 8f)
+            seat.segments.forEachIndexed { i, d ->
+                val v = d?.drivePeak?.get(sg) ?: return@forEachIndexed
+                val c = if (kotlin.math.abs(v) < nl.roeicoach.core.CREW_STROKE_MARGIN_MS) Color(0xFF7F8791) else col
+                val p = androidx.compose.ui.geometry.Offset(labelW + cw * (i + 0.5f), y(v))
+                if (seat.armsBiased && sg == nl.roeicoach.core.SegmentName.Arms) drawCircle(c, 2.6f, p, style = androidx.compose.ui.graphics.drawscope.Stroke(1.1f)) else drawCircle(c, 2.6f, p)
+            }
+        }
+        label("±160 ms; boven = later dan de slag", labelW + 2f, 7f, Color(0xFF6B7380), 6.5f)
+    }
+
+    /** Tijdlijn op het PDF-canvas: 0-lijn, band +-50 ms (grijs) en +-100 ms (lichter), per haal een volle punt (catch) en een ring (finish); de uitgelichte plaats groter. */
+    private fun drawCrewTimeline(c: Canvas, crew: nl.roeicoach.analysis.CrewResult, tl: nl.roeicoach.analysis.SeatTimeline, k: Int, hl: Int?, ref: nl.roeicoach.analysis.CrewReference, x: Float, y: Float, w: Float, h: Float) {
+        val range = 160.0
+        fun yy(ms: Double) = (y + h / 2 - (ms.coerceIn(-range, range) / range) * (h / 2 - 3f)).toFloat()
+        val fill = Paint().apply { style = Paint.Style.FILL }
+        c.drawRect(x, yy(100.0), x + w, yy(-100.0), fill.apply { color = 0x14808080 })
+        c.drawRect(x, yy(50.0), x + w, yy(-50.0), fill.apply { color = 0x30808080 })
+        c.drawLine(x, yy(0.0), x + w, yy(0.0), Paint().apply { color = 0xFF9AA1AB.toInt(); strokeWidth = 0.8f })
+        val cnt = crew.strokeCycles.size
+        if (cnt == 0) return
+        val col = hlColor(k, hl)
+        val big = hl == k
+        val cw = w / cnt
+        for (i in 0 until cnt) {
+            val cx = x + cw * (i + 0.5f)
+            c.drawText("${i + 1}", cx - 3f, y + h + 8f, paint(6.5f, false, GRAY))
+            tl.catchRows.getOrNull(i)?.let { st -> st.offsetMs?.takeIf { st.kind != nl.roeicoach.core.CrewKind.None }?.let { c.drawCircle(cx - 3.5f, yy(it), if (big) 4.2f else 2.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col }) } }
+            tl.finishRows.getOrNull(i)?.let { st -> st.offsetMs?.takeIf { st.kind != nl.roeicoach.core.CrewKind.None }?.let { c.drawCircle(cx + 3.5f, yy(it), if (big) 4.2f else 2.8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col; style = Paint.Style.STROKE; strokeWidth = if (big) 2f else 1.2f }) } }
+        }
+        c.drawText("+160 ms: later dan " + nl.roeicoach.gallery.CrewTexts.refLabel(ref), x + 2f, y + 7f, paint(6.5f, false, GRAY))
     }
 
     private fun unitSuffixPdf(t: Texts, id: String): String {

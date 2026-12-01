@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import nl.roeicoach.core.DEFAULT_ROI_PARAMS
 import nl.roeicoach.core.Pose
+import nl.roeicoach.core.Pt
 import nl.roeicoach.core.Roi
 import nl.roeicoach.core.RoiTracker
 import nl.roeicoach.core.RoiTrackerContext
@@ -65,6 +66,16 @@ class PersonFollower(
     preferGpu: Boolean = false,
     /** Live: de uitsnede mag tot [YuvCrop.ALIAS_MAX_SCALE] x verkleind worden in het snelle pad (de galerij houdt de supersampling). */
     private val fastDownscale: Boolean = false,
+    /**
+     * Ploegstand (fase 5a): identiteits- en herdetectiepoort in romplengtes (1,1 in plaats van 2,5; de plaatsafstand is 2,5-3 T) en een filter dat
+     * kandidaten buiten de slag van deze plaats weigert. Met `deferCommit` wordt het resultaat pas na [commit] verwerkt, zodat de ploeglus eerst
+     * kan beslissen of twee volgers op dezelfde persoon zitten.
+     */
+    private val crewGateTorsos: Double? = null,
+    private val accept: ((Pose) -> Boolean)? = null,
+    private val deferCommit: Boolean = false,
+    /** Zoveel beelden achtereen kwijt: stoppen. Plaatsen achter de slag in een ploeg stoppen nooit (ze blijven herdetecteren). */
+    private val abortAfter: Int = ABORT_AFTER,
 ) : AutoCloseable {
     class Step(
         val chosen: Pose?,
@@ -128,6 +139,7 @@ class PersonFollower(
     }
 
     private fun processInner(frame: YuvFrame, pts: Double, timestampMs: Long): Step {
+        lastPts = pts
         val roi = tracker.roi
         val tc0 = System.nanoTime()
         val bmp = main.crop(frame, roi, rotation, vw, vh, LONG_SIDE_PX, fastDownscale)
@@ -136,26 +148,33 @@ class PersonFollower(
         val srcPx = CropMath.sourceLongSidePx(roi, frame.width, frame.height, rotation)
         cropMin = minOf(cropMin, srcPx); cropMax = maxOf(cropMax, srcPx); crops.add(srcPx.toDouble())
         val tp0 = System.nanoTime()
-        val persons = pose.detect(bmp, timestampMs).map { mapPoseFromRoi(it, roi) }
+        val persons = pose.detect(bmp, timestampMs).map { mapPoseFromRoi(it, roi) }.let { l -> accept?.let { f -> l.filter(f) } ?: l }
         val poseDt = System.nanoTime() - tp0
         poseNs += poseDt
         // identiteit: de persoon het dichtst bij de vorige positie (het midden van het volgkader)
-        val gate = if (misses >= LOST_AFTER && lastTorsoPx > 0) REACQUIRE_GATE_TORSOS * lastTorsoPx else Double.MAX_VALUE
-        val near = if (gate == Double.MAX_VALUE) PersonPick.nearest(persons, roi.x + roi.w / 2, roi.y + roi.h / 2, vw, vh)
-        else PersonPick.nearest(persons, lastX, lastY, vw, vh, gate)
+        val lost = misses >= LOST_AFTER && lastTorsoPx > 0
+        val hx = if (lost) hint?.x ?: lastX else lastX
+        val hy = if (lost) hint?.y ?: lastY else lastY
+        val hinted = lost && hint != null
+        val gate = if (lost) (if (hinted) HINT_GATE_TORSOS else (crewGateTorsos ?: REACQUIRE_GATE_TORSOS)) * lastTorsoPx else Double.MAX_VALUE
+        // ploegstand: de referentie is de laatst geziene positie van de persoon (niet het midden van het kader, dat achterloopt als de boot beweegt)
+        val refX = if (crewGateTorsos != null && detected > 0) lastX else roi.x + roi.w / 2
+        val refY = if (crewGateTorsos != null && detected > 0) lastY else roi.y + roi.h / 2
+        val near = if (gate == Double.MAX_VALUE) PersonPick.nearest(persons, refX, refY, vw, vh)
+        else PersonPick.nearest(persons, hx, hy, vw, vh, gate)
         var chosen: Pose? = persons.getOrNull(near)
         if (chosen != null && misses == 0) {
             // sprongcontrole: een andere persoon dan de gevolgde (bijv. in een ploeg) telt niet mee
             val c = PersonPick.centre(chosen, vw, vh)
             val t = torsoMeasure(chosen, 0.4, vw, vh)?.torsoPx ?: lastTorsoPx
-            if (c != null && t > 0 && kotlin.math.hypot((c.x - (roi.x + roi.w / 2)) * vw, (c.y - (roi.y + roi.h / 2)) * vh) > JUMP_GATE_TORSOS * t) chosen = null
+            if (c != null && t > 0 && kotlin.math.hypot((c.x - refX) * vw, (c.y - refY) * vh) > (crewGateTorsos ?: JUMP_GATE_TORSOS) * t) chosen = null
         }
         var usedRoi = roi
         var redetectDt = 0L
         if (chosen == null) {
             if (misses == 0) firstMissPts = pts
             misses++
-            if (misses >= ABORT_AFTER) {
+            if (misses >= abortAfter) {
                 stoppedAt = firstMissPts
                 return Step(null, roi, roi, srcPx, true, poseDt / 1e6, cropDt / 1e6, 0.0)
             }
@@ -163,14 +182,14 @@ class PersonFollower(
                 if (misses == LOST_AFTER) lostEpisodes++
                 val full = misses - LOST_AFTER >= FULL_FRAME_AFTER - LOST_AFTER
                 val region = if (full) Roi(0.0, 0.0, 1.0, 1.0)
-                else clampRoi(Roi(lastX - 1.5 * lastRoi.w, lastY - 1.5 * lastRoi.h, 3 * lastRoi.w, 3 * lastRoi.h))
+                else clampRoi(Roi(hx - 1.5 * lastRoi.w, hy - 1.5 * lastRoi.h, 3 * lastRoi.w, 3 * lastRoi.h))
                 val tr0 = System.nanoTime()
                 if (wide == null) wide = PoseRunner(context, mode = RunningMode.IMAGE, numPoses = 5)
                 val wb = wideCropper.crop(frame, region, rotation, vw, vh, WIDE_LONG_SIDE_PX)
                 val cands = wide!!.detect(wb, 0).map { mapPoseFromRoi(it, region) }
                 // bij het volledige beeld alleen binnen 8 romplengtes van de laatste positie (anders is het waarschijnlijk een ander)
-                val maxD = if (full && lastTorsoPx > 0) 8 * lastTorsoPx else Double.MAX_VALUE
-                val k = PersonPick.nearest(cands, lastX, lastY, vw, vh, maxD)
+                val maxD = if (hinted) HINT_GATE_TORSOS * lastTorsoPx else if (crewGateTorsos != null && lastTorsoPx > 0) crewGateTorsos * lastTorsoPx else if (full && lastTorsoPx > 0) 8 * lastTorsoPx else Double.MAX_VALUE
+                val k = PersonPick.nearest(cands, hx, hy, vw, vh, maxD)
                 redetectDt = System.nanoTime() - tr0
                 redetectNs += redetectDt
                 if (k >= 0) {
@@ -182,6 +201,12 @@ class PersonFollower(
                 }
             }
         }
+        val step = Step(chosen, usedRoi, roi, srcPx, false, poseDt / 1e6, cropDt / 1e6, redetectDt / 1e6)
+        if (!deferCommit) commitTail(chosen, usedRoi, roi)
+        return step
+    }
+
+    private fun commitTail(chosen: Pose?, usedRoi: Roi, roi: Roi) {
         if (chosen != null) {
             misses = 0
             detected++
@@ -190,8 +215,27 @@ class PersonFollower(
             if (usedRoi === roi) lastRoi = roi
         }
         tracker.update(chosen)
-        return Step(chosen, usedRoi, roi, srcPx, false, poseDt / 1e6, cropDt / 1e6, redetectDt / 1e6)
     }
+
+    /** Alleen met `deferCommit`: verwerkt het resultaat van [process]. `vetoed` = de ploeglus verklaart deze plaats dit beeld kwijt (zelfde persoon als een andere plaats). */
+    fun commit(step: Step, vetoed: Boolean = false) {
+        if (vetoed && step.chosen != null) {
+            // de detectie telt niet: verwerk als gemis (zonder de herdetectie-bookkeeping te herhalen)
+            if (misses == 0) firstMissPts = lastPts
+            misses++
+            tracker.update(null)
+        } else commitTail(step.chosen, step.usedRoi, step.roi)
+    }
+
+    private var lastPts = 0.0
+    /**
+     * Ploegstand (5c): verwachte plek (genormaliseerd) van een kwijte plaats volgens het stijve zitplaatsmodel (de nog zichtbare plaatsen plus hun laatst gemeten
+     * onderlinge afstand). Zolang de plaats kwijt is geldt deze plek als referentie voor de poort en de herdetectie in plaats van de laatst geziene positie: bij een
+     * lange onderbreking (riet voor de camera, J03) beweegt de boot zich ten opzichte van het beeld en is de laatste plek verouderd.
+     */
+    var hint: Pt? = null
+    /** Gemeten centrum (genormaliseerd) en romplengte van de laatste geaccepteerde detectie; voor het ploegmodel. */
+    val lastCentre: Pt? get() = if (detected > 0) Pt(lastX, lastY) else null
 
     override fun close() {
         main.release(); wideCropper.release(); wide?.close(); pose.close()
@@ -214,5 +258,7 @@ class PersonFollower(
         private const val ABORT_AFTER = 60
         /** Na verlies telt een kandidaat alleen als hij binnen zoveel romplengtes van de laatste positie ligt. */
         private const val REACQUIRE_GATE_TORSOS = 2.5
+        /** Poort (romplengtes) rond de verwachte plek uit het zitplaatsmodel; de buurman zit op >= 2,5 T, de heup schuift +-1 T t.o.v. de gemiddelde plek. */
+        private const val HINT_GATE_TORSOS = 1.5
     }
 }

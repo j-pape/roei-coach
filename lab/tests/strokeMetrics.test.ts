@@ -120,6 +120,25 @@ describe('segmentvolgorde zichtbaar in de positie van het maximum', () => {
   })
 })
 
+describe('plaatsingstijd en uitdraaitijd (handvat)', () => {
+  const series = synth(4)
+  const r = strokeKpis(series.series, series.cycles[1]!)
+  it('komt overeen met de analytische waarde van de sinusbaan (0,05 T handvatverplaatsing)', () => {
+    // drive: p(u) = (D/pi)(1 - cos(pi u / D)) bij handvatsnelheid sin => 0,05 T na D*acos(1 - 0,05*pi/D)/pi
+    const place = (D * Math.acos(1 - (0.05 * Math.PI) / D)) / Math.PI * 1000
+    const extract = (R * Math.acos(1 - (0.05 * Math.PI) / D)) / Math.PI * 1000
+    expect(r.valid).toBe(true)
+    expect(Math.abs(r.kpis.placementMs! - place)).toBeLessThan(3)
+    expect(Math.abs(r.kpis.extractionMs! - extract)).toBeLessThan(3)
+  })
+  it('geen waarde als het handvat niet binnen 0,6 s 0,05 T verplaatst (geen gok)', () => {
+    const slow = synth(4)
+    const flat = { ...slow.series, legs: slow.series.legs.map((v) => (v === null ? null : v * 0.001)), trunk: slow.series.trunk.map((v) => (v === null ? null : v * 0.001)), arms: slow.series.arms.map((v) => (v === null ? null : v * 0.001)) }
+    const q = strokeKpis({ ...flat, handle: flat.legs.map((v, i) => v! + flat.trunk[i]! + flat.arms[i]!) }, slow.cycles[1]!, { ...DEFAULT_KPI_PARAMS, minLengthT: 0 })
+    expect(q.kpis.placementMs ?? null).toBeNull()
+  })
+})
+
 describe('samenvatten, web en vergelijking', () => {
   const base = strokeKpis(synth(4).series, synth(4).cycles[1]!).kpis
   const mk = (over: Partial<Kpis>): Kpis => ({ ...base, ...over })
@@ -159,7 +178,7 @@ describe('samenvatten, web en vergelijking', () => {
     expect(kpiInMeters('rhythm', 140, 0.5)).toBe(140)
     expect(kpiInMeters('length', null, 0.5)).toBeNull()
     expect(sessionQuality(60, 30).positionErrorT).toBeCloseTo(2 / 60, 9)
-    expect(KPI_IDS.length).toBe(31)
+    expect(KPI_IDS.length).toBe(33)
   })
 })
 

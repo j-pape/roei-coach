@@ -58,7 +58,8 @@ class StrokeAssessTest {
         return Built(frames, lm)
     }
 
-    private fun run(b: Built = build()) = strokePlausibility(b.frames, 0, Side.Left, 1, W, H, zeroBoat(b.frames.size), b.lm, cycle)
+    private val kneeOn = DEFAULT_BOAT_PARAMS.copy(finishKneeMinDeg = 150.0, catchKneeMaxDeg = 75.0)
+    private fun run(b: Built = build(), p: BoatParams = DEFAULT_BOAT_PARAMS) = strokePlausibility(b.frames, 0, Side.Left, 1, W, H, zeroBoat(b.frames.size), b.lm, cycle, p)
 
     @Test fun `plausibele slag - geen gefaalde controles`() {
         val r = run()
@@ -71,8 +72,11 @@ class StrokeAssessTest {
     @Test fun `de afzonderlijke controles slaan aan`() {
         assertTrue(CheckCode.SlideShort in run(build(slideT = 0.5)).codes)
         assertTrue(CheckCode.SlideLong in run(build(slideT = 2.4)).codes)
-        assertTrue(CheckCode.LegsNotExtended in run(build(finishDeg = 120.0)).codes)
-        assertTrue(CheckCode.CatchTooOpen in run(build(catchDeg = 120.0)).codes)
+        // knie-controles staan standaard uit (0.5.0), met eigen grenzen werken ze nog
+        assertTrue(CheckCode.LegsNotExtended !in run(build(finishDeg = 120.0)).codes)
+        assertTrue(CheckCode.CatchTooOpen !in run(build(catchDeg = 120.0)).codes)
+        assertTrue(CheckCode.LegsNotExtended in run(build(finishDeg = 120.0), kneeOn).codes)
+        assertTrue(CheckCode.CatchTooOpen in run(build(catchDeg = 120.0), kneeOn).codes)
         assertTrue(CheckCode.HipNotMonotonic in run(build(mono = false)).codes)
         val r = run(build(ankleJitter = 1.2))
         assertTrue(CheckCode.AnchorMoves in r.codes)

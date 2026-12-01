@@ -14,6 +14,7 @@ lab/coverage/
 lab/e2e/.generated/
 lab/eval/out/
 lab/eval/.build/
+lab/eval/.build-drone/
 
 # testvideo's en exports: alleen de README van testdata/ staat in git
 testdata/*
@@ -33,3 +34,13 @@ android/**/build/
 android/local.properties
 *.apk
 !android/release/*.apk
+
+# ondertekening: nooit in git (zie docs/play-store/release-bouwen.md)
+android/keystore.properties
+*.jks
+*.keystore
+*.p12
+android/signing/
+
+# testpakket voor de coach (APK's, handleiding, schermafdrukken): wordt lokaal samengesteld, niet in git
+testpakket/

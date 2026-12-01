@@ -21,6 +21,16 @@ import java.util.UUID
 /** Een heropende sessie: de rij uit de database, het opnieuw opgebouwde analyseresultaat en de afgeleide kentallen. */
 class OpenedSession(val entity: SessionEntity, val result: AnalysisResult, val derived: SessionDerived)
 
+/** Een heropende ploegsessie: de sessie van de slag, de plaatsen en de ploeguitkomst. */
+class OpenedCrew(val entity: SessionEntity, val seats: List<SeatEntity>, val crew: nl.roeicoach.analysis.CrewResult)
+
+/** Naam van een plaats: slag, boeg (laatste) en de tussenliggende op nummer. */
+fun seatLabel(k: Int, n: Int): String = when {
+    k == 0 -> "slag"
+    k == n - 1 -> "boeg"
+    else -> "${k + 1}"
+}
+
 /** Instellingen van de analyse die nodig zijn om de rekenkern bij het heropenen op dezelfde manier te draaien. */
 class SessionSettings(val method: StrokeMethod, val mode: AnalysisMode, val delegate: String, val hullTracking: Boolean) {
     fun toJson(): String = JSONObject().put("method", method.id).put("mode", mode.name.lowercase()).put("delegate", delegate).put("hullTracking", hullTracking).toString()
@@ -54,6 +64,8 @@ class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.g
     /** Bewaart de analyse als sessie en geeft het id. `startSec` is het tijdstip in de video waar de analyse begon, `thumb` een optioneel voorbeeldbeeld. */
     suspend fun save(
         result: AnalysisResult, videoUri: String, source: String, settings: SessionSettings, thumb: Bitmap? = null, name: String? = null, riderHeightCm: Int? = null,
+        /** Ploegsessie: de ruwe uitkomst van alle plaatsen (`result` is de slag) en de bootsoort. */
+        crewRaw: nl.roeicoach.analysis.CrewRaw? = null, boatType: String? = null, oar: List<nl.roeicoach.core.OarSide> = emptyList(),
     ): Long = withContext(Dispatchers.IO) {
         val sub = UUID.randomUUID().toString()
         val rawRel = "$sub/raw.json.gz"
@@ -76,8 +88,55 @@ class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.g
             strokeCount = d.strokes.size, reliableCount = d.reliableCount, meanSpm = d.meanSpm, spmStd = d.spmStd, hasGps = result.gps.isNotEmpty(),
             torsoPx = d.quality?.torsoPx,
             kpiMeanJson = d.kpiMean?.let { SessionJson.kpis(it) }, kpiSpreadJson = d.kpiSpread?.let { SessionJson.kpis(it) }, odiagramJson = d.odiagram?.let { SessionJson.odiagram(it) },
+            boatType = boatType,
         )
-        dao.saveSession(s, d.strokes.map { strokeEntity(it) })
+        if (crewRaw == null) return@withContext dao.saveSession(s, d.strokes.map { strokeEntity(it) })
+        // ploeg: een ruw bestand per plaats (de slag deelt dat van de sessie)
+        val n = crewRaw.seats.size
+        val seats = crewRaw.seats.mapIndexed { k, r ->
+            var rel = ""
+            if (k > 0) { rel = "$sub/seat$k.json.gz"; RawStore.write(File(dir, rel), RawBundle(r, emptyList())) }
+            SeatEntity(
+                sessionId = 0, seat = k, label = seatLabel(k, n), rawFile = rel, direction = crewRaw.direction, vetoed = crewRaw.vetoed[k], missing = crewRaw.missing[k],
+                detectedFraction = r.detectedFrames.toDouble() / maxOf(1, r.frames.size), oarSide = (oar.getOrNull(k) ?: nl.roeicoach.core.OarSide.None).id,
+            )
+        }
+        dao.saveCrewSession(s, d.strokes.map { strokeEntity(it) }, seats)
+    }
+
+    /**
+     * Bewaart een drone-analyse (bovenaanzicht, experimenteel) als sessie: de per-frame-metingen in `drone.json.gz` ([nl.roeicoach.drone.DroneStore]), de samenvatting
+     * (halen, SPM) in de rij en `viewMode = bovenaanzicht`. Bij "onzeker" blijft de samenvatting leeg (geen halen, geen SPM): er worden geen cijfers getoond.
+     */
+    suspend fun saveDrone(o: nl.roeicoach.drone.DroneOutcome, videoUri: String, thumb: Bitmap? = null): Long = withContext(Dispatchers.IO) {
+        val sub = UUID.randomUUID().toString()
+        val rawRel = "$sub/${nl.roeicoach.drone.DroneStore.FILE}"
+        nl.roeicoach.drone.DroneStore.write(File(dir, rawRel), o)
+        var thumbRel: String? = null
+        if (thumb != null) {
+            thumbRel = "$sub/thumb.jpg"
+            File(dir, thumbRel).outputStream().use { thumb.compress(Bitmap.CompressFormat.JPEG, 80, it) }
+        }
+        val res = o.result
+        val ok = res.precheck.level == nl.roeicoach.core.drone.PrecheckLevel.OK
+        val strokes = res.seats.firstOrNull()?.strokes ?: 0
+        val settings = JSONObject().put("view", VIEW_TOP).put("preset", o.preset).put("precheck", res.precheck.level.name.lowercase()).put("reasons", JSONArray(res.precheck.reasons)).toString()
+        val e = SessionEntity(
+            createdAt = System.currentTimeMillis(), source = SessionRecorder.SOURCE_GALLERY, videoUri = videoUri, videoName = o.fileName,
+            videoWidth = o.video.width, videoHeight = o.video.height, videoRotation = o.video.rotation, durationSec = o.video.durationSec, fps = res.fps,
+            roiX = (o.tapU - 0.05).coerceIn(0.0, 0.9), roiY = (o.tapV - 0.05).coerceIn(0.0, 0.9), roiW = 0.1, roiH = 0.1, startSec = o.startSec, footMode = "none", footTapX = null, footTapY = null,
+            settingsJson = settings, appVersion = BuildConfig.VERSION_NAME, analysisVersion = SessionAnalytics.VERSION, rawFile = rawRel, thumbFile = thumbRel,
+            strokeCount = if (ok) strokes else 0, reliableCount = if (ok) strokes else 0, meanSpm = if (ok) res.spm else null, spmStd = null, hasGps = false, torsoPx = null,
+            kpiMeanJson = null, kpiSpreadJson = null, odiagramJson = null, boatType = null, viewMode = VIEW_TOP,
+        )
+        dao.saveSession(e, emptyList())
+    }
+
+    /** Heropent een drone-sessie uit `drone.json.gz` (geen videodecodering). Null als het geen drone-sessie is. */
+    suspend fun openDrone(id: Long): Pair<SessionEntity, nl.roeicoach.drone.DroneOutcome>? = withContext(Dispatchers.Default) {
+        val e = dao.session(id) ?: return@withContext null
+        if (e.viewMode != VIEW_TOP) return@withContext null
+        e to nl.roeicoach.drone.DroneStore.read(fileOf(e))
     }
 
     private fun strokeEntity(x: StrokeDerived): StrokeEntity = StrokeEntity(
@@ -102,6 +161,19 @@ class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.g
         OpenedSession(e, r, SessionAnalytics.derive(r, e.riderHeightCm, SessionJson.selectionFrom(e.selectionJson)))
     }
 
+    /** Heropent een ploegsessie: leest het ruwe bestand van elke plaats en draait alleen de rekenkern. Null als het geen ploegsessie is. */
+    suspend fun openCrew(id: Long): OpenedCrew? = withContext(Dispatchers.Default) {
+        val e = dao.session(id) ?: return@withContext null
+        val seats = dao.seats(id)
+        if (e.boatType == null || seats.isEmpty()) return@withContext null
+        val raws = seats.map { se -> RawStore.read(File(dir, if (se.seat == 0 || se.rawFile.isEmpty()) e.rawFile else se.rawFile)).raw }
+        val st = SessionSettings.fromJson(e.settingsJson)
+        val params = VideoAnalyzer.PARAMS.copy(strokes = VideoAnalyzer.PARAMS.strokes.copy(method = st.method))
+        val craw = nl.roeicoach.analysis.CrewRaw(raws, IntArray(seats.size) { seats[it].vetoed }, IntArray(seats.size) { seats[it].missing }, seats[0].direction)
+        OpenedCrew(e, seats, nl.roeicoach.analysis.CrewResult.compute(e.videoName, craw, params, st.mode, seats.map { nl.roeicoach.core.OarSide.of(it.oarSide) }, e.riderHeightCm))
+    }
+
+    suspend fun seats(id: Long): List<SeatEntity> = dao.seats(id)
     suspend fun strokes(id: Long): List<StrokeEntity> = dao.strokes(id)
     suspend fun session(id: Long): SessionEntity? = dao.session(id)
     suspend fun rename(id: Long, name: String?) = dao.rename(id, name?.trim()?.ifEmpty { null })
@@ -120,6 +192,12 @@ class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.g
     }
 
     suspend fun count(): Int = dao.count()
+
+    /** Verwijdert alle sessies uit de app (rijen, ruwe bestanden, miniaturen). De video's zelf blijven staan. */
+    suspend fun deleteAll() { for (id in dao.allIds()) delete(id) }
+
+    /** Bewaart de kant van de riem van één plaats (boordroeien); de uitkomst wordt bij het heropenen uit de ruwe gegevens opnieuw berekend. */
+    suspend fun setSeatOar(id: Long, seat: Int, side: nl.roeicoach.core.OarSide) = dao.setSeatOar(id, seat, side.id)
 }
 
 /** JSON-codering van de kentallen, het O-diagram, het segmentprofiel en de volgorde-timing in de database. */

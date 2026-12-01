@@ -70,3 +70,9 @@ node eval/merge-seat-events.mjs ../testdata/coaches/Jos/VID_20220525_182749.boeg
 
   Het script vervangt `events`, zet `eventRange`, `eventsSource`/`eventsAnnotator`/`eventsNote` uit het coachbestand, en laat `jointFrames`, `clip` (met `#boeg`
   zodat `score.mjs` het bestand niet voor de slag kiest) en `source: developer` ongemoeid. Het weigert een export van een andere plaats dan het doelbestand.
+
+## Ploeggolden (fase 5a): `golden/J06-crew.json`
+
+Gemaakt met `node eval/golden-crew.mjs` (na `npm run build:analysis`; leest `golden/J06.json` voor de slag en `eval/out/boeg/J06-roi.roei.json` voor de boeg). Bevat de ruwe landmarks van de boeg (`bow.frames`: `i`, `t`, `p` = 33 x (x, y, zichtbaarheid), leeg zonder detectie), de coach-cycli van de slag en de verwachte uitvoer van de lab-kern (`expected`): signalen per plaats, per haal en gebeurtenis centrum / lag / piek / keerpunt / eens, kentallen per haal en het sessie-overzicht. `CrewTest.j06SignalenEnTimingGelijkAanLab` toetst de Kotlin-kern daartegen (1e-6 op tijden en signalen).
+
+**J06-crew.json (0.5.1):** `expected.segments` = per haal het verschil per segment (slag vs boeg, `crewSegmentDiff` op de eigen cyclusprofielen, coach-cycli); de boeg-frames krijgen het bootkader van de slag mee. Opnieuw maken: `npm run build:analysis && node eval/golden-crew.mjs`.

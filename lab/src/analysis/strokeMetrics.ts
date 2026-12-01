@@ -12,12 +12,13 @@ export const KPI_IDS = [
   'legsLength', 'legsPeak', 'legsPeakPos', 'legsMean',
   'trunkLength', 'trunkPeak', 'trunkPeakPos', 'trunkMean',
   'armsLength', 'armsPeak', 'armsPeakPos', 'armsMean',
+  'placementMs', 'extractionMs',
 ] as const
 export type KpiId = (typeof KPI_IDS)[number]
 export type Kpis = Record<KpiId, number | null>
 
 export type Better = 'up' | 'down' | 'equal'
-export type KpiUnit = 'T' | 'T/s' | '%' | 's' | 'spm'
+export type KpiUnit = 'T' | 'T/s' | '%' | 's' | 'spm' | 'ms'
 
 /** Eenheid, richting van "beter" (richtlijn, zie docs) en of het kental indicatief is (gevoelig voor de catch/finish-tijden of de piekkeuze). */
 export const KPI_META: Record<KpiId, { unit: KpiUnit; better: Better; indicative: boolean }> = {
@@ -52,6 +53,8 @@ export const KPI_META: Record<KpiId, { unit: KpiUnit; better: Better; indicative
   armsPeak: { unit: 'T/s', better: 'up', indicative: false },
   armsPeakPos: { unit: '%', better: 'up', indicative: true },
   armsMean: { unit: 'T/s', better: 'up', indicative: false },
+  placementMs: { unit: 'ms', better: 'down', indicative: true },
+  extractionMs: { unit: 'ms', better: 'down', indicative: false },
 }
 
 export interface KpiParams {
@@ -129,6 +132,9 @@ function fillGaps(t: number[], v: Curve, maxGap: number): number[] | null {
 }
 
 /** Tijd waarop een (stuksgewijs lineaire) reeks `level` kruist tussen knoop a en b. */
+/** Afstand (T) die het handvat vanaf het keerpunt moet afleggen: het keerpunt is voorbij ('de hand beweegt echt terug/vooruit'), en de langste tijd daarvoor. */
+export const PLACE_DISTANCE_T = 0.05
+export const PLACE_MAX_SEC = 0.6
 const crossTime = (t0: number, t1: number, v0: number, v1: number, level: number) => (v1 === v0 ? t1 : t0 + ((level - v0) * (t1 - t0)) / (v1 - v0))
 
 function resampleByPosition(xs: number[], series: number[][], grid: number, dir: 1 | -1): Curve[] {
@@ -194,6 +200,18 @@ export function strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFA
   if (drift > p.driftMax) return fail('drift', drift)
   const x = posC.map((q) => q / L) // 0..1 langs de haal
   kpis.length = L
+  // plaatsingstijd (catch) en uitdraaitijd (finish), gemeten op het HANDVAT (geen blad): van het keerpunt tot het handvat PLACE_DISTANCE_T echt terug (catch) of vooruit (finish) is gegaan,
+  // lineair geïnterpoleerd; geen waarde als dat niet binnen PLACE_MAX_SEC gebeurt (geen gok). Definitie en validatie: docs/fase-5-notities.md stap 5.
+  const timeAt = (i0: number, i1: number, dir: 1 | -1): number | null => {
+    const ref = posC[i0]!
+    for (let i = i0 + 1; i <= i1; i++) {
+      const a = dir * (posC[i - 1]! - ref), b = dir * (posC[i]! - ref)
+      if (a < PLACE_DISTANCE_T && b >= PLACE_DISTANCE_T) { const t = crossTime(nodes[i - 1]!, nodes[i]!, a, b, PLACE_DISTANCE_T); return t - nodes[i0]! <= PLACE_MAX_SEC ? (t - nodes[i0]!) * 1000 : null }
+    }
+    return null
+  }
+  kpis.placementMs = timeAt(0, iF, 1)
+  kpis.extractionMs = timeAt(iF, N - 1, -1)
   // handvatsnelheid
   let ip = 0
   for (let i = 1; i <= iF; i++) if (vH[i]! > vH[ip]!) ip = i

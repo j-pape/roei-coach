@@ -35,9 +35,10 @@ function build(o: Opts = {}): { frames: Frame[]; lm: LegModel } {
   }
   return { frames, lm: { knee, foot, anchorInfo: { fromAnkle: null, fromCatch: null, disagreementT: null, used: 'x', estimate: null, boatSource: 'hull' }, thighT: 0.7, shankT: 0.6, torsoPx: T, ref: knee.map(() => 'hull' as const), footRel: foot.map(() => null), footConfidence: knee.map(() => 0.9), strokes: [], clampedFraction: 0 } }
 }
-const run = (o: Opts = {}) => {
+const KNEE_ON = { ...DEFAULT_BOAT_PARAMS, finishKneeMinDeg: 150, catchKneeMaxDeg: 75 }
+const run = (o: Opts = {}, p = DEFAULT_BOAT_PARAMS) => {
   const { frames, lm } = build(o)
-  return strokePlausibility(frames, 0, 'left', 1, W, H, zeroBoat(frames.length), lm, cycle)
+  return strokePlausibility(frames, 0, 'left', 1, W, H, zeroBoat(frames.length), lm, cycle, p)
 }
 
 describe('strokePlausibility', () => {
@@ -50,8 +51,8 @@ describe('strokePlausibility', () => {
   })
   it('slide te kort', () => expect(run({ slideT: 0.5 }).codes).toContain('slideShort'))
   it('slide te lang', () => expect(run({ slideT: 2.4 }).codes).toContain('slideLong'))
-  it('benen niet gestrekt bij de finish', () => expect(run({ finishDeg: 120 }).codes).toContain('legsNotExtended'))
-  it('benen te gestrekt bij de catch', () => expect(run({ catchDeg: 120 }).codes).toContain('catchTooOpen'))
+  it('knie-controles staan standaard uit (0.5.0): geen code bij een knie die niet strekt', () => { expect(run({ finishDeg: 120 }).codes).not.toContain('legsNotExtended'); expect(run({ catchDeg: 120 }).codes).not.toContain('catchTooOpen') })
+  it('de knie-controles werken nog als ze met eigen grenzen worden aangezet', () => { expect(run({ finishDeg: 120 }, KNEE_ON).codes).toContain('legsNotExtended'); expect(run({ catchDeg: 120 }, KNEE_ON).codes).toContain('catchTooOpen') })
   it('heup beweegt niet gelijkmatig in de drive', () => { const r = run({ mono: false }); expect(r.codes).toContain('hipNotMonotonic') })
   it('voetanker beweegt: enkelspreiding in het bootkader boven de drempel', () => {
     const r = run({ ankleJitter: 1.2 })

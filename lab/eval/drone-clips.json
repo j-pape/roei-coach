@@ -1,0 +1,7 @@
+{
+  "_comment": "Handmatige classificatie van de dronebeelden (zie docs/fase-5b-drone.md): boot, aantal roeiers en optioneel een starttik (px).",
+  "01": { "boat": "1x" }, "02": { "boat": "1x" }, "03": { "boat": "1x" }, "04": { "boat": "1x" },
+  "05": { "boat": "1x", "hint": [430, 380] }, "06": { "boat": "1x" }, "07": { "boat": "1x" }, "08": { "boat": "1x" },
+  "09": { "boat": "1x" }, "10": { "boat": "4x" }, "11": { "boat": "1x" }, "12": { "boat": "4x" },
+  "13": { "boat": "4x" }, "14": { "boat": "4x" }, "15": { "boat": "4x" }, "16": { "boat": "1x" }
+}

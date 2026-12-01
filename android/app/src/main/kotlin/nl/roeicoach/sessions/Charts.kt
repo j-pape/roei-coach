@@ -136,7 +136,11 @@ fun tempoHit(x: Float, size: Size, u: Float, n: Int, hasGps: Boolean): Int? {
 
 // ---------------------------------------------------------------- O-diagram
 
-class OdSeries(val od: ODiagram, val alpha: Float, val widthScale: Float, val dashed: Boolean = false, val gray: Boolean = false)
+/**
+ * `tint` = één kleur voor alle curven (ploegvergelijking: de plaatskleur, 5c); `only` = alleen die curve (0 handvat, 1 benen, 2 rug, 3 armen), zodat twee plaatsen in
+ * hun eigen kleur te onderscheiden blijven.
+ */
+class OdSeries(val od: ODiagram, val alpha: Float, val widthScale: Float, val dashed: Boolean = false, val gray: Boolean = false, val tint: Color? = null, val only: Int? = null)
 
 class OdLabels(val catchLabel: String, val driveLabel: String, val finishLabel: String, val recoverLabel: String, val unit: String)
 
@@ -162,10 +166,11 @@ internal fun odPath(drive: Curve, recovery: Curve, x0: Float, w: Float, yOf: (Do
 /** O-diagram: x = plek van het handvat in de haal (0% catch, 100% finish), y = snelheid; drive boven de nul, recover eronder. Zwart = handvat, blauw benen, oranje rug, rood armen. */
 fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabels, st: ChartStyle) {
     val ts = 10 * st.u
-    val box = PlotBox(34 * st.u, 6 * st.u, size.width - 34 * st.u - 8 * st.u, size.height - 6 * st.u - 34 * st.u)
+    // de eenheid staat boven de as (niet in de ruimte van de aslabels, waar hij met het bovenste label botste op de kleine plaatsgrafieken in de pdf)
+    val box = PlotBox(34 * st.u, 6 * st.u + ts, size.width - 34 * st.u - 8 * st.u, size.height - 6 * st.u - ts - 34 * st.u)
     var ymax = 0.0
     var ymin = 0.0
-    for (s in series) for (b in listOf(s.od.drive, s.od.recovery)) for (c in b.curves()) for (v in c) if (v != null) { ymax = max(ymax, v * scale); ymin = min(ymin, v * scale) }
+    for (s in series) for (b in listOf(s.od.drive, s.od.recovery)) b.curves().forEachIndexed { kind, c -> if (s.only == null || s.only == kind) for (v in c) if (v != null) { ymax = max(ymax, v * scale); ymin = min(ymin, v * scale) } }
     if (ymax <= 0.0) ymax = 1.0
     if (ymin >= 0.0) ymin = -1.0
     val step = niceStep(ymax - ymin, 6)
@@ -173,10 +178,12 @@ fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabe
     val bottom = floor(ymin * 1.2 / step) * step
     fun yOf(v: Double) = box.top + box.height * (1 - ((v * scale - bottom) / (top - bottom)).toFloat())
     var g = bottom
+    var lastLabelY = Float.NaN
     while (g <= top + 1e-9) {
         val y = box.top + box.height * (1 - ((g - bottom) / (top - bottom)).toFloat())
         drawLine(if (kotlin.math.abs(g) < 1e-9) st.muted else st.grid, Offset(box.left, y), Offset(box.left + box.width, y), if (kotlin.math.abs(g) < 1e-9) 1.5f else 1f)
-        label(fmtAxis(g), box.left - 4 * st.u, y + ts / 3, st.muted, ts, Paint.Align.RIGHT)
+        // geen aslabels boven op elkaar op lage grafieken: een label alleen als er genoeg ruimte ten opzichte van het vorige is
+        if (lastLabelY.isNaN() || kotlin.math.abs(y - lastLabelY) >= ts * 1.2f) { label(fmtAxis(g), box.left - 4 * st.u, y + ts / 3, st.muted, ts, Paint.Align.RIGHT); lastLabelY = y }
         g += step
     }
     for (k in 0..5) {
@@ -184,7 +191,7 @@ fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabe
         drawLine(st.grid, Offset(x, box.top), Offset(x, box.top + box.height), 1f)
         label("${k * 20}%", x, box.top + box.height + 14 * st.u, st.muted, ts, if (k == 5) Paint.Align.RIGHT else Paint.Align.CENTER)
     }
-    label(labels.unit, 2 * st.u, box.top + ts, st.muted, ts)
+    label(labels.unit, 2 * st.u, box.top - 3 * st.u, st.muted, ts)
     // Inpik en Uitpik buiten de lussen: onder de as, bij 0% en 100%
     label("◂ " + labels.catchLabel, box.left, box.top + box.height + 28 * st.u, st.text, ts, Paint.Align.LEFT, bold = true)
     label(labels.finishLabel + " ▸", box.left + box.width, box.top + box.height + 28 * st.u, st.text, ts, Paint.Align.RIGHT, bold = true)
@@ -193,9 +200,10 @@ fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabe
     for (s in series) {
         val widths = floatArrayOf(2.2f, 1.8f, 1.8f, 1.8f)
         for (kind in 0..3) {
+            if (s.only != null && s.only != kind) continue
             val path = odPath(s.od.drive.curves()[kind], s.od.recovery.curves()[kind], box.left, box.width) { yOf(it) }
             drawPath(
-                path, curveColor(kind, st, s.gray).copy(alpha = s.alpha),
+                path, (s.tint ?: curveColor(kind, st, s.gray)).copy(alpha = s.alpha),
                 style = Stroke(widths[kind] * s.widthScale * st.u, pathEffect = if (s.dashed) PathEffect.dashPathEffect(floatArrayOf(7 * st.u, 5 * st.u)) else null),
             )
         }
@@ -325,7 +333,7 @@ fun DrawScope.drawAngle(band: PhaseBand, selected: Curve?, finishFrac: Double?, 
 /** Gemiddelde snelheden (T/s) van benen, rug en armen en hun som (handvat) van catch tot volgende catch op `n` punten; de stippellijn is de finish. */
 fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac: Double, selectedHandle: Curve?, scale: Double, unit: String, st: ChartStyle, catchLabel: String, finishLabel: String) {
     val ts = 10 * st.u
-    val box = PlotBox(34 * st.u, 8 * st.u, size.width - 34 * st.u - 8 * st.u, size.height - 8 * st.u - 22 * st.u)
+    val box = PlotBox(34 * st.u, 8 * st.u + ts, size.width - 34 * st.u - 8 * st.u, size.height - 8 * st.u - ts - 22 * st.u)
     val m = legs.size
     if (m < 2) return
     val handle: Curve = List(m) { i -> val a = legs[i]; val b = trunk[i]; val c = arms[i]; if (a != null && b != null && c != null) a + b + c else null }
@@ -337,13 +345,15 @@ fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac:
     fun yOf(v: Double) = box.top + box.height * (1 - (((v * scale) - bottom) / (top - bottom)).toFloat())
     fun xOf(i: Int) = box.left + box.width * i / (m - 1).toFloat()
     var g = bottom
+    var lastLabelY = Float.NaN
     while (g <= top + 1e-9) {
         val y = box.top + box.height * (1 - ((g - bottom) / (top - bottom)).toFloat())
         drawLine(if (kotlin.math.abs(g) < 1e-9) st.muted else st.grid, Offset(box.left, y), Offset(box.left + box.width, y), if (kotlin.math.abs(g) < 1e-9) 1.5f else 1f)
-        label(fmtAxis(g), box.left - 4 * st.u, y + ts / 3, st.muted, ts, Paint.Align.RIGHT)
+        // geen aslabels boven op elkaar op lage grafieken: een label alleen als er genoeg ruimte ten opzichte van het vorige is
+        if (lastLabelY.isNaN() || kotlin.math.abs(y - lastLabelY) >= ts * 1.2f) { label(fmtAxis(g), box.left - 4 * st.u, y + ts / 3, st.muted, ts, Paint.Align.RIGHT); lastLabelY = y }
         g += step
     }
-    label(unit, 2 * st.u, box.top + ts, st.muted, ts)
+    label(unit, 2 * st.u, box.top - 3 * st.u, st.muted, ts)
     val fx = box.left + box.width * finishFrac.toFloat()
     drawLine(st.muted, Offset(fx, box.top), Offset(fx, box.top + box.height), 1.2f * st.u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5 * st.u, 4 * st.u)))
     label(catchLabel, box.left, box.top + box.height + 15 * st.u, st.text, ts, Paint.Align.LEFT, bold = true)

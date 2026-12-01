@@ -1,6 +1,7 @@
 package nl.roeicoach.core
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -116,13 +117,24 @@ class StrokeMetricsTest {
     }
 
     @Test
+    fun placementAndExtractionTimeMatchTheSineTrack() {
+        val s = synth(4)
+        val r = strokeKpis(s.series, s.cycles[1])
+        val place = dr * Math.acos(1 - 0.05 * Math.PI / dr) / Math.PI * 1000
+        val extract = rc * Math.acos(1 - 0.05 * Math.PI / dr) / Math.PI * 1000
+        assertTrue(r.valid)
+        assertTrue(abs(r.kpis["placementMs"]!! - place) < 3, "plaatsing ${r.kpis["placementMs"]} vs $place")
+        assertTrue(abs(r.kpis["extractionMs"]!! - extract) < 3, "uitdraai ${r.kpis["extractionMs"]} vs $extract")
+    }
+
+    @Test
     fun unitsAndAngles() {
         near(0.5162, torsoMetersFromHeight(1.78), 1e-4)
         assertEquals(1.0, kpiInMeters("length", 2.0, 0.5))
         assertEquals(140.0, kpiInMeters("rhythm", 140.0, 0.5))
         assertNull(kpiInMeters("length", null, 0.5))
         near(2.0 / 60, sessionQuality(60.0, 30.0).positionErrorT, 1e-9)
-        assertEquals(31, KPI_IDS.size)
+        assertEquals(33, KPI_IDS.size)
         assertEquals(3.0, percentile(listOf(1.0, 2.0, 3.0, 4.0, 5.0), 0.5))
         near(1.75, percentile(listOf(1.0, 2.0, 3.0, 4.0), 0.25), 1e-9)
         val times = List(100) { it / 10.0 }

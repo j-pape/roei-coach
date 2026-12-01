@@ -1,0 +1,24 @@
+{
+  "name": "roei-coach-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --host 0.0.0.0 --port 3000",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "generate": "nuxt generate",
+    "check:links": "node scripts/check-links.mjs",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "nuxt": "^4.6.4",
+    "vue": "^3.5.22",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^24.10.0",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.1.2"
+  }
+}

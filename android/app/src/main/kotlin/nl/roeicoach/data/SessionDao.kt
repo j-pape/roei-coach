@@ -28,5 +28,19 @@ abstract class SessionDao {
     @Query("UPDATE sessions SET selectionJson = :sel, kpiMeanJson = :mean, kpiSpreadJson = :spread, odiagramJson = :od WHERE id = :id")
     abstract suspend fun setSelection(id: Long, sel: String?, mean: String?, spread: String?, od: String?)
     @Query("DELETE FROM sessions WHERE id = :id") abstract suspend fun delete(id: Long)
+    @Insert abstract suspend fun insertSeats(list: List<SeatEntity>)
+    @Query("SELECT * FROM seats WHERE sessionId = :id ORDER BY seat") abstract suspend fun seats(id: Long): List<SeatEntity>
+
+    /** Bewaart een ploegsessie (de slag als sessie) met haar halen en alle plaatsen in één transactie. */
+    @Transaction
+    open suspend fun saveCrewSession(s: SessionEntity, strokes: List<StrokeEntity>, seats: List<SeatEntity>): Long {
+        val id = saveSession(s, strokes)
+        insertSeats(seats.map { it.copy(sessionId = id) })
+        return id
+    }
+
+    @Query("UPDATE seats SET oarSide = :side WHERE sessionId = :id AND seat = :seat") abstract suspend fun setSeatOar(id: Long, seat: Int, side: String)
+    @Query("SELECT id FROM sessions") abstract suspend fun allIds(): List<Long>
+
     @Query("SELECT COUNT(*) FROM sessions") abstract suspend fun count(): Int
 }

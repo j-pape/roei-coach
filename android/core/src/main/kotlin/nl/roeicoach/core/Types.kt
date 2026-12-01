@@ -129,6 +129,8 @@ data class BoatParams(
     val minAnkleFrames: Int,
     /** Heupgemiddelde-kader met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. */
     val edgeShift: Boolean = false,
+    /** Voetenbordcontrole op de spreiding van het gevolgde bootpunt zelf in plaats van de enkel (terugval: enkel). */
+    val footPointSpread: Boolean = true,
 )
 
 data class AnalysisParams(
@@ -198,8 +200,9 @@ val DEFAULT_BOAT_PARAMS = BoatParams(
     anchorWindowSec = 4.0,
     slideMinT = 0.8,
     slideMaxT = 1.7,
-    finishKneeMinDeg = 150.0,
-    catchKneeMaxDeg = 75.0,
+    // knie-controles staan sinds 0.5.0 uit (niet-bindende waarden): de benen worden alleen beoordeeld op de afstand heup-voetenbord (slideShort/slideLong)
+    finishKneeMinDeg = 0.0,
+    catchKneeMaxDeg = 180.0,
     monotonicMin = 0.8,
     ankleSpreadMaxT = 0.8,
     minAnkleFrames = 10,

@@ -7,6 +7,7 @@ import SegmentPanel from './SegmentPanel.vue'
 import Charts from './Charts.vue'
 import ResultsPanel from './ResultsPanel.vue'
 import SettingsPanel from './SettingsPanel.vue'
+import DronePanel from './DronePanel.vue'
 import VideoStage from './VideoStage.vue'
 import { download } from './format'
 import {
@@ -189,6 +190,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <aside class="right">
         <SettingsPanel />
         <ResultsPanel />
+        <DronePanel />
         <AnnotationPanel />
         <section class="panel">
           <h2>{{ t.shortcuts.title }}</h2>

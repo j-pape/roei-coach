@@ -93,6 +93,34 @@ Regels:
 
 Elke fase eindigt met iets wat jij kunt testen.
 
+### Stand per fase (1 december 2026, versie 0.6.0, testversie voor de coach)
+
+| Fase | Stand |
+|---|---|
+| 0 Fundament en testmateriaal | Klaar: repo, structuur, testvideo's van de coach (niet in git). |
+| 1, 1c Web-analyselab en betere herkenning | Klaar: lab met tests (283 Vitest), plausibiliteitstoets, golden data. Het beslismoment is gehaald (MediaPipe werkt op roeibeeld met volgkader). |
+| 1d Blad-volgcamera | Alleen als haalbaarheidsprototype in het lab (zie `docs/blade-tracking.md`, `docs/fase-1d-*.md`); niet in de app. Bladdetectie blijft fase 7. |
+| 1e Krachtbron benen/rug/armen | Klaar en in de app (area-grafiek, O-diagram, beenmodel heup t.o.v. voetenbord). De beenbijdrage aan het eind van de drive is indicatief. |
+| 2 Android-basis, opname analyseren | Klaar: dezelfde uitkomst als het lab (golden-test), bediening opgeknapt in 0.6.0. |
+| 3 Live | Gebouwd en op de emulator getest (virtuele camera, mock-gps, opname). **Nog niet gedaan:** duurtest van 30 tot 60 minuten op een telefoon (accu, warmte) en gebruik op het water. De bediening is opgeknapt in 0.6.0. |
+| 4 Analyse | Klaar: lijst, overzicht, O-diagram, web, kentallen, PDF-rapport, bronnenbijlage; plaatsings- en uitdraaitijd. |
+| 5 Meermansboten | Gebouwd (5a, 5c): 1x, 2x, 4x en boordroeien, uitlichten, segmenten, O-diagram en web per roeier, referentie slag of ploeggemiddelde, riemkant wisselen zonder opnieuw analyseren. Beperkt op J03 en J08, zie open punten. |
+| 5b Drone-modus | Gebouwd, **experimenteel**: alleen een skiff recht van boven; "onzeker" bij een slechte opname. |
+| 6 Website | Lokaal klaar (Playwright 16 groen), **niet uitgerold**; wacht op de coach (contactadres, toestemming beelden, Play Store-URL). |
+| 7 Nice-to-haves | Niet begonnen (bladdetectie, steelbuiging). |
+| 8 Play Store-release | Voorbereiding klaar (release met R8, icoon, geen INTERNET, Data safety, store-teksten); **niets geüpload**. De coach heeft nog een account, uploadsleutel, 12 testers en de toestemmingen nodig (`docs/play-store/checklist-coach.md`). |
+
+**Open punten (eerlijk, 0.6.0):**
+- *Niet op een echt toestel getest in deze ronde:* alles is op de emulator getest (debug en release). Camera, gps, GPU-delegate, warmte en accu op de telefoon van de coach en op het water zijn nog open. R8 en 16 KB-pagina's zijn alleen op de emulator gecontroleerd.
+- *Live:* de duurtest en een toestel met vier zoomknoppen (de knoppenkolom is dan hoger dan op de emulator; nog niet gezien op een telefoon).
+- *Ploegen:* J03 verliest rond 9 tot 10 s plaatsen (plaats 3 komt niet altijd terug), J08 (8+) weigert plaats 4 vaak; het automatische plaatsvoorstel is niet altijd goed (de coach moet corrigeren); de arm-vertekening bij boordroeien is een hypothese; de segmentverschillen zijn ruw (alleen "binnen de meetmarge" of "mogelijk").
+- *Drone:* ≈ (mediaan 3 tot 7 graden), alleen een skiff recht van boven op ongeveer 19 px/m, rigkalibratie gevoelig voor een andere skiff, geen ploegen.
+- *Meetgrenzen:* "lichaam/handvat-timing" is geen bladmeting; de beenbijdrage aan het eind van de drive is indicatief.
+- *Teksten:* alle schermteksten staan in `strings.xml`, maar de teksten van de PDF-rapporten (`ReportPdf`, `DroneReportPdf`), de ploegkaarten (`CrewTexts`), de overlay in de gedeelde video en de drone-voorcontrole (`:core`, `DronePrecheck`) staan nog in code. Een tweede taal (Engels) vraagt dat eerst te verhuizen.
+- *Instellingen:* de analysemodus (Live of Offline) heeft geen scherm; alleen de standaard (Live) wordt gebruikt voor galerij-analyses. Camera-instellingen staan bij Live.
+- *Website en Play Store:* zie fase 6 en 8 (alles bij de coach).
+- *Tests:* twee Vitest-tests in het lab (`legs`, `strokeAssess`) lopen tegen hun time-out van 5 s aan als de machine druk is; ze slagen bij een tweede run.
+
 ### Fase 0 — Fundament en testmateriaal *(kort)*
 - Git-repo, projectstructuur (`lab/`, `android/`, `website/`, `docs/`).
 - **Testvideo's verzamelen** (belangrijkste afhankelijkheid). Graag: skiff in zijaanzicht vanaf de coachboot en vanaf de kant, verschillende tempo's, ook slecht licht of tegenlicht, plus een 2x en een 4x/4+. Bij voorkeur op 60 fps.
@@ -199,7 +227,7 @@ J07 (1x), J06 (2x) en J03 (vier, slag) zijn gescoord tegen de markeringen van de
 - Prestatiedoel: soepele overlay op een middenklasse-toestel, accu- en warmtegedrag getest bij een sessie van 30–60 minuten.
 - **Klaar als:** je het op het water kunt gebruiken tijdens een training.
 - **Stand van zaken (eerste versie gebouwd):** zie [`docs/fase-3-notities.md`](docs/fase-3-notities.md) (keuzes, metingen op de emulator, open punten, wat de coach moet testen). Wijzigingen t.o.v. dit plan: één tik op de roeier is genoeg en het bootpunt wordt automatisch gezaaid ("auto-voetenbord", op een fiets is een precieze voetenbord-tik niet te doen); automatisch zoomen staat standaard uit; de galerij berekent een live-opname opnieuw en gebruikt het zijspoor voor de GPS; benen standaard hybride.
-- **Open punten fase 3 (bewust uitgesteld):** een algemene opknapbeurt van de bediening (knoppen, instellingen, indeling) en de duurtest van 30-60 minuten (accu, warmte, doorvoer op de telefoon); zie de open punten in de notities.
+- **Open punten fase 3:** de opknapbeurt van de bediening is gedaan in 0.6.0 (zie CHANGELOG.md); de duurtest van 30-60 minuten (accu, warmte, doorvoer op de telefoon) is nog niet gedaan; zie de open punten in de notities.
 
 ### Fase 4 — Stand 3 (analyse)
 - Sessie-overzicht, grafieken per haal: segmenthoeken in de tijd, de volgorde benen → rug → armen, catch/finish-markers, verloop van tempo en snelheid, halen vergelijken (gemiddeld vs. een individuele haal).
@@ -217,6 +245,9 @@ J07 (1x), J06 (2x) en J03 (vier, slag) zijn gescoord tegen de markeringen van de
   - Aanpak bij zijaanzicht: **één kader per roeier**. Dat is een uitbreiding van het volgkader uit fase 1b en lost een deel van het overlapprobleem op.
 - Begint met een haalbaarheidstoets op je 2x- en 4x-opnames. Afhankelijk van het resultaat: een ander model of een andere camerapositie (schuin van voren of achteren).
 
+- **Stand van zaken fase 5 (0.5.1):** de ploegvergelijking is gebouwd, zie [`docs/fase-5-notities.md`](docs/fase-5-notities.md) (stap 1-7) en `docs/analyse-algoritmes.md` hoofdstuk 17-19. Gebouwd: de timingschatter t.o.v. de slag met uitsprakenbeleid (per haal nooit stellig), volgen per plaats, keuzescherm (1x, 2x, 4x en boordroeien 2-, 4-, 4+, 8+ met kant van de riem per plaats), Room-schema 4, ploegscherm en PDF met **uitlichten van één roeier**, **verschillen per segment** (benen, rug, armen: start en piek, "lichaam-timing"), **O-diagram en web per roeier** t.o.v. de slag, **referentie slag of ploeggemiddelde** (mediaan), en een plausibiliteitstoets voor ploegen (geen stellige uitspraken per haal; een uniforme boordploeg geeft geen vals alarm). J03: de gelijktijdige uitval bij 9,5-16 s was een rietpluim voor de camera; plaats 3 komt nu terug (dekking 22,6% -> 80,3%). J08 (8+): geen enkele plaats haalt 50 px romp (39-47 px); volgen lukt (92-100% op 7 van 8 plaatsen) maar er zijn te weinig betrouwbare halen voor een timing-uitspraak.
+- **Open punten fase 5:** de arm-vertekening bij boordroeien is een hypothese (geen opname met bekende bladtiming van een boordboot); de segmentverschillen zijn ruwer dan de catch/finish-lag (spreiding 30-95 ms op J06) en komen daarom alleen als "binnen de meetmarge" of "mogelijk" naar voren; het stijve plaatsmodel weigert op J08 plaats 4 te vaak (49% gedetecteerd); een 8+ op 1080p vraagt dichterbij filmen (romp >= 50 px) of een hogere resolutie; de duurtest van 30-60 minuten blijft open.
+
 ### Fase 5b — Drone-modus (bovenaanzicht)
 Dronebeelden van bovenaf vragen een andere analyse dan zijaanzicht. Poseherkenning werkt van bovenaf slecht, maar het bovenaanzicht laat dingen zien die van opzij niet te zien zijn:
 - **Riemhoeken:** de catch- en finishhoek per riem en de lengte van de haal (boog).
@@ -227,16 +258,19 @@ Dronebeelden van bovenaf vragen een andere analyse dan zijaanzicht. Poseherkenni
 Aanpak: detectie van boot en riemen (lijndetectie of een eigen getraind model) in plaats van poseherkenning. De video's komen binnen via de galerij (stand 2), dus er is geen aparte live-modus nodig. Elke opname krijgt vanaf het begin een kijkhoek (`zijaanzicht` / `bovenaanzicht`) mee in de data, zodat dit later naadloos aansluit.
 **Haalbaarheid:** eerst testen op een paar dronevideo's (verschillende hoogtes, recht boven de boot of schuin).
 
+- **Stand fase 5b (v0.6.0, experimenteel):** haalbaarheid gemeten op de 16 dronebeelden (zie [`docs/fase-5b-drone.md`](docs/fase-5b-drone.md)); alleen een **skiff recht van boven op ≥ 19 px/m** geeft bruikbare riemhoeken (met ≈: mediane fout 3-7 graden, p90 8-17), ploegen nog niet. In de app: kijkhoekkeuze in de galerij, voorcontrole ("onzeker" = geen hoeken), resultaatscherm met riemhoekgrafiek, catch/finish/boog, SPM en koersvastheid, PDF met bijlage, en sessies met `viewMode = bovenaanzicht` (Room schema 5).
+
 ### Fase 6 — Website roei-coach.nl *(kan parallel, vanaf fase 2)*
 - Promotiepagina, schermafbeeldingen en demo, privacyverklaring, link naar de Play Store.
 - Uitrol naar de VPS met dezelfde runbook-aanpak als jospape.
+- **Stand van zaken (lokaal klaar, niet uitgerold):** `website/` (Nuxt statisch, NL, centrale teksten in `i18n/nl.ts`; home, schermafbeeldingen, hulp, privacyverklaring; Docker op 127.0.0.1:5175; Playwright-, linkcheck- en Lighthouse-controle gedaan) en het runbook + droogloop-script in `website/DEPLOY.md`. **Open voor de coach:** toestemming van de getoonde roeiers, contactadres, Play Store-URL, go-ahead voor de uitrol.
 
 ### Fase 7 — Nice-to-haves
 - Echte detectie van het blad in en uit het water in beeld.
 - Moment van druk zetten (buiging van de steel).
 
 ### Fase 8 — Play Store-release
-Zie §6.
+Zie §6. **Stand van zaken (voorbereiding klaar, niets geupload):** pakket in `docs/play-store/` (store-teksten NL, contentrating-concept, Data safety-antwoorden en machtigingen, release-handleiding, checklist voor de coach, icoon 512, feature graphic, 6 telefoonschermafbeeldingen). In de app: `INTERNET` en `ACCESS_NETWORK_STATE` verwijderd, launcher-icoon (adaptief + monochroom), release-build met R8 en ondertekening via `keystore.properties`/omgevingsvariabelen, `android/scripts/make-upload-key.sh`, versionCode afgeleid van versionName, 16 KB-uitlijning gecontroleerd. **Open voor de coach:** developer-account, uploadsleutel maken, gesloten test (12 testers, 14 dagen bij een nieuw persoonlijk account), privacy-URL (site live), contactadres, toestemming mensen in de screenshots, release testen op de eigen telefoon. Zie `docs/play-store/checklist-coach.md`.
 
 ---
 

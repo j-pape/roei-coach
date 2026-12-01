@@ -77,6 +77,33 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Opent een drone-sessie (bovenaanzicht) in het droneresultaat, zonder de video opnieuw te decoderen (`drone.json.gz`). */
+    fun openDrone(gallery: GalleryViewModel, id: Long) {
+        viewModelScope.launch {
+            try {
+                val t0 = SystemClock.elapsedRealtime()
+                val (e, o) = store.openDrone(id) ?: return@launch
+                gallery.showDrone(Uri.parse(e.videoUri), o, id)
+                gallery.galleryOpen = true
+                Log.i(TAG, "SESSION_OPENED id=$id drone ms=${SystemClock.elapsedRealtime() - t0} precheck=${o.result.precheck.level}")
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { Log.e(TAG, "dronesessie openen mislukt", e); failed = true }
+        }
+    }
+
+    /** Opent de ploeganalyse van een ploegsessie (de sessie van de slag met boatType) in het ploegscherm. */
+    fun openCrew(gallery: GalleryViewModel, id: Long) {
+        viewModelScope.launch {
+            try {
+                val c = store.openCrew(id) ?: return@launch
+                gallery.showCrew(Uri.parse(c.entity.videoUri), c.crew, id, c.entity.boatType ?: "")
+                gallery.galleryOpen = true
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { Log.e(TAG, "ploegsessie openen mislukt", e) }
+        }
+    }
+
+    /** Verwijdert alle bewaarde analyses (de video's blijven staan). */
+    fun deleteAll() = viewModelScope.launch { store.deleteAll(); closeSession(); refId = null }
+
     fun closeSession() { current = null; failed = false; playing = false; selectedStroke = null }
 
     fun rename(id: Long, name: String) = viewModelScope.launch {

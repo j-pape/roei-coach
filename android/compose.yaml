@@ -3,6 +3,7 @@ name: roei-coach-android
 # daarna in het volume `gradle-cache`).
 #   docker compose run --rm core-test      # JVM-unittests van :core (incl. golden data)
 #   docker compose run --rm app-build      # debug-APK: app/build/outputs/apk/debug/app-debug.apk
+#   docker compose --profile build run --rm app-release # release-AAB en -APK (R8), ondertekend als keystore.properties of ROEI_*-variabelen er zijn
 #   docker compose run --rm gradle <taken> # willekeurige Gradle-opdracht, bijv. `gradle :core:test --tests '*Golden*'`
 services:
   gradle:
@@ -17,6 +18,11 @@ services:
       - .:/workspace
       - gradle-cache:/home/dev/.gradle
       - android-home:/home/dev/.android # vaste debug-keystore, zodat een debug-APK steeds over de vorige geïnstalleerd kan worden
+    environment: # ondertekening van de release (zie ../docs/play-store/release-bouwen.md); leeg = release ongetekend
+      - ROEI_KEYSTORE_FILE
+      - ROEI_KEYSTORE_PASSWORD
+      - ROEI_KEY_ALIAS
+      - ROEI_KEY_PASSWORD
     profiles: ["tools"]
     init: true
   core-test:
@@ -26,6 +32,10 @@ services:
   app-build:
     extends: gradle
     command: [":app:assembleDebug"]
+    profiles: ["build"]
+  app-release:
+    extends: gradle
+    command: [":app:bundleRelease", ":app:assembleRelease"] # AAB: app/build/outputs/bundle/release/, APK: app/build/outputs/apk/release/
     profiles: ["build"]
 volumes:
   gradle-cache:

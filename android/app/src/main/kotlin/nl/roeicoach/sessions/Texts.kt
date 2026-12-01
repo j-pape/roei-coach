@@ -23,6 +23,7 @@ val KPI_GROUPS: List<Pair<String, List<String>>> = listOf(
     "legs" to listOf("legsLength", "legsPeak", "legsPeakPos", "legsMean"),
     "trunk" to listOf("trunkLength", "trunkPeak", "trunkPeakPos", "trunkMean"),
     "arms" to listOf("armsLength", "armsPeak", "armsPeakPos", "armsMean"),
+    "turn" to listOf("placementMs", "extractionMs"),
 )
 
 private val KPI_LABEL = mapOf(
@@ -35,15 +36,16 @@ private val KPI_LABEL = mapOf(
     "legsPeak" to R.string.kpi_seg_peak, "trunkPeak" to R.string.kpi_seg_peak, "armsPeak" to R.string.kpi_seg_peak,
     "legsPeakPos" to R.string.kpi_seg_peakPos, "trunkPeakPos" to R.string.kpi_seg_peakPos, "armsPeakPos" to R.string.kpi_seg_peakPos,
     "legsMean" to R.string.kpi_seg_mean, "trunkMean" to R.string.kpi_seg_mean, "armsMean" to R.string.kpi_seg_mean,
+    "placementMs" to R.string.kpi_placementMs, "extractionMs" to R.string.kpi_extractionMs,
 )
 
 private val GROUP_LABEL = mapOf(
     "stroke" to R.string.kpig_stroke, "rhythm" to R.string.kpig_rhythm, "catch" to R.string.kpig_catch, "finish" to R.string.kpig_finish, "share" to R.string.kpig_share,
-    "legs" to R.string.kpig_legs, "trunk" to R.string.kpig_trunk, "arms" to R.string.kpig_arms,
+    "legs" to R.string.kpig_legs, "trunk" to R.string.kpig_trunk, "arms" to R.string.kpig_arms, "turn" to R.string.kpig_turn,
 )
 private val GROUP_HELP = mapOf(
     "stroke" to R.string.kpih_stroke, "rhythm" to R.string.kpih_rhythm, "catch" to R.string.kpih_catch, "finish" to R.string.kpih_finish, "share" to R.string.kpih_share,
-    "legs" to R.string.kpih_legs, "trunk" to R.string.kpih_trunk, "arms" to R.string.kpih_arms,
+    "legs" to R.string.kpih_legs, "trunk" to R.string.kpih_trunk, "arms" to R.string.kpih_arms, "turn" to R.string.kpih_turn,
 )
 private val WEB_LABEL = mapOf(
     "length" to R.string.web_length, "catchAll" to R.string.web_catchAll, "pressureBuild" to R.string.web_pressureBuild, "legsPeakPos" to R.string.web_legsPeakPos,
@@ -59,6 +61,8 @@ class Texts(val ctx: Context, val torsoM: Double, val meters: Boolean) {
     fun shortLabel(id: String): String = when (id) {
         "length" -> s(R.string.rp_key_length)
         "peakSpeed" -> s(R.string.rp_key_peak)
+        "placementMs" -> s(R.string.rp_key_placement)
+        "extractionMs" -> s(R.string.rp_key_extraction)
         else -> kpiLabel(id).substringBefore(" (")
     }
     fun groupLabel(g: String): String = s(GROUP_LABEL.getValue(g))
@@ -72,6 +76,7 @@ class Texts(val ctx: Context, val torsoM: Double, val meters: Boolean) {
         KpiUnit.Percent -> "%"
         KpiUnit.Sec -> "s"
         KpiUnit.Spm -> ""
+        KpiUnit.Ms -> "ms"
     }
 
     /** Waarde van een kental in de gekozen eenheid, of "—" als die ontbreekt. Indicatieve kentallen krijgen een "≈" ervoor. */
@@ -82,6 +87,7 @@ class Texts(val ctx: Context, val torsoM: Double, val meters: Boolean) {
         val txt = when (meta.unit) {
             KpiUnit.Percent -> String.format(Locale.US, "%.0f", x)
             KpiUnit.Spm -> String.format(Locale.US, "%.1f", x)
+            KpiUnit.Ms -> String.format(Locale.US, "%.0f", x)
             else -> String.format(Locale.US, "%.2f", x)
         }.replace('.', ',')
         return (if (meta.indicative) "≈" else "") + txt

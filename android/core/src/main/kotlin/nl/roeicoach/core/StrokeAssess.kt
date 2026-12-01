@@ -82,13 +82,26 @@ fun strokePlausibility(
     catchKneeDeg = angAt(cy.catchSec)
     if (finishKneeDeg != null && finishKneeDeg < p.finishKneeMinDeg) codes.add(CheckCode.LegsNotExtended)
     if (catchKneeDeg != null && catchKneeDeg > p.catchKneeMaxDeg) codes.add(CheckCode.CatchTooOpen)
+    // voetenbord: spreiding van het gevolgde bootpunt (tap-meting) t.o.v. de romp in de boot; zonder gemeten punt (of zonder romp-kader) de enkel
+    var pointDone = false
+    if (p.footPointSpread && boat.source == BoatKind.Hull) {
+        val dx = ArrayList<Double>()
+        for (i in whole) { val f = frames[i]; val t = f.tap; val b = f.boat; if (t != null && b != null && t.ok && b.ok) dx.add(t.tx - b.tx) }
+        if (dx.size >= p.minAnkleFrames) {
+            val med = medianUpper(dx)!!
+            val mad = medianUpper(dx.map { abs(it - med) })!!
+            ankleSpreadT = (1.4826 * mad) / T
+            if (ankleSpreadT > p.ankleSpreadMaxT) codes.add(CheckCode.AnchorMoves)
+            pointDone = true
+        }
+    }
     // voetanker: zekere enkels in bootcoördinaten (alleen als de enkel betrouwbaar is)
     val ax = ArrayList<Double>()
     for (i in whole) {
         val q = frames[i].persons.getOrNull(personIndex)?.smoothed
         if (q != null && q[idx.ankle].v >= 0.5) ax.add(q[idx.ankle].x * width - boat.offset[i].x)
     }
-    if (ax.size >= p.minAnkleFrames) {
+    if (!pointDone && ax.size >= p.minAnkleFrames) {
         val med = medianUpper(ax)!!
         val mad = medianUpper(ax.map { abs(it - med) })!!
         ankleSpreadT = (1.4826 * mad) / T
