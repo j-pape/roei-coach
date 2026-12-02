@@ -50,10 +50,16 @@ class AnalysisResult(
     val tapBoat: BoatFrame? = null,
     /** GPS uit het zijspoor bij een live-opname (leeg zonder zijspoor); zie `live/Sidecar.kt`. */
     val gps: List<nl.roeicoach.live.GpsPoint> = emptyList(),
+    /** Ergometer bij een opname in de Ergometer-stand (null zonder); zie `erg/ErgSession.kt`. */
+    val erg: nl.roeicoach.erg.ErgSessionData? = null,
 ) {
     /** Dezelfde analyse met GPS-punten (uit het zijspoor of de bewaarde sessie). */
     fun withGps(points: List<nl.roeicoach.live.GpsPoint>): AnalysisResult =
-        AnalysisResult(fileName, video, fps, params, raw, frames, track, strokes, cycles, assessed, legs, times, coreMs, mode, hullBoat, tapBoat, points)
+        AnalysisResult(fileName, video, fps, params, raw, frames, track, strokes, cycles, assessed, legs, times, coreMs, mode, hullBoat, tapBoat, points, erg)
+
+    /** Dezelfde analyse met de ergometerdata van de sessie (zoals [withGps]). */
+    fun withErg(data: nl.roeicoach.erg.ErgSessionData?): AnalysisResult =
+        AnalysisResult(fileName, video, fps, params, raw, frames, track, strokes, cycles, assessed, legs, times, coreMs, mode, hullBoat, tapBoat, gps, data)
 
     /** Getikt bootpunt (pixels van het getoonde beeld op het eerste beeld); null = overgeslagen. */
     val footTapPx: Pt? get() = raw.footTapPx

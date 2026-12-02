@@ -13,6 +13,13 @@ import nl.roeicoach.core.KPI_IDS
 import nl.roeicoach.core.Kpis
 import nl.roeicoach.core.SegmentName
 import nl.roeicoach.core.StrokeMethod
+import nl.roeicoach.core.erg.ErgDeviceKind
+import nl.roeicoach.erg.ErgAnalysis
+import nl.roeicoach.erg.ErgFindingsBuilder
+import nl.roeicoach.erg.ErgJson
+import nl.roeicoach.erg.ErgLog
+import nl.roeicoach.erg.ErgSessionData
+import nl.roeicoach.erg.ErgSessionFiles
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -51,7 +58,11 @@ class SessionSettings(val method: StrokeMethod, val mode: AnalysisMode, val dele
  * Bewaart en opent sessies: de database (Room) voor de samenvatting en de kerngegevens per haal, en per sessie een map met het ruwe per-frame-bestand
  * ([RawStore]) en een miniatuur. Een sessie verwijderen haalt de rij en de map weg; de video zelf blijft staan.
  */
-class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.get(context), root: File = File(context.filesDir, "sessions")) {
+class SessionStore(
+    context: Context, private val db: AppDatabase = AppDatabase.get(context), root: File = File(context.filesDir, "sessions"),
+    /** Map met de zijsporen en erg-logs van de live-opnames (`<naam>.roei.json`, `<naam>.erg-raw.jsonl.gz`); die gaan bij het verwijderen van een live-sessie mee. */
+    private val sidecarDir: File? = context.getExternalFilesDir(null)?.let { File(it, "sidecars") },
+) {
     private val dir = root.also { it.mkdirs() }
     private val dao get() = db.sessions()
 
@@ -158,7 +169,13 @@ class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.g
         val params = VideoAnalyzer.PARAMS.copy(strokes = VideoAnalyzer.PARAMS.strokes.copy(method = st.method))
         var r = AnalysisResult.compute(e.videoName, bundle.raw, params, st.mode)
         if (bundle.gps.isNotEmpty()) r = r.withGps(bundle.gps)
-        OpenedSession(e, r, SessionAnalytics.derive(r, e.riderHeightCm, SessionJson.selectionFrom(e.selectionJson)))
+        // ergometer: bij een oudere versie van de erg-analyse eerst opnieuw berekenen uit het ruwe log
+        var ent = e
+        if (e.ergFile != null && e.ergAnalysisVersion < ErgAnalysis.VERSION) { recomputeErg(id); ent = dao.session(id) ?: e }
+        val derived = SessionAnalytics.derive(r, ent.riderHeightCm, SessionJson.selectionFrom(ent.selectionJson))
+        // gecombineerde analyse (stap E): bevindingen uit de erg-rijen en de videoanalyse; niet bewaard, altijd actueel
+        loadErg(ent)?.let { erg -> r = r.withErg(erg.withCombined(runCatching { ErgFindingsBuilder.build(erg, derived) }.onFailure { android.util.Log.w("RoeiCoach", "erg-bevindingen mislukt", it) }.getOrNull())) }
+        OpenedSession(ent, r, derived)
     }
 
     /** Heropent een ploegsessie: leest het ruwe bestand van elke plaats en draait alleen de rekenkern. Null als het geen ploegsessie is. */
@@ -172,6 +189,53 @@ class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.g
         val craw = nl.roeicoach.analysis.CrewRaw(raws, IntArray(seats.size) { seats[it].vetoed }, IntArray(seats.size) { seats[it].missing }, seats[0].direction)
         OpenedCrew(e, seats, nl.roeicoach.analysis.CrewResult.compute(e.videoName, craw, params, st.mode, seats.map { nl.roeicoach.core.OarSide.of(it.oarSide) }, e.riderHeightCm))
     }
+
+    // ---- ergometer (schema 6) ----
+
+    fun ergFileOf(entity: SessionEntity): File? = entity.ergFile?.let { File(dir, it) }
+
+    /** De erg-gegevens van een sessie uit de database (rijen en berekende synchronisatie); null zonder erg-opname of zonder leesbare gegevens. */
+    suspend fun loadErg(e: SessionEntity): ErgSessionData? = withContext(Dispatchers.IO) {
+        if (e.ergFile == null || e.ergKind == null || e.ergSyncJson == null) return@withContext null
+        val kind = runCatching { ErgDeviceKind.valueOf(e.ergKind) }.getOrNull() ?: return@withContext null
+        val rows = dao.ergStrokes(e.id).map { ErgJson.fromEntity(it) }
+        ErgSessionData(e.id, kind, e.ergName ?: kind.name, e.ergFirmware, ErgJson.syncFromJson(e.ergSyncJson), rows, e.ergManualMs)
+    }
+
+    /**
+     * Koppelt een erg-log aan een sessie: het log wordt naar de sessiemap verplaatst (`<map>/erg-raw.jsonl.gz`), de klokgegevens van het zijspoor gaan in de synchronisatie-JSON (zodat
+     * herberekenen zonder zijspoor kan) en de analyse draait (halen, synchronisatie met de video-inpikken van de sessie).
+     */
+    suspend fun attachErg(id: Long, log: File, clock: nl.roeicoach.live.SidecarClock?, kind: ErgDeviceKind, deviceName: String, firmware: String?) = withContext(Dispatchers.IO) {
+        val e = dao.session(id) ?: return@withContext
+        val rel = File(File(e.rawFile).parent ?: "", ErgSessionFiles.RAW_NAME).path
+        val target = File(dir, rel).also { it.parentFile?.mkdirs() }
+        log.copyTo(target, overwrite = true)
+        // eerst de sync-JSON met alleen de klok (de analyse vult hem aan); daarna rekenen
+        dao.setErg(id, kind.name, deviceName, firmware, ErgAnalysis.modeOf(kind).name, JSONObject().put("clock", clockJson(clock)).toString(), rel, 0)
+        recomputeErg(id)
+        if (log.absolutePath != target.absolutePath) log.delete()
+    }
+
+    private fun clockJson(c: nl.roeicoach.live.SidecarClock?): Any = c?.let {
+        JSONObject().put("frame0CameraNs", it.frame0CameraNs).put("timestampSource", it.timestampSource).put("refElapsedRealtimeNs", it.refElapsedRealtimeNs).put("refNanoTimeNs", it.refNanoTimeNs)
+    } ?: JSONObject.NULL
+
+    /** Rekent de erg-analyse van een sessie opnieuw uit het ruwe log (en de video-inpikken uit de bewaarde halen); de handmatige schuif blijft. Geeft false zonder log. */
+    suspend fun recomputeErg(id: Long): Boolean = withContext(Dispatchers.IO) {
+        val e = dao.session(id) ?: return@withContext false
+        val file = ergFileOf(e)?.takeIf { it.exists() } ?: return@withContext false
+        val kind = runCatching { ErgDeviceKind.valueOf(e.ergKind ?: "") }.getOrNull() ?: return@withContext false
+        val log = ErgLog.read(file)
+        val clock = ErgJson.clockFromJson(e.ergSyncJson)
+        val catches = dao.strokes(id).map { it.catchSec }
+        val c = ErgAnalysis.compute(log, kind, clock, catches)
+        dao.replaceErg(id, c.rows.mapIndexed { i, r -> ErgJson.toEntity(i, r) }, c.sync.mode.name, ErgJson.syncToJson(c.sync, clock), ErgAnalysis.VERSION, e.ergKind, e.ergName, e.ergFirmware, e.ergFile)
+        true
+    }
+
+    /** Bewaart de handmatige synchronisatieschuif (ms) van een sessie; de speler leest hem bij het openen. */
+    suspend fun setErgManual(id: Long, ms: Double) = dao.setErgManual(id, ms)
 
     suspend fun seats(id: Long): List<SeatEntity> = dao.seats(id)
     suspend fun strokes(id: Long): List<StrokeEntity> = dao.strokes(id)
@@ -188,7 +252,15 @@ class SessionStore(context: Context, private val db: AppDatabase = AppDatabase.g
     suspend fun delete(id: Long) = withContext(Dispatchers.IO) {
         val e = dao.session(id)
         dao.delete(id)
-        if (e != null) File(dir, e.rawFile).parentFile?.takeIf { it.parentFile == dir }?.deleteRecursively()
+        if (e != null) {
+            // de sessiemap (ruw bestand, miniatuur, erg-log)
+            File(dir, e.rawFile).parentFile?.takeIf { it.parentFile == dir }?.deleteRecursively()
+            // het zijspoor en de erg-log van een live-opname in de app-map; de kopieën in gedeelde opslag (Documents/Roei-coach, Movies/Roei-coach) blijven staan
+            if (e.source == SessionRecorder.SOURCE_LIVE) sidecarDir?.let { sd ->
+                val base = e.videoName.removeSuffix(".mp4")
+                for (name in listOf("$base.roei.json", "$base.erg-raw.jsonl.gz")) File(sd, name).delete()
+            }
+        }
     }
 
     suspend fun count(): Int = dao.count()

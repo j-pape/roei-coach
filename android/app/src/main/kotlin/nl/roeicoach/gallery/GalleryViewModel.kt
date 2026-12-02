@@ -200,6 +200,13 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     /** Haal waarop het afspeelscherm begint met "haal herhalen" aan (vanuit een bewaarde sessie); -1 = gewoon beginnen. Wordt door het scherm eenmalig gelezen. */
     var initialLoopStroke = -1
 
+    /** Videotijd (s) waar de speler bij het openen naartoe springt en dan pauzeert ("toon moment" bij een erg-bevinding); negatief = niets. */
+    var initialSeekSec = -1.0
+
+    /** Bewaart de handmatige erg-synchronisatieschuif van een sessie (gezet door de sessielijst bij het afspelen; null = niets bewaren). */
+    var ergManualSaver: ((Long, Double) -> Unit)? = null
+    fun saveErgManual(sessionId: Long, ms: Double) { ergManualSaver?.invoke(sessionId, ms) }
+
     /** Toont een al bekend resultaat (bijv. een heropende sessie) in het afspeelscherm, optioneel op een haal met herhalen aan. */
     fun showResult(uri: Uri, result: AnalysisResult, loopStroke: Int = -1) {
         releasePlayer()

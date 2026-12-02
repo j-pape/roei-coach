@@ -17,6 +17,7 @@ services:
     volumes:
       - .:/workspace
       - gradle-cache:/home/dev/.gradle
+      - m2-cache:/home/dev/.m2 # Robolectric haalt zijn android-all-jar hier (Maven Central geeft 429 bij elke run opnieuw ophalen)
       - android-home:/home/dev/.android # vaste debug-keystore, zodat een debug-APK steeds over de vorige geïnstalleerd kan worden
     environment: # ondertekening van de release (zie ../docs/play-store/release-bouwen.md); leeg = release ongetekend
       - ROEI_KEYSTORE_FILE
@@ -40,3 +41,4 @@ services:
 volumes:
   gradle-cache:
   android-home:
+  m2-cache:

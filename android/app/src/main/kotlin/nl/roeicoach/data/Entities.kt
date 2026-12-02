@@ -61,6 +61,19 @@ data class SessionEntity(
     val boatType: String? = null,
     /** Kijkhoek van de opname: "zijaanzicht" (standaard) of "bovenaanzicht" (drone, experimenteel). Sinds schema 5. */
     @ColumnInfo(defaultValue = "zijaanzicht") val viewMode: String = VIEW_SIDE,
+    /**
+     * Ergometer (schema 6, alleen bij een opname in de Ergometer-stand; anders allemaal null/0): soort apparaat (`ErgDeviceKind`, bv. "PM5" of "DEMO_PM5"), naam, firmware, de
+     * synchronisatiemethode ("EXACT" of "PER_STROKE"), de berekende synchronisatie als JSON (offset, drift, kwaliteit, klokgegevens van het zijspoor), de handmatige schuif in ms
+     * (apart bewaard: de speler wijzigt die), het ruwe log relatief aan de sessiemap (`erg-raw.jsonl.gz`) en de versie van de erg-analyse waarmee de rijen in `erg_strokes` zijn berekend.
+     */
+    val ergKind: String? = null,
+    val ergName: String? = null,
+    val ergFirmware: String? = null,
+    val ergSyncMode: String? = null,
+    val ergSyncJson: String? = null,
+    @ColumnInfo(defaultValue = "0") val ergManualMs: Double = 0.0,
+    val ergFile: String? = null,
+    @ColumnInfo(defaultValue = "0") val ergAnalysisVersion: Int = 0,
 )
 
 const val VIEW_SIDE = "zijaanzicht"
@@ -127,6 +140,41 @@ data class SeatEntity(
     val detectedFraction: Double,
     /** Kant van de riem (boordroeien, schema 4): "port" (bakboord), "starboard" (stuurboord) of "none" (skullen). */
     @androidx.room.ColumnInfo(defaultValue = "none") val oarSide: String = "none",
+)
+
+/**
+ * Eén haal van de ergometer (schema 6). Alles wat het apparaat niet leverde is null. `videoStartSec` = begin van de haal in videotijd (PM5: begin van de krachtcurve; FTMS: geschatte inpik),
+ * zonder de handmatige schuif; `videoStrokeIdx` = de gekoppelde haal uit de video-analyse (index in `strokes.idx`). De krachtcurve staat als compacte JSON in `curveJson`.
+ */
+@Entity(
+    tableName = "erg_strokes",
+    foreignKeys = [ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("sessionId")],
+)
+data class ErgStrokeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val idx: Int,
+    val strokeCount: Int?,
+    val phoneNanos: Long,
+    val pmTimeSec: Double?,
+    val driveTimeSec: Double?,
+    val recoveryTimeSec: Double?,
+    val driveLengthM: Double?,
+    val strokeDistanceM: Double?,
+    val peakForceN: Double?,
+    val avgForceN: Double?,
+    val workJ: Double?,
+    val powerW: Int?,
+    val splitSec500: Double?,
+    val spm: Double?,
+    val heartRate: Int?,
+    val dragFactor: Int?,
+    /** Afwijkingen (`ErgAnomaly`), komma-gescheiden. */
+    val anomalies: String,
+    val videoStartSec: Double?,
+    val videoStrokeIdx: Int?,
+    val curveJson: String?,
 )
 
 /** Standaardwaarden van [SessionEntity] voor tests en migraties. */

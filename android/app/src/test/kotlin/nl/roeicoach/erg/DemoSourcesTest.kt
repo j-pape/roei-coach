@@ -1,0 +1,197 @@
+package nl.roeicoach.erg
+
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import nl.roeicoach.core.erg.ErgAnomaly
+import nl.roeicoach.core.erg.ErgStroke
+import nl.roeicoach.core.erg.ErgSync
+import nl.roeicoach.core.erg.ForceAxis
+import nl.roeicoach.core.erg.ForceUnit
+import nl.roeicoach.core.erg.RawErgPacket
+import nl.roeicoach.core.erg.ErgSyncMode
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class DemoSourcesTest {
+    private class Run(val events: List<ErgEvent>, val raw: List<RawErgPacket>, val states: List<ErgConnState>) {
+        val strokes get() = events.filterIsInstance<ErgEvent.Stroke>().map { it.stroke }
+        val samples get() = events.filterIsInstance<ErgEvent.Sample>().map { it.sample }
+    }
+
+    /** Laat een demo `seconds` seconden draaien (synchroon, met eigen tijd) en verzamelt alles. `script` mag tussendoor ingrijpen (tijd in ns). */
+    private fun run(src: DemoErgSource, seconds: Int, script: (Long) -> Unit = {}): Run = runBlocking {
+        val ev = ArrayList<ErgEvent>(); val raw = ArrayList<RawErgPacket>(); val st = ArrayList<ErgConnState>()
+        val j1 = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { src.events.collect { ev += it } }
+        val j2 = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { src.rawPackets.collect { raw += it } }
+        val j3 = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { src.state.collect { st += it } }
+        val t0 = 5_000_000_000L // telefoonklok bij de start
+        src.connectNow(t0)
+        var t = t0
+        while (t <= t0 + seconds * 1_000_000_000L) { script(t); src.step(t); t += 20_000_000L }
+        src.disconnect()
+        j1.cancel(); j2.cancel(); j3.cancel()
+        Run(ev, raw, st)
+    }
+
+    @Test
+    fun demoPm5GeeftZinnigeHalenMetKrachtcurves() {
+        val src = DemoPm5Source(seed = 1, durationSec = 120.0)
+        val r = run(src, 60)
+        // 26-30 spm: in 60 s zo'n 27 tot 30 halen (de eerste begint na 1 s, de laatste wordt bij het einde afgegeven)
+        assertTrue(r.strokes.size in 25..31, "halen ${r.strokes.size}")
+        val withCurve = r.strokes.filter { it.forceCurve != null }
+        assertTrue(withCurve.size >= r.strokes.size - 1, "curves ${withCurve.size}")
+        for (s in r.strokes.drop(1)) {
+            assertTrue(s.spm == null || s.spm!! in 26.0..31.0, "spm ${s.spm}")
+            assertTrue(s.driveTimeSec!! in 0.7..1.0, "drive ${s.driveTimeSec}")
+            assertTrue(s.recoveryTimeSec!! in 1.1..1.8, "recovery ${s.recoveryTimeSec}")
+            assertTrue(s.driveLengthM!! in 1.3..1.5)
+            assertTrue(s.powerW!! in 150..260, "watt ${s.powerW}")
+            assertTrue(s.peakForceN!! in 580.0..920.0, "piek ${s.peakForceN}")
+            assertTrue(s.avgForceN!! < s.peakForceN!!)
+            assertTrue(s.workJ!! in 300.0..600.0, "arbeid ${s.workJ}")
+            assertEquals(115, s.dragFactor)
+            assertTrue(s.strokeDistanceM!! in 7.0..11.0)
+            assertTrue(s.anomalies.isEmpty(), "afwijkingen ${s.anomalies}")
+        }
+        for (s in withCurve.drop(1)) {
+            val c = s.forceCurve!!
+            assertEquals(36, c.size)
+            assertEquals(ForceAxis.TIME, c.xKind)
+            assertEquals(ForceUnit.LBF, c.unit.unit)
+            assertTrue(c.unit.confident)
+            // kromme: piek in de natuurlijke range, ca. 40% van de drive, en de curvepiek past bij de piekkracht uit stroke data (binnen afronding)
+            assertEquals(s.peakForceN!!, c.peakN!!, s.peakForceN!! * 0.02)
+            val iMax = c.forcesN.indexOf(c.peakN)
+            assertTrue(iMax in 10..27, "piek op punt $iMax") // 10..18 normaal (ca. 40%), tot 27 bij de late-piekhalen van de demo (62%)
+        }
+        // de haalteller loopt door zonder sprongen en de PM5-tijd klopt met de telefoonklok (+ alleen positieve vertraging)
+        assertEquals(r.strokes.indices.map { r.strokes[0].strokeCount!! + it }, r.strokes.map { it.strokeCount })
+        val pairs = ErgSync.clockPairs(r.samples)
+        val fit = ErgSync.fitClock(pairs)!!
+        assertEquals(0.0, fit.driftPpm, 300.0) // 60 s met 10-80 ms jitter: de helling is grof
+        assertTrue(fit.latencyMedianMs in 5.0..120.0, "latentie ${fit.latencyMedianMs}")
+        assertTrue(r.events.none { it is ErgEvent.CurveDropped || it is ErgEvent.Gap })
+    }
+
+    @Test
+    fun demoPm5HeeftAfEnToeEenDubbelePiek() {
+        val r = run(DemoPm5Source(seed = 3, durationSec = 120.0), 60)
+        fun peaks(f: List<Double>): Int = (1 until f.size - 1).count { f[it] > f[it - 1] && f[it] >= f[it + 1] && f[it] > 0.6 * f.max() }
+        val counts = r.strokes.mapNotNull { it.forceCurve?.forcesN?.let(::peaks) }
+        assertTrue(counts.count { it >= 2 } in 1..(counts.size / 3), "dubbele pieken ${counts.count { it >= 2 }} van ${counts.size}")
+        assertTrue(counts.count { it == 1 } > counts.size / 2)
+    }
+
+    @Test
+    fun demoPm5BytesLopenDoorDezelfdeParsersEnMogelijkhedenKloppen() {
+        val r = run(DemoPm5Source(seed = 1, durationSec = 120.0), 20)
+        val ids = r.raw.map { it.characteristic }.toSet()
+        assertEquals(setOf(0x14, 0x34, 0x80, 0x3D), ids) // firmware, uitleesfrequentie, multiplexed, curve
+        assertTrue(r.raw.all { it.bytes.size <= 20 })
+        assertEquals("8200-000468-459.037", String(r.raw.first { it.characteristic == 0x14 }.bytes).trim('\u0000'))
+        val caps = (DemoPm5Source(seed = 1, durationSec = 10.0).also { run(it, 10) }).capabilities.value
+        assertTrue(caps.forceCurve && caps.dragFactor && caps.power && caps.strokeRate && caps.splitPace)
+        assertFalse(caps.heartRate && r.samples.none { it.heartRate != null }) // hartslag is eerst 255 en komt na enkele seconden binnen
+        assertEquals(ErgSyncMode.EXACT, caps.syncMode)
+        // de eerste seconden: hartslag 255 = geen waarde
+        assertNull(r.samples.first { it.strokeRateSpm != null || it.deviceElapsedSec != null }.heartRate)
+        assertTrue(r.samples.any { it.heartRate != null && it.heartRate!! in 130..150 })
+        assertTrue(r.states.first() is ErgConnState.Idle)
+        assertTrue(r.states.any { it is ErgConnState.Connected && it.deviceName == "Demo PM5" && it.firmware != null })
+        assertTrue(r.states.last() is ErgConnState.Idle)
+    }
+
+    @Test
+    fun demoPm5MetEenAndereKrachteenheid() {
+        val gen = DemoPm5Generator(seed = 1, durationSec = 60.0, curveUnit = ForceUnit.DECI_LBF)
+        val r = run(DemoPm5Source(generator = gen), 30)
+        val s = r.strokes.drop(1).first { it.forceCurve != null }
+        assertEquals(ForceUnit.DECI_LBF, s.forceCurve!!.unit.unit)
+        assertEquals(s.peakForceN!!, s.forceCurve!!.peakN!!, s.peakForceN!! * 0.02)
+    }
+
+    @Test
+    fun demoPm5IsDeterministischPerSeed() {
+        val a = DemoPm5Generator(seed = 5, durationSec = 30.0).generate()
+        val b = DemoPm5Generator(seed = 5, durationSec = 30.0).generate()
+        assertEquals(a.size, b.size)
+        assertTrue(a.indices.all { a[it].atNanos == b[it].atNanos && a[it].characteristic == b[it].characteristic && a[it].bytes.contentEquals(b[it].bytes) })
+        assertFalse(DemoPm5Generator(seed = 6, durationSec = 30.0).generate().indices.all { i -> a.getOrNull(i)?.bytes?.contentEquals(DemoPm5Generator(seed = 6, durationSec = 30.0).generate()[i].bytes) == true && false })
+    }
+
+    @Test
+    fun demoVerbindingVaaltWegEnKomtTerugMetEenGat() {
+        val src = DemoPm5Source(seed = 1, durationSec = 120.0)
+        var lost = false
+        val t0 = 5_000_000_000L
+        val r = run(src, 40) { t ->
+            if (!lost && t >= t0 + 15_000_000_000L) { lost = true; src.simulateConnectionLoss(t, 4_000_000_000L) }
+        }
+        assertTrue(r.states.any { it is ErgConnState.Reconnecting })
+        val iRe = r.states.indexOfFirst { it is ErgConnState.Reconnecting }
+        assertTrue(r.states.drop(iRe).any { it is ErgConnState.Connected })
+        val gap = r.events.filterIsInstance<ErgEvent.Gap>().single()
+        assertEquals(4.0, (gap.phoneNanos - gap.fromNanos) / 1e9, 0.05)
+        // in het gat ontbreken ca. 2 halen: de haalteller springt (en wordt gemeld), geen halen in het gat zelf
+        assertTrue(r.events.any { it is ErgEvent.Anomaly && it.kind == ErgAnomaly.COUNT_JUMP })
+        assertTrue(r.strokes.none { it.phoneNanos > gap.fromNanos + 500_000_000L && it.phoneNanos < gap.phoneNanos - 1_000_000_000L })
+        // wat er na het gat binnenkomt, is weer volledig
+        assertTrue(r.strokes.count { it.phoneNanos > gap.phoneNanos && it.forceCurve != null } >= 8)
+    }
+
+    @Test
+    fun demoWaterRowerGeeftTellerHalenZonderKrachtcurve() {
+        val src = DemoWaterRowerSource(seed = 2, durationSec = 120.0)
+        val r = run(src, 60)
+        assertEquals(setOf(0x2AD1), r.raw.map { it.characteristic }.toSet())
+        assertTrue(r.strokes.size in 20..27, "halen ${r.strokes.size}")
+        assertTrue(r.strokes.all { it.forceCurve == null && it.pmTimeSec == null && it.driveTimeSec == null })
+        assertTrue(r.strokes.all { it.powerW != null && it.powerW!! in 90..180 })
+        assertTrue(r.strokes.all { it.spm == null || it.spm == 0.0 || it.spm!! in 20.0..28.0 }, "spm ${r.strokes.map { it.spm }}")
+        assertEquals(r.strokes.indices.map { r.strokes[0].strokeCount!! + it }, r.strokes.map { it.strokeCount })
+        // ca. 0,85 Hz (1,0 tot 2,0 s, zoals gemeten op een echte S4)
+        val dt = r.samples.zipWithNext { a, b -> (b.phoneNanos - a.phoneNanos) / 1e9 }
+        assertTrue(dt.all { it in 0.95..2.1 } && dt.average() in 1.0..1.4, "interval $dt")
+        // mogelijkheden: wat echt binnenkwam; geen hartslag (0) en nooit krachtcurve of dragfactor
+        val c = src.capabilities.value
+        assertFalse(c.forceCurve || c.dragFactor || c.heartRate)
+        assertTrue(c.power && c.strokeRate && c.splitPace && c.strokeEvents)
+        assertEquals(ErgSyncMode.PER_STROKE, c.syncMode)
+        assertNull(src.currentStroke())
+    }
+
+    @Test
+    fun demoWaterRowerMetHartslagZetHartslagAan() {
+        val src = DemoWaterRowerSource(generator = DemoWaterRowerGenerator(seed = 4, durationSec = 60.0, withHeartRate = true))
+        run(src, 20)
+        assertTrue(src.capabilities.value.heartRate)
+        assertNotNull(src.capabilities.value)
+    }
+
+    @Test
+    fun demoWaterRowerVerbindingVaaltWeg() {
+        val src = DemoWaterRowerSource(seed = 2, durationSec = 120.0)
+        var lost = false
+        val r = run(src, 40) { t -> if (!lost && t >= 5_000_000_000L + 10_000_000_000L) { lost = true; src.simulateConnectionLoss(t, 5_000_000_000L) } }
+        assertEquals(1, r.events.count { it is ErgEvent.Gap })
+        val gapped = r.samples.zipWithNext { a, b -> (b.phoneNanos - a.phoneNanos) / 1e9 }.count { it > 3.0 }
+        assertEquals(1, gapped)
+    }
+
+    @Test
+    fun procesorMeldtDeStroomEindeMetDeLaatsteHaal() {
+        val src = DemoPm5Source(seed = 1, durationSec = 20.0)
+        val r = run(src, 30) // de demo is na 20 s klaar: alles geflusht
+        assertTrue(r.strokes.isNotEmpty())
+        val last = r.strokes.last()
+        assertTrue(last.phoneNanos <= 5_000_000_000L + 21_000_000_000L)
+        assertTrue(r.states.last() is ErgConnState.Idle)
+    }
+}

@@ -151,8 +151,27 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
     /** Opent het afspeelscherm op de gekozen haal met "haal herhalen" aan. */
     fun play(gallery: GalleryViewModel, stroke: Int) {
         val o = current ?: return
+        gallery.ergManualSaver = { id, ms -> viewModelScope.launch { store.setErgManual(id, ms) } }
         gallery.showResult(Uri.parse(o.entity.videoUri), o.result, stroke)
         playing = true
+    }
+
+    /** Opent de speler op videotijd `sec` (pauze), voor "toon moment" bij een erg-bevinding. */
+    fun playAt(gallery: GalleryViewModel, sec: Double) {
+        val o = current ?: return
+        gallery.ergManualSaver = { id, ms -> viewModelScope.launch { store.setErgManual(id, ms) } }
+        gallery.initialSeekSec = sec.coerceAtLeast(0.0)
+        gallery.showResult(Uri.parse(o.entity.videoUri), o.result, -1)
+        playing = true
+    }
+
+    /** Alleen debug (`--es debug_session_play 1`): speelt de net geopende sessie af zodra ze geladen is (voor de tests op de emulator zonder tikken). */
+    fun debugAutoPlay(gallery: GalleryViewModel) {
+        viewModelScope.launch {
+            var waited = 0
+            while (current == null && waited < 240) { kotlinx.coroutines.delay(500); waited++ }
+            if (current != null) play(gallery, -1)
+        }
     }
 
     fun stopPlaying(gallery: GalleryViewModel) { gallery.reset(); playing = false }
@@ -172,7 +191,9 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
                     val dir = File(app.cacheDir, "shared").apply { mkdirs() }
                     val base = o.entity.displayName().replace(Regex("[^A-Za-z0-9_-]"), "_")
                     val f = File(dir, "$base-rapport.pdf")
-                    ReportPdf.write(f, o, sel, ref, extras, texts)
+                    // erg-sectie: stilstaande beelden uit de video van de sessie (alleen bij een sessie met ergometer)
+                    val frames = if (o.result.erg != null) MediaFrameProvider(app, o.entity.videoUri) else null
+                    try { ReportPdf.write(f, o, sel, ref, extras, texts, ergFrames = frames) } finally { frames?.close() }
                     if (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) f.copyTo(File(app.getExternalFilesDir(null), "$base-rapport.pdf"), true)
                     f
                 }

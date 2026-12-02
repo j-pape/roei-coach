@@ -30,7 +30,7 @@ docker compose --profile build run --rm app-release     # :app:bundleRelease en 
 
 ## versionCode en versionName
 
-`versionName` (in `android/app/build.gradle.kts`, nu 0.6.2) is de bron; `versionCode` wordt eruit afgeleid:
+`versionName` (in `android/app/build.gradle.kts`, nu 0.7.0) is de bron; `versionCode` wordt eruit afgeleid:
 
 `versionCode = major * 1.000.000 + minor * 10.000 + patch * 100 + herbouwnummer`
 
@@ -47,8 +47,12 @@ compileSdk 37.1 (Android 17), targetSdk 37, minSdk 29. Google eist voor nieuwe a
 
 `INTERNET` en `ACCESS_NETWORK_STATE` kwamen via bibliotheken in het manifest en zijn verwijderd (`tools:node="remove"` in `AndroidManifest.xml`).
 Controle: `aapt2 dump permissions app-release.apk` toont alleen CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION,
-WAKE_LOCK en de interne `nl.roeicoach.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Zie `data-safety.md` voor de onderbouwing.
+BLUETOOTH_SCAN, BLUETOOTH_CONNECT, BLUETOOTH en BLUETOOTH_ADMIN (maxSdkVersion 30), WAKE_LOCK en de interne `nl.roeicoach.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Zie `data-safety.md` voor de onderbouwing.
 Als een toekomstige functie netwerk nodig heeft (bijvoorbeeld modeldownload): verwijder dan die regels en pas de privacyverklaring en het Data safety-formulier aan.
+
+## Bluetooth en de PM5-schrijfactie (0.7.0)
+
+Sinds 0.7.0 staan er Bluetooth-machtigingen in het manifest: `BLUETOOTH_SCAN` met `usesPermissionFlags="neverForLocation"`, `BLUETOOTH_CONNECT`, en `BLUETOOTH` en `BLUETOOTH_ADMIN` met `maxSdkVersion="30"`. `ACCESS_FINE_LOCATION` was er al en is niet beperkt (Android 10 en 11 eisen die voor BLE-scans). `uses-feature bluetooth_le` is `required=false`, zodat de app ook op toestellen zonder BLE installeerbaar blijft. De app **schrijft één ding naar een apparaat**: bij een PM5 characteristic 0x0034 (meldfrequentie van de stroke-gegevens, 250 ms); naar een FTMS-roeier wordt nooit geschreven. Vermeld dat bij vragen van Play-review over Bluetooth. Controle na het bouwen: `aapt2 dump permissions app-release.apk` (geen INTERNET).
 
 ## Debug-functies in release
 

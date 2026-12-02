@@ -335,7 +335,7 @@ export const nl = {
   },
   privacy: {
     seoTitle: 'Privacyverklaring Roei-coach',
-    seoDescription: 'Welke gegevens de Roei-coach-app gebruikt (camera, microfoon, locatie) en waarom: alles blijft op je toestel.',
+    seoDescription: 'Welke gegevens de Roei-coach-app gebruikt (camera, microfoon, locatie, Bluetooth voor een ergometer) en waarom: alles blijft op je toestel.',
     title: 'Privacyverklaring',
     updated: 'Laatst bijgewerkt',
     versionNote: 'Geldt voor Roei-coach versie',
@@ -345,6 +345,7 @@ export const nl = {
       'Camerabeelden worden op je toestel verwerkt. Video, skeletgegevens, sessies en rapporten worden alleen op je toestel opgeslagen.',
       'De app heeft geen internetmachtiging en kan dus zelf geen verbinding maken. Ze stuurt niets naar ons of naar derden. Iets verlaat je toestel alleen als jij in het deelmenu kiest om het te delen.',
       'Locatie gebruikt de app alleen terwijl de app open is (voorgrond), nooit op de achtergrond.',
+      'Bluetooth gebruikt de app alleen om een ergometer (Concept2 PM5 of WaterRower) te zoeken en te koppelen, als jij die stand kiest. Dat gebeurt op je toestel; er wordt geen locatie uit Bluetooth afgeleid.',
       'Op de pagina "Analyseer een video" van deze website wordt je video alleen in je eigen browser verwerkt. Er wordt niets geüpload en er worden geen cookies gebruikt.'
     ],
     whoTitle: 'Wie is verantwoordelijk?',
@@ -355,19 +356,22 @@ export const nl = {
       { name: 'Camera', why: 'Live beeld met skelet en opnemen van video.', where: 'Het beeld wordt op je toestel geanalyseerd. Een opname wordt als video op je toestel bewaard (map Movies/Roei-coach).' },
       { name: 'Microfoon', why: 'Alleen om het geluid mee op te nemen als je een video opneemt. De app analyseert geen geluid. Je mag de machtiging weigeren: de opname heeft dan geen geluid.', where: 'Het geluid zit in de opgenomen video op je toestel. Alleen tijdens het opnemen.' },
       { name: 'Locatie (nauwkeurig en bij benadering)', why: 'Snelheid en splittijd per 500 m tijdens een live-sessie. Alleen op de voorgrond: de app vraagt geen achtergrondlocatie.', where: 'De gps-punten van een sessie worden met de sessie op je toestel bewaard. Locatie wordt geleverd door Google Play-services op je toestel; de app stuurt hem nergens naartoe.' },
+      { name: 'Bluetooth (Apparaten in de buurt)', why: 'Alleen in de Ergometer-stand: zoeken naar en verbinden met een Concept2 PM5 of een WaterRower, om de gegevens van de ergometer (kracht, vermogen, tempo) naast de video te leggen. De app zoekt alleen naar roei-ergometers en gebruikt Bluetooth niet om je locatie te bepalen. Op Android 10 en 11 vraagt Android daarvoor om locatietoestemming; de app leidt daar geen locatie uit af.', where: 'De berichten van de ergometer worden op je toestel bewaard, in de app-map bij de sessie. Ze worden alleen gedeeld als jij in de app op "Ruwe data delen" tikt.' },
       { name: 'Video uit de galerij', why: 'Voor "Opname analyseren" kies je zelf een video via de systeemkiezer van Android. De app krijgt alleen toegang tot de video die je kiest, niet tot je hele galerij.', where: 'De video wordt op je toestel gelezen en niet gekopieerd naar een server.' }
     ],
     dataTitle: 'Welke gegevens ontstaan op je toestel',
     dataItems: [
       'Video-opnames van live-sessies (map Movies/Roei-coach) en een begeleidend bestand met de analysegegevens (map Documents/Roei-coach), zichtbaar voor jou in de bestanden van je toestel.',
       'Sessies in een lokale database: verwijzing naar de video, datum, instellingen, gekozen roeier, resultaten per haal en de ruwe meetreeksen van het skelet.',
+      'Bij een opname met een ergometer: de ruwe berichten van de ergometer (een gecomprimeerd tekstbestand met tijdstempels) in de app-map bij de sessie, en de daaruit berekende gegevens per haal in de lokale database. Ze verdwijnen als je de sessie verwijdert.',
+      'Het PDF-rapport kan stilstaande beelden uit de video bevatten (bij een ergometer-sessie: beelden van de roeier op de momenten van een bevinding). Die beelden worden niet vervaagd en staan alleen in het rapport dat jij zelf deelt.',
       'Exporten (analysevideo en PDF-rapport) worden tijdelijk klaargezet in de cachemap van de app, zodat het deelmenu ze kan aanbieden.',
       'De app maakt geen back-up in de cloud (de Android-back-up is uitgezet). Verwijder je de app, dan verdwijnen de sessies. Video-opnames in Movies/Roei-coach blijven staan tot je ze zelf wist.'
     ],
     onDeviceTitle: 'Pose-herkenning op het toestel',
     onDevice: 'Het skelet wordt herkend door MediaPipe Pose Landmarker van Google (open source, Apache 2.0). Het model zit in de app en draait volledig op je toestel, ook zonder internet (de app heeft de Android-machtigingen voor internet en netwerkstatus niet). Er worden geen beelden naar Google of anderen gestuurd om te analyseren.',
     sharingTitle: 'Delen',
-    sharing: 'Een video of PDF-rapport wordt alleen gedeeld als jij op "Delen" tikt en in het deelmenu van Android een app of persoon kiest. Vanaf dat moment gelden de regels van die app (bijvoorbeeld WhatsApp). Roei-coach heeft daar geen invloed op.',
+    sharing: 'Een video, PDF-rapport (dat stilstaande beelden uit de video kan bevatten) of de ruwe gegevens van een ergometer wordt alleen gedeeld als jij op "Delen" tikt en in het deelmenu van Android een app of persoon kiest. Vanaf dat moment gelden de regels van die app (bijvoorbeeld WhatsApp). Roei-coach heeft daar geen invloed op.',
     noTrackingTitle: 'Geen tracking, geen advertenties, geen account',
     noTracking: 'De app bevat geen advertentie-, statistiek- of crashrapportage-diensten van derden en geen inlog. Wij verzamelen geen gebruiksgegevens.',
     peopleTitle: 'Mensen in beeld',

@@ -7,6 +7,7 @@ import nl.roeicoach.analysis.AutoFoot
 import nl.roeicoach.analysis.HullStep
 import nl.roeicoach.analysis.PersonFollower
 import nl.roeicoach.analysis.PoseRunner
+import nl.roeicoach.video.AutoSelector
 import nl.roeicoach.analysis.RawExtraction
 import nl.roeicoach.analysis.Timing
 import nl.roeicoach.analysis.VideoAnalyzer
@@ -64,6 +65,9 @@ sealed interface LiveEvent {
     data object Started : LiveEvent
     /** Het getoonde beeld draaide (andere beeldrichting of resolutie): coördinaten zijn niet meer vergelijkbaar, de coach moet opnieuw tikken. */
     data object ViewChanged : LiveEvent
+
+    /** Ergometer-stand: de roeier is automatisch gekozen (genormaliseerd midden van de romp in het getoonde beeld). */
+    class AutoSelected(val x: Double, val y: Double) : LiveEvent
 }
 
 /** Tijd per stap in ms (gemiddelde per beeld) en tellingen, voor de Analyse-info en de HUD. */
@@ -136,7 +140,26 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
     /** Gewenste analyse-fps: de bron laat de rest vallen. */
     val targetFps: Double get() = governor.fps
     /** De bron moet nu beelden aanleveren (er is een roeier gekozen of een tik wacht). */
-    val wantsFrames: Boolean get() = running && (tracking || pendingTap.get() != null)
+    val wantsFrames: Boolean get() = running && (tracking || pendingTap.get() != null || (autoSelect && autoDue()))
+
+    // ---- automatische roeierkeuze (alleen de Ergometer-stand zet `autoSelect` aan; Live blijft tikken) ----
+    /** Ergometer-stand: zolang er niemand gekozen is, zoek ca. 3x per seconde personen op het hele beeld en kies zodra [AutoSelector] een stabiele winnaar heeft. Tikken blijft voorgaan. */
+    @Volatile var autoSelect = false
+    /** Tijden van de halen van de ergometer in analysetijd (s), voor het kiezen tussen meerdere personen; null = niet bekend. */
+    @Volatile var autoStrokeTimes: (() -> List<Double>)? = null
+    @Volatile var autoStatus: AutoSelector.Status = AutoSelector.Status.NoPerson; private set
+    /** Gevonden personen (midden van de romp, genormaliseerd) bij de laatste zoekronde, om te tonen. */
+    @Volatile var autoCandidates: List<Pt> = emptyList(); private set
+    private val selector = AutoSelector()
+    private var autoPose: PoseRunner? = null
+    private var autoCropper: nl.roeicoach.analysis.Cropper? = null
+    @Volatile private var lastAutoMs = 0L
+    @Volatile private var autoHoldUntilMs = 0L
+
+    private fun autoDue(): Boolean = synchronized(lock) {
+        val now = SystemClock.elapsedRealtime()
+        if (now < autoHoldUntilMs || now - lastAutoMs < 330) false else { lastAutoMs = now; true }
+    }
 
     // ---- toestand van de pijplijn (poze-/romp-draad) ----
     private var follower: PersonFollower? = null
@@ -199,6 +222,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         threads.clear()
         slot.getAndSet(null)?.release()
         hullQueue.clear()
+        autoPose?.close(); autoPose = null; autoCropper?.release(); autoCropper = null; selector.reset(); autoCandidates = emptyList()
         benchPose?.close(); benchPose = null; benchCropper?.release(); benchCropper = null; benchRoi = null
         resetPipeline("stop")
         tracking = false
@@ -213,6 +237,8 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
 
     /** Stopt het volgen (de coach wil een andere roeier kiezen). */
     fun clearSelection() {
+        // met automatische keuze: een paar seconden wachten, anders kiest hij meteen dezelfde persoon weer
+        autoHoldUntilMs = SystemClock.elapsedRealtime() + 4000; selector.reset(); autoCandidates = emptyList()
         keepOnRestart = false
         restartRequested = true
         tracking = false
@@ -289,7 +315,10 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         val tap = pendingTap.getAndSet(null)
         if (tap != null) { keepOnRestart = true; beginTracking(tap) }
         val fol = follower
-        if (fol == null) { f.release(); return }
+        if (fol == null) {
+            if (autoSelect && tap == null) try { runAutoSelect(f) } catch (e: Throwable) { android.util.Log.w("RoeiCoach", "live: automatische roeierkeuze mislukt", e) }
+            f.release(); return
+        }
         val ts = max(lastTsMs + 1, (f.timeSec * 1000).roundToLong())
         lastTsMs = ts
         val step = fol.process(f.yuv(), f.timeSec, ts)
@@ -313,6 +342,27 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         val p0 = System.nanoTime()
         try { hullQueue.put(HullJob(f, step, ms, f.timeSec)) } catch (_: InterruptedException) { f.release() }
         stats.hullPut.add((System.nanoTime() - p0) / 1e6)
+    }
+
+    /** Zoekt personen op het hele beeld en laat de selector beslissen; bij een winnaar volgt de gewone tik-route ([beginTracking] bij het volgende beeld). */
+    private fun runAutoSelect(f: PooledFrame) {
+        val pose = autoPose ?: PoseRunner(context, preferGpu = false, mode = com.google.mediapipe.tasks.vision.core.RunningMode.IMAGE, numPoses = 5).also { autoPose = it }
+        val cr = autoCropper ?: nl.roeicoach.analysis.Cropper().also { autoCropper = it }
+        val bmp = cr.crop(f.yuv(), Roi(0.0, 0.0, 1.0, 1.0), rotation, dispW.toDouble(), dispH.toDouble(), 640.0, true)
+        val persons = pose.detect(bmp, 0)
+        val cands = persons.mapNotNull { p ->
+            val m = nl.roeicoach.core.torsoMeasure(p, 0.4, dispW.toDouble(), dispH.toDouble()) ?: return@mapNotNull null
+            val vis = intArrayOf(11, 12, 23, 24).toList().mapNotNull { p.getOrNull(it)?.v }.let { if (it.isEmpty()) 0.0 else it.average() }
+            AutoSelector.Candidate(m.x, m.y, m.torsoPx / dispH, vis)
+        }
+        autoCandidates = cands.map { Pt(it.x, it.y) }
+        val st = selector.update(f.timeSec, cands, autoStrokeTimes?.invoke() ?: emptyList())
+        autoStatus = st
+        if (st is AutoSelector.Status.Chosen) {
+            selector.reset()
+            pendingTap.set(Tap(Pt(st.x, st.y), null))
+            onEvent(LiveEvent.AutoSelected(st.x, st.y))
+        }
     }
 
     private fun beginTracking(tap: Tap) {

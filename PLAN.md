@@ -93,7 +93,10 @@ Regels:
 
 Elke fase eindigt met iets wat jij kunt testen.
 
-### Stand per fase (1 december 2026, versie 0.6.2, testversie voor de coach)
+### Stand per fase (2 december 2026, versie 0.7.0, testversie voor de coach)
+
+| 7 Ergometer | Gebouwd (stappen A tot G, zie `docs/plan-ergometer.md`): Bluetooth (PM5, WaterRower/FTMS, demo's), opnemen met opslag van de ruwe data, synchronisatie, speler met krachtcurve, combinatie-analyse, rapport. **Nog niet gevalideerd** op een PM5 en op meer WaterRower-monitoren; zie de testhandleiding. |
+
 
 | Fase | Stand |
 |---|---|

@@ -23,6 +23,11 @@ class AppSettings private constructor(context: Context) {
     var trail by mutableStateOf(runCatching { TrailMode.valueOf(prefs.getString(TRAIL, null) ?: "") }.getOrDefault(TrailMode.Normal))
         private set
 
+    /** Ergometer-stand: geluidssignalen (roeier gevonden, opname loopt, gestopt, verbinding weg). Standaard aan. */
+    var ergSounds by mutableStateOf(prefs.getBoolean(ERG_SOUNDS, true))
+        private set
+
+    fun updateErgSounds(v: Boolean) { ergSounds = v; prefs.edit().putBoolean(ERG_SOUNDS, v).apply() }
     fun updateGpu(v: Boolean) { useGpu = v; prefs.edit().putBoolean(GPU, v).apply() }
     fun updateHeight(cm: Int) { heightCm = cm; prefs.edit().putInt(HEIGHT, cm).apply() }
     fun updateTrail(v: TrailMode) { trail = v; prefs.edit().putString(TRAIL, v.name).apply() }
@@ -31,7 +36,7 @@ class AppSettings private constructor(context: Context) {
     fun defaultHeightOrNull(): Int? = heightCm.takeIf { it in 100..230 }
 
     companion object {
-        private const val GPU = "gpu"; private const val HEIGHT = "height"; private const val TRAIL = "trail";
+        private const val GPU = "gpu"; private const val HEIGHT = "height"; private const val TRAIL = "trail"; private const val ERG_SOUNDS = "ergSounds";
         @Volatile private var instance: AppSettings? = null
         fun get(context: Context): AppSettings = instance ?: synchronized(this) { instance ?: AppSettings(context.applicationContext).also { instance = it } }
     }

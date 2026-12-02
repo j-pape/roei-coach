@@ -16,6 +16,15 @@ import java.io.File
 import java.io.FileReader
 import java.io.FileWriter
 
+/**
+ * Klokgegevens (sidecar schemaVersion 2): absolute cameratijdstempel (ns) van het eerste beeld in het zijspoor (videotijd 0), de bron van de camerastempels
+ * (`REALTIME` of `UNKNOWN`, SENSOR_INFO_TIMESTAMP_SOURCE) en een referentiepaar (`elapsedRealtimeNanos`, `System.nanoTime`) genomen bij het starten van de opname.
+ * Zie `nl.roeicoach.core.erg.ErgClock` voor de mapping naar de telefoonklok van het erg-log.
+ */
+class SidecarClock(val frame0CameraNs: Long, val timestampSource: String, val refElapsedRealtimeNs: Long, val refNanoTimeNs: Long) {
+    fun mapping() = nl.roeicoach.core.erg.ErgClock.phoneVideoMap(frame0CameraNs, nl.roeicoach.core.erg.ErgClock.sourceOf(timestampSource), refElapsedRealtimeNs, refNanoTimeNs)
+}
+
 /** Eén GPS-punt in het zijspoor: tijd (s) vanaf het begin van de opname, positie, snelheid (m/s) en nauwkeurigheid (m). */
 class GpsPoint(val t: Double, val lat: Double, val lon: Double, val speedMps: Double?, val accuracyM: Double?)
 
@@ -37,6 +46,8 @@ class SidecarWriter(private val file: File) {
         val appName: String, val appVersion: String, val appBuild: String, val device: String, val androidVersion: String,
         val videoFileName: String, val width: Int, val height: Int, val rotation: Int, val fps: Double,
         val rowerTap: Pt?, val rowerTapAtSec: Double?, val delegate: String,
+        /** Met klokgegevens wordt het bestand schemaVersion 2; zonder blijft het 1 (replay, bench). */
+        val clock: SidecarClock? = null,
     )
 
     init {
@@ -47,11 +58,15 @@ class SidecarWriter(private val file: File) {
         synchronized(this) {
         w.beginObject()
         w.name("format").value("roei-coach-live-sidecar")
-        w.name("schemaVersion").value(1)
+        w.name("schemaVersion").value(if (h.clock != null) 2 else 1)
         w.name("app").beginObject().name("name").value(h.appName).name("version").value(h.appVersion).name("build").value(h.appBuild).endObject()
         w.name("device").value(h.device).name("android").value(h.androidVersion)
         w.name("video").beginObject().name("fileName").value(h.videoFileName).name("width").value(h.width).name("height").value(h.height)
             .name("rotation").value(h.rotation).name("analysisFps").value(h.fps).name("cameraView").value("side").endObject()
+        h.clock?.let { c ->
+            w.name("clock").beginObject().name("frame0CameraNs").value(c.frame0CameraNs).name("timestampSource").value(c.timestampSource)
+                .name("refElapsedRealtimeNs").value(c.refElapsedRealtimeNs).name("refNanoTimeNs").value(c.refNanoTimeNs).endObject()
+        }
         w.name("model").value("pose_landmarker_full").name("delegate").value(h.delegate)
         w.name("rowerTap")
         if (h.rowerTap == null) w.nullValue() else w.beginObject().name("x").value(h.rowerTap.x).name("y").value(h.rowerTap.y).name("atSec").value(h.rowerTapAtSec ?: 0.0).endObject()
@@ -147,6 +162,8 @@ class SidecarData(
     val width: Int, val height: Int, val rotation: Int, val durationSec: Double,
     val frames: List<RawFrame>, val gps: List<GpsPoint>, val strokes: List<Stroke>,
     val appVersion: String, val footMode: String, val footSeedPx: Pt?, val rowerTap: Pt?, val schemaVersion: Int,
+    /** Alleen in schemaVersion 2; null bij oudere bestanden. */
+    val clock: SidecarClock? = null,
 )
 
 object SidecarReader {
@@ -155,7 +172,7 @@ object SidecarReader {
 
     fun read(file: File, skipFrames: Boolean = false): SidecarData {
         JsonReader(FileReader(file).buffered()).use { r ->
-            var width = 0; var height = 0; var rotation = 0; var duration = 0.0; var appVersion = ""; var footMode = "none"; var seed: Pt? = null; var tap: Pt? = null; var ver = 0
+            var width = 0; var height = 0; var rotation = 0; var duration = 0.0; var appVersion = ""; var footMode = "none"; var seed: Pt? = null; var tap: Pt? = null; var ver = 0; var clock: SidecarClock? = null
             val frames = ArrayList<RawFrame>(); val gps = ArrayList<GpsPoint>(); val strokes = ArrayList<Stroke>()
             r.beginObject()
             while (r.hasNext()) {
@@ -166,6 +183,16 @@ object SidecarReader {
                         r.beginObject()
                         while (r.hasNext()) when (r.nextName()) { "width" -> width = r.nextInt(); "height" -> height = r.nextInt(); "rotation" -> rotation = r.nextInt(); else -> r.skipValue() }
                         r.endObject()
+                    }
+                    "clock" -> {
+                        var f0 = 0L; var src = "UNKNOWN"; var re = 0L; var rn = 0L
+                        r.beginObject()
+                        while (r.hasNext()) when (r.nextName()) {
+                            "frame0CameraNs" -> f0 = r.nextLong(); "timestampSource" -> src = r.nextString(); "refElapsedRealtimeNs" -> re = r.nextLong(); "refNanoTimeNs" -> rn = r.nextLong()
+                            else -> r.skipValue()
+                        }
+                        r.endObject()
+                        clock = SidecarClock(f0, src, re, rn)
                     }
                     "durationSec" -> duration = r.nextDouble()
                     "rowerTap" -> if (r.peek() == JsonToken.NULL) r.nextNull() else {
@@ -218,7 +245,7 @@ object SidecarReader {
                 }
             }
             r.endObject()
-            return SidecarData(width, height, rotation, duration, frames, gps, strokes, appVersion, footMode, seed, tap, ver)
+            return SidecarData(width, height, rotation, duration, frames, gps, strokes, appVersion, footMode, seed, tap, ver, clock)
         }
     }
 

@@ -1,7 +1,21 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.6.2. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.7.0. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 0.7.0
+
+Nieuwe stand **Ergometer**: video en de gegevens van een Concept2 PM5 of een WaterRower (S4/ComModule) samen, zonder internet.
+
+- **Bluetooth-laag:** `ErgometerSource` met adapters voor de PM5 (krachtcurve per haal, klassiek en nieuw formaat) en FTMS-roeiers (WaterRower), plus demo's. Alle ruwe berichten worden met de telefoonklok bewaard (gz-JSONL) zodat alles opnieuw te berekenen is. Machtigingen: BLUETOOTH_SCAN (neverForLocation), BLUETOOTH_CONNECT en voor Android 9 tot 11 de oude Bluetooth-machtigingen; nog steeds geen INTERNET. De app schrijft één opdracht naar de PM5 (0x0034, de meldfrequentie van de stroke-gegevens op 250 ms); naar een FTMS-roeier wordt niets geschreven.
+- **Opnemen:** stand Ergometer met automatische roeierkeuze, start bij de eerste haal (handen vrij), stop na 15 s zonder halen of bij het einde van de PM5-workout, grote cijfers, geluidssignalen (uit te zetten), zijspoor v2 met klokgegevens, "Ruwe data delen".
+- **Synchronisatie:** PM5 exact (klokfit en inpik-koppeling), FTMS per haal; kwaliteit (goed/matig/onbetrouwbaar) en handmatige schuif per sessie (±1000 ms in stappen van 10 ms).
+- **Opslag:** Room-schema 6 (tabel `erg_strokes`, migratie 5 naar 6), ergometerlog in de sessiemap, opnieuw te berekenen; verwijderen ruimt alles op.
+- **Analyse:** gemiddelde krachtcurve met band; bevindingen (late piek, deuk/dubbele piek met het segment dat vertraagt en dat versnelt, rug te vroeg, wisselende curve, piekkracht en piekpositie; bij FTMS vermogen, tempo en drive/recover-verhouding en het verband tussen houding en vermogen, ≥ 15 gekoppelde halen). Kaart in het analyse-overzicht met "Toon moment".
+- **Rapport:** eigen ergometer-sectie in de PDF (apparaat, synchronisatie, curve met band en overlay, tabel per haal met alleen de kolommen van het apparaat, bevindingen met uitgesneden stilstaande beelden van de roeier met skelet). De beelden zijn niet vervaagd.
+- **Hulp:** uitleg over de Ergometer-stand en de nominatieve disclaimer (niet verbonden aan Concept2 of WaterRower).
+- **Privacyverklaring** (website): Bluetooth, ruwe ergometerdata en rapportbeelden toegevoegd (nog niet uitgerold).
+- Techniek: de technische analyse (golden J03/J06/J07) is ongewijzigd.
 
 ## 0.6.2
 

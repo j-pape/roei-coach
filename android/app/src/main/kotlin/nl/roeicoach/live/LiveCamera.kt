@@ -7,6 +7,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.util.Range
 import android.util.Size
@@ -87,6 +88,22 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     }
     private val analysisExec = Executors.newSingleThreadExecutor { Thread(it, "live-camera").apply { priority = Thread.NORM_PRIORITY + 1 } }
     private var t0Ns = Long.MIN_VALUE
+
+    /** Absolute cameratijdstempel (ns) bij analysetijd `sec` (de analysetijd is relatief aan het eerste analysebeeld); null zolang er geen beeld was. */
+    fun cameraNsAt(sec: Double): Long? = if (t0Ns == Long.MIN_VALUE) null else t0Ns + Math.round(sec * 1e9)
+
+    /** Analysetijd (s) van een telefoontijd (`elapsedRealtimeNanos`), voor het koppelen van ergometerhalen aan beelden; null zolang er geen beeld was. */
+    fun analysisSecOfPhone(phoneNanos: Long): Double? {
+        if (t0Ns == Long.MIN_VALUE) return null
+        val camNs = if (timestampSource == "REALTIME") phoneNanos else phoneNanos - (SystemClock.elapsedRealtimeNanos() - System.nanoTime())
+        return (camNs - t0Ns) / 1e9
+    }
+
+    /** SENSOR_INFO_TIMESTAMP_SOURCE van de gebonden camera: REALTIME (stempels in `elapsedRealtimeNanos`) of UNKNOWN (willekeurige monotone klok). */
+    @Volatile var timestampSource = "UNKNOWN"; private set
+
+    /** Referentiepaar (`elapsedRealtimeNanos`, `System.nanoTime`) op één ogenblik genomen bij het starten van de opname. */
+    @Volatile var clockRef: Pair<Long, Long> = 0L to 0L; private set
     private var lastAcceptedSec = -1.0
     @Volatile var analysisSize: Size? = null; private set
     @Volatile var lastRotation = 0; private set
@@ -196,6 +213,9 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
             camera = p.bindToLifecycle(owner, selector, group(cases))
         }
         val cam = camera!!
+        timestampSource = runCatching {
+            if (Camera2CameraInfo.from(cam.cameraInfo).getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME) "REALTIME" else "UNKNOWN"
+        }.getOrDefault("UNKNOWN")
         val zs = cam.cameraInfo.zoomState.value
         t0Ns = Long.MIN_VALUE
         lastAcceptedSec = -1.0
@@ -255,6 +275,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     fun startRecording(displayName: String, withAudio: Boolean, onStarted: (Double) -> Unit, onFinished: (RecordResult) -> Unit): Boolean {
         val v = videoCapture ?: return false
         if (recording != null) return false
+        clockRef = SystemClock.elapsedRealtimeNanos() to System.nanoTime()
         val cv = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
             put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")

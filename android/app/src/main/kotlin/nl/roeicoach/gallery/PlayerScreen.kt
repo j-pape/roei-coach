@@ -112,6 +112,15 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
             player.playWhenReady = true
         }
     }
+    // "toon moment" (erg-bevinding): naar die videotijd springen en pauzeren
+    val startSeek = remember { vm.initialSeekSec }
+    LaunchedEffect(startSeek) {
+        if (startSeek >= 0) {
+            vm.initialSeekSec = -1.0
+            player.seekTo((startSeek * 1000).toLong())
+            player.playWhenReady = false
+        }
+    }
     val repeat = RepeatKind.entries[repeatOrdinal]
     val strokesForLoop = result.strokeList
     val repeatNow by androidx.compose.runtime.rememberUpdatedState(repeat)
@@ -132,6 +141,8 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
             if (kotlin.math.abs(inset.currentPosition - player.currentPosition) > 100) inset.seekTo(player.currentPosition)
         }
     }
+    // ergometer (alleen bij een opname in de Ergometer-stand): handmatige synchronisatieschuif, per sessie bewaard
+    var ergManual by remember(result) { mutableDoubleStateOf(result.erg?.manualOffsetMs ?: 0.0) }
     val duration = result.video.durationSec
     val catches = remember(result) { result.strokes.catches.map { it.timeSec } }
     val finishes = remember(result) { result.strokes.finishes.map { it.timeSec } }
@@ -152,6 +163,7 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
     }
     val controls: @Composable ColumnScope.(Modifier) -> Unit = { m ->
         Controls(player, playing, position, duration, speedIndex, { speedIndex = it }, repeat, onRepeat)
+        result.erg?.let { e -> ErgPanel(e, ergManual, position, landscape, { ergManual = it }, { vm.saveErgManual(e.sessionId, ergManual) }) }
         if (!landscape) SegmentChart(result, strokeIdx, position, compact = false, modifier = Modifier.fillMaxWidth().height(130.dp))
         Summary(result, legMode, { legMode = it }, bothSides, { bothSides = it }, showTap, { showTap = it }, trail, { trail = it })
         LazyColumn(modifier = m, verticalArrangement = Arrangement.spacedBy(2.dp)) {

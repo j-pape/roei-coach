@@ -7,11 +7,11 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 
 /**
- * De lokale database (Room/SQLite): sessies en hun halen. Versie 5. Het schema wordt bij elke build geëxporteerd naar `app/schemas/` (in git),
+ * De lokale database (Room/SQLite): sessies en hun halen. Versie 6. Het schema wordt bij elke build geëxporteerd naar `app/schemas/` (in git),
  * zodat een migratie tegen het vorige schema te testen is. Een schemawijziging gaat als volgt: verhoog `version`, voeg een `Migration(n, n+1)` toe
  * aan [Migrations.ALL] en bouw opnieuw (het nieuwe schemabestand komt erbij). Eerdere analyses (van voor fase 4) staan alleen in het geheugen en worden niet gemigreerd.
  */
-@Database(entities = [SessionEntity::class, StrokeEntity::class, SeatEntity::class], version = 5, exportSchema = true)
+@Database(entities = [SessionEntity::class, StrokeEntity::class, SeatEntity::class, ErgStrokeEntity::class], version = 6, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sessions(): SessionDao
 
@@ -62,5 +62,28 @@ object Migrations {
             db.execSQL("ALTER TABLE `sessions` ADD COLUMN `viewMode` TEXT NOT NULL DEFAULT 'zijaanzicht'")
         }
     }
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    /**
+     * 5 -> 6 (Ergometer-stand, stap D): de erg-velden van de sessie (`sessions.erg*`; bestaande sessies hebben er geen: null, schuif 0, versie 0) en de tabel `erg_strokes`
+     * (een rij per haal van de ergometer).
+     */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergKind` TEXT")
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergName` TEXT")
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergFirmware` TEXT")
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergSyncMode` TEXT")
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergSyncJson` TEXT")
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergManualMs` REAL NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergFile` TEXT")
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `ergAnalysisVersion` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `erg_strokes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `idx` INTEGER NOT NULL, `strokeCount` INTEGER, " +
+                    "`phoneNanos` INTEGER NOT NULL, `pmTimeSec` REAL, `driveTimeSec` REAL, `recoveryTimeSec` REAL, `driveLengthM` REAL, `strokeDistanceM` REAL, `peakForceN` REAL, `avgForceN` REAL, " +
+                    "`workJ` REAL, `powerW` INTEGER, `splitSec500` REAL, `spm` REAL, `heartRate` INTEGER, `dragFactor` INTEGER, `anomalies` TEXT NOT NULL, `videoStartSec` REAL, `videoStrokeIdx` INTEGER, " +
+                    "`curveJson` TEXT, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_erg_strokes_sessionId` ON `erg_strokes` (`sessionId`)")
+        }
+    }
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 }

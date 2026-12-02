@@ -19,6 +19,7 @@ import nl.roeicoach.core.SequenceStatement
 import nl.roeicoach.core.WEB_AXES
 import nl.roeicoach.core.webValues
 import nl.roeicoach.data.OpenedSession
+import nl.roeicoach.gallery.drawSkeleton
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -85,10 +86,10 @@ object ReportPdf {
         return y
     }
 
-    private fun chart(c: Canvas, x: Float, y: Float, w: Float, h: Float, block: DrawScope.() -> Unit) {
+    private fun chart(c: Canvas, x: Float, y: Float, w: Float, h: Float, clip: Boolean = true, block: DrawScope.() -> Unit) {
         c.save()
         c.translate(x, y)
-        c.clipRect(0f, 0f, w, h)
+        if (clip) c.clipRect(0f, 0f, w, h)
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(w, h), block)
         c.restore()
     }
@@ -127,6 +128,8 @@ object ReportPdf {
         file: File, o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts, crew: nl.roeicoach.analysis.CrewResult? = null,
         /** Ploeg (5c): de uitgelichte plaats (volle kleur, dikke lijn; de rest grijs en dun) en de referentie van tijdlijn en samenvatting. */
         crewHighlight: Int? = null, crewReferences: List<nl.roeicoach.analysis.CrewReference> = emptyList(),
+        /** Stilstaande beelden voor de ergometer-sectie (alleen bij een sessie met ergometer); null = de video is niet beschikbaar. */
+        ergFrames: ErgFrameProvider? = null,
     ) {
         val doc = PdfDocument()
         val ctx = Ctx(doc, texts, o)
@@ -360,6 +363,9 @@ object ReportPdf {
         // ---- ploeg (fase 5a): oordeel per plaats, tijdlijn per haal
         if (crew != null) crewSection(ctx, crew, crewHighlight?.takeIf { it in crew.seats.indices }, crew.groups.indices.map { gi -> if (crew.groups[gi].hasMedian) crewReferences.getOrElse(gi) { nl.roeicoach.analysis.CrewReference.Stroke } else nl.roeicoach.analysis.CrewReference.Stroke })
 
+        // ---- ergometer (stap F): na de techniek-secties, vóór de bijlagen; alleen bij een sessie met ergometer
+        o.result.erg?.let { ergSection(ctx, it, ErgReport.build(it, texts), ergFrames) }
+
         // ---- bijlagen
         pg = ctx.next()
         pg.c.drawText(texts.s(R.string.rp_ap_title), M, pg.y + 16f, paint(16f, true))
@@ -426,6 +432,201 @@ object ReportPdf {
     }
 
     private fun hlColor(k: Int, hl: Int?) = nl.roeicoach.gallery.CrewTexts.argbHl(k, hl)
+
+    // ---------------------------------------------------------------- ergometer (stap F)
+
+    private fun sevColor(s: nl.roeicoach.core.erg.ErgSeverity): Int = when (s) {
+        nl.roeicoach.core.erg.ErgSeverity.WARN -> nl.roeicoach.ui.theme.Semantic.Warn.toArgb()
+        nl.roeicoach.core.erg.ErgSeverity.NOTICE -> nl.roeicoach.ui.theme.Semantic.Caution.toArgb()
+        nl.roeicoach.core.erg.ErgSeverity.INFO -> nl.roeicoach.ui.theme.Brand.Muted.toArgb()
+    }
+
+    /** Alle curves (dun) en het gemiddelde (dik) op één as, van 0 tot 100% van de drive; links de kracht in N. */
+    private fun curveOverlay(c: Canvas, x: Float, y: Float, w: Float, h: Float, curves: List<List<Double>>) {
+        if (curves.isEmpty()) return
+        val left = 30f; val bottom = 12f
+        val pw = w - left; val ph = h - bottom
+        val mean = List(101) { i -> curves.sumOf { it[i] } / curves.size }
+        val top = (curves.maxOf { it.max() } * 1.05).coerceAtLeast(1.0)
+        fun px(i: Int) = x + left + pw * i / 100f
+        fun py(v: Double) = y + ph - (v / top).toFloat() * ph
+        val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CARD_LINE; strokeWidth = 0.6f }
+        val txt = paint(7f, false, GRAY)
+        for (k in 0..4) { val v = top * k / 4; c.drawLine(x + left, py(v), x + w, py(v), grid); c.drawText(String.format(Locale.US, "%.0f", v), x + left - 3f, py(v) + 2.5f, paint(7f, false, GRAY, Paint.Align.RIGHT)) }
+        for (k in 0..4) c.drawText("${k * 25}%", px(k * 25), y + h - 2f, paint(7f, false, GRAY, if (k == 0) Paint.Align.LEFT else if (k == 4) Paint.Align.RIGHT else Paint.Align.CENTER))
+        fun path(v: List<Double>) = android.graphics.Path().also { p -> v.forEachIndexed { i, f -> if (i == 0) p.moveTo(px(i), py(f)) else p.lineTo(px(i), py(f)) } }
+        val thin = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x552F80ED; style = Paint.Style.STROKE; strokeWidth = 0.7f }
+        for (cv in curves) c.drawPath(path(cv), thin)
+        c.drawPath(path(mean), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF12202E.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.8f })
+        txt.textSize = 7f
+    }
+
+    /** Een uitgesneden beeld met wat nodig is om het skelet erin te tekenen: `cx`/`cy`/`cw` = de uitsnede in pixels van het volledige beeld (`fw` x `fh`). */
+    private class Shot(val bmp: android.graphics.Bitmap?, val cx: Int, val cy: Int, val cw: Int, val fw: Int, val fh: Int)
+
+    private const val SHOT_W = 360
+
+    /** Haalt het beeld op, snijdt het uit rond de gevolgde roeier (zie [ErgReport.cropRect]) en schaalt het naar [SHOT_W] breed. */
+    private fun makeShot(ctx: Ctx, frames: ErgFrameProvider?, m: ErgReportMoment): Shot {
+        val src = frames?.frame(m.videoSec, 1280) ?: return Shot(null, 0, 0, 1, 1, 1)
+        val r = ErgReport.cropRect(ctx.o.result, m.videoSec, src.width, src.height)
+        val crop = android.graphics.Bitmap.createBitmap(src, r[0], r[1], r[2], r[3])
+        val small = if (crop.width > SHOT_W) android.graphics.Bitmap.createScaledBitmap(crop, SHOT_W, (SHOT_W.toFloat() * crop.height / crop.width).toInt().coerceAtLeast(1), true) else crop
+        if (small !== crop && crop !== src) crop.recycle()
+        val rgb = small.copy(android.graphics.Bitmap.Config.RGB_565, false) ?: small
+        if (rgb !== small) small.recycle()
+        if (small !== src && rgb !== src) src.recycle()
+        return Shot(rgb, r[0], r[1], r[2], src.width, src.height)
+    }
+
+    /** Hoogte van een beeld dat in een vak van `bw` x `bh` past (niet vervormd); zonder beeld een vlak van twee derde van het vak. */
+    private fun frameH(bmp: android.graphics.Bitmap?, bw: Float, bh: Float) = if (bmp == null) bh * 0.6f else bmp.height * minOf(bw / bmp.width, bh / bmp.height)
+
+    /** Tekent één uitgesneden beeld met het skelet erover en geeft de onderkant ervan terug. Zonder beeld een grijs vlak met een korte tekst. */
+    private fun frameBox(ctx: Ctx, shot: Shot, m: ErgReportMoment, x: Float, y: Float, bw: Float, bh: Float): Float {
+        val c = ctx.pg.c
+        val bmp = shot.bmp
+        if (bmp == null) {
+            val fh = frameH(null, bw, bh)
+            roundRect(c, x, y, bw, fh, 0xFFEEF0F3.toInt(), CARD_LINE, 4f)
+            c.drawText(ctx.texts.s(R.string.rp_erg_frame_failed), x + bw / 2, y + fh / 2 + 3f, paint(7f, false, GRAY, Paint.Align.CENTER))
+            return y + fh
+        }
+        val sc = minOf(bw / bmp.width, bh / bmp.height)
+        val fw = bmp.width * sc; val fh = bmp.height * sc
+        c.drawBitmap(bmp, null, RectF(x, y, x + fw, y + fh), Paint(Paint.FILTER_BITMAP_FLAG))
+        // skelet: tekenen op de schaal van het hele beeld en verschuiven, zodat alleen de uitsnede zichtbaar is
+        val ds = fw / shot.cw
+        val res = ctx.o.result
+        c.save()
+        c.clipRect(x, y, x + fw, y + fh)
+        c.translate(x - shot.cx * ds, y - shot.cy * ds)
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(c), Size(shot.fw * ds, shot.fh * ds)) { drawSkeleton(res, m.videoSec, nl.roeicoach.gallery.LegMode.Hybrid, null, false, false) }
+        c.restore()
+        bmp.recycle()
+        return y + fh
+    }
+
+    private fun ergSection(ctx: Ctx, erg: nl.roeicoach.erg.ErgSessionData, m: ErgReportModel, frames: ErgFrameProvider?) {
+        val texts = ctx.texts
+        val bodyW = W - 2 * M
+        var pg = ctx.next()
+        pg.c.drawText(m.title, M, pg.y + 16f, paint(16f, true))
+        pg.y += 26f
+        // kop: apparaat, synchronisatie, kwaliteit, handmatige schuif
+        run {
+            val p = paint(8.5f)
+            val all = m.headerLines + m.basis
+            val h = all.sumOf { (textH(it, bodyW - 2 * PAD, p) + 1f).toDouble() }.toFloat()
+            val (x, y0, w) = card(ctx, texts.s(R.string.erg_panel_title), h)
+            var y = y0
+            for (l in all) y = para(ctx.pg.c, l, x, y, w, if (l === m.basis) paint(8f, false, GRAY) else p) + 1f
+        }
+        // krachtcurve: gemiddelde met band en alle curves over elkaar (PM5); anders vermogen en tempo per haal (FTMS)
+        val mean = erg.combined?.meanCurve
+        if (erg.sync.mode == nl.roeicoach.core.erg.ErgSyncMode.EXACT && mean != null) {
+            val hint = texts.s(R.string.erg_card_curve_hint, mean.count)
+            val ov = texts.s(R.string.rp_erg_overlay_hint, m.curves.size)
+            val hw = bodyW - 2 * PAD
+            val (x, y, w) = card(ctx, texts.s(R.string.rp_erg_curves_title), 150f + 6f + textH(hint, hw, paint(8f)) + 8f + 120f + 4f + textH(ov, hw, paint(8f)))
+            val curveTitle = texts.s(R.string.erg_card_curve_title)
+            ctx.pg.c.drawText(curveTitle, x, y + 8f, paint(8.5f, true))
+            chart(ctx.pg.c, x, y + 14f, w - 12f, 136f, clip = false) { drawAngle(mean.band, null, null, st, "", "", "") }
+            var yy = para(ctx.pg.c, hint, x, y + 154f, w, paint(8f, false, GRAY)) + 8f
+            curveOverlay(ctx.pg.c, x, yy, w, 120f, m.curves)
+            para(ctx.pg.c, ov, x, yy + 124f, w, paint(8f, false, GRAY))
+        } else if (erg.rows.isNotEmpty()) {
+            val powers = erg.rows.map { it.stroke.powerW?.toDouble() ?: 0.0 }
+            val stats = erg.combined?.power?.let { texts.s(R.string.erg_card_power_stats, String.format(Locale.US, "%.0f", it.mean), String.format(Locale.US, "%.0f", it.sd), it.n) } ?: ""
+            val (x, y, w) = card(ctx, texts.s(R.string.erg_card_power_title), 100f + 6f + textH(stats, bodyW - 2 * PAD, paint(8f)))
+            val c = ctx.pg.c
+            val mx = maxOf(powers.max(), 1.0).toFloat()
+            val bw = w / powers.size
+            val bar = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x882F80ED.toInt() }
+            c.drawLine(x, y + 100f, x + w, y + 100f, Paint().apply { color = CARD_LINE; strokeWidth = 0.6f })
+            powers.forEachIndexed { i, v -> val bh = v.toFloat() / mx * 94f; c.drawRect(x + i * bw + bw * 0.1f, y + 100f - bh, x + (i + 1) * bw - bw * 0.1f, y + 100f, bar) }
+            c.drawText(String.format(Locale.US, "%.0f W", mx), x, y + 7f, paint(7f, false, GRAY))
+            para(c, stats, x, y + 104f, w, paint(8f, false, GRAY))
+        }
+        // tabel per haal, over meerdere pagina's als het moet; alleen de kolommen die het apparaat levert
+        if (m.rows.isNotEmpty()) {
+            val rowH = 11.5f
+            val firstW = 64f
+            val colW = minOf(54f, (bodyW - 2 * PAD - firstW) / (m.columns.size - 1).coerceAtLeast(1))
+            var next = 0
+            val noteH = m.tableNote?.let { textH(it, bodyW - 2 * PAD, paint(7.5f)) + 4f } ?: 0f
+            while (next < m.rows.size) {
+                val tail = 2 * rowH + noteH + 8f
+                var room = ((BOTTOM - ctx.pg.y - PAD * 2 - 18f - rowH - 10f) / rowH).toInt()
+                if (room < 8) { ctx.next(); room = ((BOTTOM - ctx.pg.y - PAD * 2 - 18f - rowH - 10f) / rowH).toInt() }
+                val remaining = m.rows.size - next
+                val takeAll = remaining * rowH + tail <= room * rowH
+                val take = if (takeAll) remaining else room.coerceAtLeast(1)
+                val last = next + take >= m.rows.size
+                val (x, y0, _) = card(ctx, m.tableTitle, (take + 1) * rowH + 4f + if (last) 2 * rowH + 4f + noteH else 0f)
+                val c = ctx.pg.c
+                fun rowAt(r: Int, cells: List<String>, bold: Boolean, color: Int = INK) { cells.forEachIndexed { k, t -> if (k == 0) c.drawText(t, x, y0 + r * rowH + 8f, paint(7.5f, bold, color)) else c.drawText(t, x + firstW + k * colW - 2f, y0 + r * rowH + 8f, paint(7.5f, bold, color, Paint.Align.RIGHT)) } }
+                rowAt(0, m.columns, true, GRAY)
+                c.drawLine(x, y0 + rowH, x + bodyW - 2 * PAD, y0 + rowH, Paint().apply { color = CARD_LINE; strokeWidth = 0.6f })
+                for (i in 0 until take) rowAt(i + 1, m.rows[next + i], false)
+                if (last) {
+                    val yb = y0 + (take + 1) * rowH + 3f
+                    c.drawLine(x, yb, x + bodyW - 2 * PAD, yb, Paint().apply { color = CARD_LINE; strokeWidth = 0.6f })
+                    fun statRow(k: Int, label: String, cells: List<String>?) {
+                        c.drawText(label, x, yb + (k + 1) * rowH - 2f, paint(7.5f, true))
+                        cells?.forEachIndexed { j, t -> if (j > 0) c.drawText(t, x + firstW + j * colW - 2f, yb + (k + 1) * rowH - 2f, paint(7.5f, true, INK, Paint.Align.RIGHT)) }
+                    }
+                    statRow(0, texts.s(R.string.rp_erg_row_mean), m.meanRow)
+                    statRow(1, texts.s(R.string.rp_erg_row_sd), m.sdRow)
+                    m.tableNote?.let { para(c, it, x, yb + 2 * rowH + 4f, bodyW - 2 * PAD, paint(7.5f, false, GRAY)) }
+                }
+                next += take
+            }
+        }
+        // bevindingen met stilstaande beelden
+        ctx.ensure(40f)
+        ctx.pg.c.drawText(texts.s(R.string.rp_erg_findings_title), M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
+        ctx.pg.y += 18f
+        if (m.findings.isEmpty()) {
+            ctx.pg.y = para(ctx.pg.c, texts.s(R.string.erg_card_none), M, ctx.pg.y, bodyW, paint(8.5f, false, GRAY)) + 6f
+            return
+        }
+        val framesOk = frames?.available == true
+        val anyMoments = m.findings.any { it.moments.isNotEmpty() }
+        if (anyMoments) {
+            val hint = texts.s(if (framesOk) R.string.rp_erg_frames_hint else R.string.rp_erg_frames_missing)
+            ctx.pg.y = para(ctx.pg.c, hint, M, ctx.pg.y, bodyW, paint(8f, false, GRAY)) + 4f
+        }
+        val tp = paint(9f)
+        val textW = bodyW - 2 * PAD - 16f
+        val gap = 8f
+        val boxW = (bodyW - 2 * PAD - 2 * gap) / 3f
+        val boxH = 125f
+        val capP = paint(7f, false, GRAY)
+        for (f in m.findings) {
+            val showFrames = framesOk && f.moments.isNotEmpty()
+            // de beelden eerst ophalen: dan is de hoogte van het blok bekend (een 16:9-beeld hoeft geen vak van 110 hoog)
+            val bmps = if (showFrames) f.moments.map { mo -> makeShot(ctx, frames, mo) } else emptyList()
+            val rowH = if (showFrames) bmps.maxOf { frameH(it.bmp, boxW, boxH) } else 0f
+            val capH = if (showFrames) f.moments.maxOf { textH(it.caption, boxW, capP) } else 0f
+            val h = PAD * 2 + textH(f.text, textW, tp) + if (showFrames) 6f + rowH + 3f + capH else 0f
+            ctx.ensure(h)
+            val pg2 = ctx.pg
+            val c = pg2.c
+            roundRect(c, M, pg2.y, bodyW, h, CARD_FILL, CARD_LINE)
+            c.drawCircle(M + PAD + 4f, pg2.y + PAD + 5f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = sevColor(f.severity) })
+            var y = para(c, f.text, M + PAD + 16f, pg2.y + PAD, textW, tp)
+            if (showFrames) {
+                y += 6f
+                f.moments.forEachIndexed { i, mo ->
+                    val bx = M + PAD + i * (boxW + gap)
+                    frameBox(ctx, bmps[i], mo, bx, y, boxW, boxH)
+                    para(c, mo.caption, bx, y + rowH + 1f, boxW, capP)
+                }
+            }
+            pg2.y += h + 6f
+        }
+    }
 
     /**
      * Ploegsectie (5c, 6.1): per groep roeiers (bij boordroeien: bakboord en stuurboord, elk met de eigen referentieplaats) kaart per plaats met tijdlijn (referentie slag van de groep of

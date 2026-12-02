@@ -36,7 +36,7 @@ import nl.roeicoach.gallery.GalleryViewModel
 /** Instellingen: alleen standaardwaarden die al bestonden en verspreid zaten (delegate, lengte, spoor). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(gallery: GalleryViewModel, onBack: () -> Unit) {
+fun SettingsScreen(gallery: GalleryViewModel, onBack: () -> Unit, onErgDebug: (() -> Unit)? = null) {
     val settings = AppSettings.get(LocalContext.current)
     BackHandler(onBack = onBack)
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -69,6 +69,7 @@ fun SettingsScreen(gallery: GalleryViewModel, onBack: () -> Unit) {
                     }
                 }
                 AppCard(stringResource(R.string.settings_live), hint = stringResource(R.string.settings_live_hint)) {}
+                if (onErgDebug != null) AppCard(stringResource(R.string.settings_erg_debug)) { AppOutlinedButton(onErgDebug) { Text(stringResource(R.string.erg_title)) } }
             }
         }
     }

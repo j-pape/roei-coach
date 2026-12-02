@@ -1,24 +1,16 @@
 package nl.roeicoach.live
 
 import android.app.Application
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.os.Build
 import android.os.SystemClock
-import android.provider.MediaStore
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
-import nl.roeicoach.BuildConfig
 import nl.roeicoach.core.Pt
 import nl.roeicoach.gallery.LegMode
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 sealed interface RecState {
     data object Idle : RecState
@@ -123,6 +115,7 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
             is LiveEvent.Finish -> lastFinishMs = SystemClock.uptimeMillis()
             LiveEvent.Lost -> { lostNotice = true; rowerTap = null; footMarker = null }
             LiveEvent.Started -> lostNotice = false
+            is LiveEvent.AutoSelected -> { rowerTap = Pt(e.x, e.y); lostNotice = false }
             LiveEvent.ViewChanged -> { rowerTap = null; lostNotice = false; footMarker = null }
         }
     }
@@ -177,110 +170,21 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
         gps = smoother.reading(GpsTracker.nowSec())
     }
 
-    // ---- opname ----
-    private var writer: SidecarWriter? = null
-    private var headerDone = false
-    private var recName = ""
-
-    fun startRecording(cam: LiveCamera): Boolean {
-        if (rec is RecState.Recording || rec is RecState.Saving || rec is RecState.Starting) return false
-        val name = "Roei-coach-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-        recName = name
-        val dir = File(app.getExternalFilesDir(null), "sidecars")
-        val w = SidecarWriter(File(dir, "$name.roei.json"))
-        writer = w
-        headerDone = false
-        synchronized(gpsPoints) { gpsPoints.clear() }
-        val audio = app.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        recNoAudio = !audio
-        rec = RecState.Starting
-        val ok = cam.startRecording(
-            name, audio,
-            onStarted = { startFrameSec ->
-                recStartElapsedMs = SystemClock.elapsedRealtime()
-                rec = RecState.Recording(recStartElapsedMs, name)
-                engine.frameSink = { raw ->
-                    if (raw.timeSec >= startFrameSec) {
-                        if (!headerDone) { headerDone = true; w.begin(header(name)) }
-                        w.addFrame(raw)
-                    }
-                }
-            },
-            onFinished = { res -> finishRecording(res, w, name) },
-        )
-        if (!ok) { w.abort(); writer = null; rec = RecState.Idle; return false }
-        return true
-    }
-
-    fun stopRecording(cam: LiveCamera) {
-        if (rec is RecState.Recording) { rec = RecState.Saving; cam.stopRecording() }
-    }
-
-    private fun header(name: String): SidecarWriter.Header {
-        val vi = engine.videoInfo
-        return SidecarWriter.Header(
-            "Roei-coach", BuildConfig.VERSION_NAME, BuildConfig.BUILD_TIME, "${Build.MANUFACTURER} ${Build.MODEL}", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-            "$name.mp4", vi?.width ?: 0, vi?.height ?: 0, vi?.rotation ?: 0, engine.targetFps, rowerTap, null, engine.delegateUsed,
-        )
-    }
-
-    private fun finishRecording(res: LiveCamera.RecordResult, w: SidecarWriter, name: String) {
-        engine.frameSink = null
-        android.util.Log.i("RoeiCoach", "REC_FINALIZE uri=${res.uri} error=${res.error} dur=${res.durationSec}")
-        if (res.uri == null) {
-            w.abort(); writer = null
-            rec = RecState.Failed("code ${res.error}")
-            return
+    // ---- opname (logica in LiveRecorder; de toestand loopt via deze callbacks) ----
+    val recorder = LiveRecorder(app, engine, device, object : LiveRecorder.Callbacks {
+        override fun onState(s: RecState) {
+            if (s is RecState.Recording) recStartElapsedMs = s.startMs
+            rec = s
         }
-        rec = RecState.Saving
-        Thread({
-            try {
-                if (!headerDone) w.begin(header(name))
-                val zero = w.zeroTime ?: 0.0
-                val strokes = synchronized(engine.sessionStrokes) { engine.sessionStrokes.filter { it.catchTimeSec >= zero && it.nextCatchTimeSec <= zero + res.durationSec + 1.0 }.toList() }
-                val gpsList = synchronized(gpsPoints) { gpsPoints.toList() }
-                val seed = engine.footSeedPx
-                w.finish(
-                    SidecarWriter.Footer(
-                        strokes, gpsList, engine.bootSourceLabel, engine.footMode, seed, engine.footReseeds, res.durationSec,
-                        LiveInfo.text(app, this), mapOf("avgMsPerFrame" to engine.governor.avgMs, "analysisFps" to engine.governor.fps, "framesDropped" to engine.stats.framesDropped.toDouble()), synchronized(device.samples) { device.samples.toList() },
-                    ),
-                )
-                val frames = w.frameCount
-                copyToDocuments(File(File(app.getExternalFilesDir(null), "sidecars"), "$name.roei.json"), name)
-                writer = null
-                android.util.Log.i("RoeiCoach", "REC_SIDECAR_SAVED $name frames=$frames")
-                // de opname wordt een sessie in de analyse-lijst (ruwe beelden door de rekenkern, bewaard in Room)
-                try {
-                    val data = SidecarReader.read(File(File(app.getExternalFilesDir(null), "sidecars"), "$name.roei.json"))
-                    val fps = if (data.frames.size > 1) (data.frames.size - 1) / (data.frames.last().timeSec - data.frames.first().timeSec).coerceAtLeast(1e-3) else 30.0
-                    val id = kotlinx.coroutines.runBlocking { nl.roeicoach.data.SessionRecorder.saveLive(app, data, "$name.mp4", res.uri.toString(), fps) }
-                    android.util.Log.i("RoeiCoach", "SESSION_SAVED id=$id live=$name")
-                } catch (e: Throwable) {
-                    android.util.Log.e("RoeiCoach", "sessie bewaren (live) mislukt", e)
-                }
-                rec = RecState.Saved(name, frames, res.durationSec)
-            } catch (e: Throwable) {
-                android.util.Log.e("RoeiCoach", "zijspoor bewaren mislukt", e)
-                rec = RecState.Failed(e.message ?: "zijspoor")
-            }
-        }, "live-sidecar").start()
-    }
+        override fun onPrepare(noAudio: Boolean) { synchronized(gpsPoints) { gpsPoints.clear() }; recNoAudio = noAudio }
+        override fun rowerTap(): Pt? = this@LiveViewModel.rowerTap
+        override fun gpsPoints(): List<GpsPoint> = synchronized(this@LiveViewModel.gpsPoints) { this@LiveViewModel.gpsPoints.toList() }
+        override fun infoText(): String = LiveInfo.text(app, this@LiveViewModel)
+    })
 
-    /** Kopie van het zijspoor in Documents/Roei-coach (zichtbaar voor de coach), naast de MP4 in Movies/Roei-coach. */
-    private fun copyToDocuments(file: File, name: String) {
-        try {
-            val cv = ContentValues().apply {
-                put(MediaStore.Files.FileColumns.DISPLAY_NAME, "$name.roei.json")
-                put(MediaStore.Files.FileColumns.MIME_TYPE, "application/json")
-                put(MediaStore.Files.FileColumns.RELATIVE_PATH, "Documents/Roei-coach")
-            }
-            val uri = app.contentResolver.insert(MediaStore.Files.getContentUri("external"), cv) ?: return
-            app.contentResolver.openOutputStream(uri)?.use { o -> file.inputStream().use { it.copyTo(o) } }
-        } catch (e: Exception) {
-            android.util.Log.w("RoeiCoach", "zijspoor kopiëren naar Documents mislukt", e)
-        }
-    }
+    fun startRecording(cam: LiveCamera): Boolean = recorder.start(cam, rec)
+
+    fun stopRecording(cam: LiveCamera) = recorder.stop(cam, rec)
 
     fun dismissRec() { if (rec !is RecState.Recording && rec !is RecState.Saving && rec !is RecState.Starting) rec = RecState.Idle }
 }

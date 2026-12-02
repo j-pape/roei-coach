@@ -73,7 +73,7 @@ class MigrationTest {
             assertNull(s.selectionJson)
             db.sessions().setSelection(1, "[3,4,6]", s.kpiMeanJson, null, null)
             assertEquals(listOf(3, 4, 6), SessionJson.selectionFrom(db.sessions().session(1)!!.selectionJson))
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)
             // 2 -> 3: de sessie is geen ploegsessie en de tabel `seats` bestaat (insert en lezen, cascade bij verwijderen)
             assertNull(s.boatType)
             assertTrue(db.sessions().seats(1).isEmpty())
@@ -98,7 +98,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "mig34.db").addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
         try {
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)
             val s = db.sessions().session(1)!!
             assertEquals("4x", s.boatType)
             val seats = db.sessions().seats(1)
@@ -125,7 +125,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "mig45.db").addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
         try {
-            assertEquals(5, db.openHelper.readableDatabase.version)
+            assertEquals(6, db.openHelper.readableDatabase.version)
             val s = db.sessions().session(1)!!
             assertEquals("zijaanzicht", s.viewMode)
             assertEquals("8+", s.boatType)
@@ -141,6 +141,48 @@ class MigrationTest {
         }
     }
 
+    /** 5 -> 6 (Ergometer-stand): bestaande sessies blijven ongewijzigd (geen erg-gegevens); een sessie kan erg-rijen bewaren en ze verdwijnen met de sessie (cascade). */
+    @Test fun migrationFiveToSixAddsErgFieldsAndKeepsTheSessions() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase("mig56.db")
+        createFromSchema(ctx, "mig56.db", 5) { db ->
+            db.execSQL("UPDATE sessions SET boatType = '4x', viewMode = 'zijaanzicht' WHERE id = 1")
+        }
+        val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "mig56.db").addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
+        try {
+            assertEquals(6, db.openHelper.readableDatabase.version)
+            val s = db.sessions().session(1)!!
+            assertEquals("Jos", s.name)
+            assertEquals("4x", s.boatType)
+            assertEquals(11, s.strokeCount)
+            // geen erg-gegevens bij een bestaande sessie
+            assertNull(s.ergKind); assertNull(s.ergName); assertNull(s.ergFirmware); assertNull(s.ergSyncMode); assertNull(s.ergSyncJson); assertNull(s.ergFile)
+            assertEquals(0.0, s.ergManualMs, 0.0)
+            assertEquals(0, s.ergAnalysisVersion)
+            assertTrue(db.sessions().ergStrokes(1).isEmpty())
+            // erg-rijen bewaren, de schuif wijzigen en lezen
+            db.sessions().replaceErg(1, listOf(ergRow(0, 10.5), ergRow(1, 13.0)), "EXACT", "{\"mode\":\"EXACT\"}", 1, "PM5", "PM5 4300", "459.037", "a/erg-raw.jsonl.gz")
+            db.sessions().setErgManual(1, -250.0)
+            val s2 = db.sessions().session(1)!!
+            assertEquals("PM5", s2.ergKind); assertEquals("EXACT", s2.ergSyncMode); assertEquals(-250.0, s2.ergManualMs, 0.0); assertEquals("a/erg-raw.jsonl.gz", s2.ergFile)
+            assertEquals(listOf(10.5, 13.0), db.sessions().ergStrokes(1).map { it.videoStartSec })
+            // opnieuw vervangen laat geen oude rijen achter
+            db.sessions().replaceErg(1, listOf(ergRow(0, 11.0)), "EXACT", "{}", 2, "PM5", "x", null, "a/erg-raw.jsonl.gz")
+            assertEquals(1, db.sessions().ergStrokes(1).size)
+            // cascade: de rijen verdwijnen met de sessie
+            db.sessions().delete(1)
+            assertTrue(db.sessions().ergStrokes(1).isEmpty())
+        } finally {
+            db.close()
+            ctx.deleteDatabase("mig56.db")
+        }
+    }
+
+    private fun ergRow(i: Int, videoStart: Double) = ErgStrokeEntity(
+        sessionId = 1, idx = i, strokeCount = i + 1, phoneNanos = 1_000L * i, pmTimeSec = 10.0 + i, driveTimeSec = 0.85, recoveryTimeSec = 1.3, driveLengthM = 1.4, strokeDistanceM = 9.0, peakForceN = 780.0,
+        avgForceN = 400.0, workJ = 410.0, powerW = 190, splitSec500 = 120.0, spm = 28.0, heartRate = null, dragFactor = 115, anomalies = "", videoStartSec = videoStart, videoStrokeIdx = i, curveJson = null,
+    )
+
     @Test fun schemaFilesExistForBothVersions() {
         assertTrue(File(dir, "1.json").exists())
         assertTrue(File(dir, "2.json").exists())
@@ -155,5 +197,8 @@ class MigrationTest {
         assertTrue(File(dir, "5.json").exists())
         assertTrue(File(dir, "5.json").readText().contains("viewMode"))
         assertTrue(Migrations.ALL.any { it.startVersion == 4 && it.endVersion == 5 })
+        assertTrue(File(dir, "6.json").exists())
+        assertTrue(File(dir, "6.json").readText().contains("erg_strokes"))
+        assertTrue(Migrations.ALL.any { it.startVersion == 5 && it.endVersion == 6 })
     }
 }

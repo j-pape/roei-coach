@@ -27,26 +27,30 @@ class MainActivity : ComponentActivity() {
     private val gallery: GalleryViewModel by viewModels()
     private val live: LiveViewModel by viewModels()
     private val sessions: SessionsViewModel by viewModels()
+    private val erg: nl.roeicoach.erg.ErgViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null && !nl.roeicoach.live.LiveBench.handle(this, intent, live)) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
         if (savedInstanceState == null && DebugAutoRun.handle(this, intent, gallery)) gallery.galleryOpen = true
-        if (savedInstanceState == null) SessionsDebug.handle(this, intent, sessions)
+        if (savedInstanceState == null) { SessionsDebug.handle(this, intent, sessions); if (intent.getStringExtra("debug_session_play") == "1") sessions.debugAutoPlay(gallery) }
         debugCrewOpen(intent)
         setContent {
             RoeiCoachTheme {
                 var settingsOpen by rememberSaveable { mutableStateOf(false) }
                 var helpOpen by rememberSaveable { mutableStateOf(false) }
-                if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false })
+                val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+                if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { erg.screenOpen = false; sessions.open = true })
+                else if (erg.open) nl.roeicoach.erg.ErgDebugScreen(erg, onBack = { erg.open = false })
+                else if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false })
                 else if (gallery.galleryOpen) GalleryScreen(gallery, onBack = { gallery.galleryOpen = false })
                 else if (sessions.open) SessionsScreen(sessions, gallery, onBack = { sessions.open = false })
-                else if (settingsOpen) SettingsScreen(gallery, onBack = { settingsOpen = false })
+                else if (settingsOpen) SettingsScreen(gallery, onBack = { settingsOpen = false }, onErgDebug = if (debuggable) ({ erg.sessionMode = false; erg.open = true }) else null)
                 else if (helpOpen) HelpScreen(onBack = { helpOpen = false })
                 else HomeScreen(
                     onGallery = { gallery.galleryOpen = true }, onLive = { live.liveOpen = true }, onAnalysis = { sessions.open = true },
-                    onSettings = { settingsOpen = true }, onHelp = { helpOpen = true },
+                    onSettings = { settingsOpen = true }, onHelp = { helpOpen = true }, onErg = { erg.sessionMode = true; erg.screenOpen = true },
                 )
             }
         }
@@ -63,6 +67,17 @@ class MainActivity : ComponentActivity() {
     /** Alleen debuggable builds: `--es debug_crew_open <sessie-id>` opent een bewaarde ploegsessie direct in het ploegscherm. */
     private fun debugCrewOpen(intent: Intent) {
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        // `--es debug_erg_attach <sessie-id> [--es debug_erg_kind pm5|ftms] [--es debug_erg_offset 0.25]`: koppelt een demo-erg-log dat op de video-inpikken van die sessie past
+        nl.roeicoach.erg.ErgDebugAttach.handle(this, intent)
+        // `--es debug_erg pm5demo|wrdemo|open`: opent het ergometer-testscherm (bij de demo's meteen verbonden); `flow`: de Ergometer-stand (kies zelf het apparaat)
+        intent.getStringExtra("debug_erg")?.let { mode ->
+            erg.sessionMode = mode == "flow"
+            if (mode == "flow") erg.screenOpen = true else erg.open = true
+            when (mode) {
+                "pm5demo" -> { erg.choice = nl.roeicoach.erg.ErgChoice.DEMO_PM5; erg.connect(null) }
+                "wrdemo" -> { erg.choice = nl.roeicoach.erg.ErgChoice.DEMO_WATERROWER; erg.connect(null) }
+            }
+        }
         intent.getStringExtra("debug_crew_open")?.toLongOrNull()?.let { sessions.openCrew(gallery, it) }
         // `--es debug_drone_open <sessie-id>`: opent een bewaarde drone-sessie (bovenaanzicht) direct in het droneresultaat
         intent.getStringExtra("debug_drone_open")?.toLongOrNull()?.let { sessions.openDrone(gallery, it) }

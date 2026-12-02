@@ -51,7 +51,7 @@ test('Play Store-knop is een placeholder', async ({ page }) => {
 test('privacyverklaring noemt de echte machtigingen en toont het contactadres als mailto-link', async ({ page }) => {
   await page.goto('/privacy/')
   const text = await page.locator('main').innerText()
-  for (const w of ['Camera', 'Microfoon', 'Locatie', 'MediaPipe', 'Geen account']) expect(text.toLowerCase()).toContain(w.toLowerCase())
+  for (const w of ['Camera', 'Microfoon', 'Locatie', 'Bluetooth', 'ergometer', 'stilstaande beelden', 'MediaPipe', 'Geen account']) expect(text.toLowerCase()).toContain(w.toLowerCase())
   expect(text).toContain('Jos Pape')
   await expect(page.getByTestId('contact-email')).toHaveAttribute('href', 'mailto:jospape@hotmail.com')
 })

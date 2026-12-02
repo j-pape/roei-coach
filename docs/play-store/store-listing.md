@@ -1,6 +1,6 @@
 # Play Store-vermelding (Nederlands)
 
-Bijgewerkt voor versie 0.6.2. Concept voor de Play Console (Store-aanwezigheid > Hoofdvermelding). Engelse vertaling volgt later. Lengtes gecontroleerd met `wc -m`.
+Bijgewerkt voor versie 0.7.0. Concept voor de Play Console (Store-aanwezigheid > Hoofdvermelding). Engelse vertaling volgt later. Lengtes gecontroleerd met `wc -m`.
 
 ## Naam en teksten
 
@@ -16,7 +16,7 @@ Bijgewerkt voor versie 0.6.2. Concept voor de Play Console (Store-aanwezigheid >
 ## Volledige beschrijving (max. 4000 tekens)
 
 ```
-Roei-coach is een gratis hulpmiddel voor roeicoaches. Je ziet met de camera van je telefoon het skelet van de roeier, de app telt de slagfrequentie en laat zien of de haal goed wordt opgebouwd: eerst benen, dan rug, dan armen.
+Roei-coach is een gratis hulpmiddel voor roeicoaches. Je ziet met de camera van je telefoon het skelet van de roeier, de app telt de slagfrequentie en laat zien of de haal goed wordt opgebouwd: eerst benen, dan rug, dan armen. Op een roei-ergometer leg je de gegevens van de ergometer naast de video.
 
 Alles gebeurt op je eigen toestel. Geen account, geen advertenties, geen tracking en geen internetverbinding nodig.
 
@@ -33,6 +33,12 @@ GALERIJ
 • Speler met skelet, hand- en rugspoor en de krachtbron (benen, rug, armen) onder de video
 • Ook voor ploegen: kies je plaats in de boot, ook bij boordroeien (per kant van de riem vergeleken)
 
+ERGOMETER
+• Stand Ergometer: film de roeier op een Concept2 PM5 of een WaterRower en lees de gegevens van de ergometer mee via Bluetooth
+• Handen vrij: de app kiest de roeier, begint bij de eerste haal en stopt vanzelf
+• Krachtcurve (PM5), vermogen, split en tempo naast de video, met een bevindingenkaart (bijvoorbeeld een late piek of een deuk in de curve) en stilstaande beelden in het PDF-rapport
+• Demo-ergometers om de functie uit te proberen zonder apparaat
+
 ANALYSE
 • Bewaarde sessies met tempo, O-diagram, bewegingsvolgorde en kentallen per haal
 • Benen, rug en armen: aandeel per haal, tot de benen gestrekt zijn
@@ -43,9 +49,12 @@ PRIVACY
 • Het skelet wordt herkend door MediaPipe Pose Landmarker van Google (open source). Het model zit in de app en draait volledig op je toestel.
 • De app vraagt geen toegang tot het netwerk en stuurt zelf niets naar ons of naar anderen. Iets verlaat je toestel alleen als jij zelf op Delen tikt.
 • Locatie alleen op de voorgrond, nooit op de achtergrond.
+• Bluetooth alleen om een ergometer te koppelen die jij kiest; de gegevens blijven op je toestel.
 
 LET OP
 De cijfers komen uit beeld van een gewone telefooncamera. Hoeken, snelheden en tempo zijn een schatting en geen meting met een referentie-instrument. Gebruik ze als hulpmiddel bij je eigen oordeel als coach. Het beste resultaat geeft een zijaanzicht, loodrecht op de vaarrichting, met de telefoon stabiel in een klem of houder. Je filmt mogelijk andere mensen: vraag toestemming (bij minderjarigen aan ouders) voordat je opnames buiten de club deelt.
+
+Roei-coach is niet verbonden aan Concept2 of WaterRower; de namen worden alleen gebruikt om aan te geven met welke ergometers de app samenwerkt.
 
 Roei-coach wordt gemaakt door een roeicoach en is gratis. Meer informatie en de privacyverklaring: roei-coach.nl
 ```

@@ -42,5 +42,21 @@ abstract class SessionDao {
     @Query("UPDATE seats SET oarSide = :side WHERE sessionId = :id AND seat = :seat") abstract suspend fun setSeatOar(id: Long, seat: Int, side: String)
     @Query("SELECT id FROM sessions") abstract suspend fun allIds(): List<Long>
 
+    // ---- ergometer (schema 6) ----
+    @Insert abstract suspend fun insertErgStrokes(list: List<ErgStrokeEntity>)
+    @Query("SELECT * FROM erg_strokes WHERE sessionId = :id ORDER BY idx") abstract suspend fun ergStrokes(id: Long): List<ErgStrokeEntity>
+    @Query("DELETE FROM erg_strokes WHERE sessionId = :id") abstract suspend fun deleteErgStrokes(id: Long)
+    @Query("UPDATE sessions SET ergKind = :kind, ergName = :name, ergFirmware = :fw, ergSyncMode = :mode, ergSyncJson = :json, ergFile = :file, ergAnalysisVersion = :version WHERE id = :id")
+    abstract suspend fun setErg(id: Long, kind: String?, name: String?, fw: String?, mode: String?, json: String?, file: String?, version: Int)
+    @Query("UPDATE sessions SET ergManualMs = :ms WHERE id = :id") abstract suspend fun setErgManual(id: Long, ms: Double)
+
+    /** Vervangt de erg-rijen en de berekende synchronisatie van een sessie in één transactie. */
+    @Transaction
+    open suspend fun replaceErg(id: Long, rows: List<ErgStrokeEntity>, mode: String?, json: String?, version: Int, kind: String?, name: String?, fw: String?, file: String?) {
+        deleteErgStrokes(id)
+        insertErgStrokes(rows.map { it.copy(sessionId = id) })
+        setErg(id, kind, name, fw, mode, json, file, version)
+    }
+
     @Query("SELECT COUNT(*) FROM sessions") abstract suspend fun count(): Int
 }

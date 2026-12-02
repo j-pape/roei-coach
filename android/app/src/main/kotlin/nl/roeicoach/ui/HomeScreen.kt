@@ -29,7 +29,7 @@ import nl.roeicoach.gallery.PlayerIcons
 
 /** Startscherm: de drie standen (Live, Opname analyseren, Analyse), met rechtsboven instellingen en hulp. */
 @Composable
-fun HomeScreen(onGallery: () -> Unit = {}, onLive: () -> Unit = {}, onAnalysis: () -> Unit = {}, onSettings: () -> Unit = {}, onHelp: () -> Unit = {}) {
+fun HomeScreen(onGallery: () -> Unit = {}, onLive: () -> Unit = {}, onAnalysis: () -> Unit = {}, onSettings: () -> Unit = {}, onHelp: () -> Unit = {}, onErg: () -> Unit = {}) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(modifier = Modifier.safeDrawingPadding().fillMaxSize()) {
             Row(modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 8.dp, vertical = 4.dp)) {
@@ -45,6 +45,7 @@ fun HomeScreen(onGallery: () -> Unit = {}, onLive: () -> Unit = {}, onAnalysis: 
                 Text(stringResource(R.string.home_title), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ModeButton(R.string.mode_live, R.string.mode_live_desc, onLive)
                 ModeButton(R.string.mode_gallery, R.string.mode_gallery_desc, onGallery)
+                ModeButton(R.string.mode_erg, R.string.mode_erg_desc, onErg)
                 ModeButton(R.string.mode_analysis, R.string.mode_analysis_desc, onAnalysis)
             }
             val ctx = LocalContext.current

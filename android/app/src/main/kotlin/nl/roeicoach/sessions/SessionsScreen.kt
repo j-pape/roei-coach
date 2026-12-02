@@ -163,6 +163,8 @@ private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: Sess
                 Text(s.displayName(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale("nl", "NL")).format(Date(s.createdAt))
                 Text("$date · " + stringResource(if (s.source == "live") R.string.session_source_live else R.string.session_source_gallery), style = MaterialTheme.typography.bodySmall)
+                // opname in de Ergometer-stand: herkenbaar met het apparaat
+                if (s.ergKind != null) Text("\uD83D\uDEA3 " + stringResource(R.string.session_erg_label, s.ergName ?: s.ergKind) + (if (s.ergKind.startsWith("DEMO")) " · " + stringResource(R.string.erg_demo_label) else ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                 if (drone) Text(
                     stringResource(R.string.session_drone_prefix) + " · " + if (s.strokeCount == 0) stringResource(R.string.session_drone_uncertain) else stringResource(R.string.session_drone_info, s.strokeCount, String.format(Locale.US, "%.1f", s.meanSpm ?: 0.0).replace('.', ',')),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary,
@@ -370,11 +372,13 @@ private fun ColumnScope.Overview(vm: SessionsViewModel, o: OpenedSession, galler
                     StrokesCard(vm, o, texts); TempoCard(vm, o); WebCard(vm, o, texts, 330); AnglesCard(vm, o)
                 }
             }
+            ErgCard(vm, o, gallery, videoOk)
             KpiCard(vm, o, texts); LapsCard(vm, o, texts); OtherCard(vm, o, texts) { heightDialog = true }
         } else {
             KeyFiguresCard(vm, model, 2)
             ConclusionsCard(model)
             StrokesCard(vm, o, texts)
+            ErgCard(vm, o, gallery, videoOk)
             TempoCard(vm, o); OdCard(vm, o, texts, 340); TimeCard(vm, o, texts); WebCard(vm, o, texts, 340); KpiCard(vm, o, texts); SeqCard(vm, o, texts); LapsCard(vm, o, texts); AnglesCard(vm, o)
             OtherCard(vm, o, texts) { heightDialog = true }
         }
@@ -678,6 +682,62 @@ private fun SeqCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts) {
             }
         }
         Text(stringResource(R.string.ov_seq_unsure_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Ergometer (stap E): bij de PM5 de gemiddelde krachtcurve van de drive met de band p25-p75 (zelfde stijl als de hoekgrafieken), bij een WaterRower het vermogen per haal; daaronder de
+ * bevindingen van de combinatie met de video met "toon moment" (de speler springt naar dat moment, met de handmatige schuif verrekend). Alleen bij een opname in de Ergometer-stand.
+ */
+@Composable
+private fun ErgCard(vm: SessionsViewModel, o: OpenedSession, gallery: GalleryViewModel, videoOk: Boolean) {
+    val erg = o.result.erg ?: return
+    val comb = erg.combined
+    val ctx = LocalContext.current
+    val st = chartStyle()
+    Section(stringResource(R.string.erg_card_title) + " · " + erg.deviceName + if (erg.isDemo) " (" + stringResource(R.string.erg_demo_label) + ")" else "") {
+        Text(stringResource(R.string.erg_card_basis, erg.rows.size, erg.rows.count { it.videoIndex != null }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val mean = comb?.meanCurve
+        if (erg.sync.mode == nl.roeicoach.core.erg.ErgSyncMode.EXACT) {
+            if (mean != null) {
+                val curveTitle = stringResource(R.string.erg_card_curve_title)
+                Canvas(Modifier.fillMaxWidth().height(170.dp)) { drawAngle(mean.band, null, null, st, curveTitle, "", "") }
+                Text(stringResource(R.string.erg_card_curve_hint, mean.count), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (mean.fromDistance) Text(stringResource(R.string.erg_card_curve_distance), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+            } else Text(stringResource(R.string.erg_card_few, nl.roeicoach.core.erg.ErgCombined.MIN_CURVE_STROKES), style = MaterialTheme.typography.bodySmall)
+        } else {
+            val powers = erg.rows.map { it.stroke.powerW?.toDouble() ?: 0.0 }
+            val bar = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            Text(stringResource(R.string.erg_card_power_title), style = MaterialTheme.typography.titleSmall)
+            Canvas(Modifier.fillMaxWidth().height(90.dp)) {
+                if (powers.isEmpty()) return@Canvas
+                val mx = maxOf(powers.max(), 1.0).toFloat()
+                val w = size.width / powers.size
+                powers.forEachIndexed { i, v -> val h = (v.toFloat() / mx) * size.height * 0.95f; drawRect(bar, androidx.compose.ui.geometry.Offset(i * w + w * 0.1f, size.height - h), androidx.compose.ui.geometry.Size(w * 0.8f, h)) }
+            }
+            comb?.power?.let { p -> Text(stringResource(R.string.erg_card_power_stats, String.format(Locale.US, "%.0f", p.mean), String.format(Locale.US, "%.0f", p.sd), p.n), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Text(stringResource(R.string.erg_card_findings), style = MaterialTheme.typography.titleSmall)
+        if (comb == null || comb.findings.isEmpty()) Text(stringResource(R.string.erg_card_none), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (f in comb?.findings.orEmpty()) {
+            val col = when (f.severity) {
+                nl.roeicoach.core.erg.ErgSeverity.INFO -> if (isSystemInDarkTheme()) nl.roeicoach.ui.theme.Semantic.NeutralDark else nl.roeicoach.ui.theme.Brand.Muted
+                nl.roeicoach.core.erg.ErgSeverity.NOTICE -> nl.roeicoach.ui.theme.Semantic.Caution
+                nl.roeicoach.core.erg.ErgSeverity.WARN -> MaterialTheme.colorScheme.error // Semantic.Warn (donker: WarnDark)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                Box(Modifier.padding(top = 5.dp).size(10.dp).clip(CircleShape).background(col))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(nl.roeicoach.erg.ErgFindingTexts.text(ctx, f), style = MaterialTheme.typography.bodyMedium)
+                    if (f.videoMoments.isNotEmpty() && videoOk) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.erg_show_moment) + ":", style = MaterialTheme.typography.labelLarge)
+                        f.videoMoments.take(3).forEachIndexed { i, t ->
+                            nl.roeicoach.ui.AppActionChip(onClick = { vm.playAt(gallery, t + (if (erg.sync.mode == nl.roeicoach.core.erg.ErgSyncMode.EXACT) erg.manualOffsetMs / 1000.0 else 0.0)) }, label = "${i + 1}")
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

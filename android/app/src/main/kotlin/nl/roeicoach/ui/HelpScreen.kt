@@ -51,6 +51,10 @@ fun HelpScreen(onBack: () -> Unit) {
                         Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(term) }; append(body) }, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                AppCard(stringResource(R.string.help_erg_title)) {
+                    for (id in listOf(R.string.help_erg_what, R.string.help_erg_how, R.string.help_erg_pm5, R.string.help_erg_ftms)) Text(stringResource(id), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.erg_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 AppCard(stringResource(R.string.help_share_title)) { Text(stringResource(R.string.help_share_text), style = MaterialTheme.typography.bodyMedium) }
                 AppCard(stringResource(R.string.about_title), hint = stringResource(R.string.about_version, remember(ctx) { appVersion(ctx) })) {
                     Text(stringResource(R.string.about_text), style = MaterialTheme.typography.bodyMedium)
