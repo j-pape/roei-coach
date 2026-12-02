@@ -1,6 +1,6 @@
 # Play Store-vermelding (Nederlands)
 
-Concept voor de Play Console (Store-aanwezigheid > Hoofdvermelding). Engelse vertaling volgt later. Lengtes gecontroleerd met `wc -m`.
+Bijgewerkt voor versie 0.6.2. Concept voor de Play Console (Store-aanwezigheid > Hoofdvermelding). Engelse vertaling volgt later. Lengtes gecontroleerd met `wc -m`.
 
 ## Naam en teksten
 
@@ -9,9 +9,9 @@ Concept voor de Play Console (Store-aanwezigheid > Hoofdvermelding). Engelse ver
 | App-naam | **Roei-coach** | 30 tekens |
 | Korte beschrijving | **Roeitechniek analyseren met je camera: skelet, slagfrequentie en haalopbouw.** | 80 tekens |
 | Standaardtaal | Nederlands (nl-NL) | |
-| Contact (website) | https://roei-coach.nl (pas invullen als de site live is) | |
-| Contact (e-mail) | in te vullen door de coach (verplicht in Play Console, publiek zichtbaar) | |
-| Privacybeleid-URL | https://roei-coach.nl/privacy (pas invullen als de site live is) | |
+| Contact (website) | https://roei-coach.nl (site is live) | |
+| Contact (e-mail) | jospape@hotmail.com (verplicht in Play Console, publiek zichtbaar) | |
+| Privacybeleid-URL | https://roei-coach.nl/privacy (site is live) | |
 
 ## Volledige beschrijving (max. 4000 tekens)
 
@@ -31,10 +31,11 @@ GALERIJ
 • Kies een opname uit je galerij, tik op de roeier en laat de app de hele video analyseren
 • Optioneel: wijs het voetenbord aan voor een nauwkeuriger bootreferentie
 • Speler met skelet, hand- en rugspoor en de krachtbron (benen, rug, armen) onder de video
-• Ook voor ploegen: kies je plaats in de boot
+• Ook voor ploegen: kies je plaats in de boot, ook bij boordroeien (per kant van de riem vergeleken)
 
 ANALYSE
 • Bewaarde sessies met tempo, O-diagram, bewegingsvolgorde en kentallen per haal
+• Benen, rug en armen: aandeel per haal, tot de benen gestrekt zijn
 • Vergelijk halen en sessies
 • Maak een PDF-rapport en deel het met je roeier of je vereniging
 

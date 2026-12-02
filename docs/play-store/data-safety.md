@@ -1,6 +1,6 @@
 # Data safety-formulier en machtigingen
 
-Afgeleid uit de code (versie 0.6.0, release-build). Invullen in Play Console > Beleid en apps > App-content > Gegevensbeveiliging.
+Afgeleid uit de code (versie 0.6.2, release-build; 0.6.1 en 0.6.2 voegden geen machtigingen, netwerk of opslag toe). Invullen in Play Console > Beleid en apps > App-content > Gegevensbeveiliging.
 Bronnen voor het formulier: zie `checklist-coach.md` (Google-beleidspagina's, opgehaald 2026-12-01).
 
 ## Controle in de code
@@ -24,7 +24,7 @@ Bronnen voor het formulier: zie `checklist-coach.md` (Google-beleidspagina's, op
 | Alle gegevenstypen (locatie, persoonlijke info, financieel, gezondheid, berichten, foto's en video's, audio, bestanden, agenda, contacten, app-activiteit, web, app-info/prestaties, apparaat-ID's) | Alle: **niet verzameld, niet gedeeld**. |
 | Wordt alle verzamelde data tijdens verzending versleuteld? | Niet van toepassing (er is geen verzending). Als de Console de vraag toch toont: nee-antwoord is niet nodig omdat er niets wordt verzameld. |
 | Biedt je app gebruikers een manier om verwijdering van hun gegevens te vragen? | Er wordt niets verzameld; bij "verzamelt geen data" verdwijnt deze vraag meestal. Zo niet: antwoord dat gegevens alleen op het toestel staan en de gebruiker ze zelf verwijdert (sessie verwijderen in de app, of deinstalleren). |
-| Privacybeleid-URL | https://roei-coach.nl/privacy (pas invullen als de site live staat; verplicht ook als er geen data wordt verzameld) |
+| Privacybeleid-URL | https://roei-coach.nl/privacy (site is live; verplicht ook als er geen data wordt verzameld) |
 | Beveiligingsprocedures / Families / UPI-badge | Niet van toepassing. |
 
 **Aandachtspunt (onzeker):** Google zegt dat het delen van gegevens met een andere app op hetzelfde toestel moet worden opgegeven. Het deelmenu is door de gebruiker gestart en de gebruiker kiest zelf de ontvangende app; wij lezen dit als geen "delen" door de app. Twijfel je, noem dan bij "Foto's en video's" en "Bestanden" de optie "gedeeld, gebruiker-gestart, optioneel". De privacyverklaring beschrijft het deelmenu al.

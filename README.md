@@ -25,7 +25,7 @@ lab/             web-analyselab (Vite + TypeScript + Vue 3)
 android/         Android-project: :core (Kotlin-analysekern, port van lab/src/analysis) en :app (Compose)
 website/         promotiesite roei-coach.nl (Nuxt, statisch)
 docs/            play-store/ (Play Store-pakket en checklist), fase-*-notities.md, golden-data.md, keypoints-schema.md (JSON-contract), analyse-algoritmes.md
-testpakket/      (niet in git) wat de coach nodig heeft om te testen: debug-APK, release-APK met testsleutel, TESTHANDLEIDING.md, schermafdrukken
+testpakket/      (niet in git) wat de coach nodig heeft om te testen: debug-APK, release-APK (uploadsleutel) en AAB, TESTHANDLEIDING.md, schermafdrukken
 testdata/        je eigen testvideo's en exports (niet in git), zie testdata/README.md
 ```
 
