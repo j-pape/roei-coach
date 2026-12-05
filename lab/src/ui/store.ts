@@ -10,7 +10,8 @@ import {
   parseDocument,
   serializeDocument,
   GT_FORMAT_VERSION,
-  GT_JOINTS,
+  GT_ALL_POINTS,
+  GT_POINT_SETS,
   parseGroundTruth,
   serializeGroundTruth,
   DEFAULT_SEGMENT_PARAMS,
@@ -26,6 +27,8 @@ import {
   type GtDocument,
   type GtFrame,
   type GtPoint,
+  type GtPointName,
+  type GtPointSet,
   type Side,
   type CameraView,
   type Annotation,
@@ -65,7 +68,7 @@ export const currentTime = ref(0)
 // ---- instellingen ----
 export const params = reactive<AnalysisParams>(clone(DEFAULT_PARAMS))
 export const analysisFps = ref(30)
-export const modelName = ref<ModelName>('full')
+export const modelName = ref<ModelName>('heavy')
 export const delegate = ref<Delegate>('CPU')
 /** Camerastandpunt; wordt alleen opgeslagen. Analyse is voorlopig alleen voor 'side'. */
 export const cameraView = ref<CameraView>('side')
@@ -574,15 +577,27 @@ export const gtDraft = ref<(GtPoint | null)[]>([])
 export const gtUnsure = ref(false)
 export const gtTag = ref<GtFrame['tag']>('other')
 export const gtZoom = ref(1)
-export const gtNextJoint = computed(() => GT_JOINTS[gtDraft.value.length] ?? null)
+/** Welke reeks punten nu achter elkaar wordt aangeklikt: gewrichten (standaard), kernpunten + bootpunten, of alleen bootpunten. */
+export const gtPointSet = ref<GtPointSet>('joints')
+/** De puntnamen van de gekozen reeks, in klikvolgorde. */
+export const gtPoints = computed<readonly GtPointName[]>(() => GT_POINT_SETS[gtPointSet.value])
+export const gtNextJoint = computed(() => gtPoints.value[gtDraft.value.length] ?? null)
+
+/** Een andere reeks kiezen begint het concept opnieuw (de plaatsen in het concept horen bij de reeks). */
+export function setGtPointSet(set: GtPointSet): void {
+  if (set === gtPointSet.value) return
+  gtPointSet.value = set
+  gtDraft.value = []
+  gtUnsure.value = false
+}
 
 export function gtPlace(x: number, y: number): void {
-  if (gtDraft.value.length >= GT_JOINTS.length) return
+  if (gtDraft.value.length >= gtPoints.value.length) return
   gtDraft.value = [...gtDraft.value, { x: Math.round(x * 1e6) / 1e6, y: Math.round(y * 1e6) / 1e6, unsure: gtUnsure.value }]
   gtUnsure.value = false
 }
 export function gtSkip(): void {
-  if (gtDraft.value.length >= GT_JOINTS.length) return
+  if (gtDraft.value.length >= gtPoints.value.length) return
   gtDraft.value = [...gtDraft.value, null]
   gtUnsure.value = false
 }
@@ -591,16 +606,23 @@ export function gtUndo(): void {
 }
 const gtFrameAt = (t: number): number => gtFrames.value.findIndex((f) => Math.abs(f.timeSec - t) < 0.5 / analysisFps.value)
 
-/** Slaat het getekende frame op (vervangt een bestaand frame op dezelfde tijd). */
+/**
+ * Slaat het getekende frame op (vervangt een bestaand frame op dezelfde tijd). Alleen de punten van de gekozen reeks worden
+ * vervangen: eerder opgeslagen punten buiten die reeks (bijv. de gewrichten als je alleen bootpunten klikt) blijven staan.
+ */
 export function gtSaveFrame(): void {
-  const joints: GtFrame['joints'] = {}
+  const names = gtPoints.value
+  const placed: GtFrame['joints'] = {}
   gtDraft.value.forEach((p, i) => {
-    if (p) joints[GT_JOINTS[i]!] = p
+    if (p) placed[names[i]!] = p
   })
-  if (Object.keys(joints).length === 0) return
+  if (Object.keys(placed).length === 0) return
   const t = Math.round(currentTime.value * 1e4) / 1e4
-  const frame: GtFrame = { timeSec: t, tag: gtTag.value, joints }
   const k = gtFrameAt(t)
+  const joints: GtFrame['joints'] = {}
+  if (k >= 0) for (const n of GT_ALL_POINTS) if (!names.includes(n) && gtFrames.value[k]!.joints[n]) joints[n] = gtFrames.value[k]!.joints[n]
+  Object.assign(joints, placed)
+  const frame: GtFrame = { timeSec: t, tag: gtTag.value, joints }
   const list = [...gtFrames.value]
   if (k >= 0) list[k] = frame
   else list.push(frame)
@@ -611,7 +633,7 @@ export function gtLoadFrame(): void {
   const k = gtFrameAt(currentTime.value)
   if (k < 0) return
   const f = gtFrames.value[k]!
-  gtDraft.value = GT_JOINTS.map((j) => f.joints[j] ?? null)
+  gtDraft.value = gtPoints.value.map((j) => f.joints[j] ?? null)
   gtTag.value = f.tag
 }
 export function gtDeleteFrame(timeSec?: number): void {
@@ -707,6 +729,7 @@ const currentSaved = (): SavedState => ({
   gtSide: gtSide.value,
   gtMeta: { source: gtMeta.source, annotator: gtMeta.annotator, note: gtMeta.note, eventsConfidence: gtMeta.eventsConfidence, confidence: gtMeta.confidence },
   gtDraft: gtDraft.value,
+  gtPointSet: gtPointSet.value,
   seat: gtSeat.value,
   roi: roi.value,
   footTap: footTap.value,
@@ -740,6 +763,7 @@ function applySaved(saved: SavedState, withRoi: boolean): void {
   gtFrames.value = saved.gtFrames
   gtSide.value = saved.gtSide
   Object.assign(gtMeta, saved.gtMeta)
+  gtPointSet.value = saved.gtPointSet && saved.gtPointSet in GT_POINT_SETS ? saved.gtPointSet : 'joints'
   gtDraft.value = saved.gtDraft
   undoStack.value = []
   if (withRoi && saved.roi !== undefined) {
@@ -815,7 +839,7 @@ export function clearSaved(): void {
 }
 
 watch(
-  [annotations, gtFrames, gtSide, gtDraft, () => ({ ...gtMeta }), roi, footTap, roiFollow],
+  [annotations, gtFrames, gtSide, gtDraft, gtPointSet, () => ({ ...gtMeta }), roi, footTap, roiFollow],
   () => {
     if (saveKey) storage.set(saveKey, serializeSaved(currentSaved()))
   },

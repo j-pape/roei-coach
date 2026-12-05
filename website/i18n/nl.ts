@@ -252,7 +252,10 @@ export const nl = {
     cpuOnly: 'Alleen de processor gebruiken (trager, maar soms stabieler). Standaard probeert de pagina eerst de videokaart.',
     start: 'Analyse starten',
     cancel: 'Annuleren',
+    modelNoticeTitle: 'Voordat de analyse begint',
+    modelNotice: 'De analyse gebruikt een nauwkeurig model van ongeveer 31 MB. Dat wordt eenmalig gedownload en de analyse duurt langer (vooral op een telefoon of oudere laptop). Alles blijft op je eigen apparaat.',
     phaseLoading: 'Model laden…',
+    phaseDownloading: (pct: number, mb: string) => `Model downloaden… ${pct}% van ${mb} MB`,
     phaseRunning: (done: number, total: number) => `Beeld ${done} van ${total}`,
     phaseComputing: 'Halen en kentallen berekenen…',
     eta: (left: string) => `nog ongeveer ${left}`,
@@ -351,7 +354,7 @@ export const nl = {
       hipMean: 'bootreferentie is een benadering'
     },
     licensesTitle: 'Licenties',
-    licenses: 'De skeletherkenning gebruikt MediaPipe Tasks Vision 1.2.3 (WebAssembly) en het model Pose Landmarker (full) van Google, beide onder de Apache License 2.0 (www.apache.org/licenses/LICENSE-2.0). De bestanden worden van deze website zelf geladen. De analyse zelf is de code van Roei-coach.',
+    licenses: 'De skeletherkenning gebruikt MediaPipe Tasks Vision 1.2.3 (WebAssembly) en het model Pose Landmarker (heavy) van Google, beide onder de Apache License 2.0 (www.apache.org/licenses/LICENSE-2.0). De bestanden worden van deze website zelf geladen. De analyse zelf is de code van Roei-coach.',
     browserNote: 'Werkt het best op een computer met een recente Chrome, Edge of Firefox. Op een telefoon (recente Chrome op Android) kan het werken, maar het is dan een stuk trager.'
   },
   privacy: {

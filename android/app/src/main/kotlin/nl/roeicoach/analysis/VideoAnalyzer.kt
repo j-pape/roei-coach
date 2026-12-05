@@ -130,7 +130,7 @@ object VideoAnalyzer {
         var follower: PersonFollower? = null
         var delegateUsed = "CPU"
         try {
-            PersonFollower(context, vw, vh, info.rotation, fps, initialRoi, preferGpu).use { f ->
+            PersonFollower(context, vw, vh, info.rotation, fps, initialRoi, preferGpu, PoseModel.analysis).use { f ->
                 follower = f
                 delegateUsed = f.delegateUsed
                 try {

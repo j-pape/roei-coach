@@ -1,6 +1,6 @@
 // Zet de MediaPipe-bestanden voor /analyse/ klaar in public/analyse/mediapipe/ (niet in git; zie .gitignore):
 //  - WASM + loader: uit het npm-pakket @mediapipe/tasks-vision (exact gepinde versie in package.json), zodat JS en WASM dezelfde versie hebben;
-//  - het pose-model pose_landmarker_full.task: officiële Google-opslag (zelfde bron en hash als lab/scripts/fetch-models.mjs). Als lab/public/models/ het
+//  - het pose-model pose_landmarker_heavy.task (31 MB; de site gebruikt alleen heavy, na bevestiging van de bezoeker): officiële Google-opslag (zelfde bron en hash als lab/scripts/fetch-models.mjs). Als lab/public/models/ het
 //    bestand al heeft (met kloppende hash) wordt dat gebruikt, zodat een lokale build niet opnieuw downloadt.
 // Idempotent; een afwijkende SHA-256 is een fout. Aangeroepen door `npm run generate` en `npm run dev` (pre-scripts).
 import { createHash } from 'node:crypto'
@@ -18,9 +18,9 @@ const WASM = [
   ['vision_wasm_internal.wasm', '225bc06c0f51a9cf31fea0e9e0b0243e9e01fb5ef332cc1a7fa6656dbdfdaabf'],
 ]
 const MODEL = {
-  name: 'pose_landmarker_full.task',
-  url: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
-  sha256: '5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1',
+  name: 'pose_landmarker_heavy.task',
+  url: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
+  sha256: '64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b',
 }
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')

@@ -64,6 +64,8 @@ class PersonFollower(
     fps: Double,
     initialRoi: Roi,
     preferGpu: Boolean = false,
+    /** Pose-model, ook voor de herdetectie. Galerij/ploeg: [PoseModel.analysis] (heavy); live: full. */
+    private val model: PoseModel = PoseModel.FULL,
     /** Live: de uitsnede mag tot [YuvCrop.ALIAS_MAX_SCALE] x verkleind worden in het snelle pad (de galerij houdt de supersampling). */
     private val fastDownscale: Boolean = false,
     /**
@@ -100,7 +102,7 @@ class PersonFollower(
     private val main = Cropper()
     private val wideCropper = Cropper()
     private var wide: PoseRunner? = null
-    private val pose = PoseRunner(context, preferGpu = preferGpu, numPoses = NUM_POSES)
+    private val pose = PoseRunner(context, model, preferGpu = preferGpu, numPoses = NUM_POSES)
     val delegateUsed: String get() = pose.delegateUsed
 
     private var misses = 0
@@ -184,7 +186,7 @@ class PersonFollower(
                 val region = if (full) Roi(0.0, 0.0, 1.0, 1.0)
                 else clampRoi(Roi(hx - 1.5 * lastRoi.w, hy - 1.5 * lastRoi.h, 3 * lastRoi.w, 3 * lastRoi.h))
                 val tr0 = System.nanoTime()
-                if (wide == null) wide = PoseRunner(context, mode = RunningMode.IMAGE, numPoses = 5)
+                if (wide == null) wide = PoseRunner(context, model, mode = RunningMode.IMAGE, numPoses = 5)
                 val wb = wideCropper.crop(frame, region, rotation, vw, vh, WIDE_LONG_SIDE_PX)
                 val cands = wide!!.detect(wb, 0).map { mapPoseFromRoi(it, region) }
                 // bij het volledige beeld alleen binnen 8 romplengtes van de laatste positie (anders is het waarschijnlijk een ander)

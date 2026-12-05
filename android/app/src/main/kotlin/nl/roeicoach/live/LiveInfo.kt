@@ -30,7 +30,7 @@ object LiveInfo {
             ),
         )
         out.add(s(R.string.live_info_h_pipeline))
-        out.add(s(R.string.info_model, nl.roeicoach.analysis.PoseRunner.MODEL_NAME, e.delegateUsed))
+        out.add(s(R.string.info_model, nl.roeicoach.analysis.PoseModel.FULL.modelName, e.delegateUsed))
         out.add(s(R.string.live_info_frames, st.framesIn, st.framesDone, st.framesDropped, f0(e.governor.fps), st.fpsSwitches, f1(e.governor.avgMs)))
         out.add(s(R.string.live_info_steps, f1(st.cropMs), f1(st.poseMs), f1(st.poseThreadMs), f1(st.hullMs), f1(st.tapMs), f1(st.hullThreadMs)))
         out.add(s(R.string.live_info_snap, f1(st.fastMs), f1(st.fullMs), st.fullCount, f0(st.latencyMs)))

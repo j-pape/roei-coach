@@ -20,7 +20,7 @@ Afwijkingen: (1) de DNS had eerst een verkeerd A- en AAAA-adres; certbot is pas 
 ## Analysepagina: extra bestanden en Nginx-wijziging
 
 `/analyse/` draait volledig in de browser en heeft op de server alleen statische bestanden nodig. Een release is daardoor ca. 25 MB groter:
-`analyse/mediapipe/vision_wasm_internal.wasm` (14,7 MB), `vision_wasm_internal.js` (0,3 MB) en `pose_landmarker_full.task` (9,4 MB, Apache 2.0). Het deploy-archief wordt ca. 15 MB (de WASM comprimeert goed).
+`analyse/mediapipe/vision_wasm_internal.wasm` (14,7 MB), `vision_wasm_internal.js` (0,3 MB) en `pose_landmarker_heavy.task` (30,7 MB, Apache 2.0; de bezoeker bevestigt de download eerst in de analysepagina). Het deploy-archief wordt ca. 36 MB (de WASM comprimeert goed, het model niet).
 De bestanden worden bij het bouwen klaargezet (`scripts/fetch-mediapipe.mjs`: WASM uit het npm-pakket, model van Google-opslag met SHA-256-controle); de build heeft dus internet nodig, de server niet.
 Met `KEEP_RELEASES=5` kost dat ca. 125 MB schijfruimte.
 
@@ -93,7 +93,7 @@ bestaat, zet `current` atomair om (`ln -sfn` + `mv -T`) en ruimt op tot de laats
 curl -sI https://roei-coach.nl/            | head -1    # 200
 curl -sI https://roei-coach.nl/privacy/    | head -1    # 200
 curl -sI https://roei-coach.nl/analyse/    | head -1    # 200
-curl -sI https://roei-coach.nl/analyse/mediapipe/pose_landmarker_full.task | head -1   # 200
+curl -sI https://roei-coach.nl/analyse/mediapipe/pose_landmarker_heavy.task | head -1   # 200
 curl -sI http://roei-coach.nl/             | head -3    # 301 naar https://roei-coach.nl/
 curl -sI https://www.roei-coach.nl/        | head -3    # 301 naar de apex
 curl -sI https://roei-coach.nl/bestaat-niet | head -1   # 404

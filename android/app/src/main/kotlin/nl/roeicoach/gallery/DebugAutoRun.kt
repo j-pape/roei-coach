@@ -13,13 +13,14 @@ import java.io.File
  * Alleen in debuggable builds: start een analyse vanuit een intent, voor de vergelijking met het lab (adb, zonder de photo picker).
  *   adb shell am start -n nl.roeicoach/.MainActivity --es debug_video /sdcard/Android/data/nl.roeicoach/files/J07.mp4 \
  *       --es debug_roi 0.57,0.46,0.13,0.2 --es debug_method cycle --es debug_export J07-cycle \
- *       [--es debug_foot 0.6615,0.5704|off]   (getikt bootpunt, genormaliseerd; standaard zaait de app het bootpunt zelf, off = uit)  [--es debug_hull off]   (romp-volgen uit)
+ *       [--es debug_foot 0.6615,0.5704|off]   (getikt bootpunt, genormaliseerd; standaard zaait de app het bootpunt zelf, off = uit)  [--es debug_model full]   (analysemodel; standaard heavy)  [--es debug_hull off]   (romp-volgen uit)
  * Het resultaat staat daarna in /sdcard/Android/data/nl.roeicoach/files/export/<naam>.json.
  */
 object DebugAutoRun {
     fun handle(context: Context, intent: Intent, vm: GalleryViewModel): Boolean {
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return false
         val path = intent.getStringExtra("debug_video") ?: return false
+        nl.roeicoach.analysis.PoseModel.analysis = if (intent.getStringExtra("debug_model") == "full") nl.roeicoach.analysis.PoseModel.FULL else nl.roeicoach.analysis.PoseModel.HEAVY
         if (intent.getStringExtra("debug_select") == "1") { vm.debugSelect(Uri.fromFile(File(path)), intent.getStringExtra("debug_top") == "1", intent.getStringExtra("debug_start")?.toDouble() ?: 1.0); return true }
         intent.getStringExtra("debug_crew")?.let { spec ->
             val seeds = spec.split("/").map { q -> q.split(",").map { it.trim().toDouble() }.let { Roi(it[0], it[1], it[2], it[3]) } }

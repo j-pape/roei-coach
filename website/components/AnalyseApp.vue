@@ -33,6 +33,9 @@ const cpuOnly = ref(false)
 
 // ---- voortgang en resultaat ----
 const sub = ref<'loadingModel' | 'running' | 'computing'>('loadingModel')
+// Bevestiging voor het zware model (31 MB): er wordt niets gedownload voordat de bezoeker hier op "Analyse starten" klikt.
+const confirming = ref(false)
+const modelFrac = ref(0)
 const progress = ref({ done: 0, total: 0 })
 const eta = ref('')
 const error = ref('')
@@ -49,7 +52,8 @@ const frameCount = computed(() => Math.max(0, Math.floor((endSec.value - startSe
 const isLong = computed(() => endSec.value - startSec.value > LONG_VIDEO_SEC)
 const roi = computed(() => (tap.value && meta.value.w ? initialRoiAt(tap.value.x, tap.value.y, meta.value.w, meta.value.h) : null))
 // Richtwaarde voor de verwachte tijd vooraf: gemeten 2,7 beelden/s voor 1080p op alleen de CPU in een container (een snellere computer of de GPU haalt meer); de echte snelheid volgt tijdens de analyse.
-const ASSUMED_FPS = 4
+// Schatting in beelden per seconde op een gewone computer. Was 4 met het full-model; het heavy-model (sinds 0.7.2) is in de pose-stap ca. 2,6x trager, dus 2.
+const ASSUMED_FPS = 2
 
 function checkSupport(): string[] {
   const out: string[] = []
@@ -133,7 +137,10 @@ function onTap(x: number, y: number) {
   }
 }
 
+function askStart() { if (tap.value && meta.value.w) confirming.value = true }
 async function start() {
+  confirming.value = false
+  modelFrac.value = 0
   const eng = engine.value
   if (!eng || !tap.value || !meta.value.w) return
   abort = new AbortController()
@@ -155,6 +162,7 @@ async function start() {
       endSec: endSec.value,
       cpuOnly: cpuOnly.value,
       signal: abort.signal,
+      onModelProgress: (f) => { modelFrac.value = f },
       onPhase: (p) => { sub.value = p; if (p === 'running') t0 = performance.now() },
       onProgress: (done, total) => {
         progress.value = { done, total }
@@ -180,7 +188,7 @@ function again() { result.value = null; phase.value = 'picking' }
 function other() { result.value = null; phase.value = 'idle'; if (videoUrl.value) URL.revokeObjectURL(videoUrl.value); videoUrl.value = '' }
 
 const pct = computed(() => (progress.value.total ? Math.round((100 * progress.value.done) / progress.value.total) : 0))
-const phaseText = computed(() => (sub.value === 'loadingModel' ? t.phaseLoading : sub.value === 'computing' ? t.phaseComputing : t.phaseRunning(progress.value.done, progress.value.total)))
+const phaseText = computed(() => (sub.value === 'loadingModel' ? (modelFrac.value > 0 && modelFrac.value < 1 ? t.phaseDownloading(Math.round(modelFrac.value * 100), '31') : t.phaseLoading) : sub.value === 'computing' ? t.phaseComputing : t.phaseRunning(progress.value.done, progress.value.total)))
 const estimateText = computed(() => t.estimate(frameCount.value, fmtDuration(frameCount.value / ASSUMED_FPS)))
 </script>
 
@@ -252,8 +260,16 @@ const estimateText = computed(() => t.estimate(frameCount.value, fmtDuration(fra
         </details>
 
         <p v-if="error" class="msg err" role="alert" data-testid="error">{{ t.error(error) }} {{ t.errorHint }}</p>
-        <p class="btn-row">
-          <button type="button" class="btn" :disabled="!tap || !meta.w" data-testid="start" @click="start">{{ t.start }}</button>
+        <div v-if="confirming" class="msg warn" role="alertdialog" aria-labelledby="model-notice-title" data-testid="model-notice">
+          <h3 id="model-notice-title">{{ t.modelNoticeTitle }}</h3>
+          <p>{{ t.modelNotice }}</p>
+          <p class="btn-row">
+            <button type="button" class="btn" data-testid="confirm-start" @click="start">{{ t.start }}</button>
+            <button type="button" class="sbtn" data-testid="confirm-cancel" @click="confirming = false">{{ t.cancel }}</button>
+          </p>
+        </div>
+        <p v-else class="btn-row">
+          <button type="button" class="btn" :disabled="!tap || !meta.w" data-testid="start" @click="askStart">{{ t.start }}</button>
           <button type="button" class="sbtn" @click="other">{{ t.chooseOther }}</button>
         </p>
       </section>

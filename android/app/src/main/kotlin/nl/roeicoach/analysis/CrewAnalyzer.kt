@@ -94,7 +94,7 @@ object CrewAnalyzer {
                     val t = nl.roeicoach.core.torsoMeasure(p, 0.4, vw, vh)?.torsoPx
                     (r == null || h == null || t == null || s0 == null || r.inRange(h - s0, t)).also { ok -> if (!ok) rejected[k]++ }
                 }
-                followers.add(PersonFollower(context, vw, vh, info.rotation, fps, seeds[k], preferGpu, false, if (n > 1) CrewTrackParams.IDENTITY_GATE_T else null, if (n > 1 && k > 0) accept else null, n > 1, if (k == 0 && n == 1) 60 else Int.MAX_VALUE))
+                followers.add(PersonFollower(context, vw, vh, info.rotation, fps, seeds[k], preferGpu, PoseModel.analysis, false, if (n > 1) CrewTrackParams.IDENTITY_GATE_T else null, if (n > 1 && k > 0) accept else null, n > 1, if (k == 0 && n == 1) 60 else Int.MAX_VALUE))
             }
             var stopped = false
             decoder.decodeRaster(fps, startSec) { i, pts, frame ->
