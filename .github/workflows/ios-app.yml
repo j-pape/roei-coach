@@ -1,0 +1,105 @@
+# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart een schermafdruk.
+# Geen codesigning (CODE_SIGNING_ALLOWED=NO); ondertekenen en TestFlight komen in stap 9d.
+name: ios-app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/shared/**"
+      - "android/core/**"
+      - "iosApp/**"
+      - "android/build.gradle.kts"
+      - "android/settings.gradle.kts"
+      - "android/gradle.properties"
+      - "android/gradle/**"
+      - ".github/workflows/ios-app.yml"
+  pull_request:
+    paths:
+      - "android/shared/**"
+      - "android/core/**"
+      - "iosApp/**"
+      - "android/build.gradle.kts"
+      - "android/settings.gradle.kts"
+      - "android/gradle.properties"
+      - "android/gradle/**"
+      - ".github/workflows/ios-app.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    name: iOS-app op de simulator
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+      - name: XcodeGen installeren en het Xcode-project genereren
+        working-directory: iosApp
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: App bouwen voor de simulator
+        working-directory: iosApp
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project RoeiCoach.xcodeproj -scheme RoeiCoach -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build | tee build/xcodebuild.log | tail -n 60
+      - name: Simulator starten, app installeren en starten
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
+          echo "Simulator: $UDID"
+          [ -n "$UDID" ] && [ "$UDID" != "null" ]
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
+          OUT=$(xcrun simctl launch "$UDID" nl.roeicoach)
+          echo "$OUT"
+          PID=$(echo "$OUT" | sed -E 's/.*: ([0-9]+).*/\1/')
+          sleep 10
+          # de app moet na 10 s nog draaien (anders is hij bij het starten gecrasht)
+          if ! ps -p "$PID" > /dev/null; then
+            echo "De app draait niet meer: gecrasht bij het starten."
+            ls -la ~/Library/Logs/DiagnosticReports/ || true
+            cat ~/Library/Logs/DiagnosticReports/RoeiCoach*.ips 2>/dev/null | head -n 120 || true
+            exit 1
+          fi
+          mkdir -p ../screenshots
+          xcrun simctl io "$UDID" screenshot ../screenshots/simulator.png
+      - name: Schermafdruk bewaren
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-schermafdruk
+          path: screenshots/
+          if-no-files-found: warn
+      - name: Logs bewaren
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-logs
+          path: |
+            iosApp/build/xcodebuild.log
+            ~/Library/Logs/DiagnosticReports/RoeiCoach*
+          if-no-files-found: ignore

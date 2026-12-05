@@ -129,6 +129,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":shared")) // gedeelde Compose-schermen (fase 9b); voorlopig alleen via een debug-ingang zichtbaar
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

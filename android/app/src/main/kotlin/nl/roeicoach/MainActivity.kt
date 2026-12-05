@@ -41,7 +41,10 @@ class MainActivity : ComponentActivity() {
                 var settingsOpen by rememberSaveable { mutableStateOf(false) }
                 var helpOpen by rememberSaveable { mutableStateOf(false) }
                 val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-                if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { erg.screenOpen = false; sessions.open = true })
+                val sharedDemo = intent.getStringExtra("debug_shared") == "1"
+                // alleen debuggable builds: `--es debug_shared 1` toont het gedeelde Compose-scherm uit :shared (walking skeleton fase 9b-1)
+                if (debuggable && sharedDemo) nl.roeicoach.shared.SkeletonScreen()
+                else if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { erg.screenOpen = false; sessions.open = true })
                 else if (erg.open) nl.roeicoach.erg.ErgDebugScreen(erg, onBack = { erg.open = false })
                 else if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false })
                 else if (gallery.galleryOpen) GalleryScreen(gallery, onBack = { gallery.galleryOpen = false })
