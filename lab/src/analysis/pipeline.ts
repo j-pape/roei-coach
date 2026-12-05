@@ -6,6 +6,7 @@ import { applyRobustTempo } from './tempo'
 import { legModel } from './legs'
 import { DEFAULT_WRIST_GATE } from './gates'
 import { detectStrokes } from './strokes'
+import { handHeightSeries, refineStrokeEvents } from './strokeEvents'
 import { DEFAULT_PARAMS, type AnalysisParams, type Frame, type RawFrame, type StrokeResult, type Track } from './types'
 
 export interface VideoSize {
@@ -84,6 +85,10 @@ export function derive(frames: Frame[], size: VideoSize, paramsIn: AnalysisParam
             first.signals.handPosition,
             params.strokes,
           )
+    if (params.strokes.method === 'hand' && params.strokes.eventDefinition === 'blade') {
+      const hh = handHeightSeries(frames, first.personIndex, first.side, first.direction, size.width, size.height, params.signals.minVisibility)
+      strokes = refineStrokeEvents(frames.map((f) => f.timeSec), hh, strokes, params.strokes)
+    }
   }
   if (first && strokes.strokes.length > 0) {
     // robuuste SPM: periode uit de autocorrelatie van het cyclussignaal (ook bij de handmethode), zie tempo.ts

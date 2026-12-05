@@ -21,6 +21,7 @@
     "landmark-drift": "npm run build:analysis --silent && node eval/landmark-drift.mjs",
     "review-gt": "node eval/review-gt.mjs",
     "pinned-points": "npm run build:analysis --silent && node eval/pinned-points.mjs --variants 2a,2a-rig,2a-ng,2a-hmp,2a-heavy,2a-heavy-hmp,2b,2b-rig,2b-ng,2b-hmp,2b-hx,2b-heavy,2b2,2b2-hmp,2b2-ng && node eval/pinned-sheets.mjs --variants 2a,2b",
+    "catch-finish": "npm run build:analysis --silent && node eval/catch-finish-eval.mjs",
     "input-variants": "npm run build:analysis --silent && node eval/input-variants.mjs --variants a,b,c,d --e-base d && node eval/input-variants-summary.mjs"
   },
   "dependencies": {
