@@ -45,7 +45,13 @@ fun derive(frames: List<Frame>, size: VideoSize, params: AnalysisParams): Derive
                 params.signals.minVisibility,
             )
         } else {
-            detectStrokes(frames.map { it.timeSec }, first.signals.handPosition, params.strokes)
+            val hand = detectStrokes(frames.map { it.timeSec }, first.signals.handPosition, params.strokes)
+            if (params.strokes.eventDefinition == EventDefinition.BLADE) {
+                val hh = handHeightSeries(frames, first.personIndex, first.side, size.width, size.height, params.signals.minVisibility)
+                refineStrokeEvents(frames.map { it.timeSec }, hh, hand, params.strokes)
+            } else {
+                hand
+            }
         }
     }
     if (first != null && strokes.strokes.isNotEmpty()) {

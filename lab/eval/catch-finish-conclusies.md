@@ -47,7 +47,7 @@ Gem. fout in aandeel haal van de cyclus: 5.7 / 6.1 / 6.3 %-punt (bias +4.5 / +5.
 - Geen blad-zicht gebruikt: voor een 2x/4x met blad niet in beeld is de definitie een proxy voor het blad.
 - Meer annotatie (nodig om dit hard te maken): coach markeert catch (blad in) en finish (blad uit) in 3 tot 4 extra clips van verschillende roeiers (liefst 1x, 2x, 4x/8+, verschillende camerastanden) met minstens 10 opeenvolgende halen per clip, en bij voorkeur 2 clips opnieuw met hoge zekerheid (`high`, +-1 frame, bladen goed zichtbaar) en 30 fps. Dan is een echte hold-out mogelijk.
 
-## Porten naar android/core (nog niet gedaan)
+## Porten naar android/core (gedaan, standaard uit)
 - `lab/src/analysis/strokeEvents.ts` (handHeightSeries, refineStrokeEvents; ca. 100 regels) naar `Strokes.kt`/`assembleStrokes`-omgeving, plus de optie `eventDefinition` in de params.
 - De hook staat in `derive` direct na `detectStrokes` en vóór de robuuste tempo-stap.
 - Golden: de optie staat standaard uit (`'hand'` of afwezig, niet in `DEFAULT_PARAMS`), dus bestaande golden-bestanden en exports blijven gelijk. Zet je de optie aan, dan veranderen catch/finish-tijden, drive/recovery, SPM-per-haal en alles dat daarvan afgeleid is (strokeMetrics, KPI's per fase, crew-timing) en moeten de golden-bestanden opnieuw worden gegenereerd en daarna door de Kotlin-golden-tests worden gedekt (zelfde Gauss/parabool, getal voor getal; let op de gaten-regel van 0,25 s en de volgorde-bewaking).
