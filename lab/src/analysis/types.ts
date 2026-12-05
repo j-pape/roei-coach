@@ -112,6 +112,11 @@ export interface CycleParams {
 export interface StrokeParams {
   /** 'hand' = handpositie (pols); 'cycle' = heup- en kniehoek met periodeschatting. */
   method: 'hand' | 'cycle'
+  /**
+   * Waar catch en finish op liggen: 'hand' = extrema van de handpositie (handen vooraan / achteraan, 215-295 ms na blad in/uit het water);
+   * 'blade' = grootste stijg- en daalsnelheid van de handhoogte (blad in/uit het water), zie strokeEvents.ts. Alleen met `method: 'hand'`. Ontbreekt = 'hand' (staat bewust niet in DEFAULT_PARAMS: exports en golden-bestanden blijven ongewijzigd).
+   */
+  eventDefinition?: 'hand' | 'blade'
   cycle: CycleParams
   /** Standaardafwijking (s) van de Gauss-gladstrijking op het handsignaal. */
   smoothingSigmaSec: number

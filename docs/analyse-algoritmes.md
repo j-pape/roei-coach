@@ -77,6 +77,8 @@ Invoer: tijden en `handPosition` van track 0. Parameters (standaard): `smoothing
 8. **Halen**: voor elke twee opeenvolgende catches `c_k`, `c_{k+1}` met `d = c_{k+1} - c_k` en precies de finish ertussen: de haal telt alleen mee als `minStrokeSec <= d <= maxStrokeSec` (anders wordt de reeks voor het voortschrijdend gemiddelde onderbroken). `spm = 60 / d`; `driveDuration = finish - c_k`; `recoveryDuration = c_{k+1} - finish`.
 9. **Voortschrijdende SPM**: `rollingSpm = 60 / gemiddelde(d van deze haal en de voorgaande aaneengesloten halen, maximaal rollingStrokes in totaal)`. Dat is dus de harmonische middeling van de SPM; de eerste haal heeft alleen zichzelf.
 
+10. **Optie `eventDefinition = 'blade'` (alleen lab, standaard uit)**: verplaatst na stap 6 elke catch naar de grootste stijgsnelheid en elke finish naar de grootste daalsnelheid van de polshoogte boven de heup (romplengtes, Gauss 0,08 s, centrale differentie), binnen een venster rond het handpositie-extremum (catch -0,6 tot +0,45 s, finish -0,6 tot +0,2 s); bij geen resultaat of een verstoorde volgorde blijft het oorspronkelijke tijdstip. De halen worden daarna opnieuw samengesteld (stap 8 en 9). Reden: de handpositie keert 215 tot 295 ms na blad in/uit het water om, en niet voor elke roeier even veel; zie `lab/eval/catch-finish-conclusies.md`. Nog niet in `android/core`.
+
 Aanname en beperking: dit werkt op de horizontale handbeweging bij zijaanzicht. Bij een ander camerastandpunt (`cameraView = "top"`) is dit niet geldig.
 
 ## 7. Vergelijking met referentie

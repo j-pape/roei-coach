@@ -110,6 +110,8 @@ data class StrokeParams(
     val minStrokeSec: Double,
     val maxStrokeSec: Double,
     val rollingStrokes: Int,
+    /** Waar catch en finish op liggen; standaard de handextrema. Zie [EventDefinition]; alleen met [StrokeMethod.Hand]. */
+    val eventDefinition: EventDefinition = EventDefinition.HAND_EXTREMA,
 )
 
 /** Instellingen van het bootkader (romp-volgen met terugvallen). */
