@@ -89,3 +89,11 @@ Categorie "Alle andere app-typen" (niet game, geen sociale/nieuws-app). Verwacht
 | Bevat de app een webbrowser of toegang tot ongefilterd internet | Nee |
 
 Verwachte uitkomst: laagste leeftijdsklasse (PEGI 3 / Everyone). Vul in de Console de vragenlijst zelf in; dit is een concept.
+
+## Promo-video (YouTube)
+
+Play Console: Store-aanwezigheid > Hoofdvermelding > Video. Plak daar de YouTube-URL van de promo (video 1, "Roei-coach: roeitechniek analyseren met je telefoon (gratis)"). De video moet openbaar of niet-vermeld zijn en niet leeftijdsbeperkt; reclame (advertenties) bij de video moet uit staan, anders accepteert de Console hem niet.
+
+- Promo-video-URL: `[YOUTUBE-URL LATER]`
+
+Stappen voor het uploaden: [../youtube-upload.md](../youtube-upload.md).

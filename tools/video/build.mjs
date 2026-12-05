@@ -3,6 +3,8 @@
 // Gebruik:
 //   node tools/video/build.mjs vo [video-1 video-2 ...]   voice-over + VTT naar tools/video/out/vo/
 //   node tools/video/build.mjs check                       gesproken duur per video (zonder bestanden te schrijven)
+//   node tools/video/build.mjs thumbs                      YouTube-thumbnails (1280x720) naar out/youtube/<nr>-<slug>/
+//   node tools/video/build.mjs youtube                     titel, beschrijving, tags, ondertitels en video naar out/youtube/<nr>-<slug>/ (na thumbs)
 //   node tools/video/build.mjs proef                       uitspraakproef: lastige termen zonder en met uitspraakregel naar out/vo/uitspraakproef.mp3
 // Beeldopnamen en renderen volgen in fase 2.
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
@@ -166,6 +168,16 @@ const [cmd = 'vo', ...ids] = process.argv.slice(2)
 if (cmd === 'render') {
   const { render } = await import('./lib/produce.mjs')
   await render(ids)
+  process.exit(0)
+}
+if (cmd === 'thumbs') {
+  const { thumbs } = await import('./lib/thumbs.mjs')
+  await thumbs()
+  process.exit(0)
+}
+if (cmd === 'youtube') {
+  const { youtube } = await import('./lib/youtube.mjs')
+  youtube()
   process.exit(0)
 }
 if (cmd === 'proef') {

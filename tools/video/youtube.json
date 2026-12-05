@@ -1,0 +1,77 @@
+{
+  "common": {
+    "privacy": "Gratis, zonder account en zonder advertenties. Alles blijft op je telefoon: de app heeft geen toestemming om het internet op te gaan.",
+    "faces": "Gezichten van roeiers zijn onscherp gemaakt.",
+    "info": "Meer informatie, hulp en privacyverklaring: https://roei-coach.nl\nAlle video's: https://roei-coach.nl/video/",
+    "play": "De app komt binnenkort in de Google Play Store; volg roei-coach.nl.",
+    "playLater": "[PLAY-LINK LATER] Zodra de app in de Play Store staat: vervang de zin hierboven door de Play-link (alleen de markering staat hier, niet in beschrijving.txt).",
+    "estimate": "De cijfers zijn een schatting uit video: een hulpmiddel voor de coach, geen vervanging van je oog.",
+    "erg": "De ergometerbeelden in deze video zijn demo-data. Roei-coach is niet verbonden aan Concept2 of WaterRower. De namen worden alleen gebruikt om aan te geven met welke ergometers de app samenwerkt."
+  },
+  "videos": [
+    {
+      "nr": 1, "slug": "roei-coach-in-het-kort", "erg": true,
+      "title": "Roei-coach: roeitechniek analyseren met je telefoon (gratis)",
+      "intro": "Roei-coach is een gratis Android-app voor roeicoaches. Film de roeier, tik hem aan en zie het skelet, de slagen per minuut, de bewegingsvolgorde van benen, rug en armen en het O-diagram. Ook op de ergometer: koppel een Concept2 PM5 of een WaterRower en de gegevens komen naast de video.",
+      "chapters": [],
+      "after": "",
+      "tags": "roeien, roeicoach, roeitechniek, roeitraining, videoanalyse roeien, technieksanalyse, roei-coach, Android app, gratis app, ergometer, Concept2 PM5, WaterRower, slagfrequentie, O-diagram, roeivereniging, skiff",
+      "hashtags": "#roeien #roeicoach #roeitechniek"
+    },
+    {
+      "nr": 2, "slug": "opname-analyseren", "erg": false,
+      "title": "Roei-coach: een opname analyseren, stap voor stap",
+      "intro": "Zo analyseer je een roeivideo met Roei-coach: een opname kiezen, de roeier aantikken, de speler met skelet en spoor, de krachtbron (benen, rug, armen), kerngetallen, de volgorde in de haal en het pdf-rapport.",
+      "chapters": [
+        ["0:00", "Inleiding en een goed beeld"],
+        ["0:21", "Een opname kiezen en de roeier aantikken"],
+        ["0:51", "De analyse en de speler: skelet en spoor"],
+        ["1:11", "Krachtbron"],
+        ["1:36", "Overzicht en kerngetallen"],
+        ["2:00", "Volgorde in de haal"],
+        ["2:21", "Het pdf-rapport"]
+      ],
+      "after": "Volgende video: het O-diagram lezen. Daarna: onder de motorkap.",
+      "tags": "roei-coach, roeivideo analyseren, roeitechniek, roeicoach, videoanalyse, skelet, krachtbron, benen rug armen, kerngetallen, slagfrequentie, handleiding, Android app, roeien, pdf-rapport",
+      "hashtags": "#roeien #roeicoach #roeitechniek"
+    },
+    {
+      "nr": 3, "slug": "o-diagram-lezen", "erg": false,
+      "title": "Het O-diagram lezen: wie doet wanneer werk in de haal?",
+      "intro": "Het O-diagram in Roei-coach laat zien hoe de snelheid van het handvat is opgebouwd uit benen, rug en armen. In deze video: de assen, hoe de lus ontstaat (stuwfase en recover), wat de kleuren betekenen, welke volgorde je verwacht, en hoe je een ploeg vergelijkt. De voorbeelden met schema's zijn getekend, niet gemeten.",
+      "chapters": [
+        ["0:00", "Waar kijk je naar? De assen"],
+        ["0:19", "Hoe de lus ontstaat"],
+        ["0:44", "De kleuren"],
+        ["0:57", "De volgorde in de haal"],
+        ["1:16", "Gemiddeld of alle halen"],
+        ["1:28", "Een ploeg vergelijken"],
+        ["1:38", "Let op: een schatting"]
+      ],
+      "after": "",
+      "tags": "O-diagram, roeien, roeitechniek, roeicoach, handvatsnelheid, benen rug armen, bewegingsvolgorde, roeislag, stuwfase en recover, Roei-coach, ploeganalyse, videoanalyse",
+      "hashtags": "#roeien #roeitechniek #Odiagram"
+    },
+    {
+      "nr": 4, "slug": "onder-de-motorkap", "erg": true,
+      "title": "Onder de motorkap van Roei-coach: hoe de app van video naar cijfers komt",
+      "intro": "Hoe rekent Roei-coach? Van houdingsherkenning (MediaPipe) via hoeken en haaldetectie naar de snelheden van benen, rug en armen. Ook: de boot als referentie, boordroeien, de koppeling met een Concept2 PM5 en een WaterRower, en wat er wel en niet met je video gebeurt. In gewone taal, met de grenzen erbij.",
+      "chapters": [
+        ["0:00", "Inleiding en het skelet (MediaPipe)"],
+        ["0:31", "Hoeken en de positie van de hand"],
+        ["0:43", "Halen vinden"],
+        ["1:08", "Snelheid van benen, rug en armen"],
+        ["1:36", "De boot als referentie"],
+        ["2:07", "Boordroeien"],
+        ["2:21", "Controle per haal"],
+        ["2:33", "Ergometer koppelen (PM5 en WaterRower)"],
+        ["2:47", "Drie klokken: de tijd"],
+        ["3:12", "Privacy"],
+        ["3:25", "Let op bij het delen"]
+      ],
+      "after": "",
+      "tags": "Roei-coach, roeitechniek, houdingsherkenning, MediaPipe, videoanalyse, roeien, ergometer, Concept2 PM5, WaterRower, privacy, on-device, boordroeien, O-diagram, haaldetectie, halen vinden",
+      "hashtags": "#roeien #roeitechniek #MediaPipe"
+    }
+  ]
+}
