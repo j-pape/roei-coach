@@ -41,6 +41,7 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSBundle
 import platform.Foundation.NSURL
 import platform.QuartzCore.CACurrentMediaTime
+import platform.CoreGraphics.CGRectMake
 import platform.QuartzCore.CATransaction
 import platform.UIKit.UIColor
 import platform.UIKit.UIView
@@ -49,6 +50,26 @@ import platform.UIKit.UIView
 // op de speltijd. Wegwerpcode, alleen bereikbaar met het startargument `-spike overlay`. De video (iosApp/Resources/spike-overlay.mp4, 10 s, 30 fps met
 // ingebrande tijd) wordt in CI met ffmpeg gemaakt (iosApp/scripts/fetch-spike-assets.sh). Het scenario logt tijdmarkeringen en `SHOT_*`-regels waarop de CI
 // een schermafdruk maakt.
+
+/** UIView met een AVPlayerLayer die bij elke layout de hele view vult (de UIKitView-`onResize` werd in 1.13 niet aangeroepen: zie docs/fase-9b-plan.md). */
+@OptIn(ExperimentalForeignApi::class)
+private class PlayerContainerView(player: AVPlayer) : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
+    val playerLayer: AVPlayerLayer = AVPlayerLayer.playerLayerWithPlayer(player)
+
+    init {
+        backgroundColor = UIColor.redColor // diagnose: is de view zichtbaar of ligt Compose erover?
+        layer.addSublayer(playerLayer)
+    }
+
+    override fun layoutSubviews() {
+        super.layoutSubviews()
+        bounds.useContents { println("LAYOUT w=${size.width} h=${size.height}") }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        playerLayer.setFrame(bounds)
+        CATransaction.commit()
+    }
+}
 
 private fun ms(x: Double) = (x * 1000.0).toLong()
 
@@ -112,22 +133,11 @@ fun OverlaySpikeScreen() {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             UIKitView(
                 factory = {
-                    val view = UIView()
-                    view.backgroundColor = UIColor.redColor // diagnose: is de UIKit-view zichtbaar of ligt Compose erover?
-                    val layer = AVPlayerLayer.playerLayerWithPlayer(player)
-                    view.layer.addSublayer(layer)
-                    layerRef[0] = layer
+                    val view = PlayerContainerView(player)
+                    layerRef[0] = view.playerLayer
                     view
                 },
                 modifier = Modifier.fillMaxSize(),
-                onResize = { view, rect ->
-                    view.setFrame(rect)
-                    rect.useContents { println("RESIZE w=${size.width} h=${size.height}") }
-                    CATransaction.begin()
-                    CATransaction.setDisableActions(true)
-                    layerRef[0]?.setFrame(view.bounds)
-                    CATransaction.commit()
-                },
             )
             Canvas(Modifier.fillMaxSize()) {
                 // stip: x loopt lineair met de speltijd over de breedte (10 s), y vast in het midden; de tijd staat er als tekst bij (hierboven)
