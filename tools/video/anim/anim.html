@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script src="common.js"></script>
+<script src="scenes.js"></script>
+<script>
+const cv=document.getElementById('c'), ctx=cv.getContext('2d');
+let cur=null;
+window.initScene=async(name,params,data)=>{await document.fonts.ready;const f=SCENES[name];if(!f)throw new Error('onbekende animatie '+name);cur={f,params,data,state:(f.init?await f.init(params,data):{})};return true};
+window.drawAt=(t)=>{ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,1920,1080);cur.f.draw(ctx,t,cur.params,cur.data,cur.state);return true};
+</script>

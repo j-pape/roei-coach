@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 const shotDir = process.env.SHOT_DIR
 const pages = [
   { path: '/', name: 'home', h1: /Zie wat een roeier doet/ },
+  { path: '/video/', name: 'video', h1: /^Video's$/ },
   { path: '/schermafbeeldingen/', name: 'schermafbeeldingen', h1: /Zo ziet de app eruit/ },
   { path: '/hulp/', name: 'hulp', h1: /Hulp en handleiding/ },
   { path: '/privacy/', name: 'privacy', h1: /Privacyverklaring/ }
@@ -18,7 +19,7 @@ for (const p of pages) {
     const res = await page.goto(p.path, { waitUntil: 'networkidle' })
     expect(res?.status()).toBe(200)
     await expect(page.locator('h1').first()).toHaveText(p.h1)
-    await expect(page).toHaveTitle(/Roei-coach|Privacyverklaring|Hulp|Schermafbeeldingen/)
+    await expect(page).toHaveTitle(/Roei-coach|Privacyverklaring|Hulp|Schermafbeeldingen|Video/)
     expect(await page.locator('meta[name=description]').getAttribute('content')).toBeTruthy()
     expect(await page.locator('link[rel=canonical]').getAttribute('href')).toContain('https://roei-coach.nl')
     expect(await page.locator('html').getAttribute('lang')).toBe('nl')
@@ -67,4 +68,54 @@ test('toetsenbord: skip-link werkt en nav is bereikbaar', async ({ page }) => {
   await page.goto('/')
   await page.keyboard.press('Tab')
   await expect(page.locator('.skip')).toBeFocused()
+})
+
+test('videopagina: 4 video\'s met poster, bron, ondertitelspoor en ondertitel-download', async ({ page }, info) => {
+  const external: string[] = []
+  page.on('request', (r) => { if (!r.url().startsWith(info.project.use.baseURL ?? 'http://site')) external.push(r.url()) })
+  await page.goto('/video/', { waitUntil: 'networkidle' })
+  const vids = page.locator('main video')
+  await expect(vids).toHaveCount(4)
+  const info4 = await vids.evaluateAll((els) => (els as HTMLVideoElement[]).map((v) => ({
+    poster: v.getAttribute('poster'), controls: v.controls, preload: v.getAttribute('preload'),
+    src: v.querySelector('source')?.getAttribute('src'), type: v.querySelector('source')?.getAttribute('type'),
+    track: { srclang: v.querySelector('track')?.getAttribute('srclang'), kind: v.querySelector('track')?.getAttribute('kind'), src: v.querySelector('track')?.getAttribute('src'), def: v.querySelector('track')?.hasAttribute('default') }
+  })))
+  for (const v of info4) {
+    expect(v.poster).toMatch(/^\/video\/.+-poster\.jpg$/)
+    expect(v.controls).toBe(true)
+    expect(v.preload).toBe('none')
+    expect(v.src).toMatch(/^\/video\/.+\.mp4$/)
+    expect(v.type).toBe('video/mp4')
+    expect(v.track).toMatchObject({ srclang: 'nl', kind: 'subtitles', def: false })
+    expect(v.track.src).toMatch(/\.nl\.vtt$/)
+  }
+  // promo eerst, daarna 2-3-4
+  expect(info4.map((v) => v.src)).toEqual(['/video/roei-coach-in-het-kort.mp4', '/video/opname-analyseren.mp4', '/video/o-diagram-lezen.mp4', '/video/onder-de-motorkap.mp4'])
+  // posters en ondertitels bestaan en hebben het juiste type
+  for (const v of info4) {
+    const poster = await page.request.get(v.poster!)
+    expect(poster.status()).toBe(200)
+    const vtt = await page.request.get(v.track.src!)
+    expect(vtt.status()).toBe(200)
+    expect(vtt.headers()['content-type']).toContain('text/vtt')
+    expect(await vtt.text()).toMatch(/^WEBVTT/)
+  }
+  await expect(page.locator('main a[href$=".nl.srt"]')).toHaveCount(4)
+  expect(await page.locator('main').innerText()).toContain('CC-knop')
+  expect(await page.content()).not.toMatch(/youtube|youtu\.be/i)
+  expect(external).toEqual([])
+})
+
+test('navigatie: Video\'s-link leidt naar /video/', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('navigation').getByRole('link', { name: "Video's" }).click()
+  await expect(page).toHaveURL(/\/video\/$/)
+  await expect(page.locator('h1')).toHaveText("Video's")
+})
+
+test('homepage: poster linkt naar /video/', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('home-video-poster').click()
+  await expect(page).toHaveURL(/\/video\/$/)
 })

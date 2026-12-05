@@ -3,6 +3,7 @@ const t = useStrings()
 const items = [
   { to: '/', label: t.site.nav.home },
   { to: '/analyse/', label: t.site.nav.analyse },
+  { to: '/video/', label: t.site.nav.video },
   { to: '/schermafbeeldingen/', label: t.site.nav.shots },
   { to: '/hulp/', label: t.site.nav.help },
   { to: '/privacy/', label: t.site.nav.privacy }

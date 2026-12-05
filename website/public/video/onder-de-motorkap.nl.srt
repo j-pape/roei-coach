@@ -1,0 +1,227 @@
+1
+00:00:00,500 --> 00:00:04,257
+Hoe komt Roei-coach van een video naar een O-diagram?
+
+2
+00:00:04,257 --> 00:00:08,411
+We kijken onder de motorkap, en laten ook de grenzen zien.
+
+3
+00:00:09,014 --> 00:00:11,271
+Stap een: de houding.
+
+4
+00:00:11,271 --> 00:00:15,806
+Elk beeld gaat langs MediaPipe, een houdingsherkenner van Google.
+
+5
+00:00:15,806 --> 00:00:20,587
+Die geeft drieëndertig punten van de roeier terug: schouders,
+
+6
+00:00:20,587 --> 00:00:23,878
+ellebogen, polsen, heupen, knieën, enkels.
+
+7
+00:00:23,878 --> 00:00:25,699
+Dat is het skelet.
+
+8
+00:00:25,699 --> 00:00:27,914
+Het draait op je telefoon.
+
+9
+00:00:27,914 --> 00:00:30,687
+Een filter strijkt het trillen eruit.
+
+10
+00:00:31,304 --> 00:00:35,610
+De app kiest de best zichtbare kant en rekent hoeken uit: knie,
+
+11
+00:00:35,610 --> 00:00:38,275
+heup, elleboog en de stand van de romp.
+
+12
+00:00:38,275 --> 00:00:42,906
+De positie van de hand meet ze in romplengtes, van schouder tot heup.
+
+13
+00:00:43,514 --> 00:00:48,425
+Het handvat beweegt heen en weer, en daaruit leidt de app de halen af.
+
+14
+00:00:48,425 --> 00:00:51,652
+Handen het dichtst bij de voeten: inpik.
+
+15
+00:00:51,652 --> 00:00:54,675
+Het dichtst bij het lichaam: uitpik.
+
+16
+00:00:54,675 --> 00:00:58,711
+Slagen per minuut is zestig gedeeld door de duur van de haal.
+
+17
+00:00:59,324 --> 00:01:05,426
+Het beeld loopt een fractie achter: inpik en uitpik liggen tot 0,3 seconde te laat.
+
+18
+00:01:05,426 --> 00:01:07,557
+De app corrigeert dat.
+
+19
+00:01:08,174 --> 00:01:12,776
+Nu de kern: hoe snel beweegt het handvat ten opzichte van de boot?
+
+20
+00:01:12,776 --> 00:01:15,657
+Dat is de som van drie bewegingen.
+
+21
+00:01:15,657 --> 00:01:19,252
+Benen: de heup ten opzichte van het voetenbord.
+
+22
+00:01:19,252 --> 00:01:22,800
+Rug: de schouder ten opzichte van de heup.
+
+23
+00:01:22,800 --> 00:01:26,264
+Armen: de pols ten opzichte van de schouder.
+
+24
+00:01:26,864 --> 00:01:30,347
+Dat zijn de blauwe, oranje en rode lijnen.
+
+25
+00:01:30,347 --> 00:01:33,514
+De benen tellen alleen tot ze gestrekt zijn.
+
+26
+00:01:33,514 --> 00:01:36,037
+De rest heet niet toegewezen.
+
+27
+00:01:36,650 --> 00:01:39,704
+Daarvoor moet de app weten waar de boot is.
+
+28
+00:01:39,704 --> 00:01:44,764
+De voeten staan vast in de boot, maar de boot vaart en de camera beweegt mee.
+
+29
+00:01:44,764 --> 00:01:49,740
+Daarom volgt de app puntjes op de romp van de boot en rekent die beweging eruit.
+
+30
+00:01:49,740 --> 00:01:54,788
+Lukt dat niet, dan valt ze terug op het gemiddelde van de heup, een benadering.
+
+31
+00:01:55,388 --> 00:01:58,883
+De volgcamera is een kader dat de roeier volgt.
+
+32
+00:01:58,883 --> 00:02:02,462
+Het spoor van hand of rug wordt in dat kader vastgelegd,
+
+33
+00:02:02,462 --> 00:02:07,383
+zodat het klopt ten opzichte van roeier en boot, ook als de camera meedraait.
+
+34
+00:02:07,982 --> 00:02:11,965
+Bij boordroeien kijkt de camera naar één kant van de boot.
+
+35
+00:02:11,965 --> 00:02:16,064
+Roeiers met de riem aan de andere kant worden apart vergeleken,
+
+36
+00:02:16,064 --> 00:02:17,560
+alleen op heup en romp.
+
+37
+00:02:17,560 --> 00:02:20,489
+Die aanname hebben we nog niet getoetst.
+
+38
+00:02:21,104 --> 00:02:25,920
+Elke haal wordt gecontroleerd op ritme, volgorde en handvatspoor.
+
+39
+00:02:25,920 --> 00:02:28,837
+Wat er niet door komt, telt niet mee.
+
+40
+00:02:28,837 --> 00:02:33,325
+Het O-diagram toont de vijf halen die het meest op elkaar lijken.
+
+41
+00:02:33,938 --> 00:02:37,338
+Op de ergometer leest de app via Bluetooth mee.
+
+42
+00:02:37,338 --> 00:02:42,599
+Bij de PM5: krachtcurve, vermogen en tempo per haal.
+
+43
+00:02:42,599 --> 00:02:47,135
+Bij de WaterRower: vermogen, split en tempo per haal.
+
+44
+00:02:47,756 --> 00:02:53,846
+Het lastige is de tijd: ergometer, telefoon en camera hebben elk een eigen klok.
+
+45
+00:02:53,846 --> 00:02:57,465
+Bij de PM5 rekent de app de klok om naar videotijd
+
+46
+00:02:57,465 --> 00:03:01,084
+en legt elke krachtcurve op de inpik van die haal.
+
+47
+00:03:01,084 --> 00:03:04,025
+Zo loopt de curve mee met de beweging.
+
+48
+00:03:04,622 --> 00:03:09,524
+Een WaterRower meldt alleen na elke haal iets: de koppeling is per haal,
+
+49
+00:03:09,524 --> 00:03:11,702
+ongeveer een seconde nauwkeurig.
+
+50
+00:03:12,272 --> 00:03:15,862
+De app heeft geen toestemming om het internet op te gaan.
+
+51
+00:03:15,862 --> 00:03:21,862
+Video, skelet en cijfers blijven op je telefoon en gaan alleen weg als jij ze deelt.
+
+52
+00:03:21,862 --> 00:03:24,862
+Bluetooth is alleen voor de ergometer.
+
+53
+00:03:25,466 --> 00:03:31,249
+Let op: een rapport van een ergometer-sessie bevat stilstaande beelden uit de video,
+
+54
+00:03:31,249 --> 00:03:32,213
+niet vervaagd.
+
+55
+00:03:32,780 --> 00:03:36,834
+Kortom: een schatting uit video, met controles.
+
+56
+00:03:36,834 --> 00:03:41,156
+Goed genoeg voor het gesprek met je roeier, geen meetinstrument.
+
+57
+00:03:41,156 --> 00:03:43,977
+Meer op roei-coach.nl.

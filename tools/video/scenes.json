@@ -1,0 +1,490 @@
+{
+  "voice": "nl-NL-FennaNeural",
+  "rate": "+5%",
+  "pauseSec": 0.45,
+  "_toelichting": "Termen (besluit): 'haal' = de hele cyclus (zoals in de app: 'Haal 5', 'tempo per haal'); 'stuwfase' = het trekken (van inpik tot uitpik; de app zegt stuwtijd en drive), 'recover' = terug naar de inpik; 'slag' alleen in 'slagen per minuut' en 'slagroeier'. visual.source: a = schermopname app (Android-emulator), b = bestaande roeibeelden uit testdata/ (gezichten onscherp), c = geanimeerde uitleg (HTML/canvas via Playwright, huisstijl A), d = schermafbeelding website.",
+  "videos": [
+    {
+      "id": "video-1",
+      "title": "Roei-coach in het kort",
+      "targetSeconds": [
+        30,
+        55
+      ],
+      "scenes": [
+        {
+          "id": "1.1",
+          "vo": "Je ziet vanaf de kant dat er iets niet klopt in de haal. Maar wat?",
+          "visual": {
+            "source": "b",
+            "what": "Roeier in zijaanzicht voorbij de camera, rustig beeld, korte clip (3 tot 4 s); lichte zoom op de roeier. Gezichten vervagen.",
+            "ref": "testdata/coaches/Jos/VID_20220525_182749.mp4 (J06, 2x) of een skiff-clip uit docs/golden-data.md"
+          }
+        },
+        {
+          "id": "1.2",
+          "vo": "Roei-coach legt een skelet over de roeier. Met alleen je telefoon.",
+          "visual": {
+            "source": "a",
+            "what": "Dezelfde clip, nu in de speler van de app: skelet over de roeier, volgcamera, handspoor. Bij het woord telefoon schuift een telefoonkader om het beeld.",
+            "ref": "emulator: debug_video met J06, daarna speler (debug_session_play)"
+          }
+        },
+        {
+          "id": "1.3",
+          "vo": "Live, tijdens de training: skelet, slagen per minuut en split.",
+          "visual": {
+            "source": "a",
+            "what": "Live-scherm in landschap: skelet, slagfrequentie en gps-split in beeld boven een filmpje van een roeier.",
+            "ref": "emulator: Live-stand met testvideo als camerabron (of schermafbeelding website 'live')"
+          }
+        },
+        {
+          "id": "1.4",
+          "vo": "Of achteraf: kies een opname en tik op de roeier.",
+          "visual": {
+            "source": "a",
+            "what": "Startscherm, tik op Opname analyseren, video kiezen, tik op de roeier (gestippeld kader), voortgang van de analyse.",
+            "ref": "emulator: startscherm, galerij, kiesbeeld"
+          }
+        },
+        {
+          "id": "1.5",
+          "vo": "Op de ergometer? Verbind een Concept2 PM5 of een WaterRower. De app legt de gegevens naast de video, en bij de PM5 loopt de krachtcurve mee.",
+          "visual": {
+            "source": "a",
+            "what": "Ergometer-stand: demo-PM5 verbonden, speler met krachtcurve die meeloopt met de roeier op de erg. Korte inblend van de twee ergometer-namen als tekst (geen logo's).",
+            "ref": "emulator: debug_erg pm5demo en debug_erg_attach"
+          }
+        },
+        {
+          "id": "1.6",
+          "vo": "Cijfers per haal, het O-diagram, een rapport om te delen.",
+          "visual": {
+            "source": "a",
+            "what": "Snelle montage: kerngetallen, O-diagram (kleurlus), PDF-rapport (eerste pagina) met deelmenu.",
+            "ref": "emulator: Analyse-overzicht, debug_render_pdf voor de PDF-pagina"
+          }
+        },
+        {
+          "id": "1.7",
+          "vo": "Roei-coach is gratis voor Android. Alles blijft op je telefoon. Kijk op roei-coach.nl.",
+          "visual": {
+            "source": "c",
+            "what": "Eindkaart in huisstijl A: merkteken (roeier met skelet), woordmerk, 'Gratis · Alles blijft op je telefoon', roei-coach.nl groot. Marine achtergrond #0B2A4A, accent #5CC8FF.",
+            "ref": "docs/huisstijl/logo-woordmerk.svg"
+          }
+        }
+      ],
+      "pauseSec": 0.35
+    },
+    {
+      "id": "video-2",
+      "title": "Een opname analyseren, stap voor stap",
+      "targetSeconds": [
+        120,
+        180
+      ],
+      "scenes": [
+        {
+          "id": "2.1",
+          "vo": "In deze video analyseer je een opname, stap voor stap. Eerst de opname zelf: de kwaliteit hangt vooral af van het beeld.",
+          "visual": {
+            "source": "c",
+            "what": "Titelkaart met merkteken, daarna een korte animatie: een vinkje bij 'goed beeld' en een kruisje bij 'schuin beeld'.",
+            "ref": "huisstijl A"
+          }
+        },
+        {
+          "id": "2.2",
+          "vo": "Film van opzij, loodrecht op de vaarrichting. Telefoon liggend, dichtbij en stabiel. Houd minstens tien halen achter elkaar de roeier in beeld.",
+          "visual": {
+            "source": "c",
+            "what": "Bovenaanzicht-animatie: boot op het water, telefoon op de kant onder 90 graden met de vaarrichting; kijkhoek als lichtblauwe waaier; daarna drie pictogrammen (liggend, dichtbij, stabiel). Daarna 3 s echt beeld van een goed opgenomen clip.",
+            "ref": "eigen SVG/HTML-animatie; clip testdata/coaches/Jos/VID_20230910_115855.mp4 (J07) of een andere zijaanzichtclip"
+          }
+        },
+        {
+          "id": "2.3",
+          "vo": "Kies op het startscherm Opname analyseren, en dan een video uit je galerij.",
+          "visual": {
+            "source": "a",
+            "what": "Startscherm 'Kies een stand' met Live, Opname analyseren, Analyse en Ergometer; tik op Opname analyseren; galerijkiezer met de testvideo.",
+            "ref": "emulator: startscherm en galerij"
+          }
+        },
+        {
+          "id": "2.4",
+          "vo": "Je ziet een stilstaand beeld. Schuif naar een moment waarop de roeier goed zichtbaar is, en tik op de roeier. Het gestippelde kader is het startkader van de volgcamera. Bij een ploeg tik je ze allemaal aan.",
+          "visual": {
+            "source": "a",
+            "what": "Kiesbeeld: schuifbalk, tik op de roeier, gestippeld kader verschijnt. Korte inblend: keuze 2x of 4x bij een ploeg.",
+            "ref": "emulator: galerij, kiesbeeld (J03 voor een skiff, J06 voor het tweetal)"
+          }
+        },
+        {
+          "id": "2.5",
+          "vo": "Optioneel: tik op Voetenbord aanwijzen en dan op de plek waar de voeten staan. Overslaan mag, de app zoekt het zelf.",
+          "visual": {
+            "source": "a",
+            "what": "Knop Voetenbord aanwijzen, tik op de voeten, blauwe markering.",
+            "ref": "emulator: kiesbeeld met voetenbord"
+          }
+        },
+        {
+          "id": "2.6",
+          "vo": "Start de analyse. De app rekent op je telefoon, beeld voor beeld. Er gaat niets naar internet.",
+          "visual": {
+            "source": "a",
+            "what": "Voortgangsbalk van de analyse met teller; daarbij een klein slotje-pictogram met 'op je telefoon'.",
+            "ref": "emulator: analyse loopt"
+          }
+        },
+        {
+          "id": "2.7",
+          "vo": "In de speler houdt de volgcamera de roeier in beeld, ook als de boot door het beeld vaart. Het skelet ligt over de roeier, en het spoor laat zien waar de hand of de rug heen gaat.",
+          "visual": {
+            "source": "a",
+            "what": "Speler: volgcamera, skelet, daarna het spoor wisselen tussen Normaal, Hand en Rug (instelling Spoor).",
+            "ref": "emulator: debug_session_play"
+          }
+        },
+        {
+          "id": "2.8",
+          "vo": "Onder het beeld staat de krachtbron: waar komt de snelheid van het handvat vandaan? Van de benen, de rug of de armen. Let op: dit is geen kracht. Uit video kun je geen kracht meten, alleen beweging.",
+          "visual": {
+            "source": "a",
+            "what": "Inzoomen op de krachtbron-balk onder de speler met blauw (benen), oranje (rug), rood (armen). Tekstlabels 'benen', 'rug', 'armen' verschijnen om beurt.",
+            "ref": "emulator: speler, krachtbron"
+          }
+        },
+        {
+          "id": "2.9",
+          "vo": "Het grijze deel is niet toegewezen: beweging die de app niet betrouwbaar aan benen of rug kan toewijzen, nadat de benen gestrekt zijn.",
+          "visual": {
+            "source": "a",
+            "what": "Dezelfde balk, grijs deel met bijschrift 'niet toegewezen' en markering 'benen gestrekt'.",
+            "ref": "emulator: speler, krachtbron na het strekmoment"
+          }
+        },
+        {
+          "id": "2.10",
+          "vo": "In het overzicht staat bovenaan het tempo per haal. Een open, grijze stip is een onzekere haal, en telt niet mee in het gemiddelde.",
+          "visual": {
+            "source": "a",
+            "what": "Analyse-lijst, open een sessie; tempo-grafiek met stippen, een open grijze stip in beeld gebracht.",
+            "ref": "emulator: Analyse-stand, overzicht, Tempo en snelheid"
+          }
+        },
+        {
+          "id": "2.11",
+          "vo": "De kerngetallen: tempo, stuwtijd, recovertijd, ritme, haallengte en het aandeel van benen, rug en armen. Een getal met een golfteken ervoor is indicatief: gebruik het als richting.",
+          "visual": {
+            "source": "a",
+            "what": "Kerntabel (kerngetallen) scrollt; de regels met ≈ krijgen even een markering.",
+            "ref": "emulator: Analyse-overzicht, Kentallen"
+          }
+        },
+        {
+          "id": "2.12",
+          "vo": "Dan de volgorde. In de stuwfase verwacht je eerst de benen, dan de rug, dan de armen. De app toont per haal het verschil in milliseconden. Onder 50 milliseconden telt niet, tussen 50 en 100 staat er mogelijk.",
+          "visual": {
+            "source": "a",
+            "what": "Kaart 'Volgorde in de haal' met de tijden per haal en de samenvatting; de drempels 50 en 100 ms als bijschrift.",
+            "ref": "emulator: Analyse-overzicht, Volgorde in de haal"
+          }
+        },
+        {
+          "id": "2.13",
+          "vo": "Het O-diagram leggen we uit in een aparte video.",
+          "visual": {
+            "source": "a",
+            "what": "Scroll naar het O-diagram (kleurlus) en laat het even staan; verwijskaart naar video 3.",
+            "ref": "emulator: Analyse-overzicht, O-diagram"
+          }
+        },
+        {
+          "id": "2.14",
+          "vo": "Tot slot het rapport. Tik op Rapport delen en je krijgt een pdf met kerngetallen, conclusies en een bijlage met bronnen. Delen kan via het deelmenu, en alleen als jij dat kiest.",
+          "visual": {
+            "source": "a",
+            "what": "Knop Rapport delen, 'Rapport maken…', deelmenu; daarna twee pagina's van de pdf (kerngetallen en conclusies, bijlage).",
+            "ref": "emulator: Rapport delen; debug_render_pdf voor de pagina's"
+          }
+        },
+        {
+          "id": "2.15",
+          "vo": "Roei-coach is een hulpmiddel voor de coach, geen vervanging van je oog. Meer op roei-coach.nl.",
+          "visual": {
+            "source": "c",
+            "what": "Eindkaart: merkteken, 'Een hulpmiddel voor de coach', roei-coach.nl, verwijzing naar video 3 (O-diagram) en 4 (onder de motorkap).",
+            "ref": "huisstijl A"
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-3",
+      "title": "Het O-diagram lezen",
+      "targetSeconds": [
+        90,
+        120
+      ],
+      "scenes": [
+        {
+          "id": "3.1",
+          "vo": "Het O-diagram laat zien wie wanneer werk doet: benen, rug of armen.",
+          "visual": {
+            "source": "a",
+            "what": "Het O-diagram uit de app, volledig in beeld (gemiddelde van vijf halen), rustig inzoomen.",
+            "ref": "emulator: Analyse-overzicht, O-diagram; of schermafbeelding website 'odiagram'"
+          }
+        },
+        {
+          "id": "3.2",
+          "vo": "Horizontaal staat waar het handvat is: nul procent bij de inpik, het meest voorwaartse punt, honderd procent bij de uitpik, het meest achterwaartse punt. Verticaal staat de snelheid.",
+          "visual": {
+            "source": "c",
+            "what": "Lege assen in huisstijl. De x-as vult zich met 0% (Inpik) en 100% (Uitpik); een zijaanzicht-silhouet van de roeier onder de x-as met een handvat-stip die van inpik naar uitpik schuift. Daarna de y-as: 'snelheid'.",
+            "ref": "eigen SVG/canvas, kleuren zoals de app (zwart, blauw, oranje, rood, grijs)"
+          }
+        },
+        {
+          "id": "3.3",
+          "vo": "Volg het handvat door één haal. Bij de inpik staat het stil. Dan versnelt het en vertraagt het weer tot de uitpik. Dat is de stuwfase, boven de nul.",
+          "visual": {
+            "source": "c",
+            "what": "Animatie: handvat-stip beweegt in de haal, tegelijk tekent de zwarte lijn zich boven de nul; stilstand bij 0% en 100% gemarkeerd; achtergrondtint voor de haal.",
+            "ref": "eigen SVG/canvas; schematisch gemaakte curve (geen echte meetdata, met bijschrift 'schematisch')"
+          }
+        },
+        {
+          "id": "3.4",
+          "vo": "Dan de recover: het handvat gaat terug, dus de lijn loopt onder de nul, van honderd terug naar nul procent. Stuwfase en recover samen vormen een lus: de O.",
+          "visual": {
+            "source": "c",
+            "what": "Vervolg: handvat-stip gaat terug, de lijn tekent zich onder de nul van 100% naar 0%; de lus sluit zich; label 'Recover'.",
+            "ref": "eigen SVG/canvas"
+          }
+        },
+        {
+          "id": "3.5",
+          "vo": "Zwart is het handvat. Daaronder zitten blauw voor de benen, oranje voor de rug en rood voor de armen. Opgeteld geven ze de zwarte lijn. Grijs is niet toegewezen.",
+          "visual": {
+            "source": "c",
+            "what": "De zwarte lijn splitst zich in blauw, oranje en rood die opgeteld weer de zwarte lijn vormen; grijs deel verschijnt na het strekmoment van de benen.",
+            "ref": "eigen SVG/canvas; daarna dezelfde kleuren in de echte app-grafiek (a)"
+          }
+        },
+        {
+          "id": "3.6",
+          "vo": "In de stuwfase verwacht je eerst de benen, dan de rug, dan de armen: dus blauw, oranje, rood.",
+          "visual": {
+            "source": "c",
+            "what": "Drie piekmarkeringen verschijnen achter elkaar op de drie kleurlijnen, met 1, 2, 3.",
+            "ref": "eigen SVG/canvas, schematisch"
+          }
+        },
+        {
+          "id": "3.7",
+          "vo": "Komt rood voor blauw, dan buigen de armen te vroeg. Komt oranje voor blauw, dan opent de rug te vroeg. In de recover komen de benen als laatste.",
+          "visual": {
+            "source": "c",
+            "what": "Twee naast elkaar: links 'volgorde klopt' (blauw, oranje, rood), rechts 'rug te vroeg' (oranje piek vóór blauw) met rode pijl. Beide duidelijk gemerkt 'schematisch voorbeeld'. Daarna een korte recover-inzet.",
+            "ref": "eigen SVG/canvas; optioneel echt voorbeeld uit app: J06 (volgorde klopt in 11 van 11 halen)"
+          }
+        },
+        {
+          "id": "3.8",
+          "vo": "Je kiest wat je ziet: het gemiddelde van de vijf meest gelijke halen, één haal, of alle halen over elkaar. Liggen ze dicht bij elkaar, dan is de roeier regelmatig.",
+          "visual": {
+            "source": "a",
+            "what": "Schakelaar Gemiddeld, Gekozen haal, Alle halen in de app; 'Alle halen' eerst met een rustig, dan met een rommelig voorbeeld naast elkaar.",
+            "ref": "emulator: Analyse-overzicht, O-diagram met de drie weergaven"
+          }
+        },
+        {
+          "id": "3.9",
+          "vo": "Bij een ploeg heeft elke plaats een eigen O-diagram, met de slagroeier in grijs erachter. Zo zie je of een roeier zijn werk anders verdeelt dan de slagroeier.",
+          "visual": {
+            "source": "a",
+            "what": "Ploegscherm met het O-diagram per roeier: gekozen plaats in kleur, de slagroeier grijs; wisselen tussen Handvat, Benen, Rug en Armen.",
+            "ref": "emulator: debug_crew_open met de J06-ploegsessie"
+          }
+        },
+        {
+          "id": "3.10",
+          "vo": "Het blijft een schatting uit video. Armen worden vaak onderschat. Gebruik het O-diagram als gespreksstof met de roeier, niet als meetinstrument.",
+          "visual": {
+            "source": "c",
+            "what": "Eindkaart met de drie kernpunten (assen, kleuren, volgorde) als samenvatting en roei-coach.nl.",
+            "ref": "huisstijl A"
+          }
+        }
+      ]
+    },
+    {
+      "id": "video-4",
+      "title": "Onder de motorkap: hoe Roei-coach rekent",
+      "targetSeconds": [
+        180,
+        240
+      ],
+      "scenes": [
+        {
+          "id": "4.1",
+          "vo": "Hoe komt Roei-coach van een video naar een O-diagram? We kijken onder de motorkap, en laten ook de grenzen zien.",
+          "visual": {
+            "source": "c",
+            "what": "Titelkaart; daarna een stroomschema in huisstijl met vijf blokken (Video, Skelet, Haal, Snelheden, Cijfers) dat zich stap voor stap opbouwt en door de rest van de video als voortgangsbalk blijft staan.",
+            "ref": "eigen SVG/HTML"
+          }
+        },
+        {
+          "id": "4.2",
+          "vo": "Stap een: de houding. Elk beeld gaat langs MediaPipe, een houdingsherkenner van Google. Die geeft drieëndertig punten van de roeier terug: schouders, ellebogen, polsen, heupen, knieën, enkels. Dat is het skelet. Het draait op je telefoon. Een filter strijkt het trillen eruit.",
+          "visual": {
+            "source": "b",
+            "what": "Eén stilstaand beeld van de roeier, daarover verschijnen de 33 punten één voor één en verbinden zich tot het skelet; bij 'schouders', 'heupen', 'knieën' lichten die punten op. Gezichten vervagen (ook de gezichtspunten van het model niet tonen). Daarna twee lijntjes naast elkaar voor één polspunt over de tijd: ruw (trillend) en gladgestreken (het filter).",
+            "ref": "testdata/coaches/Jos/VID_20220525_182749.mp4 (J06) met vooraf berekende punten uit het zijspoor of golden; stroomschema: blok Skelet; ruwe en gladde reeks uit het golden-bestand (J06)"
+          }
+        },
+        {
+          "id": "4.3",
+          "vo": "De app kiest de best zichtbare kant en rekent hoeken uit: knie, heup, elleboog en de stand van de romp. De positie van de hand meet ze in romplengtes, van schouder tot heup.",
+          "visual": {
+            "source": "c",
+            "what": "Skelet in zijaanzicht met hoekbogen bij knie, heup en elleboog en een meetlijntje 'romplengte' (schouder tot heup); een pijl voor de richting van de voeten.",
+            "ref": "eigen SVG, op een stilstaand beeld van J06 (b) als achtergrond"
+          }
+        },
+        {
+          "id": "4.4",
+          "vo": "Het handvat beweegt heen en weer, en daaruit leidt de app de halen af. Handen het dichtst bij de voeten: inpik. Het dichtst bij het lichaam: uitpik. Slagen per minuut is zestig gedeeld door de duur van de haal.",
+          "visual": {
+            "source": "c",
+            "what": "Golvende lijn van de handpositie met inpik-markeringen (boven) en uitpik-markeringen (onder); de tijd tussen twee inpikken wordt gemeten en 'slagen per minuut' verschijnt.",
+            "ref": "echte handpositie-reeks van J06 uit het golden-bestand, getekend als lijn"
+          }
+        },
+        {
+          "id": "4.5",
+          "vo": "Het beeld loopt een fractie achter: inpik en uitpik liggen tot 0,3 seconde te laat. De app corrigeert dat.",
+          "visual": {
+            "source": "c",
+            "what": "Dezelfde lijn met twee markeringen: 'gevonden' en 'coach', een pijltje van 0,3 s ertussen, daarna het venster dat naar links schuift.",
+            "ref": "eigen SVG; cijfers uit docs/analyse-algoritmes.md 16.1b"
+          }
+        },
+        {
+          "id": "4.6",
+          "vo": "Nu de kern: hoe snel beweegt het handvat ten opzichte van de boot? Dat is de som van drie bewegingen. Benen: de heup ten opzichte van het voetenbord. Rug: de schouder ten opzichte van de heup. Armen: de pols ten opzichte van de schouder.",
+          "visual": {
+            "source": "c",
+            "what": "Skelet met drie gekleurde stukjes: blauw (voetenbord naar heup), oranje (heup naar schouder), rood (schouder naar pols); onder elkaar drie snelheidscurves die optellen tot de zwarte handvatlijn.",
+            "ref": "eigen SVG; echte curves van J06 uit het golden-bestand"
+          }
+        },
+        {
+          "id": "4.7",
+          "vo": "Dat zijn de blauwe, oranje en rode lijnen. De benen tellen alleen tot ze gestrekt zijn. De rest heet niet toegewezen.",
+          "visual": {
+            "source": "a",
+            "what": "O-diagram uit de app met de drie kleuren en het grijze deel; bij het woord 'gestrekt' een markering op het moment dat de benen stoppen.",
+            "ref": "emulator: Analyse-overzicht, O-diagram; schermafbeelding website 'odiagram'"
+          }
+        },
+        {
+          "id": "4.8",
+          "vo": "Daarvoor moet de app weten waar de boot is. De voeten staan vast in de boot, maar de boot vaart en de camera beweegt mee. Daarom volgt de app puntjes op de romp van de boot en rekent die beweging eruit. Lukt dat niet, dan valt ze terug op het gemiddelde van de heup, een benadering.",
+          "visual": {
+            "source": "b",
+            "what": "Beeld van de boot met een paar volgpuntjes op de romp die meebewegen terwijl de roeier heen en weer gaat; het getikte voetenbord als blauw punt. Daarna een korte inblend van de melding 'Bootreferentie: heupgemiddelde (benadering)'.",
+            "ref": "J06 met puntjes uit het romp-volgen (lab/eval/out/hull1e4c, niet in git) of nagetekend in SVG; melding uit de app (a)"
+          }
+        },
+        {
+          "id": "4.9",
+          "vo": "De volgcamera is een kader dat de roeier volgt. Het spoor van hand of rug wordt in dat kader vastgelegd, zodat het klopt ten opzichte van roeier en boot, ook als de camera meedraait.",
+          "visual": {
+            "source": "a",
+            "what": "Speler: volgkader zichtbaar maken (kader dat meeloopt), spoor Hand en daarna Rug; camera draait mee.",
+            "ref": "emulator: debug_session_play met een clip waarin de camera meebeweegt (J03 of J07)"
+          }
+        },
+        {
+          "id": "4.10",
+          "vo": "Bij boordroeien kijkt de camera naar één kant van de boot. Roeiers met de riem aan de andere kant worden apart vergeleken, alleen op heup en romp. Die aanname hebben we nog niet getoetst.",
+          "visual": {
+            "source": "a",
+            "what": "Ploegscherm: de kaart 'Kant van de riem per plaats' met Bakboord en Stuurboord; camera-kant aangegeven.",
+            "ref": "emulator: debug_crew_open (J06 2x)"
+          }
+        },
+        {
+          "id": "4.11",
+          "vo": "Elke haal wordt gecontroleerd op ritme, volgorde en handvatspoor. Wat er niet door komt, telt niet mee. Het O-diagram toont de vijf halen die het meest op elkaar lijken.",
+          "visual": {
+            "source": "a",
+            "what": "Halenlijst met onzekere halen tussen haakjes, tempo-grafiek met open grijze stippen; de vijf gekozen halen lichten op.",
+            "ref": "emulator: Analyse-overzicht, Haaloverzicht en Tempo"
+          }
+        },
+        {
+          "id": "4.12",
+          "vo": "Op de ergometer leest de app via Bluetooth mee. Bij de PM5: krachtcurve, vermogen en tempo per haal. Bij de WaterRower: vermogen, split en tempo per haal.",
+          "visual": {
+            "source": "a",
+            "what": "Ergometer-stand: apparaat kiezen en verbinden (demo), daarna twee korte schermen: PM5 met krachtcurve, WaterRower zonder krachtcurve maar met vermogen, split en tempo.",
+            "ref": "emulator: debug_erg pm5demo, debug_erg wrdemo"
+          }
+        },
+        {
+          "id": "4.13",
+          "vo": "Het lastige is de tijd: ergometer, telefoon en camera hebben elk een eigen klok. Bij de PM5 rekent de app de klok om naar videotijd en legt elke krachtcurve op de inpik van die haal. Zo loopt de curve mee met de beweging.",
+          "visual": {
+            "source": "c",
+            "what": "Drie tijdlijnen (ergometer, telefoon, video) die tot één lijn worden samengebracht; de krachtcurve schuift op de inpik van de roeier. Dan het schuifje uit de speler (a, kort).",
+            "ref": "eigen SVG; schuif uit de speler: emulator, debug_erg_attach"
+          }
+        },
+        {
+          "id": "4.14",
+          "vo": "Een WaterRower meldt alleen na elke haal iets: de koppeling is per haal, ongeveer een seconde nauwkeurig.",
+          "visual": {
+            "source": "c",
+            "what": "Tijdlijn met per haal één blokje van de WaterRower en de inpikken in de video eronder; een marge van 'ongeveer 1 s' als haakje.",
+            "ref": "eigen SVG"
+          }
+        },
+        {
+          "id": "4.15",
+          "vo": "De app heeft geen toestemming om het internet op te gaan. Video, skelet en cijfers blijven op je telefoon en gaan alleen weg als jij ze deelt. Bluetooth is alleen voor de ergometer.",
+          "visual": {
+            "source": "c",
+            "what": "Telefoonsilhouet met video, skelet en cijfers erin; een doorgestreept wolk-/internetpictogram; Bluetooth-pictogram alleen naar de ergometer. Kort bijschrift 'Geen internettoestemming in de app'.",
+            "ref": "huisstijl A; feit: AndroidManifest.xml verwijdert INTERNET en ACCESS_NETWORK_STATE"
+          }
+        },
+        {
+          "id": "4.16",
+          "vo": "Let op: een rapport van een ergometer-sessie bevat stilstaande beelden uit de video, niet vervaagd.",
+          "visual": {
+            "source": "a",
+            "what": "Pdf-pagina van een ergometer-rapport met een stilstaand beeld, met een tekstbalk 'niet vervaagd'.",
+            "ref": "emulator: debug_render_pdf van een ergometer-sessie"
+          }
+        },
+        {
+          "id": "4.17",
+          "vo": "Kortom: een schatting uit video, met controles. Goed genoeg voor het gesprek met je roeier, geen meetinstrument. Meer op roei-coach.nl.",
+          "visual": {
+            "source": "c",
+            "what": "Eindkaart met het stroomschema van vijf blokken volledig gevuld, daaronder roei-coach.nl.",
+            "ref": "huisstijl A"
+          }
+        }
+      ]
+    }
+  ]
+}

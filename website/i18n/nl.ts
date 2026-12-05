@@ -8,7 +8,7 @@ export const nl = {
     tagline: 'Technieksanalyse voor roeicoaches, gratis op je telefoon',
     skip: 'Direct naar de inhoud',
     navLabel: 'Hoofdmenu',
-    nav: { home: 'Home', analyse: 'Analyseer een video', shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
+    nav: { home: 'Home', analyse: 'Analyseer een video', video: "Video's", shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
     footerLine: 'Roei-coach is gratis, zonder account en zonder advertenties. De analyse gebeurt op je eigen telefoon of, op de pagina Analyseer een video, in je eigen browser.',
     footerPrivacy: 'Privacyverklaring',
     footerHelp: 'Hulp en handleiding',
@@ -100,10 +100,31 @@ export const nl = {
     ],
     ctaTitle: 'Binnenkort te installeren',
     ctaText: 'De app is gratis en komt in de Google Play Store. Android alleen; een iPhone-versie is er niet.',
-    ctaLinks: { analyse: 'Analyseer een video in je browser', shots: 'Bekijk de schermafbeeldingen', help: 'Lees hoe je het beste filmt' },
+    ctaLinks: { analyse: 'Analyseer een video in je browser', shots: 'Bekijk de schermafbeeldingen', video: "Bekijk de video's", help: 'Lees hoe je het beste filmt' },
     webAnalyseTitle: 'Ook in je browser',
     webAnalyseText: 'Geen Android-telefoon bij de hand? Op de pagina "Analyseer een video" kies je een opname van je computer en krijg je dezelfde analyse. De video blijft op je eigen computer; er wordt niets geüpload.',
-    webAnalyseButton: 'Analyseer een video'
+    webAnalyseButton: 'Analyseer een video',
+    videoTitle: 'Zie het in 48 seconden',
+    videoText: 'Een korte video laat zien wat Roei-coach doet: van opname tot skelet, krachtbron en O-diagram.',
+    videoAlt: 'Beeld uit de video "Roei-coach in het kort"',
+    videoLink: "Bekijk de video's"
+  },
+  video: {
+    seoTitle: "Video's over Roei-coach",
+    seoDescription: "Vier korte uitlegvideo's met Nederlandse ondertitels: Roei-coach in het kort, een opname analyseren, het O-diagram lezen en hoe de app rekent.",
+    title: "Video's",
+    lead: "Vier korte uitlegvideo's over Roei-coach, van een overzicht in minder dan een minuut tot een kijkje onder de motorkap. De video's staan op deze website zelf: er wordt niets van buiten geladen en er is geen tracking. Ze starten pas als je op afspelen drukt.",
+    duration: 'Duur',
+    captionsHint: 'Ondertitels (Nederlands) zet je aan met de CC-knop in de speler.',
+    captionsDownload: 'Ondertitels downloaden (.srt)',
+    captionsTrack: 'Nederlands',
+    fallback: 'Je browser kan deze video niet afspelen.',
+    items: {
+      'roei-coach-in-het-kort': { title: 'Roei-coach in het kort', duration: '0:48', text: 'In minder dan een minuut: wat de gratis Android-app doet, van filmen en aantikken tot skelet, krachtbron en O-diagram, ook op de ergometer.' },
+      'opname-analyseren': { title: 'Een opname analyseren, stap voor stap', duration: '2:43', text: 'Een opname kiezen, de roeier aantikken, de speler met skelet en spoor, de krachtbron, de kerngetallen, de volgorde in de haal en het pdf-rapport.' },
+      'o-diagram-lezen': { title: 'Het O-diagram lezen', duration: '1:50', text: 'De assen, hoe de lus ontstaat, wat de kleuren betekenen, welke volgorde je verwacht en hoe je een ploeg vergelijkt. De voorbeelden zijn getekend, niet gemeten.' },
+      'onder-de-motorkap': { title: 'Onder de motorkap: hoe Roei-coach rekent', duration: '3:45', text: 'Van houdingsherkenning via het vinden van de halen naar de snelheden van benen, rug en armen, met boordroeien, de ergometerkoppeling en wat er met je video gebeurt.' }
+    }
   },
   shots: {
     seoTitle: 'Schermafbeeldingen van Roei-coach',

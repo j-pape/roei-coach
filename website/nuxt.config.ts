@@ -36,6 +36,6 @@ export default defineNuxtConfig({
   experimental: { payloadExtraction: false },
   nitro: {
     output: { dir: process.env.NUXT_NITRO_OUTPUT_DIR || '.output' },
-    prerender: { routes: ['/', '/analyse/', '/schermafbeeldingen/', '/privacy/', '/hulp/', '/404.html'], crawlLinks: true, failOnError: true }
+    prerender: { routes: ['/', '/analyse/', '/video/', '/schermafbeeldingen/', '/privacy/', '/hulp/', '/404.html'], crawlLinks: true, failOnError: true }
   }
 })

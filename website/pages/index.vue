@@ -37,6 +37,17 @@ const hero = SHOTS.find((s) => s.id === 'home')!
       </div>
     </section>
 
+    <section aria-labelledby="h-video">
+      <div class="wrap teaser">
+        <NuxtLink to="/video/" class="poster" data-testid="home-video-poster"><img src="/video/roei-coach-in-het-kort-poster.jpg" :alt="h.videoAlt" width="1920" height="1080" loading="lazy" decoding="async" /></NuxtLink>
+        <div class="prose">
+          <h2 id="h-video">{{ h.videoTitle }}</h2>
+          <p>{{ h.videoText }}</p>
+          <p><NuxtLink to="/video/" data-testid="home-video">{{ h.videoLink }}</NuxtLink></p>
+        </div>
+      </div>
+    </section>
+
     <section class="alt" aria-labelledby="h-for">
       <div class="wrap prose">
         <h2 id="h-for">{{ h.forTitle }}</h2>
@@ -74,6 +85,7 @@ const hero = SHOTS.find((s) => s.id === 'home')!
         <PlayStoreButton />
         <p class="btn-row">
           <NuxtLink to="/analyse/">{{ h.ctaLinks.analyse }}</NuxtLink>
+          <NuxtLink to="/video/">{{ h.ctaLinks.video }}</NuxtLink>
           <NuxtLink to="/schermafbeeldingen/">{{ h.ctaLinks.shots }}</NuxtLink>
           <NuxtLink to="/hulp/">{{ h.ctaLinks.help }}</NuxtLink>
         </p>

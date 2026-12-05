@@ -1,0 +1,51 @@
+1
+00:00:00,500 --> 00:00:03,947
+Je ziet vanaf de kant dat er iets niet klopt in de haal.
+
+2
+00:00:03,947 --> 00:00:05,388
+Maar wat?
+
+3
+00:00:05,890 --> 00:00:08,968
+Roei-coach legt een skelet over de roeier.
+
+4
+00:00:08,968 --> 00:00:11,087
+Met alleen je telefoon.
+
+5
+00:00:11,592 --> 00:00:16,625
+Live, tijdens de training: skelet, slagen per minuut en split.
+
+6
+00:00:17,078 --> 00:00:21,075
+Of achteraf: kies een opname en tik op de roeier.
+
+7
+00:00:21,532 --> 00:00:23,443
+Op de ergometer?
+
+8
+00:00:23,443 --> 00:00:27,812
+Verbind een Concept2 PM5 of een WaterRower.
+
+9
+00:00:27,812 --> 00:00:33,634
+De app legt de gegevens naast de video, en bij de PM5 loopt de krachtcurve mee.
+
+10
+00:00:34,146 --> 00:00:38,846
+Cijfers per haal, het O-diagram, een rapport om te delen.
+
+11
+00:00:39,296 --> 00:00:42,207
+Roei-coach is gratis voor Android.
+
+12
+00:00:42,207 --> 00:00:44,624
+Alles blijft op je telefoon.
+
+13
+00:00:44,624 --> 00:00:47,315
+Kijk op roei-coach.nl.

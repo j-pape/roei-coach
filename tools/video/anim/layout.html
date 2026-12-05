@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8">
+<style>
+:root{--primary:#0B5CAD;--accent:#5CC8FF;--navy:#0B2A4A;--text:#12202E;--tile:#EAF1F8}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;font-family:'Ubuntu Sans','Ubuntu',sans-serif}
+#bg{position:absolute;inset:0;background:radial-gradient(1200px 900px at 78% 40%,#124a80 0%,#0B2A4A 62%,#08203a 100%)}
+#brand{position:absolute;left:110px;top:70px;display:flex;align-items:center;gap:18px;color:#fff;font-weight:600;font-size:34px;letter-spacing:.2px}
+#brand img{width:62px;height:62px}
+#txt{position:absolute;left:110px;top:240px;width:700px;color:#fff}
+#txt h1{font-weight:650;font-size:70px;line-height:1.08;letter-spacing:-.5px}
+#txt h1:after{content:"";display:block;width:92px;height:6px;border-radius:3px;background:var(--accent);margin:28px 0 30px}
+#txt p{font-size:38px;line-height:1.35;color:#CDEBFF;font-weight:400}
+#txt ul{list-style:none;padding:0;margin-top:6px}
+#txt li{font-size:36px;line-height:1.35;color:#CDEBFF;padding-left:34px;position:relative;margin:6px 0}
+#txt li:before{content:"";position:absolute;left:0;top:.55em;width:14px;height:14px;border-radius:50%;background:var(--accent)}
+#foot{position:absolute;left:110px;bottom:64px;width:700px;font-size:25px;line-height:1.35;color:#8fb6d6}
+#dev{position:absolute;background:#05121f;box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 2px #1d3a57}
+#card{position:absolute;box-shadow:0 30px 80px rgba(0,0,0,.5);background:#fff}
+#cap{position:absolute;color:#CDEBFF;font-size:24px;text-align:center}
+#mask{position:absolute;inset:0;background:#000;display:none}
+#mask div{position:absolute;background:#fff}
+</style>
+<div id="bg"></div>
+<div id="brand"><img src="merk.svg"><span>Roei-coach</span></div>
+<div id="txt"></div><div id="foot"></div><div id="dev" style="display:none"></div><div id="card" style="display:none"></div><div id="cap"></div>
+<div id="mask"><div id="mhole"></div></div>
+<script>
+window.draw=(L)=>{
+  const t=document.getElementById('txt');
+  t.style.left=(L.textLeft??110)+'px'; t.style.width=(L.textWidth??700)+'px';
+  t.innerHTML=(L.title?`<h1>${L.title}</h1>`:'')+(L.body?`<p>${L.body}</p>`:'')+(L.bullets?`<ul>${L.bullets.map(b=>`<li>${b}</li>`).join('')}</ul>`:'');
+  t.style.top=(L.textTop??240)+'px';
+  document.getElementById('foot').textContent=L.footer||'';
+  const s=L.screen; // {x,y,w,h,r}
+  const dev=document.getElementById('dev'), card=document.getElementById('card'), cap=document.getElementById('cap');
+  dev.style.display=card.style.display='none'; cap.textContent='';
+  if(s){
+    if(L.mode==='phone'){const b=14;Object.assign(dev.style,{display:'block',left:(s.x-b)+'px',top:(s.y-b)+'px',width:(s.w+2*b)+'px',height:(s.h+2*b)+'px',borderRadius:(s.r+b)+'px'});}
+    else {Object.assign(card.style,{display:'block',left:s.x+'px',top:s.y+'px',width:s.w+'px',height:s.h+'px',borderRadius:s.r+'px',background:'#F6F9FC'});}
+    if(L.caption){Object.assign(cap.style,{left:s.x+'px',width:s.w+'px',top:(s.y+s.h+(L.mode==='phone'?26:18))+'px'});cap.textContent=L.caption;}
+  }
+  const m=document.getElementById('mhole');
+  if(s)Object.assign(m.style,{left:s.x+'px',top:s.y+'px',width:s.w+'px',height:s.h+'px',borderRadius:s.r+'px'});
+};
+window.setMask=(on)=>{document.getElementById('mask').style.display=on?'block':'none'};
+document.fonts.ready.then(()=>window.__ready=true);
+</script>

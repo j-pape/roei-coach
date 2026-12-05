@@ -47,3 +47,11 @@ testpakket/
 
 # huisstijlvoorstellen (voorstelronde, lokaal)
 huisstijl-voorstellen/
+
+# uitlegvideo's (tools/video): Python-venv met edge-tts, TTS-cache en uitvoer (voice-over, ondertitels, renders)
+tools/video/.venv/
+tools/video/.cache/
+tools/video/out/
+
+# uitlegvideo MP4 (te groot voor git; de deploy neemt ze mee uit deze map)
+website/public/video/*.mp4

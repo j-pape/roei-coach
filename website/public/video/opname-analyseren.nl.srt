@@ -1,0 +1,167 @@
+1
+00:00:00,500 --> 00:00:04,721
+In deze video analyseer je een opname, stap voor stap.
+
+2
+00:00:04,721 --> 00:00:09,411
+Eerst de opname zelf: de kwaliteit hangt vooral af van het beeld.
+
+3
+00:00:10,022 --> 00:00:13,612
+Film van opzij, loodrecht op de vaarrichting.
+
+4
+00:00:13,612 --> 00:00:17,005
+Telefoon liggend, dichtbij en stabiel.
+
+5
+00:00:17,005 --> 00:00:21,041
+Houd minstens tien halen achter elkaar de roeier in beeld.
+
+6
+00:00:21,656 --> 00:00:26,832
+Kies op het startscherm Opname analyseren, en dan een video uit je galerij.
+
+7
+00:00:27,386 --> 00:00:29,726
+Je ziet een stilstaand beeld.
+
+8
+00:00:29,726 --> 00:00:34,643
+Schuif naar een moment waarop de roeier goed zichtbaar is, en tik op de roeier.
+
+9
+00:00:34,643 --> 00:00:38,714
+Het gestippelde kader is het startkader van de volgcamera.
+
+10
+00:00:38,714 --> 00:00:41,416
+Bij een ploeg tik je ze allemaal aan.
+
+11
+00:00:42,020 --> 00:00:47,193
+Optioneel: tik op Voetenbord aanwijzen en dan op de plek waar de voeten staan.
+
+12
+00:00:47,193 --> 00:00:50,503
+Overslaan mag, de app zoekt het zelf.
+
+13
+00:00:51,110 --> 00:00:53,045
+Start de analyse.
+
+14
+00:00:53,045 --> 00:00:56,748
+De app rekent op je telefoon, beeld voor beeld.
+
+15
+00:00:56,748 --> 00:00:59,117
+Er gaat niets naar internet.
+
+16
+00:00:59,720 --> 00:01:03,028
+In de speler houdt de volgcamera de roeier in beeld,
+
+17
+00:01:03,028 --> 00:01:05,381
+ook als de boot door het beeld vaart.
+
+18
+00:01:05,381 --> 00:01:07,315
+Het skelet ligt over de roeier,
+
+19
+00:01:07,315 --> 00:01:10,810
+en het spoor laat zien waar de hand of de rug heen gaat.
+
+20
+00:01:11,426 --> 00:01:16,552
+Onder het beeld staat de krachtbron: waar komt de snelheid van het handvat vandaan?
+
+21
+00:01:16,552 --> 00:01:19,623
+Van de benen, de rug of de armen.
+
+22
+00:01:19,623 --> 00:01:22,385
+Let op: dit is geen kracht.
+
+23
+00:01:22,385 --> 00:01:26,433
+Uit video kun je geen kracht meten, alleen beweging.
+
+24
+00:01:27,044 --> 00:01:30,302
+Het grijze deel is niet toegewezen: beweging die de
+
+25
+00:01:30,302 --> 00:01:33,623
+app niet betrouwbaar aan benen of rug kan toewijzen,
+
+26
+00:01:33,623 --> 00:01:35,458
+nadat de benen gestrekt zijn.
+
+27
+00:01:36,014 --> 00:01:39,616
+In het overzicht staat bovenaan het tempo per haal.
+
+28
+00:01:39,616 --> 00:01:45,318
+Een open, grijze stip is een onzekere haal, en telt niet mee in het gemiddelde.
+
+29
+00:01:45,920 --> 00:01:50,463
+De kerngetallen: tempo, stuwtijd, recovertijd, ritme,
+
+30
+00:01:50,463 --> 00:01:54,748
+haallengte en het aandeel van benen, rug en armen.
+
+31
+00:01:54,748 --> 00:01:59,867
+Een getal met een golfteken ervoor is indicatief: gebruik het als richting.
+
+32
+00:02:00,482 --> 00:02:02,346
+Dan de volgorde.
+
+33
+00:02:02,346 --> 00:02:07,322
+In de stuwfase verwacht je eerst de benen, dan de rug, dan de armen.
+
+34
+00:02:07,322 --> 00:02:11,012
+De app toont per haal het verschil in milliseconden.
+
+35
+00:02:11,012 --> 00:02:16,358
+Onder 50 milliseconden telt niet, tussen 50 en 100 staat er mogelijk.
+
+36
+00:02:16,964 --> 00:02:20,723
+Het O-diagram leggen we uit in een aparte video.
+
+37
+00:02:21,278 --> 00:02:23,297
+Tot slot het rapport.
+
+38
+00:02:23,297 --> 00:02:27,294
+Tik op Rapport delen en je krijgt een pdf met kerngetallen,
+
+39
+00:02:27,294 --> 00:02:29,868
+conclusies en een bijlage met bronnen.
+
+40
+00:02:29,868 --> 00:02:34,058
+Delen kan via het deelmenu, en alleen als jij dat kiest.
+
+41
+00:02:34,664 --> 00:02:39,361
+Roei-coach is een hulpmiddel voor de coach, geen vervanging van je oog.
+
+42
+00:02:39,361 --> 00:02:42,183
+Meer op roei-coach.nl.
