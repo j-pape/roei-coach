@@ -74,7 +74,18 @@ data class SessionEntity(
     @ColumnInfo(defaultValue = "0") val ergManualMs: Double = 0.0,
     val ergFile: String? = null,
     @ColumnInfo(defaultValue = "0") val ergAnalysisVersion: Int = 0,
-)
+    /**
+     * Stand van de analyse (schema 7): [ANALYSIS_DONE] (standaard; ook alle sessies van voor 0.8.0) of [ANALYSIS_PENDING] = een opname uit Live of de Ergometer-stand die nog niet met het zware model
+     * is geanalyseerd. Het resultaat in de rij en het ruwe bestand is dan alleen het live-resultaat; de lijst en het sessiescherm tonen "nog niet geanalyseerd" met een knop "Analyseer".
+     */
+    @ColumnInfo(defaultValue = "done") val analysisState: String = ANALYSIS_DONE,
+) {
+    /** Wacht op de analyse van de opgeslagen video (zie [analysisState]). */
+    val needsAnalysis: Boolean get() = analysisState == ANALYSIS_PENDING
+}
+
+const val ANALYSIS_DONE = "done"
+const val ANALYSIS_PENDING = "pending"
 
 const val VIEW_SIDE = "zijaanzicht"
 const val VIEW_TOP = "bovenaanzicht"

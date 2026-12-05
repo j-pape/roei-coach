@@ -77,6 +77,8 @@ class SessionStore(
         result: AnalysisResult, videoUri: String, source: String, settings: SessionSettings, thumb: Bitmap? = null, name: String? = null, riderHeightCm: Int? = null,
         /** Ploegsessie: de ruwe uitkomst van alle plaatsen (`result` is de slag) en de bootsoort. */
         crewRaw: nl.roeicoach.analysis.CrewRaw? = null, boatType: String? = null, oar: List<nl.roeicoach.core.OarSide> = emptyList(),
+        /** [ANALYSIS_PENDING] voor een live-opname die nog met het zware model geanalyseerd moet worden. */
+        analysisState: String = ANALYSIS_DONE,
     ): Long = withContext(Dispatchers.IO) {
         val sub = UUID.randomUUID().toString()
         val rawRel = "$sub/raw.json.gz"
@@ -99,7 +101,7 @@ class SessionStore(
             strokeCount = d.strokes.size, reliableCount = d.reliableCount, meanSpm = d.meanSpm, spmStd = d.spmStd, hasGps = result.gps.isNotEmpty(),
             torsoPx = d.quality?.torsoPx,
             kpiMeanJson = d.kpiMean?.let { SessionJson.kpis(it) }, kpiSpreadJson = d.kpiSpread?.let { SessionJson.kpis(it) }, odiagramJson = d.odiagram?.let { SessionJson.odiagram(it) },
-            boatType = boatType,
+            boatType = boatType, analysisState = analysisState,
         )
         if (crewRaw == null) return@withContext dao.saveSession(s, d.strokes.map { strokeEntity(it) })
         // ploeg: een ruw bestand per plaats (de slag deelt dat van de sessie)
@@ -113,6 +115,31 @@ class SessionStore(
             )
         }
         dao.saveCrewSession(s, d.strokes.map { strokeEntity(it) }, seats)
+    }
+
+    /**
+     * Vervangt het resultaat van een bestaande sessie door een nieuwe analyse (de zware analyse achteraf van een live-opname): het ruwe bestand, de samenvatting en de halen worden
+     * overschreven, de sessie wordt "geanalyseerd". Naam, lengte, miniatuur, bron en erg-gegevens blijven; bij een erg-sessie worden de erg-rijen en de synchronisatie opnieuw
+     * berekend op de nieuwe video-inpikken. Geeft false als de sessie niet (meer) bestaat.
+     */
+    suspend fun replaceResult(id: Long, result: AnalysisResult, settings: SessionSettings): Boolean = withContext(Dispatchers.IO) {
+        val old = dao.session(id) ?: return@withContext false
+        RawStore.write(File(dir, old.rawFile), RawBundle(result.raw, result.gps))
+        val d = SessionAnalytics.derive(result, old.riderHeightCm, null)
+        val raw = result.raw
+        val roi = raw.initialRoi
+        val foot = raw.footTapPx
+        val updated = old.copy(
+            videoWidth = result.video.width, videoHeight = result.video.height, videoRotation = result.video.rotation, durationSec = result.video.durationSec, fps = result.fps,
+            roiX = roi.x, roiY = roi.y, roiW = roi.w, roiH = roi.h, startSec = raw.startSec, footMode = if (foot == null) "none" else if (raw.footAuto) "auto" else "tap", footTapX = foot?.x, footTapY = foot?.y,
+            settingsJson = settings.toJson(), appVersion = BuildConfig.VERSION_NAME, analysisVersion = SessionAnalytics.VERSION,
+            strokeCount = d.strokes.size, reliableCount = d.reliableCount, meanSpm = d.meanSpm, spmStd = d.spmStd, hasGps = result.gps.isNotEmpty(), torsoPx = d.quality?.torsoPx,
+            kpiMeanJson = d.kpiMean?.let { SessionJson.kpis(it) }, kpiSpreadJson = d.kpiSpread?.let { SessionJson.kpis(it) }, odiagramJson = d.odiagram?.let { SessionJson.odiagram(it) },
+            selectionJson = null, analysisState = ANALYSIS_DONE,
+        )
+        dao.replaceAnalysis(updated, d.strokes.map { strokeEntity(it) })
+        if (updated.ergFile != null) recomputeErg(id)
+        true
     }
 
     /**

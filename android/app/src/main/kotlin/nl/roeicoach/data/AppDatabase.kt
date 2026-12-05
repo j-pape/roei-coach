@@ -7,11 +7,11 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 
 /**
- * De lokale database (Room/SQLite): sessies en hun halen. Versie 6. Het schema wordt bij elke build geëxporteerd naar `app/schemas/` (in git),
+ * De lokale database (Room/SQLite): sessies en hun halen. Versie 7. Het schema wordt bij elke build geëxporteerd naar `app/schemas/` (in git),
  * zodat een migratie tegen het vorige schema te testen is. Een schemawijziging gaat als volgt: verhoog `version`, voeg een `Migration(n, n+1)` toe
  * aan [Migrations.ALL] en bouw opnieuw (het nieuwe schemabestand komt erbij). Eerdere analyses (van voor fase 4) staan alleen in het geheugen en worden niet gemigreerd.
  */
-@Database(entities = [SessionEntity::class, StrokeEntity::class, SeatEntity::class, ErgStrokeEntity::class], version = 6, exportSchema = true)
+@Database(entities = [SessionEntity::class, StrokeEntity::class, SeatEntity::class, ErgStrokeEntity::class], version = 7, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun sessions(): SessionDao
 
@@ -85,5 +85,11 @@ object Migrations {
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_erg_strokes_sessionId` ON `erg_strokes` (`sessionId`)")
         }
     }
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    /** 6 -> 7 (0.8.0): `sessions.analysisState`: "pending" = Live-/erg-opname die nog niet geanalyseerd is; bestaande sessies zijn "done". */
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `sessions` ADD COLUMN `analysisState` TEXT NOT NULL DEFAULT 'done'")
+        }
+    }
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 }

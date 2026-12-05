@@ -1,0 +1,694 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 7,
+    "identityHash": "b6e0b8dc472c73ca7e9f7fa7b34b08e8",
+    "entities": [
+      {
+        "tableName": "sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `createdAt` INTEGER NOT NULL, `source` TEXT NOT NULL, `videoUri` TEXT NOT NULL, `videoName` TEXT NOT NULL, `name` TEXT, `riderHeightCm` INTEGER, `videoWidth` INTEGER NOT NULL, `videoHeight` INTEGER NOT NULL, `videoRotation` INTEGER NOT NULL, `durationSec` REAL NOT NULL, `fps` REAL NOT NULL, `roiX` REAL NOT NULL, `roiY` REAL NOT NULL, `roiW` REAL NOT NULL, `roiH` REAL NOT NULL, `startSec` REAL NOT NULL, `footMode` TEXT NOT NULL, `footTapX` REAL, `footTapY` REAL, `settingsJson` TEXT NOT NULL, `appVersion` TEXT NOT NULL, `analysisVersion` INTEGER NOT NULL, `rawFile` TEXT NOT NULL, `thumbFile` TEXT, `strokeCount` INTEGER NOT NULL, `reliableCount` INTEGER NOT NULL, `meanSpm` REAL, `spmStd` REAL, `hasGps` INTEGER NOT NULL, `torsoPx` REAL, `kpiMeanJson` TEXT, `kpiSpreadJson` TEXT, `odiagramJson` TEXT, `selectionJson` TEXT, `boatType` TEXT, `viewMode` TEXT NOT NULL DEFAULT 'zijaanzicht', `ergKind` TEXT, `ergName` TEXT, `ergFirmware` TEXT, `ergSyncMode` TEXT, `ergSyncJson` TEXT, `ergManualMs` REAL NOT NULL DEFAULT 0, `ergFile` TEXT, `ergAnalysisVersion` INTEGER NOT NULL DEFAULT 0, `analysisState` TEXT NOT NULL DEFAULT 'done')",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "source",
+            "columnName": "source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoUri",
+            "columnName": "videoUri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoName",
+            "columnName": "videoName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "riderHeightCm",
+            "columnName": "riderHeightCm",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "videoWidth",
+            "columnName": "videoWidth",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoHeight",
+            "columnName": "videoHeight",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoRotation",
+            "columnName": "videoRotation",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationSec",
+            "columnName": "durationSec",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fps",
+            "columnName": "fps",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roiX",
+            "columnName": "roiX",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roiY",
+            "columnName": "roiY",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roiW",
+            "columnName": "roiW",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roiH",
+            "columnName": "roiH",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startSec",
+            "columnName": "startSec",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "footMode",
+            "columnName": "footMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "footTapX",
+            "columnName": "footTapX",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "footTapY",
+            "columnName": "footTapY",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "settingsJson",
+            "columnName": "settingsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "appVersion",
+            "columnName": "appVersion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analysisVersion",
+            "columnName": "analysisVersion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawFile",
+            "columnName": "rawFile",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "thumbFile",
+            "columnName": "thumbFile",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "strokeCount",
+            "columnName": "strokeCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reliableCount",
+            "columnName": "reliableCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanSpm",
+            "columnName": "meanSpm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "spmStd",
+            "columnName": "spmStd",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "hasGps",
+            "columnName": "hasGps",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "torsoPx",
+            "columnName": "torsoPx",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "kpiMeanJson",
+            "columnName": "kpiMeanJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "kpiSpreadJson",
+            "columnName": "kpiSpreadJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "odiagramJson",
+            "columnName": "odiagramJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "selectionJson",
+            "columnName": "selectionJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "boatType",
+            "columnName": "boatType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "viewMode",
+            "columnName": "viewMode",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'zijaanzicht'"
+          },
+          {
+            "fieldPath": "ergKind",
+            "columnName": "ergKind",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ergName",
+            "columnName": "ergName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ergFirmware",
+            "columnName": "ergFirmware",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ergSyncMode",
+            "columnName": "ergSyncMode",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ergSyncJson",
+            "columnName": "ergSyncJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ergManualMs",
+            "columnName": "ergManualMs",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "ergFile",
+            "columnName": "ergFile",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "ergAnalysisVersion",
+            "columnName": "ergAnalysisVersion",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "analysisState",
+            "columnName": "analysisState",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'done'"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "strokes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `idx` INTEGER NOT NULL, `catchSec` REAL NOT NULL, `finishSec` REAL NOT NULL, `nextCatchSec` REAL NOT NULL, `spm` REAL NOT NULL, `reliable` INTEGER NOT NULL, `reasons` TEXT NOT NULL, `boatSource` TEXT, `driveOrder` TEXT, `recoveryOrder` TEXT, `orderStatement` TEXT, `sequenceJson` TEXT, `profileJson` TEXT, `kpiJson` TEXT, `kneeCatchDeg` REAL, `kneeFinishDeg` REAL, `trunkCatchDeg` REAL, `trunkFinishDeg` REAL, `slideT` REAL, `gpsSpeedMps` REAL, `gpsSplitSec` REAL, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idx",
+            "columnName": "idx",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "catchSec",
+            "columnName": "catchSec",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finishSec",
+            "columnName": "finishSec",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nextCatchSec",
+            "columnName": "nextCatchSec",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spm",
+            "columnName": "spm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reliable",
+            "columnName": "reliable",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reasons",
+            "columnName": "reasons",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "boatSource",
+            "columnName": "boatSource",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveOrder",
+            "columnName": "driveOrder",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "recoveryOrder",
+            "columnName": "recoveryOrder",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "orderStatement",
+            "columnName": "orderStatement",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sequenceJson",
+            "columnName": "sequenceJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "profileJson",
+            "columnName": "profileJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "kpiJson",
+            "columnName": "kpiJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "kneeCatchDeg",
+            "columnName": "kneeCatchDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "kneeFinishDeg",
+            "columnName": "kneeFinishDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "trunkCatchDeg",
+            "columnName": "trunkCatchDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "trunkFinishDeg",
+            "columnName": "trunkFinishDeg",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "slideT",
+            "columnName": "slideT",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "gpsSpeedMps",
+            "columnName": "gpsSpeedMps",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "gpsSplitSec",
+            "columnName": "gpsSplitSec",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_strokes_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_strokes_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "seats",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `seat` INTEGER NOT NULL, `label` TEXT NOT NULL, `rawFile` TEXT NOT NULL, `direction` INTEGER NOT NULL, `vetoed` INTEGER NOT NULL, `missing` INTEGER NOT NULL, `detectedFraction` REAL NOT NULL, `oarSide` TEXT NOT NULL DEFAULT 'none', FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seat",
+            "columnName": "seat",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawFile",
+            "columnName": "rawFile",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "direction",
+            "columnName": "direction",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vetoed",
+            "columnName": "vetoed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missing",
+            "columnName": "missing",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detectedFraction",
+            "columnName": "detectedFraction",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "oarSide",
+            "columnName": "oarSide",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'none'"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_seats_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_seats_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "erg_strokes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `idx` INTEGER NOT NULL, `strokeCount` INTEGER, `phoneNanos` INTEGER NOT NULL, `pmTimeSec` REAL, `driveTimeSec` REAL, `recoveryTimeSec` REAL, `driveLengthM` REAL, `strokeDistanceM` REAL, `peakForceN` REAL, `avgForceN` REAL, `workJ` REAL, `powerW` INTEGER, `splitSec500` REAL, `spm` REAL, `heartRate` INTEGER, `dragFactor` INTEGER, `anomalies` TEXT NOT NULL, `videoStartSec` REAL, `videoStrokeIdx` INTEGER, `curveJson` TEXT, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "sessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "idx",
+            "columnName": "idx",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "strokeCount",
+            "columnName": "strokeCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "phoneNanos",
+            "columnName": "phoneNanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pmTimeSec",
+            "columnName": "pmTimeSec",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "driveTimeSec",
+            "columnName": "driveTimeSec",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "recoveryTimeSec",
+            "columnName": "recoveryTimeSec",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "driveLengthM",
+            "columnName": "driveLengthM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "strokeDistanceM",
+            "columnName": "strokeDistanceM",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "peakForceN",
+            "columnName": "peakForceN",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "avgForceN",
+            "columnName": "avgForceN",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "workJ",
+            "columnName": "workJ",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "powerW",
+            "columnName": "powerW",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "splitSec500",
+            "columnName": "splitSec500",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "spm",
+            "columnName": "spm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "heartRate",
+            "columnName": "heartRate",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "dragFactor",
+            "columnName": "dragFactor",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "anomalies",
+            "columnName": "anomalies",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "videoStartSec",
+            "columnName": "videoStartSec",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "videoStrokeIdx",
+            "columnName": "videoStrokeIdx",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "curveJson",
+            "columnName": "curveJson",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_erg_strokes_sessionId",
+            "unique": false,
+            "columnNames": [
+              "sessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_erg_strokes_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b6e0b8dc472c73ca7e9f7fa7b34b08e8')"
+    ]
+  }
+}

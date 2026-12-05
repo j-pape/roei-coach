@@ -158,4 +158,34 @@ class SessionStoreTest {
         store.setSelection(id, null, auto)
         assertTrue(store.open(id)!!.derived.selection.auto)
     }
+
+    @Test fun pendingLiveSessionBecomesAnalysedWhenTheResultIsReplaced() = runBlocking {
+        val live = analyse("J06")
+        val id = store.save(live, "content://media/2", SessionRecorder.SOURCE_LIVE, settings, name = "Roeier", analysisState = ANALYSIS_PENDING)
+        val before = store.session(id)!!
+        assertTrue(before.needsAnalysis)
+        assertEquals(ANALYSIS_PENDING, before.analysisState)
+        // de zware analyse achteraf: een ander resultaat (hier J07) vervangt het live-resultaat, id en naam blijven
+        val heavy = analyse("J07")
+        assertTrue(store.replaceResult(id, heavy, settings))
+        val after = store.session(id)!!
+        assertFalse(after.needsAnalysis)
+        assertEquals(ANALYSIS_DONE, after.analysisState)
+        assertEquals("Roeier", after.name)
+        assertEquals(SessionRecorder.SOURCE_LIVE, after.source)
+        assertEquals(heavy.strokeList.size, after.strokeCount)
+        assertEquals(heavy.strokeList.size, store.strokes(id).size)
+        assertEquals(1, store.list().size)
+        // heropenen geeft het nieuwe resultaat
+        assertEquals(heavy.strokeList.size, store.open(id)!!.result.strokeList.size)
+        assertFalse(store.replaceResult(id + 99, heavy, settings))
+    }
+
+    @Test fun startOfFallsBackToTheTapFrameWithoutTrackingFrames() {
+        val raw = GoldenInput.raw("J06")
+        // de golden-invoer heeft geen volgkaders per beeld: terugval op het tikkader en de starttijd van de opname
+        val (roi, t) = SessionReanalysis.startOf(raw)
+        assertEquals(raw.initialRoi.x, roi.x, 0.0)
+        assertEquals(raw.startSec, t, 0.0)
+    }
 }

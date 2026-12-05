@@ -87,18 +87,38 @@ import java.util.Locale
 @Composable
 fun SessionsScreen(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () -> Unit) {
     val o = vm.current
+    var confirmCancel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     BackHandler {
         when {
+            vm.reanalysis != null -> confirmCancel = true
+            vm.pendingOpen != null -> vm.pendingOpen = null
             vm.playing -> vm.stopPlaying(gallery)
             o != null || vm.failed -> vm.closeSession()
             else -> onBack()
         }
+    }
+    // terug verliest nooit werk: tijdens de analyse eerst vragen; afbreken laat de sessie "nog niet geanalyseerd"
+    if (confirmCancel && vm.reanalysis != null) {
+        AlertDialog(
+            onDismissRequest = { confirmCancel = false }, title = { Text(stringResource(R.string.analysing_cancel_title)) },
+            text = { Text(stringResource(R.string.analysing_cancel_msg)) },
+            confirmButton = { TextButton(onClick = { confirmCancel = false; vm.cancelAnalysis() }) { Text(stringResource(R.string.analysing_stop), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.analysing_continue)) } },
+        )
+    }
+    vm.analyseMessage?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { vm.analyseMessage = null }, title = { Text(stringResource(R.string.session_analyse_title)) }, text = { Text(stringResource(msg)) },
+            confirmButton = { TextButton(onClick = { vm.analyseMessage = null }) { Text(stringResource(R.string.ok)) } },
+        )
     }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
             val state by gallery.state.collectAsState()
             val done = state as? nl.roeicoach.gallery.GalleryState.Done
             when {
+                vm.reanalysis != null -> ReanalysisContent(vm.reanalysis!!, onCancel = { confirmCancel = true })
+                vm.pendingOpen != null -> PendingContent(vm, vm.pendingOpen!!)
                 vm.playing && done != null -> PlayerScreen(done.uri, done.result, gallery.playerFor(done.uri), gallery.insetPlayerFor(done.uri), onClose = { vm.stopPlaying(gallery) }, onReselect = { vm.stopPlaying(gallery) }, vm = gallery)
                 vm.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) { CircularProgressIndicator(); Text(stringResource(R.string.session_loading)) }
@@ -152,7 +172,7 @@ private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: Sess
     val thumb = remember(s.id, s.thumbFile) { vm.store.thumbOf(s)?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath) }.getOrNull() } }
     val drone = s.viewMode == nl.roeicoach.data.VIEW_TOP
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { if (drone) vm.openDrone(gallery, s.id) else vm.openSession(s.id) }, shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().clickable { if (s.needsAnalysis) vm.pendingOpen = s else if (drone) vm.openDrone(gallery, s.id) else vm.openSession(s.id) }, shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(modifier = Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +185,8 @@ private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: Sess
                 Text("$date · " + stringResource(if (s.source == "live") R.string.session_source_live else R.string.session_source_gallery), style = MaterialTheme.typography.bodySmall)
                 // opname in de Ergometer-stand: herkenbaar met het apparaat
                 if (s.ergKind != null) Text("\uD83D\uDEA3 " + stringResource(R.string.session_erg_label, s.ergName ?: s.ergKind) + (if (s.ergKind.startsWith("DEMO")) " · " + stringResource(R.string.erg_demo_label) else ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                if (drone) Text(
+                if (s.needsAnalysis) Text(stringResource(R.string.session_pending_short), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold)
+                else if (drone) Text(
                     stringResource(R.string.session_drone_prefix) + " · " + if (s.strokeCount == 0) stringResource(R.string.session_drone_uncertain) else stringResource(R.string.session_drone_info, s.strokeCount, String.format(Locale.US, "%.1f", s.meanSpm ?: 0.0).replace('.', ',')),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary,
                 ) else Text(
@@ -175,6 +196,7 @@ private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: Sess
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
+                if (s.needsAnalysis) TextButton(onClick = { vm.analyse(s.id) }) { Text(stringResource(R.string.session_analyse_button), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false) }
                 TextButton(onClick = onRename) { Text(stringResource(R.string.session_rename_short), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false) }
                 TextButton(onClick = onDelete) { Text(stringResource(R.string.session_delete), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, color = MaterialTheme.colorScheme.error) }
             }
@@ -773,3 +795,43 @@ private fun TimeCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts) {
 
 @Composable
 private fun model(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): ReportModel = remember(o, sel, ref?.id, texts) { buildReport(o, sel?.takeIf { it in o.derived.strokes.indices }, ref, texts) }
+
+
+// ---------------------------------------------------------------- analyse achteraf
+
+/** Voortgang van de analyse achteraf (zelfde opzet als de galerij-analyse); het scherm blijft aan zolang ze loopt. */
+@Composable
+private fun ReanalysisContent(s: Reanalysis, onCancel: () -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    val frac = if (s.total > 0) s.done.toFloat() / s.total else 0f
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {
+        Text(stringResource(R.string.analysing_title), style = MaterialTheme.typography.headlineSmall)
+        androidx.compose.material3.LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+        Text(stringResource(R.string.analysing_progress, s.done, s.total, (frac * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
+        val elapsed = (android.os.SystemClock.elapsedRealtime() - s.startMs) / 1000.0
+        if (s.done > 5 && elapsed > 1) {
+            val rate = s.done / elapsed
+            Text(stringResource(R.string.analysing_rate, rate.toInt(), ((s.total - s.done) / rate).toInt()), style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(stringResource(R.string.analysing_keep_open), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        nl.roeicoach.ui.AppOutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
+/** Een sessie die nog niet geanalyseerd is: uitleg en de knop "Analyseer" (of de melding dat de video er niet meer is). */
+@Composable
+private fun PendingContent(vm: SessionsViewModel, s: SessionEntity) {
+    val ctx = LocalContext.current
+    val available = remember(s.id) { nl.roeicoach.data.SessionReanalysis.videoAvailable(ctx, s) }
+    ScreenHeader(s.displayName(), onBack = { vm.pendingOpen = null })
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.session_pending_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.session_pending_text), style = MaterialTheme.typography.bodyMedium)
+        if (!available) Text(stringResource(R.string.session_analyse_novideo), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        nl.roeicoach.ui.AppButton(onClick = { vm.analyse(s.id) }, enabled = available, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.session_analyse_button)) }
+    }
+}

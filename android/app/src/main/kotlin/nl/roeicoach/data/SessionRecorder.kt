@@ -42,7 +42,8 @@ object SessionRecorder {
         val params = VideoAnalyzer.PARAMS
         var r = AnalysisResult.compute(videoName, raw, params, settings.mode)
         if (d.gps.isNotEmpty()) r = r.withGps(d.gps)
-        return SessionStore(context).save(r, videoUri, SOURCE_LIVE, settings, thumbnail(context, Uri.parse(videoUri), 1.0))
+        // sinds 0.8.0 is dit alleen het live-resultaat (full-model, 15 fps): de sessie staat op "nog niet geanalyseerd" tot de zware analyse op de video gedraaid heeft
+        return SessionStore(context).save(r, videoUri, SOURCE_LIVE, settings, thumbnail(context, Uri.parse(videoUri), 1.0), analysisState = ANALYSIS_PENDING)
     }
 
     /** Miniatuur (lange zijde 320 px) uit de video op `timeSec`; null als de video niet te openen is. */
