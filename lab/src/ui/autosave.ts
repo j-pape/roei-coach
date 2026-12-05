@@ -1,6 +1,6 @@
 // Automatisch bewaren van referentie-markeringen en gewrichtsannotaties in localStorage, per video
 // (bestandsnaam + duur). Zo gaat werk niet verloren bij een herlaadbeurt van de pagina.
-import type { Annotation, GtFrame, GtPoint, Roi, Side } from '../analysis'
+import type { Annotation, GtFrame, GtPoint, GtPointSet, Roi, Side } from '../analysis'
 import { DEFAULT_SEAT, seatSuffix, type Seat } from './seat'
 
 export const AUTOSAVE_VERSION = 1
@@ -12,6 +12,8 @@ export interface SavedState {
   gtSide: Side
   gtMeta: { source: 'developer' | 'coach'; annotator: string; note: string; eventsConfidence: string; confidence: 'high' | 'medium' | 'low' }
   gtDraft: (GtPoint | null)[]
+  /** Reeks punten waar `gtDraft` bij hoort (oudere opslag: gewrichten). */
+  gtPointSet?: GtPointSet
   /** Plaats (informatief; de sleutel bepaalt de plaats). Ontbreekt in oudere opslag = slag. */
   seat?: Seat
   /** Per plaats: kader om de roeier en getikt bootpunt (oudere opslag heeft ze niet). */

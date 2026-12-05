@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { GT_JOINTS, type GtFrame } from '../analysis'
+import { GT_ALL_POINTS, GT_POINT_SETS, type GtFrame, type GtPointName, type GtPointSet } from '../analysis'
 import { SEATS, type Seat } from './seat'
 import { t } from '../i18n'
 import { download, fmtTime } from './format'
@@ -19,6 +19,8 @@ import {
   gtMeta,
   gtNextJoint,
   gtPlace,
+  gtPointSet,
+  gtPoints,
   gtSaveFrame,
   gtSeat,
   gtSide,
@@ -32,6 +34,7 @@ import {
   roi,
   seek,
   seekRefEvent,
+  setGtPointSet,
   setSeat,
   videoEl,
   videoInfo,
@@ -43,7 +46,11 @@ const fileInput = ref<HTMLInputElement | null>(null)
 let raf = 0
 const CANVAS_W = 640
 
-const COLORS = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#22d3ee', '#818cf8', '#e879f9']
+/** Eén kleur per punt, in alle reeksen gelijk (de bootpunten: dol groen-geel, voetenbord wit). */
+const COLORS: Record<GtPointName, string> = {
+  foot: '#f472b6', ankle: '#fb923c', knee: '#facc15', hip: '#4ade80', shoulder: '#22d3ee', elbow: '#818cf8', wrist: '#e879f9',
+  oarlock: '#a3e635', footboard: '#f5f5f4',
+}
 
 /** Bronvenster (genormaliseerd, volledig frame): het ROI van dit frame, of het startkader, of het hele beeld; daarna ingezoomd. */
 const win = computed(() => {
@@ -74,10 +81,10 @@ function draw() {
   const w = win.value
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(v, w.x * videoInfo.width, w.y * videoInfo.height, w.w * videoInfo.width, w.h * videoInfo.height, 0, 0, c.width, c.height)
-  const dot = (p: { x: number; y: number; unsure?: boolean }, i: number, faint: boolean) => {
+  const dot = (p: { x: number; y: number; unsure?: boolean }, name: GtPointName, i: number, faint: boolean) => {
     const [x, y] = toCanvas(p)
     ctx.globalAlpha = faint ? 0.45 : 1
-    ctx.fillStyle = COLORS[i]!
+    ctx.fillStyle = COLORS[name]
     ctx.strokeStyle = p.unsure ? '#ef4444' : '#000'
     ctx.lineWidth = 2
     ctx.beginPath()
@@ -91,8 +98,8 @@ function draw() {
   }
   // opgeslagen frame op deze tijd (vaag), daarna het concept
   const saved = gtFrames.value.find((f) => Math.abs(f.timeSec - currentTime.value) < 0.02)
-  if (saved && gtDraft.value.length === 0) GT_JOINTS.forEach((j, i) => saved.joints[j] && dot(saved.joints[j]!, i, true))
-  gtDraft.value.forEach((p, i) => p && dot(p, i, false))
+  if (saved && gtDraft.value.length === 0) GT_ALL_POINTS.forEach((j, i) => saved.joints[j] && dot(saved.joints[j]!, j, i, true))
+  gtDraft.value.forEach((p, i) => p && dot(p, gtPoints.value[i]!, i, false))
 }
 
 function onClick(e: MouseEvent) {
@@ -112,7 +119,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 const nextName = computed(() => {
   const j = gtNextJoint.value
-  return j ? t.gt.next(t.gt.joints[j], gtDraft.value.length + 1, GT_JOINTS.length) : t.gt.allPlaced
+  return j ? t.gt.next(t.gt.joints[j], gtDraft.value.length + 1, gtPoints.value.length) : gtPointSet.value === 'joints' ? t.gt.allPlaced : t.gt.allPlacedSet
 })
 const refSource = computed(() => (refMarks.value.source === 'autosave' ? t.gt.refSourceAutosave : t.gt.refSourceFile))
 const hasRef = computed(() => refMarks.value.source !== 'none')
@@ -188,6 +195,11 @@ const tagLabel = (f: GtFrame) => t.gt.tags[f.tag]
 
     <template v-if="gtActive">
       <div class="row">
+        <label>{{ t.gt.pointSet }}
+          <select :value="gtPointSet" data-testid="gt-pointset" @change="setGtPointSet(($event.target as HTMLSelectElement).value as GtPointSet)">
+            <option v-for="k in Object.keys(GT_POINT_SETS)" :key="k" :value="k">{{ t.gt.pointSets[k as GtPointSet] }}</option>
+          </select>
+        </label>
         <label>{{ t.gt.tag }}
           <select v-model="gtTag" data-testid="gt-tag">
             <option v-for="(label, k) in t.gt.tags" :key="k" :value="k">{{ label }}</option>
@@ -222,7 +234,7 @@ const tagLabel = (f: GtFrame) => t.gt.tags[f.tag]
     <ul v-if="sorted.length" class="frames">
       <li v-for="f in sorted" :key="f.timeSec">
         <button type="button" class="link" @click="seek(f.timeSec)">{{ fmtTime(f.timeSec) }} · {{ tagLabel(f) }}</button>
-        <span class="muted small">{{ Object.keys(f.joints).length }}/7</span>
+        <span class="muted small">{{ Object.keys(f.joints).length }}/{{ GT_ALL_POINTS.length }}</span>
       </li>
     </ul>
     <div class="row">

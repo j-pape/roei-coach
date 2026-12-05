@@ -7,6 +7,29 @@ export const GT_FORMAT_VERSION = 1
 export const GT_JOINTS = ['foot', 'ankle', 'knee', 'hip', 'shoulder', 'elbow', 'wrist'] as const
 export type GtJoint = (typeof GT_JOINTS)[number]
 
+/**
+ * Optionele bootpunten (sinds de meetlat voor het schuiven van de landmarks), net als de gewrichten in `joints[]` opgeslagen:
+ * `oarlock` = de dol (draaipunt van de riem, camerazijde), `footboard` = een vast punt op het voetenbord. Oudere bestanden hebben ze niet.
+ * Ze tellen niet mee in de PCK (score.mjs kent alleen de 7 gewrichten).
+ */
+export const GT_BOAT_POINTS = ['oarlock', 'footboard'] as const
+export type GtBoatPoint = (typeof GT_BOAT_POINTS)[number]
+
+/** Alle puntnamen die in `joints` mogen staan, in vaste volgorde (eerst de gewrichten, dan de bootpunten). */
+export const GT_ALL_POINTS = [...GT_JOINTS, ...GT_BOAT_POINTS] as const
+export type GtPointName = GtJoint | GtBoatPoint
+
+/**
+ * Welke punten de lab-UI achter elkaar laat aanklikken: alle 7 gewrichten (standaard, zoals altijd), de kernreeks voor de
+ * schuifmeting (schouder, heup, pols en de bootpunten) of alleen de bootpunten.
+ */
+export const GT_POINT_SETS = {
+  joints: GT_JOINTS as readonly GtPointName[],
+  core: ['shoulder', 'hip', 'wrist', 'oarlock', 'footboard'] as readonly GtPointName[],
+  boat: GT_BOAT_POINTS as readonly GtPointName[],
+} as const
+export type GtPointSet = keyof typeof GT_POINT_SETS
+
 export type GtConfidence = 'high' | 'medium' | 'low'
 
 export interface GtPoint {
@@ -23,7 +46,7 @@ export interface GtFrame {
   /** Doel van dit frame: bij de catch, bij de finish of ertussen. */
   tag: 'catch' | 'finish' | 'drive' | 'recovery' | 'other'
   /** Ontbrekend = niet geannoteerd (niet te zien). */
-  joints: Partial<Record<GtJoint, GtPoint>>
+  joints: Partial<Record<GtPointName, GtPoint>>
 }
 
 export interface GtEvent {
@@ -78,7 +101,7 @@ export function parseGroundTruth(text: string): GtDocument {
   for (const f of o.jointFrames) {
     if (!isNum(f.timeSec) || typeof f.joints !== 'object') throw new GtError('ongeldig frame')
     for (const [k, p] of Object.entries(f.joints)) {
-      if (!(GT_JOINTS as readonly string[]).includes(k)) throw new GtError(`onbekend gewricht ${k}`)
+      if (!(GT_ALL_POINTS as readonly string[]).includes(k)) throw new GtError(`onbekend gewricht ${k}`)
       if (!p || !isNum(p.x) || !isNum(p.y) || typeof p.unsure !== 'boolean') throw new GtError(`ongeldig punt ${k}`)
     }
   }
@@ -98,7 +121,7 @@ export function serializeGroundTruth(d: GtDocument): string {
         timeSec: r6(f.timeSec),
         tag: f.tag,
         joints: Object.fromEntries(
-          GT_JOINTS.filter((j) => f.joints[j]).map((j) => [j, { x: r6(f.joints[j]!.x), y: r6(f.joints[j]!.y), unsure: f.joints[j]!.unsure }]),
+          GT_ALL_POINTS.filter((j) => f.joints[j]).map((j) => [j, { x: r6(f.joints[j]!.x), y: r6(f.joints[j]!.y), unsure: f.joints[j]!.unsure }]),
         ),
       })),
   }
