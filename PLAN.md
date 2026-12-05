@@ -289,6 +289,8 @@ Deelstappen:
 - **9d Ondertekenen en TestFlight via GitHub Actions:** App Store Connect API-sleutel, certificaten en provisioning als secrets, `xcodebuild archive` en upload naar TestFlight.
 - **9e App Store-vermelding:** privacy manifest (`PrivacyInfo.xcprivacy`), `Info.plist`-teksten voor camera, locatie en Bluetooth, privacylabels, schermafbeeldingen, review-notities, indienen.
 
+Plan voor 9b en verder, met inventaris van `:app`, bibliotheken en stappen: [`docs/fase-9b-plan.md`](docs/fase-9b-plan.md). Besluiten: XcodeGen voor het Xcode-project; de eerste iOS-versie komt zonder drone-modus en zonder video-export (ergometer blijft erin); haalbaarheidsproefjes (MediaPipe in Swift, skelet over AVPlayer) direct na 9b-1; tot het Apple-account er is testen we op de simulator in CI.
+
 **Risico:** zonder Mac is debuggen alleen mogelijk via CI-logs en TestFlight op een echte iPhone (lange doorlooptijd per proef; geen simulator voor camera of Bluetooth). Kotlin/Native rekent in `kotlin.math` mogelijk in de laatste bit anders dan de JVM; de golden-tests draaien voorlopig alleen op de JVM, dus de iOS-uitkomst is nog niet bit-voor-bit bewezen.
 
 ---
