@@ -8,7 +8,7 @@ Bronnen voor het formulier: zie `checklist-coach.md` (Google-beleidspagina's, op
 | Wat | Bevinding |
 |---|---|
 | Netwerk | Geen netwerkcode in `app/` en `core/` (geen HttpURLConnection, OkHttp, WebView, sockets). De machtigingen `INTERNET` en `ACCESS_NETWORK_STATE` kwamen alleen uit bibliotheken en zijn met `tools:node="remove"` uit het manifest verwijderd; de release-APK bevat ze niet (`aapt2 dump permissions`). De app kan dus geen verbinding maken. |
-| Pose-model | `pose_landmarker_full.task` wordt bij het bouwen opgehaald (Gradle-taak `fetchPoseModel`, SHA-256-gecontroleerd) en zit als asset in de APK/AAB. Niets wordt op het toestel gedownload. |
+| Pose-model | `pose_landmarker_heavy.task` (analyse van opgenomen video) en `pose_landmarker_full.task` (live-stand) worden bij het bouwen opgehaald (Gradle-taken `fetchPoseModelHeavy` en `fetchPoseModelFull`, SHA-256-gecontroleerd) en zitten als asset in de APK/AAB. Niets wordt op het toestel gedownload. |
 | Locatie | `play-services-location` (FusedLocationProvider): de positie komt van Google Play-services op het toestel; de app stuurt hem nergens naartoe. Dit werkt zonder `INTERNET`-machtiging in de app. |
 | Advertenties, analytics, crashrapportage | Geen SDK's daarvoor. Geen advertentie-ID. |
 | Account / aankopen | Geen. |

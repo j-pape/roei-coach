@@ -46,8 +46,8 @@ export const nl = {
   analysis: {
     title: 'Analyse',
     model: 'Model',
-    modelFull: 'Full (standaard)',
-    modelHeavy: 'Heavy (nauwkeuriger, trager)',
+    modelFull: 'Full (sneller)',
+    modelHeavy: 'Heavy (standaard, nauwkeuriger, trager)',
     fps: 'Analyse-framerate (beelden per seconde)',
     cameraView: 'Camerastandpunt',
     cameraSide: 'Zijaanzicht (bike, coachboot)',

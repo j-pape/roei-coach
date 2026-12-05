@@ -17,6 +17,8 @@ export interface LandmarkerConfig {
   wasmDir?: string
   /** Volledig pad naar het modelbestand; standaard `<BASE_URL>models/<bestand>`. */
   modelUrl?: string
+  /** Het model al in het geheugen (bijv. met voortgang gedownload); gaat voor `modelUrl`. */
+  modelBuffer?: Uint8Array
 }
 
 export const MODEL_FILES: Record<ModelName, string> = {
@@ -38,7 +40,9 @@ export async function createLandmarker(cfg: LandmarkerConfig): Promise<PoseLandm
   const fileset = await FilesetResolver.forVisionTasks(cfg.wasmDir ?? `${base()}wasm`)
   return PoseLandmarker.createFromOptions(fileset, {
     baseOptions: {
-      modelAssetPath: cfg.modelUrl ?? `${base()}models/${MODEL_FILES[cfg.model]}`,
+      ...(cfg.modelBuffer
+        ? { modelAssetBuffer: cfg.modelBuffer }
+        : { modelAssetPath: cfg.modelUrl ?? `${base()}models/${MODEL_FILES[cfg.model]}` }),
       delegate: cfg.delegate,
     },
     runningMode: cfg.runningMode ?? 'VIDEO',

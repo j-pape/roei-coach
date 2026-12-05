@@ -1,7 +1,17 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.7.1. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.7.2. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 0.7.2
+
+**Nauwkeuriger model voor de analyse.** De analyse van opgenomen video gebruikt nu het zwaardere model `pose_landmarker_heavy`. Het bepaalt de houding preciezer; vooral de bijdrage van de rug aan de slag (rug-bijdrage) wordt een stuk betrouwbaarder (gemiddelde fout ca. 7 tot 9 % in plaats van ca. 15 %, gemeten op door de coach goedgekeurde opnames).
+
+- **De analyse duurt langer:** ongeveer drie keer zo lang per beeld als voorheen, vooral merkbaar op oudere telefoons.
+- **De app is groter:** het model is 31 MB; de app bevat daarnaast nog het lichte model voor de Live-stand (9 MB). Er wordt nog steeds niets gedownload.
+- **Live-stand ongewijzigd:** blijft op het lichte model.
+- **Website (Analyseer een video):** gebruikt ook het nauwkeurige model, met eerst een melding over de downloadgrootte (ca. 31 MB) en een knop om te starten of te annuleren; de download toont de voortgang. Er wordt niets opgehaald voordat je bevestigt.
+- Techniek: de golden-uitkomsten (J03, J06, J07) zijn gelijk; die gebruiken opgeslagen ruwe landmarks. Het lab gebruikt standaard heavy voor evaluatie en app-pariteit.
 
 ## 0.7.1
 

@@ -159,7 +159,7 @@ async function runJob({ clip, mode }) {
     const m = MODES[mode]
     await page.evaluate(
       (o) => window.__roeiLab.setup(o),
-      { fps, runningMode: m.runningMode, roi: m.roi ? clip.roi : null, follow: true, longSidePx: 512, range: rangeArg ? { startSec: rangeArg[0], endSec: rangeArg[1] } : null, model: args.model ?? 'full', ...(conf === null ? {} : { minConfidence: conf }) },
+      { fps, runningMode: m.runningMode, roi: m.roi ? clip.roi : null, follow: true, longSidePx: 512, range: rangeArg ? { startSec: rangeArg[0], endSec: rangeArg[1] } : null, model: args.model ?? 'heavy', ...(conf === null ? {} : { minConfidence: conf }) },
     )
     await page.evaluate(() => window.__roeiLab.run())
     const st = await page.evaluate(() => window.__roeiLab.state())

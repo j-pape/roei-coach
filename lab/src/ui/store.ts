@@ -68,7 +68,7 @@ export const currentTime = ref(0)
 // ---- instellingen ----
 export const params = reactive<AnalysisParams>(clone(DEFAULT_PARAMS))
 export const analysisFps = ref(30)
-export const modelName = ref<ModelName>('full')
+export const modelName = ref<ModelName>('heavy')
 export const delegate = ref<Delegate>('CPU')
 /** Camerastandpunt; wordt alleen opgeslagen. Analyse is voorlopig alleen voor 'side'. */
 export const cameraView = ref<CameraView>('side')

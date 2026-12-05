@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { existsSync } from 'node:fs'
 
 const shotDir = process.env.SHOT_DIR
 const pages = [
@@ -118,4 +119,33 @@ test('homepage: poster linkt naar /video/', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('home-video-poster').click()
   await expect(page).toHaveURL(/\/video\/$/)
+})
+
+test('analyse: eerst een melding over het modelgewicht (31 MB), pas na bevestiging wordt het model opgehaald', async ({ page }, info) => {
+  const clip = `${process.env.TESTDATA_DIR ?? '/testdata'}/coaches/Jos/VID_20220525_182749.mp4`
+  test.skip(!existsSync(clip), 'testvideo ontbreekt')
+  const modelRequests: string[] = []
+  page.on('request', (r) => { if (/\.task(\?|$)/.test(r.url())) modelRequests.push(r.url()) })
+  await page.goto('/analyse/', { waitUntil: 'networkidle' })
+  await page.getByTestId('video-input').setInputFiles(clip)
+  await page.waitForFunction(() => ((document.querySelector('[data-testid=video]') as HTMLVideoElement | null)?.videoWidth ?? 0) > 0, null, { timeout: 60_000 })
+  await page.getByTestId('viewport').click({ position: { x: 200, y: 150 } })
+  await page.getByTestId('start').click()
+  const notice = page.getByTestId('model-notice')
+  await expect(notice).toBeVisible()
+  await expect(notice).toContainText('ongeveer 31 MB')
+  await expect(notice).toContainText('Alles blijft op je eigen apparaat')
+  await expect(page.getByTestId('confirm-start')).toHaveText('Analyse starten')
+  if (shotDir) await page.screenshot({ path: `${shotDir}/analyse-modelmelding-${info.project.name}.png`, fullPage: true })
+  // annuleren: geen modelverzoek, de melding verdwijnt en de knop is er weer
+  await page.getByTestId('confirm-cancel').click()
+  await expect(notice).toBeHidden()
+  await expect(page.getByTestId('start')).toBeVisible()
+  expect(modelRequests).toEqual([])
+  // pas na "Analyse starten" in de melding gaat het modelverzoek eruit
+  await page.getByTestId('start').click()
+  const req = page.waitForRequest((r) => /pose_landmarker_heavy\.task/.test(r.url()))
+  await page.getByTestId('confirm-start').click()
+  await req
+  await page.getByTestId('cancel').click()
 })

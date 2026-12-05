@@ -116,6 +116,7 @@ test.describe('analyse van een echte clip (J06)', () => {
 
     const t0 = Date.now()
     await page.getByTestId('start').click()
+    await page.getByTestId('confirm-start').click()
     await expect(page.getByTestId('step-running')).toBeVisible()
     await expect(page.getByTestId('cancel')).toBeVisible()
     await expect(page.getByTestId('progress')).toBeVisible()
@@ -175,6 +176,7 @@ test.describe('analyse van een echte clip (J06)', () => {
     await page.getByTestId('cpu-only').check()
     await page.locator('label', { hasText: '30 seconden' }).click()
     await page.getByTestId('start').click()
+    await page.getByTestId('confirm-start').click()
     await expect(page.getByTestId('results')).toBeVisible({ timeout: 15 * 60_000 })
     await expect(page.getByTestId('inset')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
@@ -196,6 +198,7 @@ test.describe('analyse van een echte clip (J06)', () => {
     await page.locator('details', { hasText: 'Instellingen' }).locator('summary').click()
     await page.getByTestId('cpu-only').check()
     await page.getByTestId('start').click()
+    await page.getByTestId('confirm-start').click()
     await expect(page.getByTestId('step-running')).toBeVisible()
     await page.waitForFunction(() => /[1-9]\d*%/.test(document.querySelector('[data-testid=eta]')?.textContent ?? ''), null, { timeout: 120_000 })
     await page.getByTestId('cancel').click()

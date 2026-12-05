@@ -16,7 +16,35 @@ import { ANALYSIS_FPS, initialRoiAt } from './frames'
 export { AnalysisAborted }
 
 export const MEDIAPIPE_DIR = '/analyse/mediapipe'
-export const MODEL_URL = `${MEDIAPIPE_DIR}/pose_landmarker_full.task`
+export const MODEL_URL = `${MEDIAPIPE_DIR}/pose_landmarker_heavy.task`
+
+/** Grootte van het model (bytes), voor de voortgang als de server geen Content-Length geeft; ca. 31 MB. */
+export const MODEL_APPROX_BYTES = 30_664_242
+
+let modelBytes: Uint8Array | null = null
+
+/** Haalt het model met voortgang (0..1) op en houdt het in het geheugen voor de volgende run op deze pagina. Pas aangeroepen ná de bevestiging van de bezoeker. */
+async function fetchModel(signal: AbortSignal, onModelProgress: (frac: number) => void): Promise<Uint8Array> {
+  if (modelBytes) return modelBytes
+  const res = await fetch(MODEL_URL, { signal })
+  if (!res.ok || !res.body) throw new Error(`Model laden mislukt (HTTP ${res.status})`)
+  const total = Number(res.headers.get('content-length')) || MODEL_APPROX_BYTES
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let got = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    chunks.push(value)
+    got += value.length
+    onModelProgress(Math.min(1, got / total))
+  }
+  const out = new Uint8Array(got)
+  let off = 0
+  for (const c of chunks) { out.set(c, off); off += c.length }
+  modelBytes = out
+  return out
+}
 
 export interface RunOptions {
   videoUrl: string
@@ -33,6 +61,8 @@ export interface RunOptions {
   signal: AbortSignal
   onPhase: (phase: 'loadingModel' | 'running' | 'computing') => void
   onProgress: (done: number, total: number) => void
+  /** Voortgang (0..1) van het downloaden van het model. */
+  onModelProgress?: (frac: number) => void
 }
 
 export interface RunResult {
@@ -53,8 +83,9 @@ export interface RunResult {
 
 async function runOnce(o: RunOptions, delegate: Delegate): Promise<{ raw: RawFrame[]; videoWidth: number; videoHeight: number; elapsedSec: number }> {
   o.onPhase('loadingModel')
+  const modelBuffer = await fetchModel(o.signal, o.onModelProgress ?? (() => {}))
   const landmarker = await createLandmarker({
-    model: 'full', delegate, numPoses: 1, runningMode: 'VIDEO', wasmDir: MEDIAPIPE_DIR, modelUrl: MODEL_URL,
+    model: 'heavy', delegate, numPoses: 1, runningMode: 'VIDEO', wasmDir: MEDIAPIPE_DIR, modelBuffer,
   })
   try {
     if (o.signal.aborted) throw new AnalysisAborted()

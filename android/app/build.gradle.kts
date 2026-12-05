@@ -17,7 +17,7 @@ ksp {
 }
 
 /**
- * Haalt het MediaPipe-model (pose_landmarker_full, Apache 2.0) op, zoals lab/scripts/fetch-models.mjs: van de officiële Google-opslag,
+ * Haalt een MediaPipe-model (pose_landmarker_full en _heavy, Apache 2.0) op, zoals lab/scripts/fetch-models.mjs: van de officiële Google-opslag,
  * met SHA-256-controle, en niet in git (zie .gitignore: app/build/). Het bestand komt als asset in de APK (`models/`).
  */
 abstract class FetchPoseModel : DefaultTask() {
@@ -39,11 +39,18 @@ abstract class FetchPoseModel : DefaultTask() {
     }
 }
 
-val fetchPoseModel = tasks.register<FetchPoseModel>("fetchPoseModel") {
+// full: live-stand en het zoeken van personen; heavy: analyse van opgenomen video (zie PoseModel.kt/PoseRunner.kt en docs/analyse-algoritmes.md)
+val fetchPoseModelFull = tasks.register<FetchPoseModel>("fetchPoseModelFull") {
     url.set("https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task")
     sha256.set("5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1")
     fileName.set("pose_landmarker_full.task")
-    outputDir.set(layout.buildDirectory.dir("generated/poseModel"))
+    outputDir.set(layout.buildDirectory.dir("generated/poseModelFull"))
+}
+val fetchPoseModelHeavy = tasks.register<FetchPoseModel>("fetchPoseModelHeavy") {
+    url.set("https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task")
+    sha256.set("64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b")
+    fileName.set("pose_landmarker_heavy.task")
+    outputDir.set(layout.buildDirectory.dir("generated/poseModelHeavy"))
 }
 
 android {
@@ -56,7 +63,7 @@ android {
         applicationId = "nl.roeicoach"
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
-        versionName = "0.7.1"
+        versionName = "0.7.2"
         // versionCode volgt uit versionName (zie docs/play-store/release-bouwen.md): major*1.000.000 + minor*10.000 + patch*100 + herbouw (-PversionBuild=N, 0-99)
         versionCode = versionName!!.split(".").map { it.toInt() }.let { (ma, mi, pa) -> ma * 1_000_000 + mi * 10_000 + pa * 100 } +
             ((project.findProperty("versionBuild") as String?)?.toInt() ?: 0)
@@ -115,7 +122,8 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(fetchPoseModel, FetchPoseModel::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchPoseModelFull, FetchPoseModel::outputDir)
+        variant.sources.assets?.addGeneratedSourceDirectory(fetchPoseModelHeavy, FetchPoseModel::outputDir)
     }
 }
 

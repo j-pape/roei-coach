@@ -51,9 +51,9 @@ direct ook hier, en de lab-tests en `npm run plausibility` dekken daarmee de cij
 (die MediaPipe binnenhaalt) wordt pas in de browser dynamisch geladen. Bij `nuxt generate` wordt MediaPipe dus nooit geladen.
 
 **Bestanden en grootte (niet in git).** `npm run generate` en `npm run dev` roepen eerst `scripts/fetch-mediapipe.mjs` aan (`pregenerate`/`predev`):
-`vision_wasm_internal.js` (0,3 MB) en `vision_wasm_internal.wasm` (14,7 MB) worden uit het npm-pakket gekopieerd, `pose_landmarker_full.task` (9,4 MB, Apache 2.0)
+`vision_wasm_internal.js` (0,3 MB) en `vision_wasm_internal.wasm` (14,7 MB) worden uit het npm-pakket gekopieerd, `pose_landmarker_heavy.task` (30,7 MB, Apache 2.0; de bezoeker bevestigt de download eerst in de analysepagina)
 wordt van de officiële Google-opslag gedownload (of uit `lab/public/models/` genomen als die er is), alles met SHA-256-controle (zelfde hashes als `lab/scripts/fetch-models.mjs`).
-Ze komen in `public/analyse/mediapipe/` (gitignored) en dus in `.output/public/analyse/mediapipe/`: samen 24,4 MB per release (de `.wasm` gaat gegzipt over de lijn, ca. 4 MB;
+Ze komen in `public/analyse/mediapipe/` (gitignored) en dus in `.output/public/analyse/mediapipe/`: samen 45,7 MB per release (de `.wasm` gaat gegzipt over de lijn, ca. 4 MB;
 het model niet). De "module"-variant van de WASM (`vision_wasm_module_internal.*`, 14,7 MB) en het zware model (30 MB) worden niet meegeleverd. De analysecode zelf is ca. 0,4 MB (gzip ca. 0,13 MB) in een eigen paginachunk.
 De Docker-build downloadt het model één keer in een eigen laag (netwerk nodig).
 
