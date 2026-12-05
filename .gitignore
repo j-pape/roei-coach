@@ -61,3 +61,4 @@ iosApp/*.xcodeproj/
 iosApp/build/
 iosApp/DerivedData/
 xcuserdata/
+iosApp/Resources/

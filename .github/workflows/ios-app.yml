@@ -52,6 +52,11 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
+      - name: Testbestanden voor de haalbaarheidsproeven ophalen (model, testbeeld, testvideo)
+        working-directory: iosApp
+        run: |
+          brew install ffmpeg
+          ./scripts/fetch-spike-assets.sh
       - name: XcodeGen installeren en het Xcode-project genereren
         working-directory: iosApp
         run: |
@@ -89,6 +94,40 @@ jobs:
             ls -la ~/Library/Logs/DiagnosticReports/ || true
             exit 1
           fi
+      - name: "Spike A: MediaPipe-pose op iOS (-spike pose)"
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          sleep 2
+          xcrun simctl launch --console "$UDID" nl.roeicoach -spike pose > spike-pose.log 2>&1 &
+          for i in $(seq 1 180); do grep -qE "POSE_OK|POSE_FAIL" spike-pose.log && break; sleep 1; done
+          sleep 3
+          mkdir -p ../screenshots
+          xcrun simctl io "$UDID" screenshot ../screenshots/spike-pose.png || true
+          cp spike-pose.log ../screenshots/spike-pose.log
+          cat spike-pose.log
+          grep -E "POSE_OK n=33 ms=" spike-pose.log
+      - name: "Spike B: skelet-overlay op AVPlayer (-spike overlay)"
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          sleep 2
+          xcrun simctl launch --console "$UDID" nl.roeicoach -spike overlay > spike-overlay.log 2>&1 &
+          mkdir -p ../screenshots
+          seen=""
+          for i in $(seq 1 240); do
+            for m in $(grep -o 'SHOT_[A-Z_0-9]*' spike-overlay.log | sort -u); do
+              case " $seen " in *" $m "*) ;; *) seen="$seen $m"; xcrun simctl io "$UDID" screenshot "../screenshots/overlay-$m.png" || true;; esac
+            done
+            grep -q OVERLAY_DONE spike-overlay.log && break
+            sleep 1
+          done
+          cp spike-overlay.log ../screenshots/spike-overlay.log
+          cat spike-overlay.log
+          grep -q OVERLAY_DONE spike-overlay.log
+          grep -c "^SYNC" spike-overlay.log
       - name: Schermafdruk bewaren
         if: always()
         uses: actions/upload-artifact@v4

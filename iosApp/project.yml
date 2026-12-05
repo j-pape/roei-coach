@@ -10,12 +10,22 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+packages:
+  # HAALBAARHEIDSPROEF (fase 9b-1a): MediaPipe Tasks voor iOS als Swift-package (binaire xcframeworks; minimaal iOS 15). Zelfde versie als de Android-app.
+  MediaPipeTasks:
+    url: https://github.com/google-ai-edge/mediapipe
+    exactVersion: 1.2.3
 targets:
   RoeiCoach:
     type: application
     platform: iOS
     sources:
       - Sources
+      - path: Resources # testbestanden van de spikes, in CI opgehaald (iosApp/scripts/fetch-spike-assets.sh); niet in git
+        optional: true
+    dependencies:
+      - package: MediaPipeTasks
+        product: MediaPipeTasksVision
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nl.roeicoach # gelijk aan de Android-applicationId
