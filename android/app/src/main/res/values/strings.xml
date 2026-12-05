@@ -26,7 +26,7 @@
     <string name="settings_trail">Spoor</string>
     <string name="settings_experimental">Experimenteel</string>
     <string name="settings_blade_events">Inpik en uitpik op het blad (test)</string>
-    <string name="settings_blade_events_hint">Inpik is het moment dat het blad in het water komt, uitpik dat het er weer uit gaat. Aan: de analyse legt catch en finish op het blad in plaats van op de uiterste stand van de handen, voor een nauwkeurigere verhouding haal/recover; die verhouding verschijnt dan ook in Live. Nog in test. Geldt voor nieuwe analyses; een bewaarde sessie houdt de methode waarmee ze is berekend.</string>
+    <string name="settings_blade_events_hint">Inpik is het moment dat het blad in het water komt, uitpik dat het er weer uit gaat. Aan: de analyse legt de inpik en uitpik op het blad in plaats van op de uiterste stand van de handen, voor een nauwkeurigere verhouding haal/recover; die verhouding verschijnt dan ook in Live. Nog in test. Geldt voor nieuwe analyses; een bewaarde sessie houdt de methode waarmee ze is berekend.</string>
     <string name="settings_live">Live en camera</string>
     <string name="settings_live_hint">Lens, 4K, stabilisatie en auto-zoom stel je in bij Live (tandwiel), want ze hangen af van de camera van je toestel.</string>
     <string name="trail_normal">Normaal</string>
