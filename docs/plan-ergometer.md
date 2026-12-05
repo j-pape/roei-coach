@@ -140,8 +140,8 @@ Onzeker en pas te bevestigen met een echt apparaat:
 ## Bestanden
 
 Nieuw:
-- `android/core/src/main/kotlin/nl/roeicoach/core/erg/`: `Pm5Parser.kt`, `FtmsRowerParser.kt`, `ErgTypes.kt`, `ErgSync.kt`, `ErgAnalysis.kt`.
-- `android/core/src/test/.../erg/`: parser-, synchronisatie- en analysetests met voorbeeldbytes.
+- `android/core/src/commonMain/kotlin/nl/roeicoach/core/erg/`: `Pm5Parser.kt`, `FtmsRowerParser.kt`, `ErgTypes.kt`, `ErgSync.kt`, `ErgAnalysis.kt`.
+- `android/core/src/commonTest/.../erg/`: parser-, synchronisatie- en analysetests met voorbeeldbytes.
 - `android/app/src/main/kotlin/nl/roeicoach/erg/`:
   - `ErgometerSource.kt`, `Pm5Source.kt`, `FtmsRowerSource.kt`;
   - `DemoPm5Source.kt`, `DemoWaterRowerSource.kt`;

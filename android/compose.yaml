@@ -1,10 +1,10 @@
 name: roei-coach-android
 # Reproduceerbare Android-build zonder Android Studio. Eerste keer: image bouwen en Gradle/SDK-afhankelijkheden downloaden (duurt lang;
 # daarna in het volume `gradle-cache`).
-#   docker compose run --rm core-test      # JVM-unittests van :core (incl. golden data)
+#   docker compose run --rm core-test      # JVM-tests van :core (Kotlin Multiplatform; :core:jvmTest, incl. golden data; iOS-targets worden op Linux overgeslagen)
 #   docker compose run --rm app-build      # debug-APK: app/build/outputs/apk/debug/app-debug.apk
 #   docker compose --profile build run --rm app-release # release-AAB en -APK (R8), ondertekend als keystore.properties of ROEI_*-variabelen er zijn
-#   docker compose run --rm gradle <taken> # willekeurige Gradle-opdracht, bijv. `gradle :core:test --tests '*Golden*'`
+#   docker compose run --rm gradle <taken> # willekeurige Gradle-opdracht, bijv. `gradle :core:jvmTest --tests '*Golden*'`
 services:
   gradle:
     build:
@@ -19,6 +19,7 @@ services:
       - gradle-cache:/home/dev/.gradle
       - m2-cache:/home/dev/.m2 # Robolectric haalt zijn android-all-jar hier (Maven Central geeft 429 bij elke run opnieuw ophalen)
       - android-home:/home/dev/.android # vaste debug-keystore, zodat een debug-APK steeds over de vorige geïnstalleerd kan worden
+      - konan-cache:/home/dev/.konan # Kotlin/Native-compiler en -afhankelijkheden (voor :core:linuxX64Test)
     environment: # ondertekening van de release (zie ../docs/play-store/release-bouwen.md); leeg = release ongetekend
       - ROEI_KEYSTORE_FILE
       - ROEI_KEYSTORE_PASSWORD
@@ -28,7 +29,7 @@ services:
     init: true
   core-test:
     extends: gradle
-    command: [":core:test"]
+    command: [":core:jvmTest", ":core:linuxX64Test"]
     profiles: ["test"]
   app-build:
     extends: gradle
@@ -42,3 +43,4 @@ volumes:
   gradle-cache:
   android-home:
   m2-cache:
+  konan-cache:

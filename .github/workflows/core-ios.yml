@@ -1,0 +1,78 @@
+# :core (Kotlin Multiplatform): JVM-tests op Linux, iOS-targets (compileren + simulatortests) op macOS.
+# Paths-filter, timeout, concurrency en Gradle-cache houden de macOS-runs kort.
+name: core-ios
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "android/core/**"
+      - "android/build.gradle.kts"
+      - "android/settings.gradle.kts"
+      - "android/gradle.properties"
+      - "android/gradle/**"
+      - ".github/workflows/core-ios.yml"
+  pull_request:
+    paths:
+      - "android/core/**"
+      - "android/build.gradle.kts"
+      - "android/settings.gradle.kts"
+      - "android/gradle.properties"
+      - "android/gradle/**"
+      - ".github/workflows/core-ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: core-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: android
+
+jobs:
+  core-jvm:
+    name: core JVM-tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: JVM-tests van :core (incl. golden data)
+        run: ./gradlew --console=plain :core:jvmTest
+      # Kotlin/Native op Linux: compileert commonMain en commonTest native en draait de gemeenschappelijke tests (vangt fouten die de JVM niet ziet)
+      - name: Native-tests van :core (linuxX64)
+        run: ./gradlew --console=plain :core:linuxX64Test
+
+  core-ios:
+    name: core iOS (macOS, Apple Silicon)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      # Kotlin/Native-compiler en -afhankelijkheden (~/.konan) staan buiten de Gradle-cache
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+      - name: iOS-targets compileren
+        run: ./gradlew --console=plain :core:compileKotlinIosArm64 :core:compileKotlinIosSimulatorArm64
+      - name: Tests op de iOS-simulator
+        run: ./gradlew --console=plain :core:iosSimulatorArm64Test

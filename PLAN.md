@@ -112,6 +112,7 @@ Elke fase eindigt met iets wat jij kunt testen.
 | 6 Website | Lokaal klaar, **niet uitgerold**; 0.6.1: huisstijl, zelf gehost lettertype, nieuwe schermafbeeldingen en `/analyse/` (analyse in de browser met de code van het lab). Wacht op de coach (SSH-toegang voor de uitrol, `nginx-https.conf` opnieuw installeren, toestemming beelden, Play Store-URL). |
 | 7 Nice-to-haves | Niet begonnen (bladdetectie, steelbuiging). |
 | 8 Play Store-release | Voorbereiding klaar (release met R8, nieuwe huisstijl-icoon en -schermafbeeldingen, geen INTERNET, Data safety, store-teksten); **niets geüpload**. De coach heeft nog een account, uploadsleutel, 12 testers en de toestemmingen nodig (`docs/play-store/checklist-coach.md`). |
+| 9 iOS-versie (App Store) | Besloten (KMP-kern, Compose Multiplatform, macOS-builds via GitHub Actions). **9a gedaan:** `:core` is een KMP-module met iOS-targets en een CI-workflow; de iOS-kant is nog niet op een macOS-runner gedraaid. 9b tot en met 9e nog niet begonnen. |
 
 **Open punten (eerlijk, 0.6.2):**
 - *Niet op een echt toestel getest in deze ronde:* alles is op de emulator getest (debug en release). Camera, gps, GPU-delegate, warmte en accu op de telefoon van de coach en op het water zijn nog open. R8 en 16 KB-pagina's zijn alleen op de emulator gecontroleerd.
@@ -276,6 +277,19 @@ Aanpak: detectie van boot en riemen (lijndetectie of een eigen getraind model) i
 
 ### Fase 8 — Play Store-release
 Zie §6. **Stand van zaken (voorbereiding klaar, niets geupload):** pakket in `docs/play-store/` (store-teksten NL, contentrating-concept, Data safety-antwoorden en machtigingen, release-handleiding, checklist voor de coach, icoon 512, feature graphic, 6 telefoonschermafbeeldingen). In de app: `INTERNET` en `ACCESS_NETWORK_STATE` verwijderd, launcher-icoon (adaptief + monochroom), release-build met R8 en ondertekening via `keystore.properties`/omgevingsvariabelen, `android/scripts/make-upload-key.sh`, versionCode afgeleid van versionName, 16 KB-uitlijning gecontroleerd. **Open voor de coach:** developer-account, uploadsleutel maken, gesloten test (12 testers, 14 dagen bij een nieuw persoonlijk account), privacy-URL (site live), contactadres, toestemming mensen in de screenshots, release testen op de eigen telefoon. Zie `docs/play-store/checklist-coach.md`.
+
+### Fase 9 — iOS-versie (App Store)
+**Besluiten (december 2026):** de app komt ook in de Apple App Store. Gedeelde code via **Kotlin Multiplatform**: `:core` (de analysekern) wordt een KMP-module met targets `jvm` (voor de Android-app), `iosArm64` en `iosSimulatorArm64`; de golden-tests blijven de maatstaf voor "zelfde uitkomst". De schermen gaan later naar **Compose Multiplatform**, zodat Android en iOS één UI delen. Er is **geen Mac**: iOS bouwen en testen gaat via **GitHub Actions** (macOS-runners; de repo is openbaar, dus de minuten zijn gratis; toch paths-filter, timeouts en caching voor snelle runs). Apple Developer Program als **particulier** (€99 per jaar); inschrijven kan alleen via de Apple Developer-app op een iPhone/iPad/Mac, daarvoor en voor het testen (TestFlight) is er een eigen (oudere) iPhone. *Open:* de EU-handelaarsstatus (trader) bij een betaalde of commerciële app moet vóór publicatie worden bepaald; als "trader" worden naam en adres publiek getoond in de EU-store.
+
+Deelstappen:
+- **9a Kern naar KMP + CI** (gedaan): `:core` als KMP-module, productiecode in `commonMain` (geen `java.*`; vervangers in `PlatformFree.kt`), tests in `commonTest` (kotlin.test) en `jvmTest` (golden, JUnit 5), workflow `.github/workflows/core-ios.yml` (JVM-tests op Linux, iOS-compileren en `iosSimulatorArm64Test` op macOS). Lokaal in Docker draaien `:core:jvmTest` en `:core:linuxX64Test` (de gemeenschappelijke tests native, een extra `linuxX64`-target alleen ter controle); de iOS-kant is pas bewezen als de workflow groen is.
+- **9a2 Golden-tests ook op iOS** (na de eerste groene macOS-run): golden-data laden zonder JVM-API's (kotlinx-io of ingebed) en de dynamische tests herschrijven, zodat bit-voor-bit gelijkheid met de JVM bewezen is.
+- **9b Gedeelde UI naar Compose Multiplatform:** schermen, navigatie, thema, viewmodels naar `commonMain`; Android-only onderdelen achter `expect/actual` of interfaces.
+- **9c iOS-platformonderdelen:** camera en video opnemen (AVFoundation), afspelen (AVPlayer), pose-detectie (MediaPipeTasksVision voor iOS), Bluetooth voor PM5 en WaterRower (CoreBluetooth), gps (CoreLocation), database (Room KMP of SQLDelight), PDF-rapport en delen.
+- **9d Ondertekenen en TestFlight via GitHub Actions:** App Store Connect API-sleutel, certificaten en provisioning als secrets, `xcodebuild archive` en upload naar TestFlight.
+- **9e App Store-vermelding:** privacy manifest (`PrivacyInfo.xcprivacy`), `Info.plist`-teksten voor camera, locatie en Bluetooth, privacylabels, schermafbeeldingen, review-notities, indienen.
+
+**Risico:** zonder Mac is debuggen alleen mogelijk via CI-logs en TestFlight op een echte iPhone (lange doorlooptijd per proef; geen simulator voor camera of Bluetooth). Kotlin/Native rekent in `kotlin.math` mogelijk in de laatste bit anders dan de JVM; de golden-tests draaien voorlopig alleen op de JVM, dus de iOS-uitkomst is nog niet bit-voor-bit bewezen.
 
 ---
 

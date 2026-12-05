@@ -1,6 +1,6 @@
 # Fase 5b — Drone-modus (bovenaanzicht): haalbaarheid
 
-Stand: prototype in het lab (`lab/src/drone/`) en port naar `:core` (`android/core/src/main/kotlin/nl/roeicoach/core/drone/`, golden-getest). De app-flow staat in `android/app` (v0.6.0): kijkhoekkeuze, analyse, voorcontrole, resultaatscherm, PDF, sessielijst. Status in de app: **experimenteel, alleen skiff**. Alle getallen komen uit `lab/eval/drone-run.mjs` op de 16 dronebeelden in `testdata/`.
+Stand: prototype in het lab (`lab/src/drone/`) en port naar `:core` (`android/core/src/commonMain/kotlin/nl/roeicoach/core/drone/`, golden-getest). De app-flow staat in `android/app` (v0.6.0): kijkhoekkeuze, analyse, voorcontrole, resultaatscherm, PDF, sessielijst. Status in de app: **experimenteel, alleen skiff**. Alle getallen komen uit `lab/eval/drone-run.mjs` op de 16 dronebeelden in `testdata/`.
 Schermafdrukken, overlays en grafieken per clip: scratchpad `.../fase5b/` (`frames/`, `overlay/<id>-sheet.png`, `chart/<id>.png`, `json/<id>.json`).
 
 ## 1. Inventaris
@@ -137,7 +137,7 @@ Cijfers: 4 van 16 clips (4 van 11 skiff-clips) halen de voorcontrole; geen enkel
 
 ## 6. Core-API (gebouwd)
 
-Pakket `nl.roeicoach.core.drone` in `android/core/src/main/kotlin/nl/roeicoach/core/drone/` (alleen nieuwe bestanden, `android/app` ongemoeid):
+Pakket `nl.roeicoach.core.drone` in `android/core/src/commonMain/kotlin/nl/roeicoach/core/drone/` (alleen nieuwe bestanden, `android/app` ongemoeid):
 
 | Bestand | Inhoud (lab-tegenhanger) |
 |---|---|
@@ -149,7 +149,7 @@ Pakket `nl.roeicoach.core.drone` in `android/core/src/main/kotlin/nl/roeicoach/c
 | `DroneAnalyzer.kt` | `DroneAnalyzer(config, hint).analyze(fps) { frames }` (twee passes), `smoothPoses`, `calibrateRig`, `summarize` (`analyze.ts`) |
 | `DronePrecheck.kt` | `DronePrecheck.assess`, drempels, `CREW_TEXT`, `HEADING_LABEL`, `ANGLE_PREFIX`, `HELP_NL` (`precheck.ts`) |
 
-Tests (`android/core/src/test/kotlin/nl/roeicoach/core/drone/DroneGoldenTest.kt`, golden uit `node lab/eval/golden-drone.mjs`):
+Tests (`android/core/src/jvmTest/kotlin/nl/roeicoach/core/drone/DroneGoldenTest.kt`, golden uit `node lab/eval/golden-drone.mjs`):
 - geometrie: exact (1e-9);
 - slagen/SPM/symmetrie/koers/voorcontrole: exact op synthetische reeksen en op de **per-frame metingen** van 06, 02, 03, 11 en 09 (hoek per riem en koers per frame);
 - romp en lijnscore: op 4 vaste echte frames (gzip, ca. 1,2 MB), 1e-6 px, score 1e-3, argmax binnen 0,5 graad;
@@ -199,8 +199,8 @@ Schermafdrukken: `scratchpad/fase5b/app/` (selectiescherm, analyse, resultaat 06
 - `lab/src/ui/DronePanel.vue` (+ import en tag in `lab/src/ui/App.vue`): laadt een drone-JSON; toont voorcontrole, "onzeker" zonder hoeken, "≈"-hoeken, koersvastheid-label en handleiding
 - `lab/tests/drone.test.ts` (14 tests)
 - `lab/eval/`: `drone-run.mjs`, `drone-lib.mjs`, `drone-overlay.mjs`, `drone-chart.mjs`, `drone-hulltest.mjs`, `drone-handcrops.mjs`, `drone-handcompare.mjs`, `drone-hand.json`, `drone-clips.json`, `drone-vite.config.mjs`, `golden-drone.mjs`
-- `android/core/src/main/kotlin/nl/roeicoach/core/drone/*.kt` (7 bestanden), `android/core/src/test/kotlin/nl/roeicoach/core/drone/DroneGoldenTest.kt`,
+- `android/core/src/commonMain/kotlin/nl/roeicoach/core/drone/*.kt` (7 bestanden), `android/core/src/jvmTest/kotlin/nl/roeicoach/core/drone/DroneGoldenTest.kt`,
   `android/core/src/test/resources/golden/drone-geometry.json`, `drone-cycles.json`, `drone-oars.json`, `drone-frames/*.gray.gz`
 - `android/app/src/main/kotlin/nl/roeicoach/drone/`: `DroneRunner.kt`, `DroneStore.kt`, `DroneScreen.kt`, `DroneReportPdf.kt`, `DroneTexts.kt`; aanpassingen in `gallery/GalleryViewModel.kt`, `GalleryScreen.kt`, `DebugAutoRun.kt`, `sessions/SessionsScreen.kt`, `SessionsViewModel.kt`, `data/Entities.kt`, `AppDatabase.kt`, `SessionStore.kt`, `MainActivity.kt` (debug-intent), tests `app/src/test/.../drone/DroneAppTest.kt` en `MigrationTest.kt`, schema `app/schemas/.../5.json`
 - `.gitignore`: regel `lab/eval/.build-drone/`
-- Bouwen/draaien: `cd lab && npx vite build -c eval/drone-vite.config.mjs && node eval/drone-run.mjs 06 3 40`; golden: `node eval/golden-drone.mjs`; Kotlin: `cd android && docker compose --profile tools run --rm gradle :core:test`.
+- Bouwen/draaien: `cd lab && npx vite build -c eval/drone-vite.config.mjs && node eval/drone-run.mjs 06 3 40`; golden: `node eval/golden-drone.mjs`; Kotlin: `cd android && docker compose --profile tools run --rm gradle :core:jvmTest`.
