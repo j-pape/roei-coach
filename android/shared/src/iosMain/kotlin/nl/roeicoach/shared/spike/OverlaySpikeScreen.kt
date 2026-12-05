@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.interop.UIKitView
 import androidx.compose.ui.unit.dp
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
 import kotlinx.coroutines.delay
 import platform.AVFoundation.AVPlayer
 import platform.AVFoundation.AVPlayerItemVideoOutput
@@ -30,6 +31,8 @@ import platform.AVFoundation.AVPlayerLayer
 import platform.AVFoundation.addOutput
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
+import platform.AVFoundation.error
+import platform.AVFoundation.status
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.seekToTime
@@ -39,6 +42,7 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSURL
 import platform.QuartzCore.CACurrentMediaTime
 import platform.QuartzCore.CATransaction
+import platform.UIKit.UIColor
 import platform.UIKit.UIView
 
 // HAALBAARHEIDSPROEF (fase 9b-1a), spike B: skelet-overlay (hier een stip en de tijd) in Compose boven een AVPlayer in een UIKitView, gelijkgetrokken
@@ -80,6 +84,9 @@ fun OverlaySpikeScreen() {
         }
         delay(500)
         player.play()
+        delay(1500)
+        val l = layerRef[0]
+        println("LAYER ready=${l?.readyForDisplay} w=${l?.bounds?.useContents { size.width }} h=${l?.bounds?.useContents { size.height }} itemStatus=${player.currentItem?.status} error=${player.currentItem?.error}")
         for (mark in listOf(2.0, 5.0, 8.0)) {
             while (now() < mark) delay(10)
             delay(100) // een paar beelden later: de overlay heeft dan zeker minstens een keer getekend
@@ -106,6 +113,7 @@ fun OverlaySpikeScreen() {
             UIKitView(
                 factory = {
                     val view = UIView()
+                    view.backgroundColor = UIColor.redColor // diagnose: is de UIKit-view zichtbaar of ligt Compose erover?
                     val layer = AVPlayerLayer.playerLayerWithPlayer(player)
                     view.layer.addSublayer(layer)
                     layerRef[0] = layer
@@ -114,6 +122,7 @@ fun OverlaySpikeScreen() {
                 modifier = Modifier.fillMaxSize(),
                 onResize = { view, rect ->
                     view.setFrame(rect)
+                    rect.useContents { println("RESIZE w=${size.width} h=${size.height}") }
                     CATransaction.begin()
                     CATransaction.setDisableActions(true)
                     layerRef[0]?.setFrame(view.bounds)
