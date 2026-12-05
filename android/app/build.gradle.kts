@@ -63,7 +63,7 @@ android {
         applicationId = "nl.roeicoach"
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
-        versionName = "0.7.2"
+        versionName = "0.8.0"
         // versionCode volgt uit versionName (zie docs/play-store/release-bouwen.md): major*1.000.000 + minor*10.000 + patch*100 + herbouw (-PversionBuild=N, 0-99)
         versionCode = versionName!!.split(".").map { it.toInt() }.let { (ma, mi, pa) -> ma * 1_000_000 + mi * 10_000 + pa * 100 } +
             ((project.findProperty("versionBuild") as String?)?.toInt() ?: 0)

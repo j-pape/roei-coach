@@ -80,7 +80,7 @@ Onzeker en pas te bevestigen met een echt apparaat:
   3. opnemen (video en Bluetooth tegelijk);
   4. stoppen;
   5. analyse.
-- Live: de krachtcurve van de laatste haal (alleen bij de PM5) en split, watt en tempo.
+- Live: de krachtcurve van de laatste haal (alleen bij de PM5) en split, watt en tempo. **Vanaf 0.8.0 vereenvoudigd:** alleen split en SPM van het apparaat, bij een PM5 de verhouding haal : recover uit zijn drive- en recovertijden; vermogen, hartslag en krachtcurve zijn van het live-scherm, maar blijven in het erg-log en dus in de analyse achteraf. Na het stoppen: Nu analyseren (zware model, erg-synchronisatie opnieuw) of Later.
 - Hergebruik van de bestaande Live-camera en opname. Gps staat uit in deze stand.
 - Live krijgt hierbij een kleine aanpassing: de absolute klok van de camera wordt in de opnamegegevens opgeslagen. De rest van Live verandert niet.
 - **Te zien:** een opname met de demo-ergometer op de emulator, en op je telefoon met een echt apparaat.
