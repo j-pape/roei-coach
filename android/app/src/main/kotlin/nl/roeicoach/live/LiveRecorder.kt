@@ -104,10 +104,9 @@ class LiveRecorder(private val app: Application, private val engine: LiveEngine,
                 if (!headerDone) w.begin(header(name, startFrameSec))
                 val zero = w.zeroTime ?: 0.0
                 val strokes = synchronized(engine.sessionStrokes) { engine.sessionStrokes.filter { it.catchTimeSec >= zero && it.nextCatchTimeSec <= zero + res.durationSec + 1.0 }.toList() }
-                val seed = engine.footSeedPx
                 w.finish(
                     SidecarWriter.Footer(
-                        strokes, cb.gpsPoints(), engine.bootSourceLabel, engine.footMode, seed, engine.footReseeds, res.durationSec,
+                        strokes, cb.gpsPoints(), null, "none", null, 0, res.durationSec,
                         cb.infoText(), mapOf("avgMsPerFrame" to engine.governor.avgMs, "analysisFps" to engine.governor.fps, "framesDropped" to engine.stats.framesDropped.toDouble()), synchronized(device.samples) { device.samples.toList() },
                     ),
                 )
@@ -127,7 +126,7 @@ class LiveRecorder(private val app: Application, private val engine: LiveEngine,
                     android.util.Log.e("RoeiCoach", "sessie bewaren (live) mislukt", e)
                 }
                 hooks?.onFinished(name, true, id)
-                cb.onState(RecState.Saved(name, frames, res.durationSec))
+                cb.onState(RecState.Saved(name, frames, res.durationSec, id))
             } catch (e: Throwable) {
                 android.util.Log.e("RoeiCoach", "zijspoor bewaren mislukt", e)
                 hooks?.onFinished(name, false, null)

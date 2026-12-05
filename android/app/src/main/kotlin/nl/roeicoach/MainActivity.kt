@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null && !nl.roeicoach.live.LiveBench.handle(this, intent, live)) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
+        if (savedInstanceState == null) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
         if (savedInstanceState == null && DebugAutoRun.handle(this, intent, gallery)) gallery.galleryOpen = true
         if (savedInstanceState == null) { SessionsDebug.handle(this, intent, sessions); if (intent.getStringExtra("debug_session_play") == "1") sessions.debugAutoPlay(gallery) }
         debugCrewOpen(intent)
@@ -44,9 +44,9 @@ class MainActivity : ComponentActivity() {
                 val sharedDemo = intent.getStringExtra("debug_shared") == "1"
                 // alleen debuggable builds: `--es debug_shared 1` toont het gedeelde Compose-scherm uit :shared (walking skeleton fase 9b-1)
                 if (debuggable && sharedDemo) nl.roeicoach.shared.SkeletonScreen()
-                else if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { erg.screenOpen = false; sessions.open = true })
+                else if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { id -> erg.screenOpen = false; sessions.open = true; if (id != null) sessions.analyse(id) })
                 else if (erg.open) nl.roeicoach.erg.ErgDebugScreen(erg, onBack = { erg.open = false })
-                else if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false })
+                else if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; sessions.open = true; sessions.analyse(id) })
                 else if (gallery.galleryOpen) GalleryScreen(gallery, onBack = { gallery.galleryOpen = false })
                 else if (sessions.open) SessionsScreen(sessions, gallery, onBack = { sessions.open = false })
                 else if (settingsOpen) SettingsScreen(gallery, onBack = { settingsOpen = false }, onErgDebug = if (debuggable) ({ erg.sessionMode = false; erg.open = true }) else null)
@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (!nl.roeicoach.live.LiveBench.handle(this, intent, live)) nl.roeicoach.live.LiveReplay.handle(this, intent, live)
+        nl.roeicoach.live.LiveReplay.handle(this, intent, live)
         if (DebugAutoRun.handle(this, intent, gallery)) gallery.galleryOpen = true
         SessionsDebug.handle(this, intent, sessions)
         debugCrewOpen(intent)

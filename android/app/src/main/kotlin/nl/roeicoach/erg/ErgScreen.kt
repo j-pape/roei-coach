@@ -64,19 +64,19 @@ import nl.roeicoach.ui.AppOutlinedButton
 import nl.roeicoach.ui.ScreenHeader
 
 /** Wat de Live-camera nodig heeft om als Ergometer-stand te werken (zie `LiveScreen(erg = ...)`): de erg-toestand en wat er na de opname gebeurt. */
-class ErgLiveHooks(val vm: ErgViewModel, val onAnalysis: () -> Unit)
+class ErgLiveHooks(val vm: ErgViewModel, val onAnalysis: (Long?) -> Unit)
 
 /**
  * Ergometer-stand: (a) apparaat kiezen en verbinden, daarna (b) de Live-camera: roeier aantikken (zoals in Live) en een naam invullen, (c) opnemen (video en Bluetooth tegelijk),
  * (d) stoppen en (e) naar de analyse. De camera- en opnamelogica is die van Live ([LiveViewModel], [LiveScreen]); gps staat uit.
  */
 @Composable
-fun ErgScreen(erg: ErgViewModel, live: LiveViewModel, onBack: () -> Unit, onAnalysis: () -> Unit) {
+fun ErgScreen(erg: ErgViewModel, live: LiveViewModel, onBack: () -> Unit, onAnalysis: (Long?) -> Unit) {
     erg.sessionMode = true
     var camera by remember { mutableStateOf(false) }
     val leave = { erg.disconnect(); onBack() }
     if (camera) {
-        LiveScreen(live, onBack = { live.exit(); camera = false }, erg = ErgLiveHooks(erg, onAnalysis = { live.exit(); erg.disconnect(); camera = false; onAnalysis() }))
+        LiveScreen(live, onBack = { live.exit(); camera = false }, erg = ErgLiveHooks(erg, onAnalysis = { id -> live.exit(); erg.disconnect(); camera = false; onAnalysis(id) }))
     } else {
         BackHandler(onBack = leave)
         ErgConnectStage(erg, onBack = leave, onContinue = { camera = true })
@@ -200,22 +200,17 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
     LaunchedEffect(live.rec) { if (live.rec is RecState.Failed) vm.recordingEnded() }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        // rechts boven (waar bij Live de gps-split staat): de getallen van het apparaat, groot
+        // rechts boven (waar bij Live de gps-split staat): split en tempo van het apparaat, groot; de verhouding alleen als het apparaat drive- en recoverytijden meldt (PM5)
         Column(Modifier.align(Alignment.TopEnd).padding(end = 76.dp).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.End) {
             if (c == null || c.splitPace) Row(verticalAlignment = Alignment.Bottom) {
                 Text(data.paceSec500?.let { ergPaceText(it).substringBeforeLast('.') } ?: "—", color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Bold)
                 Text(" " + stringResource(R.string.erg_hud_split), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Bottom) {
-                if (c == null || c.power) Text((data.powerW?.toString() ?: "—") + " " + stringResource(R.string.erg_hud_watt), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
-                if (c == null || c.strokeRate) Text((data.spm?.takeIf { it > 0 }?.let { "%.0f".format(java.util.Locale.US, it) } ?: "—") + " " + stringResource(R.string.erg_hud_spm), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
+            if (c == null || c.strokeRate) Row(verticalAlignment = Alignment.Bottom) {
+                Text(data.spm?.takeIf { it > 0 }?.let { "%.0f".format(java.util.Locale.US, it) } ?: "—", color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Bold)
+                Text(" " + stringResource(R.string.erg_hud_spm), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
             }
-            if (c != null && c.heartRate && data.heartRate != null) Text("♥ ${data.heartRate}", color = Color.White, fontSize = 28.sp)
-        }
-        // rechts onder: krachtcurve van de laatste haal (alleen PM5)
-        if (c != null && c.forceCurve) Column(Modifier.align(Alignment.BottomEnd).padding(end = 76.dp).background(PANEL, RoundedCornerShape(6.dp)).padding(6.dp)) {
-            Text(stringResource(R.string.erg_hud_curve) + (data.curve?.peakN?.let { " · ${it.toInt()} " + stringResource(R.string.erg_hud_unit_n) } ?: ""), color = Color(0xFFCCCCCC), fontSize = 11.sp)
-            MiniCurve(data.curve, Modifier.size(230.dp, 84.dp))
+            if (ergProvidesRatio(vm.choice, data)) nl.roeicoach.live.RatioLine(nl.roeicoach.core.LiveRatio.format(data.ratio), stringResource(R.string.erg_ratio_source_pm5))
         }
         // links in het midden: de grote status en de knoppen voor hands-free opnemen
         Column(Modifier.align(Alignment.CenterStart).widthIn(max = 260.dp).background(PANEL, RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -272,10 +267,10 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
         val sum by vm.summary.collectAsState()
         AlertDialog(
             onDismissRequest = { live.dismissRec() },
-            title = { Text(stringResource(R.string.erg_after_title)) },
+            title = { Text(stringResource(R.string.live_saved_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.erg_after_text))
+                    Text(stringResource(R.string.live_saved_msg))
                     sum?.let { sm ->
                         val parts = ArrayList<String>()
                         parts += stringResource(R.string.erg_sum_strokes, sm.strokes)
@@ -297,11 +292,11 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { live.dismissRec(); hooks.onAnalysis() }) { Text(stringResource(R.string.erg_after_analysis)) } },
+            confirmButton = { TextButton(onClick = { val id = (rec as? RecState.Saved)?.sessionId; live.dismissRec(); hooks.onAnalysis(id) }) { Text(stringResource(R.string.live_saved_now)) } },
             dismissButton = {
                 Row {
                     TextButton(enabled = log != null, onClick = { log?.let { ErgShare.share(ctx, it) } }) { Text(stringResource(R.string.erg_after_share)) }
-                    TextButton(onClick = { live.dismissRec() }) { Text(stringResource(R.string.erg_after_new)) }
+                    TextButton(onClick = { live.dismissRec() }) { Text(stringResource(R.string.live_saved_later)) }
                 }
             },
         )
@@ -318,19 +313,6 @@ private fun NameField(vm: ErgViewModel) {
     }
 }
 
-/** De laatste krachtcurve als eenvoudige lijn (newton, hoogte tot de piek). */
-@Composable
-private fun MiniCurve(curve: ForceCurve?, modifier: Modifier) {
-    Canvas(modifier) {
-        drawLine(Color(0x55FFFFFF), Offset(0f, size.height), Offset(size.width, size.height))
-        if (curve == null || curve.size < 2) return@Canvas
-        val maxN = maxOf(curve.peakN ?: 1.0, 1.0).toFloat()
-        val p = Path()
-        curve.forcesN.forEachIndexed { i, f ->
-            val x = size.width * i / (curve.size - 1)
-            val y = size.height - (f.toFloat() / maxN) * size.height * 0.92f
-            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-        }
-        drawPath(p, Color(0xFF4FC3F7), style = Stroke(width = 2.5.dp.toPx()))
-    }
-}
+
+/** De verhouding haal : recover komt alleen van een PM5 (die meldt drive- en recoverytijd per haal); de WaterRower/FTMS meldt ze niet, dus daar geen verhouding. */
+internal fun ergProvidesRatio(choice: ErgChoice, data: ErgLive): Boolean = choice == ErgChoice.PM5 || choice == ErgChoice.DEMO_PM5

@@ -34,7 +34,12 @@ data class ErgLive(
     val paceSec500: Double? = null, val powerW: Int? = null, val spm: Double? = null, val heartRate: Int? = null, val dragFactor: Int? = null,
     val distanceM: Double? = null, val strokeCount: Int? = null, val curve: ForceCurve? = null, val strokes: Int = 0, val rawPackets: Int = 0,
     val curvesDropped: Int = 0, val gaps: Int = 0, val anomalies: Int = 0, val lastNote: String? = null,
-)
+    /** Drive- en recoverytijd (s) van de laatste halen, zoals het apparaat ze meldt (alleen de PM5; bij FTMS leeg): bron voor de getoonde verhouding. */
+    val driveSec: List<Double> = emptyList(), val recoverySec: List<Double> = emptyList(),
+) {
+    /** Recover per haal over de laatste 4 halen van het apparaat ([nl.roeicoach.core.LiveRatio]); null zonder (genoeg) tijden van het apparaat. */
+    val ratio: Double? get() = nl.roeicoach.core.LiveRatio.recoveryPerDrive(driveSec, recoverySec)
+}
 
 /**
  * Logica rond de ergometer: kiest een bron, verbindt, schrijft de ruwe log en houdt de live getallen bij. Twee gebruiksvormen:
@@ -177,7 +182,14 @@ class ErgViewModel(app: Application) : AndroidViewModel(app) {
             is ErgEvent.Stroke -> {
                 synchronized(recentStrokeNanos) { recentStrokeNanos.add(e.stroke.phoneNanos); while (recentStrokeNanos.size > 30) recentStrokeNanos.removeAt(0) }
                 if (flow.phase == ErgRecordFlow.Phase.ACTIVE) summaryAcc.stroke(e.stroke.powerW, e.stroke.splitSec500)
-                live.update { l -> l.copy(strokes = l.strokes + 1, curve = e.stroke.forceCurve ?: l.curve, powerW = e.stroke.powerW ?: l.powerW) }
+                live.update { l ->
+                    val d = e.stroke.driveTimeSec; val r = e.stroke.recoveryTimeSec
+                    val ok = d != null && r != null && d > 0.0 && r > 0.0
+                    l.copy(
+                        strokes = l.strokes + 1, curve = e.stroke.forceCurve ?: l.curve, powerW = e.stroke.powerW ?: l.powerW,
+                        driveSec = if (ok) (l.driveSec + d!!).takeLast(8) else l.driveSec, recoverySec = if (ok) (l.recoverySec + r!!).takeLast(8) else l.recoverySec,
+                    )
+                }
             }
             is ErgEvent.CurveDropped -> { live.update { it.copy(curvesDropped = it.curvesDropped + 1) }; rec?.note(e.phoneNanos, "krachtcurve weggegooid: ${e.info.reason}") }
             is ErgEvent.Anomaly -> { live.update { it.copy(anomalies = it.anomalies + 1) }; rec?.note(e.phoneNanos, "afwijking ${e.kind}: ${e.detail}") }
