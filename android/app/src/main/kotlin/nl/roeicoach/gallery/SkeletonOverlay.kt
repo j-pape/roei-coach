@@ -40,8 +40,8 @@ internal class Mapper(val ox: Float, val oy: Float, val sx: Float, val sy: Float
 
 /**
  * Dun skelet over het videobeeld, gesynchroniseerd op de afspeeltijd: het frame met de grootste pts <= `timeSec`.
- * Hoofdzijde: heup-knie-voet uit het beenmodel (`legsModel`, vast voetanker en constante beenlengtes) of de gemeten knie en enkel;
- * schouder-heup, schouder-elleboog-pols. Andere zijde: dunner en gedempt. Gestippeld: het kader van de volgcamera (alleen zonder `window`).
+ * Hoofdzijde: heup naar het voetenbord (sinds 0.5.0; lijn met richtkruis, alleen met gemeten bootreferentie), schouder-heup en schouder-pols (de arm rechtstreeks).
+ * Knie en elleboog worden niet getoond (sinds 0.7.1; ze blijven intern in de analyse). Andere zijde: dunner en gedempt. Gestippeld: het kader van de volgcamera (alleen zonder `window`).
  * Met `window` (genormaliseerd kader van het volledige beeld) wordt alleen dat deel getoond, voor de volgcamera-inset.
  */
 @Composable
@@ -139,10 +139,9 @@ private fun DrawScope.drawSide(pose: Pose, side: Side, main: Boolean, kneeModel:
         if (vis(idx.hip)) point(pt(idx.hip), POINT, dotR)
     }
     val shoulderOk = vis(idx.shoulder)
-    if (shoulderOk && vis(idx.elbow)) seg(pt(idx.shoulder), pt(idx.elbow), true)
-    if (vis(idx.elbow) && vis(idx.wrist)) seg(pt(idx.elbow), pt(idx.wrist), true)
+    // arm (0.7.1): rechtstreeks schouder-pols; de elleboog blijft intern in de analyse maar wordt niet getoond
+    if (shoulderOk && vis(idx.wrist)) seg(pt(idx.shoulder), pt(idx.wrist), true)
     if (shoulderOk) point(pt(idx.shoulder), POINT, dotR)
-    if (vis(idx.elbow)) point(pt(idx.elbow), POINT, dotR)
     if (vis(idx.wrist)) point(pt(idx.wrist), HAND, dotR * 1.3f)
 }
 

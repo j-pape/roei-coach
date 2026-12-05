@@ -23,6 +23,8 @@ export interface OverlayOptions {
   /** Beperkt beenmodel (genormaliseerd, volledig frame): knie en één vast voetpunt voor de hoofdzijde; vervangt enkel/hiel/voorvoet/knie. */
   legs?: { knee: { x: number; y: number }; foot: { x: number; y: number }; uncertain?: boolean } | null
   displayScale?: number
+  /** Gebruikersweergave (website): alleen pols, schouder, heup en voet; lijnen schouder-pols, schouder-heup en heup-voet. Geen knie of elleboog. Standaard uit (lab). */
+  simple?: boolean
   thickness?: LineThickness
   colors: { line: string; point: string; low: string; hand: string; secondary: string }
 }
@@ -65,6 +67,40 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, pose: Pose | null, o:
     const xy = (k: keyof typeof idx): [number, number] => [pose[idx[k]]![0] * o.width, pose[idx[k]]![1] * o.height]
     ctx.lineWidth = lw
     const legOv = main ? (o.legs ?? null) : null
+    if (o.simple) {
+      // knie en elleboog blijven in de analyse, maar worden niet getoond
+      const foot: [number, number] | null = legOv ? [legOv.foot.x * o.width, legOv.foot.y * o.height] : vis('ankle') || !o.hideLow ? xy('ankle') : null
+      const footOk = legOv ? !legOv.uncertain : vis('ankle')
+      const hip = xy('hip')
+      const segs: [[number, number], [number, number], boolean][] = [
+        [xy('shoulder'), xy('wrist'), vis('shoulder') && vis('wrist')],
+        [xy('shoulder'), hip, vis('shoulder') && vis('hip')],
+      ]
+      if (foot) segs.push([hip, foot, vis('hip') && (legOv ? true : vis('ankle'))])
+      for (const [a, b, ok] of segs) {
+        if (!ok && o.hideLow) continue
+        ctx.strokeStyle = ok ? lineColor : o.colors.low
+        ctx.globalAlpha = ok ? 1 : 0.5
+        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke()
+      }
+      const pts: [[number, number], boolean, boolean][] = [
+        [xy('wrist'), vis('wrist'), true], [xy('shoulder'), vis('shoulder'), false], [hip, vis('hip'), false],
+      ]
+      if (foot) pts.push([foot, footOk, false])
+      for (const [[x, y], ok, isHand] of pts) {
+        if (!ok && o.hideLow) continue
+        ctx.fillStyle = !ok ? o.colors.low : isHand ? o.colors.hand : o.colors.point
+        ctx.globalAlpha = ok ? 1 : 0.6
+        ctx.beginPath(); ctx.arc(x, y, isHand ? r * 1.3 : r, 0, Math.PI * 2); ctx.fill()
+        ctx.globalAlpha = ok ? 0.85 : 0.5
+        ctx.lineWidth = Math.max(0.6, 0.7 / ds)
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)'
+        ctx.stroke()
+        ctx.lineWidth = lw
+      }
+      ctx.globalAlpha = 1
+      continue
+    }
     const LEG_KEYS = new Set(['footIndex', 'heel', 'ankle', 'knee'])
     for (const [a, b] of SIDE_CHAIN) {
       if (legOv && (LEG_KEYS.has(a) || LEG_KEYS.has(b))) continue

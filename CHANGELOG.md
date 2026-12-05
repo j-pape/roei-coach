@@ -1,7 +1,16 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.7.0. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.7.1. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 0.7.1
+
+Kleine weergavewijziging: **knie en elleboog zijn niet meer zichtbaar**. Voor de coach tellen hand/pols, schouder, heup en voeten.
+
+- **Skelet** (speler, Live, export, rapportbeelden, ploegweergave en de analysepagina op de website): alleen de punten pols, schouder, heup en voet; lijnen schouder-pols (de arm rechtstreeks), schouder-heup (romp) en heup-voet (het been rechtstreeks). Geen knie- en geen elleboogpunt, geen knik. Sporen (Normaal, Hand, Rug) en de zichtbaarheidsregels zijn gelijk gebleven.
+- **Analyse-overzicht:** de grafiek "Elleboog (°)" is weggehaald; slide heup-voetenbord en heup/romp blijven.
+- **Teksten:** ongebruikte teksten over kniehoek en elleboog zijn weg. De rapportverantwoording blijft de interne methode (die de kniehoek nog gebruikt) beschrijven.
+- Techniek: de analyse is ongewijzigd. Knie en elleboog blijven intern in gebruik (haaldetectie en benen, uitpik, pols-plausibiliteit en de terugval via de onderarm); de golden-uitkomsten (J03, J06, J07) zijn gelijk. De website-versie (`appVersion`) is niet aangepast.
 
 ## 0.7.0
 

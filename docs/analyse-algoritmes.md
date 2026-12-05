@@ -4,6 +4,8 @@ Beschrijving van de rekenkern (`lab/src/analysis/`), zo precies dat hij in Kotli
 dezelfde invoer dezelfde uitvoer geven (binnen afrondingsverschillen) als de JSON in `docs/keypoints-schema.md`.
 De standaardwaarden staan in `DEFAULT_PARAMS` (`types.ts`). Alles is deterministisch; er is geen toeval.
 
+> **Weergave sinds 0.7.1:** knie en elleboog worden niet meer aan de gebruiker getoond (geen punten, lijnen, hoeken of grafieken in app, rapport en website). De analyse is ongewijzigd: de knie blijft intern in gebruik voor de haaldetectie en de benen, de elleboog voor de uitpik, de pols-plausibiliteitstoets en de terugval via de onderarm.
+
 ## 1. Invoer
 
 Per frame `i` (tijd `t_i = i / fps`) per persoon-slot 33 landmarks `[x, y, z, v]` (genormaliseerd beeld, y omlaag).

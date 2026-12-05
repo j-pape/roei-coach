@@ -749,10 +749,9 @@ private fun AnglesCard(vm: SessionsViewModel, o: OpenedSession) {
     val c = stringResource(R.string.ang_catch)
     val f = stringResource(R.string.ang_finish)
     Section(stringResource(R.string.ov_angles_title), stringResource(R.string.ov_angles_hint)) {
-        val tK = stringResource(R.string.ang_knee); val tH = stringResource(R.string.ang_hip); val tE = stringResource(R.string.ang_elbow)
+        val tK = stringResource(R.string.ang_knee); val tH = stringResource(R.string.ang_hip)
         Canvas(Modifier.fillMaxWidth().height(130.dp)) { drawAngle(a.knee, a.selKnee, a.finishFrac, st, tK, c, f) }
         Canvas(Modifier.fillMaxWidth().height(130.dp)) { drawAngle(a.hip, a.selHip, a.finishFrac, st, tH, c, f) }
-        Canvas(Modifier.fillMaxWidth().height(130.dp)) { drawAngle(a.elbow, a.selElbow, a.finishFrac, st, tE, c, f) }
     }
 }
 

@@ -52,9 +52,9 @@ fun buildCompare(o: OpenedSession, selected: Int?, ref: Reference?): List<Compar
     return compareKpis(you, base)
 }
 
-class AnglesData(val knee: PhaseBand, val hip: PhaseBand, val elbow: PhaseBand, val selKnee: Curve?, val selHip: Curve?, val selElbow: Curve?, val finishFrac: Double?)
+class AnglesData(val knee: PhaseBand, val hip: PhaseBand, val selKnee: Curve?, val selHip: Curve?, val finishFrac: Double?)
 
-/** Slide heup-voetenbord (T) en hoeken (heup/romp, elleboog) in de tijd genormaliseerd op de haal: band over de betrouwbare halen en de gekozen haal. Null zonder zekere halen of zonder persoon. */
+/** Slide heup-voetenbord (T) en hoek (heup/romp) in de tijd genormaliseerd op de haal: band over de betrouwbare halen en de gekozen haal. Null zonder zekere halen of zonder persoon. */
 fun buildAngles(o: OpenedSession, selected: Int?): AnglesData? {
     val track = o.result.track ?: return null
     val d = o.derived
@@ -77,8 +77,8 @@ fun buildAngles(o: OpenedSession, selected: Int?): AnglesData? {
     fun one(sig: List<Double?>) = sel?.let { phaseCurve(times, sig, d.strokes[it].cycle) }
     val ff = idx.map { d.strokes[it].cycle.let { c -> (c.finishSec - c.catchSec) / (c.nextCatchSec - c.catchSec) } }.average()
     return AnglesData(
-        phaseBand(curves(slide, idx)), phaseBand(curves(s.hipAngleDeg, idx)), phaseBand(curves(s.elbowAngleDeg, idx)),
-        one(slide), one(s.hipAngleDeg), one(s.elbowAngleDeg), ff,
+        phaseBand(curves(slide, idx)), phaseBand(curves(s.hipAngleDeg, idx)),
+        one(slide), one(s.hipAngleDeg), ff,
     )
 }
 

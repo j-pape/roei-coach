@@ -565,8 +565,8 @@ internal fun DrawScope.drawSeatSkeleton(r: nl.roeicoach.analysis.AnalysisResult,
     val pose = r.frames[i].persons.firstOrNull()?.smoothed ?: return
     val track = r.track ?: return
     val idx = sideIndices(track.side)
-    // 0.5.0: geen dij, scheen of voet; wel schouder-heup, arm en de lijn heup-voetenbord (in de kleur van de plaats)
-    val order = listOf(idx.hip, idx.shoulder, idx.elbow, idx.wrist)
+    // 0.5.0: geen dij, scheen of voet; 0.7.1: geen elleboog; wel schouder-heup, arm (schouder-pols) en de lijn heup-voetenbord (in de kleur van de plaats)
+    val order = listOf(idx.hip, idx.shoulder, idx.wrist)
     val w = size.width
     val h = size.height
     val line = 1.5.dp.toPx() * widthScale

@@ -432,8 +432,6 @@
     <string name="ov_f_ratio">Drive : recover</string>
     <string name="ov_f_ratio_v">1 : %1$s</string>
     <string name="ov_f_slide">Sliderlengte</string>
-    <string name="ov_f_knee_catch">Kniehoek catch</string>
-    <string name="ov_f_knee_finish">Kniehoek finish</string>
     <string name="ov_f_deg">%1$s° ± %2$s</string>
     <string name="ov_f_speed">Snelheid (GPS)</string>
     <string name="ov_f_speed_v">%1$s km/u (split %2$s)</string>
@@ -501,7 +499,6 @@
     <string name="ov_angles_hint">Van catch tot volgende catch. Grijze band: de middelste helft (p25-p75) van de betrouwbare halen, lijn: mediaan, oranje: de gekozen haal.</string>
     <string name="ang_knee">Slide heup–voetenbord (T)</string>
     <string name="ang_hip">Heup/romp (°)</string>
-    <string name="ang_elbow">Elleboog (°)</string>
     <string name="ang_catch">catch</string>
     <string name="ang_finish">finish</string>
     <string name="ov_share">Rapport delen (PDF)</string>

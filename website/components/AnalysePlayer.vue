@@ -146,6 +146,7 @@ function redraw() {
   drawOverlay(ctx, pose, {
     width: w, height: h, sides: [primary], primarySide: primary, minVisibility: 0.5, hideLow: false,
     legs: knee && foot ? { knee: { x: knee.x / w, y: knee.y / h }, foot: { x: foot.x / w, y: foot.y / h }, uncertain: conf < 0.3 } : null,
+    simple: true,
     thickness: 'normal',
     displayScale: Math.min(c.clientWidth / w || 1, c.clientHeight / h || 1) || 1,
     roi: frame?.rois?.[0] ?? (props.picking ? (props.roi ?? null) : null),
