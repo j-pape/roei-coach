@@ -118,12 +118,19 @@ jobs:
           sleep 2
           xcrun simctl launch --console "$UDID" nl.roeicoach -spike overlay > spike-overlay.log 2>&1 &
           mkdir -p ../screenshots
+          rm -f /tmp/spike_ack_*
           seen=""
-          for i in $(seq 1 240); do
+          for i in $(seq 1 400); do
+            pending=0
             for m in $(grep -o 'SHOT_[A-Z_0-9]*' spike-overlay.log | sort -u); do
-              case " $seen " in *" $m "*) ;; *) seen="$seen $m"; xcrun simctl io "$UDID" screenshot "../screenshots/overlay-$m.png" || true;; esac
+              case " $seen " in
+                *" $m "*) ;;
+                *) seen="$seen $m"; pending=1
+                   xcrun simctl io "$UDID" screenshot "../screenshots/overlay-$m.png" || true
+                   touch "/tmp/spike_ack_${m#SHOT_}";;
+              esac
             done
-            grep -q OVERLAY_DONE spike-overlay.log && break
+            [ "$pending" = 0 ] && grep -q OVERLAY_DONE spike-overlay.log && break
             sleep 1
           done
           cp spike-overlay.log ../screenshots/spike-overlay.log

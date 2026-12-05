@@ -39,6 +39,7 @@ import platform.AVFoundation.seekToTime
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSBundle
+import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
 import platform.QuartzCore.CACurrentMediaTime
 import platform.CoreGraphics.CGRectMake
@@ -68,6 +69,15 @@ private class PlayerContainerView(player: AVPlayer) : UIView(frame = CGRectMake(
         CATransaction.setDisableActions(true)
         playerLayer.setFrame(bounds)
         CATransaction.commit()
+    }
+}
+
+/** Wacht (max. 60 s) tot de CI een schermafdruk heeft gemaakt: het bestand /tmp/spike_ack_<naam> verschijnt (de simulator deelt het bestandssysteem van de host). */
+private suspend fun awaitAck(name: String) {
+    val path = "/tmp/spike_ack_$name"
+    repeat(600) {
+        if (NSFileManager.defaultManager.fileExistsAtPath(path)) return
+        delay(100)
     }
 }
 
@@ -124,7 +134,8 @@ fun OverlaySpikeScreen() {
             delay(1500) // overlay en beeld laten bijwerken
             report("seek_$target")
             println("SHOT_SEEK_${target.toInt()}")
-            delay(2500)
+            awaitAck("SEEK_${target.toInt()}") // de CI maakt de schermafdruk en meldt dat via een bestand; de simulator is traag, dus niet op de tijd rekenen
+            delay(500)
         }
         println("OVERLAY_DONE")
     }
