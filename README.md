@@ -105,7 +105,7 @@ Bouwen en testen gaat via Docker (JDK 21 + Android SDK, geen Android Studio nodi
 
 ```sh
 cd android
-docker compose run --rm core-test     # JVM-tests van :core (KMP), incl. vergelijking met de golden data uit het lab
+docker compose run --rm core-test     # :core (KMP): JVM-tests incl. golden data uit het lab, plus de gemeenschappelijke tests native op Linux (:core:linuxX64Test; vangt Kotlin/Native-fouten zonder Mac)
 docker compose run --rm app-build     # debug-APK: android/app/build/outputs/apk/debug/app-debug.apk
 docker compose run --rm gradle :core:jvmTest --tests '*GoldenTest*'   # willekeurige Gradle-opdracht
 docker compose --profile build run --rm app-release   # release-AAB en -APK met R8 (ondertekend als keystore.properties of ROEI_*-variabelen er zijn)

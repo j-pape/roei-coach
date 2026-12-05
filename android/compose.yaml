@@ -19,6 +19,7 @@ services:
       - gradle-cache:/home/dev/.gradle
       - m2-cache:/home/dev/.m2 # Robolectric haalt zijn android-all-jar hier (Maven Central geeft 429 bij elke run opnieuw ophalen)
       - android-home:/home/dev/.android # vaste debug-keystore, zodat een debug-APK steeds over de vorige geïnstalleerd kan worden
+      - konan-cache:/home/dev/.konan # Kotlin/Native-compiler en -afhankelijkheden (voor :core:linuxX64Test)
     environment: # ondertekening van de release (zie ../docs/play-store/release-bouwen.md); leeg = release ongetekend
       - ROEI_KEYSTORE_FILE
       - ROEI_KEYSTORE_PASSWORD
@@ -28,7 +29,7 @@ services:
     init: true
   core-test:
     extends: gradle
-    command: [":core:jvmTest"]
+    command: [":core:jvmTest", ":core:linuxX64Test"]
     profiles: ["test"]
   app-build:
     extends: gradle
@@ -42,3 +43,4 @@ volumes:
   gradle-cache:
   android-home:
   m2-cache:
+  konan-cache:

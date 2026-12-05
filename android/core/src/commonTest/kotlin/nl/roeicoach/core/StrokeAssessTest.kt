@@ -83,7 +83,7 @@ class StrokeAssessTest {
         assertTrue(r.metrics.ankleSpreadT!! > DEFAULT_BOAT_PARAMS.ankleSpreadMaxT)
     }
 
-    @Test fun `een stilstaand voetpunt in de boot geeft geen anchorMoves, ook als de boot beweegt`() {
+    @Test fun `een stilstaand voetpunt in de boot geeft geen anchorMoves ook als de boot beweegt`() {
         val b = build()
         val n = b.frames.size
         val offset = List(n) { Pt(3.0 * it, 0.0) }

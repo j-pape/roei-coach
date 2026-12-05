@@ -1,5 +1,7 @@
 package nl.roeicoach.core
 
+import kotlin.math.acos
+import kotlin.math.exp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -22,7 +24,7 @@ class StrokeMetricsTest {
 
     private fun synth(cycles: Int, recoverDrift: Double = 0.0, shift: Map<SegmentName, Double> = emptyMap()): Synth {
         val per = dr + rc
-        val n = Math.round(per * cycles * fps).toInt()
+        val n = roundHalfUp(per * cycles * fps).toInt()
         val times = List(n) { it.toDouble() / fps }
         fun v(s: SegmentName, t: Double): Double {
             val u = t % per
@@ -120,8 +122,8 @@ class StrokeMetricsTest {
     fun placementAndExtractionTimeMatchTheSineTrack() {
         val s = synth(4)
         val r = strokeKpis(s.series, s.cycles[1])
-        val place = dr * Math.acos(1 - 0.05 * Math.PI / dr) / Math.PI * 1000
-        val extract = rc * Math.acos(1 - 0.05 * Math.PI / dr) / Math.PI * 1000
+        val place = dr * acos(1 - 0.05 * PI / dr) / PI * 1000
+        val extract = rc * acos(1 - 0.05 * PI / dr) / PI * 1000
         assertTrue(r.valid)
         assertTrue(abs(r.kpis["placementMs"]!! - place) < 3, "plaatsing ${r.kpis["placementMs"]} vs $place")
         assertTrue(abs(r.kpis["extractionMs"]!! - extract) < 3, "uitdraai ${r.kpis["extractionMs"]} vs $extract")
@@ -138,7 +140,7 @@ class StrokeMetricsTest {
         assertEquals(3.0, percentile(listOf(1.0, 2.0, 3.0, 4.0, 5.0), 0.5))
         near(1.75, percentile(listOf(1.0, 2.0, 3.0, 4.0), 0.25), 1e-9)
         val times = List(100) { it / 10.0 }
-        assertEquals(listOf(1.0, 1.5, 2.0, 2.5, 3.0), phaseCurve(times, times, Cycle(1.0, 2.0, 3.0), 5).map { Math.round(it!! * 1e9) / 1e9 })
+        assertEquals(listOf(1.0, 1.5, 2.0, 2.5, 3.0), phaseCurve(times, times, Cycle(1.0, 2.0, 3.0), 5).map { roundHalfUp(it!! * 1e9) / 1e9 })
         assertNull(phaseCurve(times, times, Cycle(9.0, 9.5, 10.5), 3)[2])
         val b = phaseBand(listOf(listOf(1.0, 2.0), listOf(2.0, null), listOf(3.0, 4.0), listOf(4.0, 6.0)))
         near(2.5, b.p50[0], 1e-9); near(1.75, b.p25[0], 1e-9); near(3.25, b.p75[0], 1e-9); near(4.0, b.p50[1], 1e-9)
@@ -164,7 +166,7 @@ class StrokeMetricsTest {
 
     private fun profile(drive: List<Double?>, rec: List<Double?>, armsDerived: Double = 0.0, reliable: Boolean = true, valid: Boolean = true, source: BoatKind = BoatKind.Hull): CycleProfile {
         val names = SegmentName.entries
-        fun bump(i: Int, centre: Double, w: Double, sign: Double) = sign * Math.exp(-((i - centre) * (i - centre)) / (2 * w * w))
+        fun bump(i: Int, centre: Double, w: Double, sign: Double) = sign * exp(-((i - centre) * (i - centre)) / (2 * w * w))
         val curves = names.indices.map { k ->
             List<Double?>(points) { i ->
                 var v = 0.0

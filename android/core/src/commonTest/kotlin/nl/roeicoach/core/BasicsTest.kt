@@ -94,7 +94,7 @@ class GeometryTest {
     private fun base(): MutableList<Landmark> = blankPose(0.0, 0.0, 0.9)
     private fun MutableList<Landmark>.put(i: Int, x: Double, y: Double) { this[i] = Landmark(x / 1000, y / 1000, 0.0, 0.9) }
 
-    @Test fun `frameSignals met bekende geometrie, richting +1`() {
+    @Test fun `frameSignals met bekende geometrie richting +1`() {
         val p = base()
         p.put(LM.leftHip, 500.0, 500.0); p.put(LM.leftShoulder, 500.0, 300.0)
         p.put(LM.leftKnee, 700.0, 500.0); p.put(LM.leftAnkle, 700.0, 700.0)

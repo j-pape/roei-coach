@@ -16,6 +16,8 @@ kotlin {
     // iOS-targets: bouwen alleen op macOS; op Linux/Docker slaat Gradle ze over (zie kotlin.native.ignoreDisabledTargets in gradle.properties).
     iosArm64()
     iosSimulatorArm64()
+    // Alleen om Kotlin/Native ook zonder Mac te kunnen controleren (compileren + commonTest native draaien in Docker/Linux); niet in de app.
+    linuxX64()
 
     sourceSets {
         commonTest.dependencies {

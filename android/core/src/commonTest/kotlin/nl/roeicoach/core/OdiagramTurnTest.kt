@@ -18,7 +18,7 @@ class OdiagramTurnTest {
     private val per = dr + rc
 
     private fun synth(cycles: Int): Pair<SegmentSeries, List<Cycle>> {
-        val n = Math.round(per * cycles * fps).toInt()
+        val n = roundHalfUp(per * cycles * fps).toInt()
         val times = List(n) { it.toDouble() / fps }
         fun v(t: Double): Double { val u = t % per; return if (u < dr) sin(PI * u / dr) else -dr / rc * sin(PI * (u - dr) / rc) }
         val handle = times.map { v(it) }

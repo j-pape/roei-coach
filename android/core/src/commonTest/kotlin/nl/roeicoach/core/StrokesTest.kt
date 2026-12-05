@@ -14,7 +14,7 @@ private const val FRAME = 1.0 / FPS
 private val CYCLE_PARAMS = DEFAULT_PARAMS.copy(strokes = DEFAULT_PARAMS.strokes.copy(method = StrokeMethod.Cycle))
 
 class StrokesTest {
-    @Test fun `haaldetectie op synthetische handsignalen (SPM, seeds)`() {
+    @Test fun `haaldetectie op synthetische handsignalen SPM seeds`() {
         for (spm in listOf(18.0, 24.0, 32.0, 40.0)) for (seed in listOf(1.0, 2.0, 3.0)) {
             val sig = makeHandSignal(spm, fps = FPS, seed = seed, noise = 0.01)
             val res = detectStrokes(sig.times, sig.values, DEFAULT_PARAMS.strokes)
@@ -55,7 +55,7 @@ class StrokesTest {
         assertEquals(0, detectStrokes(listOf(0.0, 1.0), listOf(0.0, 1.0), DEFAULT_PARAMS.strokes).strokes.size)
     }
 
-    @Test fun `volledige keten op een synthetische roeier (beide richtingen)`() {
+    @Test fun `volledige keten op een synthetische roeier beide richtingen`() {
         for (dir in intArrayOf(1, -1)) for (spm in listOf(18.0, 24.0, 32.0, 40.0)) {
             val out = analyse(makeRowerFrames(spm, dir, durationSec = 20.0), VideoSize(1280.0, 720.0), DEFAULT_PARAMS)
             val track = out.derived.tracks[0]
@@ -93,7 +93,7 @@ class CycleDetectionTest {
 
     private fun run(o: CycleOpts): StrokeResult = analyse(makeCycleFrames(o), VideoSize(o.width, o.height), CYCLE_PARAMS).derived.strokes
 
-    @Test fun `catches binnen 3 frames en SPM binnen 0,5 voor beide richtingen`() {
+    @Test fun `catches binnen 3 frames en SPM binnen 0 komma 5 voor beide richtingen`() {
         for (direction in intArrayOf(1, -1)) for (spm in listOf(18.0, 24.0, 32.0, 40.0)) {
             val msg = "$spm SPM, richting $direction"
             val o = CycleOpts(spm, direction)
@@ -112,7 +112,7 @@ class CycleDetectionTest {
         }
     }
 
-    @Test fun `robuust voor uitval - gemiste frames, enkel onzichtbaar, een gat zonder persoon`() {
+    @Test fun `robuust voor uitval - gemiste frames enkel onzichtbaar een gat zonder persoon`() {
         val res = run(CycleOpts(24.0, 1, dropFraction = 0.05, ankleHidden = listOf(6.0 to 9.0), gaps = listOf(14.0 to 16.5)))
         val truth = catchTimes(24.0, 30.0, 0.4)
         for (t in truth.filter { it < 13 || it > 17.5 }) assertTrue(abs(t - nearest(t, res.catches.map { it.timeSec })) <= 3 * FRAME)
@@ -156,7 +156,7 @@ class CycleDetectionTest {
         assertEquals(0, analyse(raw.take(40), VideoSize(1280.0, 720.0), CYCLE_PARAMS).derived.strokes.strokes.size)
     }
 
-    @Test fun `periodeschatting vindt de periode van een scheve reeks, ook met een gat`() {
+    @Test fun `periodeschatting vindt de periode van een scheve reeks ook met een gat`() {
         val samples = ArrayList<Sample>()
         for (i in 0 until 30 * 20) {
             val t = i / 30.0

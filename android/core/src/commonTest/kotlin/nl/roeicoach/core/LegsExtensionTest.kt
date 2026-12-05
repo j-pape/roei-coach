@@ -16,7 +16,7 @@ class LegsExtensionTest {
     private val amp = mapOf("legs" to 0.5, "trunk" to 0.3, "arms" to 0.2)
 
     private fun make(cycles: Int, reachOf: ((Double) -> Double?)?): Pair<SegmentSeries, List<Cycle>> {
-        val n = Math.round(per * cycles * fps).toInt()
+        val n = roundHalfUp(per * cycles * fps).toInt()
         val times = List(n) { it / fps }
         fun v(s: String, t: Double): Double {
             val u = t % per

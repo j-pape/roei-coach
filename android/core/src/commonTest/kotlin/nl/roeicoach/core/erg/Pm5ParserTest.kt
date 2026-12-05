@@ -149,12 +149,12 @@ class Pm5ParserTest {
 
     @Test
     fun firmwareEnCurveKeuze() {
-        val fw = Pm5Firmware.parse("8200-000468-459.037\u0000".toByteArray())!!
+        val fw = Pm5Firmware.parse("8200-000468-459.037\u0000".encodeToByteArray())!!
         assertEquals(459, fw.version)
         assertEquals(37, fw.build)
         assertFalse(fw.newForceCurvePossible)
-        assertTrue(Pm5Firmware.parse("8200-000468-459.062".toByteArray())!!.newForceCurvePossible)
-        assertNull(Pm5Firmware.parse("onbekend".toByteArray()))
+        assertTrue(Pm5Firmware.parse("8200-000468-459.062".encodeToByteArray())!!.newForceCurvePossible)
+        assertNull(Pm5Firmware.parse("onbekend".encodeToByteArray()))
         // 0x0043 gaat voor als hij bestaat; anders 0x003D; zonder lijst beslist de firmware
         assertEquals(listOf(0x43, 0x3D), Pm5CurveChoice.candidates(setOf(0x3D, 0x43, 0x35), null))
         assertEquals(listOf(0x3D), Pm5CurveChoice.candidates(setOf(0x3D, 0x35), null))
@@ -430,7 +430,7 @@ class Pm5ParserTest {
         val asm = Pm5Assembler()
         val ev = asm.accept(pkt(0x35, ByteArray(5), 1.0))
         assertNotNull(ev.filterIsInstance<Pm5Event.Undecoded>().singleOrNull())
-        asm.accept(pkt(Pm5.FIRMWARE_REVISION, "8200-000468-459.062".toByteArray(), 1.0))
+        asm.accept(pkt(Pm5.FIRMWARE_REVISION, "8200-000468-459.062".encodeToByteArray(), 1.0))
         assertTrue(asm.firmware!!.newForceCurvePossible)
     }
 }

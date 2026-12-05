@@ -1,5 +1,6 @@
 package nl.roeicoach.core
 
+import kotlin.math.hypot
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -24,13 +25,13 @@ class LegDisplayTest {
         val l = displayLeg(model(Pt(505.0, 402.0)), 0, hip, 1, 0.0)!!
         val v = legViolations(hip, l, 90.0, 60.0, 1)
         assertTrue(v.isEmpty(), v.toString())
-        assertEquals(37.5, Math.hypot(l.foot.x - hip.x, l.foot.y - hip.y), 1e-9)
+        assertEquals(37.5, hypot(l.foot.x - hip.x, l.foot.y - hip.y), 1e-9)
     }
 
     @Test
     fun footTooFarIsCappedAtLegLengthAndLengthsStayConstant() {
         val l = displayLeg(model(Pt(500.0 + 190.0, 400.0 + 60.0)), 0, hip, 1, 0.0)!!
-        assertEquals(150.0, Math.hypot(l.foot.x - hip.x, l.foot.y - hip.y), 1e-9)
+        assertEquals(150.0, hypot(l.foot.x - hip.x, l.foot.y - hip.y), 1e-9)
         assertTrue(legViolations(hip, l, 90.0, 60.0, 1).isEmpty())
     }
 

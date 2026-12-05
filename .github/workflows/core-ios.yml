@@ -4,6 +4,7 @@ name: core-ios
 
 on:
   push:
+    branches: [main]
     paths:
       - "android/core/**"
       - "android/build.gradle.kts"
@@ -48,6 +49,9 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: JVM-tests van :core (incl. golden data)
         run: ./gradlew --console=plain :core:jvmTest
+      # Kotlin/Native op Linux: compileert commonMain en commonTest native en draait de gemeenschappelijke tests (vangt fouten die de JVM niet ziet)
+      - name: Native-tests van :core (linuxX64)
+        run: ./gradlew --console=plain :core:linuxX64Test
 
   core-ios:
     name: core iOS (macOS, Apple Silicon)
