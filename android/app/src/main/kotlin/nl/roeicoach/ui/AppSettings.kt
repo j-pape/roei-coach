@@ -27,6 +27,14 @@ class AppSettings private constructor(context: Context) {
     var ergSounds by mutableStateOf(prefs.getBoolean(ERG_SOUNDS, true))
         private set
 
+    /** Experimenteel: inpik en uitpik op het blad ([nl.roeicoach.core.EventDefinition.BLADE]) in plaats van de handextrema. Standaard uit. */
+    var bladeEvents by mutableStateOf(prefs.getBoolean(BLADE, false))
+        private set
+
+    /** De definitie van catch en finish voor nieuwe analyses en de live-haaldetectie. */
+    val eventDefinition: nl.roeicoach.core.EventDefinition get() = if (bladeEvents) nl.roeicoach.core.EventDefinition.BLADE else nl.roeicoach.core.EventDefinition.HAND_EXTREMA
+
+    fun updateBladeEvents(v: Boolean) { bladeEvents = v; prefs.edit().putBoolean(BLADE, v).apply() }
     fun updateErgSounds(v: Boolean) { ergSounds = v; prefs.edit().putBoolean(ERG_SOUNDS, v).apply() }
     fun updateGpu(v: Boolean) { useGpu = v; prefs.edit().putBoolean(GPU, v).apply() }
     fun updateHeight(cm: Int) { heightCm = cm; prefs.edit().putInt(HEIGHT, cm).apply() }
@@ -36,7 +44,7 @@ class AppSettings private constructor(context: Context) {
     fun defaultHeightOrNull(): Int? = heightCm.takeIf { it in 100..230 }
 
     companion object {
-        private const val GPU = "gpu"; private const val HEIGHT = "height"; private const val TRAIL = "trail"; private const val ERG_SOUNDS = "ergSounds";
+        private const val BLADE = "bladeEvents"; private const val GPU = "gpu"; private const val HEIGHT = "height"; private const val TRAIL = "trail"; private const val ERG_SOUNDS = "ergSounds";
         @Volatile private var instance: AppSettings? = null
         fun get(context: Context): AppSettings = instance ?: synchronized(this) { instance ?: AppSettings(context.applicationContext).also { instance = it } }
     }

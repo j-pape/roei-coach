@@ -111,8 +111,9 @@ class LiveLogicTest {
     }
 
     @Test
-    fun ratioIsHiddenOnTheWaterByDefault() {
-        // de verhouding staat uit tot de catch/finish-detectie gevalideerd is
-        assertFalse(LiveParams.SHOW_RATIO)
+    fun ratioOnTheWaterOnlyWithBladeEvents() {
+        // de verhouding verschijnt in Live alleen met inpik/uitpik op het blad (experimentele instelling)
+        assertFalse(LiveParams.showRatio(nl.roeicoach.core.EventDefinition.HAND_EXTREMA))
+        assertTrue(LiveParams.showRatio(nl.roeicoach.core.EventDefinition.BLADE))
     }
 }

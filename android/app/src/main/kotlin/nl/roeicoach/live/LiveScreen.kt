@@ -287,8 +287,8 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
         // links boven: tempo (video), groot; in de Ergometer-stand verborgen zodra de ergometer zelf het tempo levert
         if (showVideoSpm) HudSpm(if (v == null || v.lost) "--" else v.spm?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
-            // verhouding haal : recover; staat uit tot de haal- en recoverdetectie gevalideerd is ([LiveParams.SHOW_RATIO])
-            if (LiveParams.SHOW_RATIO) RatioLine(nl.roeicoach.core.LiveRatio.format(if (v == null || v.lost) null else v.ratio), null)
+            // verhouding haal : recover; alleen met inpik/uitpik op het blad ([LiveParams.showRatio])
+            if (LiveParams.showRatio(nl.roeicoach.ui.AppSettings.get(LocalContext.current).eventDefinition)) RatioLine(nl.roeicoach.core.LiveRatio.format(if (v == null || v.lost) null else v.ratio), null)
         }
         // rechts boven: split (gps), groot
         if (showGps) HudSplit(g.splitSec?.let { GpsMath.formatSplit(it) } ?: "—", warn = g.weak) {

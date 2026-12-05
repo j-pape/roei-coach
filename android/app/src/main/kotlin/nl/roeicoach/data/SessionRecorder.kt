@@ -11,6 +11,7 @@ import nl.roeicoach.analysis.Timing
 import nl.roeicoach.analysis.VideoAnalyzer
 import nl.roeicoach.core.AnalysisMode
 import nl.roeicoach.core.Roi
+import nl.roeicoach.core.withEventDefinition
 import nl.roeicoach.live.SidecarData
 import nl.roeicoach.video.VideoInfo
 
@@ -38,8 +39,8 @@ object SessionRecorder {
     /** Bewaart de live-opname als sessie (uit het zijspoor); geeft het sessie-id. Draait de rekenkern, dus niet op de hoofdthread. */
     suspend fun saveLive(context: Context, d: SidecarData, videoName: String, videoUri: String, fps: Double): Long {
         val raw = rawFromSidecar(d, fps)
-        val settings = SessionSettings(VideoAnalyzer.PARAMS.strokes.method, AnalysisMode.Offline, "CPU", true)
-        val params = VideoAnalyzer.PARAMS
+        val params = VideoAnalyzer.PARAMS.withEventDefinition(nl.roeicoach.ui.AppSettings.get(context).eventDefinition)
+        val settings = SessionSettings(params.strokes.method, AnalysisMode.Offline, "CPU", true, params.strokes.eventDefinition)
         var r = AnalysisResult.compute(videoName, raw, params, settings.mode)
         if (d.gps.isNotEmpty()) r = r.withGps(d.gps)
         // sinds 0.8.0 is dit alleen het live-resultaat (full-model, 15 fps): de sessie staat op "nog niet geanalyseerd" tot de zware analyse op de video gedraaid heeft

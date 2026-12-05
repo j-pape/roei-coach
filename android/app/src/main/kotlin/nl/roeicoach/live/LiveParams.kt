@@ -5,10 +5,11 @@ package nl.roeicoach.live
  */
 object LiveParams {
     /**
-     * Toon de verhouding haal : recover in Live op het water. Staat uit tot de catch/finish-detectie gevalideerd is (de handpositie-extremen liggen op sommige clips
-     * tot ca. 0,5 af van de coach, zie docs/analyse-algoritmes.md); de berekening loopt gewoon mee. De Ergometer-stand toont zijn eigen verhouding (PM5) los van deze vlag.
+     * Toon de verhouding haal : recover in Live op het water: alleen met inpik/uitpik op het blad (instelling "Experimenteel", [nl.roeicoach.core.EventDefinition.BLADE]); met de
+     * handextrema wijkt de verhouding op sommige opnames te veel af van de coach (zie docs/analyse-algoritmes.md). De berekening loopt altijd mee. De Ergometer-stand toont zijn
+     * eigen verhouding (PM5) los hiervan.
      */
-    const val SHOW_RATIO = false
+    fun showRatio(def: nl.roeicoach.core.EventDefinition): Boolean = def == nl.roeicoach.core.EventDefinition.BLADE
 
     // ---- roeiergrootte (romplengte schouder-heup in pixels van het analysebeeld, dus 1080p-bronpixels) ----
     /** Zachte waarschuwing: de roeier is klein; de analyse werkt nog maar wordt minder nauwkeurig. De coach-clip werkte goed met romp 66-75 px. */

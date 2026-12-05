@@ -31,6 +31,7 @@ import nl.roeicoach.analysis.DebugExport
 import nl.roeicoach.analysis.PoseModel
 import nl.roeicoach.analysis.PoseRunner
 import nl.roeicoach.analysis.VideoAnalyzer
+import nl.roeicoach.core.withEventDefinition
 import nl.roeicoach.core.AnalysisParams
 import nl.roeicoach.core.Roi
 import nl.roeicoach.core.StrokeMethod
@@ -456,6 +457,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ploeganalyse (fase 5a): per plaats volgen, de uitkomst per plaats berekenen en als ploegsessie bewaren. */
     fun runCrewAnalysis(uri: Uri, seeds: List<Roi>, startSec: Double, boatType: String, oar: List<nl.roeicoach.core.OarSide> = emptyList()) {
+        params = params.withEventDefinition(nl.roeicoach.ui.AppSettings.get(getApplication<Application>()).eventDefinition)
         job?.cancel()
         val startMs = SystemClock.elapsedRealtime()
         _state.value = GalleryState.Analysing(uri, 0, 1, startMs)
@@ -473,7 +475,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 _state.value = GalleryState.CrewDone(uri, crew, null, boatType)
                 try {
                     try { app.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { }
-                    val settings = nl.roeicoach.data.SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", true)
+                    val settings = nl.roeicoach.data.SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", true, params.strokes.eventDefinition)
                     val thumb = withContext(Dispatchers.IO) { nl.roeicoach.data.SessionRecorder.thumbnail(app, uri, startSec) }
                     val id = nl.roeicoach.data.SessionStore(app).save(crew.stroke.result, uri.toString(), nl.roeicoach.data.SessionRecorder.SOURCE_GALLERY, settings, thumb, crewRaw = craw, boatType = boatType, oar = oar, riderHeightCm = nl.roeicoach.ui.AppSettings.get(app).defaultHeightOrNull())
                     savedSessionId = id
@@ -636,6 +638,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     var debugHullStride = nl.roeicoach.analysis.HullStep.Stride.Every
 
     private fun runAnalysis(uri: Uri, roi: Roi, startSec: Double, exportName: String?, footTap: Pt? = null) {
+        params = params.withEventDefinition(nl.roeicoach.ui.AppSettings.get(getApplication<Application>()).eventDefinition)
         job?.cancel()
         val startMs = SystemClock.elapsedRealtime()
         _state.value = GalleryState.Analysing(uri, 0, 1, startMs)
@@ -681,7 +684,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val app = getApplication<Application>()
                 try { app.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { /* niet elke bron kent persistente rechten */ }
-                val settings = nl.roeicoach.data.SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", debugHullTracking)
+                val settings = nl.roeicoach.data.SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", debugHullTracking, params.strokes.eventDefinition)
                 val thumb = withContext(Dispatchers.IO) { nl.roeicoach.data.SessionRecorder.thumbnail(app, uri, startSec) }
                 val id = nl.roeicoach.data.SessionStore(app).save(result, uri.toString(), nl.roeicoach.data.SessionRecorder.SOURCE_GALLERY, settings, thumb, riderHeightCm = nl.roeicoach.ui.AppSettings.get(app).defaultHeightOrNull())
                 savedSessionId = id

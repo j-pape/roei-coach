@@ -16,6 +16,7 @@ import nl.roeicoach.core.Stroke
 import nl.roeicoach.core.VideoSize
 import nl.roeicoach.core.analyse
 import nl.roeicoach.core.paramsForMode
+import nl.roeicoach.core.withEventDefinition
 import nl.roeicoach.video.RoiSelection
 import nl.roeicoach.video.VideoInfo
 import java.util.concurrent.Semaphore
@@ -381,7 +382,9 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
             val win = frames.filter { it.timeSec >= startT }
             try {
                 val t0 = System.nanoTime()
-                val a = analyse(win, VideoSize(dispW.toDouble(), dispH.toDouble()), paramsForMode(AnalysisMode.Live, params).analysis)
+                // inpik/uitpik: de instelling (experimenteel) bepaalt waar catch en finish liggen; de handextrema zijn de standaard
+                val def = nl.roeicoach.ui.AppSettings.get(context).eventDefinition
+                val a = analyse(win, VideoSize(dispW.toDouble(), dispH.toDouble()), paramsForMode(AnalysisMode.Live, params.withEventDefinition(def)).analysis)
                 stats.fastMs = stats.mix(stats.fastMs, (System.nanoTime() - t0) / 1e6, stats.framesDone / 10)
                 acceptStrokes(a.derived.strokes.strokes, startT, endT, a.derived.strokes.catches.map { it.timeSec }, a.derived.strokes.finishes.map { it.timeSec })
             } catch (e: Throwable) {

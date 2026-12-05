@@ -7,6 +7,7 @@ import nl.roeicoach.analysis.RawExtraction
 import nl.roeicoach.analysis.VideoAnalyzer
 import nl.roeicoach.core.AnalysisMode
 import nl.roeicoach.core.Roi
+import nl.roeicoach.core.withEventDefinition
 
 /**
  * De zware analyse achteraf van een opgeslagen live-opname (Live of Ergometer-stand, `analysisState = pending`): dezelfde analyse als in de galerij
@@ -34,11 +35,11 @@ object SessionReanalysis {
         val uri = Uri.parse(e.videoUri)
         val useGpu = nl.roeicoach.ui.AppSettings.get(context).useGpu
         val raw = VideoAnalyzer.extract(context, uri, roi, startSec, preferGpu = useGpu, footTap = null, hullTracking = true, autoFoot = true, onProgress = onProgress)
-        val params = VideoAnalyzer.PARAMS
+        val params = VideoAnalyzer.PARAMS.withEventDefinition(nl.roeicoach.ui.AppSettings.get(context).eventDefinition)
         val mode = AnalysisMode.Live
         var r = AnalysisResult.compute(e.videoName, raw, params, mode)
         if (bundle.gps.isNotEmpty()) r = r.withGps(bundle.gps)
-        return r to SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", true)
+        return r to SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", true, params.strokes.eventDefinition)
     }
 
 }

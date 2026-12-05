@@ -39,8 +39,12 @@ fun seatLabel(k: Int, n: Int): String = when {
 }
 
 /** Instellingen van de analyse die nodig zijn om de rekenkern bij het heropenen op dezelfde manier te draaien. */
-class SessionSettings(val method: StrokeMethod, val mode: AnalysisMode, val delegate: String, val hullTracking: Boolean) {
-    fun toJson(): String = JSONObject().put("method", method.id).put("mode", mode.name.lowercase()).put("delegate", delegate).put("hullTracking", hullTracking).toString()
+class SessionSettings(
+    val method: StrokeMethod, val mode: AnalysisMode, val delegate: String, val hullTracking: Boolean,
+    /** Waar catch en finish op liggen; wordt per sessie bewaard zodat heropenen nooit stilzwijgend van definitie wisselt. Sessies van voor 0.8.0 hebben het veld niet: handextrema. */
+    val events: nl.roeicoach.core.EventDefinition = nl.roeicoach.core.EventDefinition.HAND_EXTREMA,
+) {
+    fun toJson(): String = JSONObject().put("method", method.id).put("mode", mode.name.lowercase()).put("delegate", delegate).put("hullTracking", hullTracking).put("events", events.id).toString()
 
     companion object {
         fun fromJson(s: String): SessionSettings {
@@ -49,6 +53,7 @@ class SessionSettings(val method: StrokeMethod, val mode: AnalysisMode, val dele
                 StrokeMethod.entries.firstOrNull { it.id == o.optString("method") } ?: VideoAnalyzer.PARAMS.strokes.method,
                 if (o.optString("mode") == "offline") AnalysisMode.Offline else AnalysisMode.Live,
                 o.optString("delegate", "CPU"), o.optBoolean("hullTracking", true),
+                nl.roeicoach.core.EventDefinition.entries.firstOrNull { it.id == o.optString("events") } ?: nl.roeicoach.core.EventDefinition.HAND_EXTREMA,
             )
         }
     }
@@ -193,7 +198,7 @@ class SessionStore(
         val e = dao.session(id) ?: return@withContext null
         val bundle = RawStore.read(fileOf(e))
         val st = SessionSettings.fromJson(e.settingsJson)
-        val params = VideoAnalyzer.PARAMS.copy(strokes = VideoAnalyzer.PARAMS.strokes.copy(method = st.method))
+        val params = VideoAnalyzer.PARAMS.copy(strokes = VideoAnalyzer.PARAMS.strokes.copy(method = st.method, eventDefinition = st.events))
         var r = AnalysisResult.compute(e.videoName, bundle.raw, params, st.mode)
         if (bundle.gps.isNotEmpty()) r = r.withGps(bundle.gps)
         // ergometer: bij een oudere versie van de erg-analyse eerst opnieuw berekenen uit het ruwe log
@@ -212,7 +217,7 @@ class SessionStore(
         if (e.boatType == null || seats.isEmpty()) return@withContext null
         val raws = seats.map { se -> RawStore.read(File(dir, if (se.seat == 0 || se.rawFile.isEmpty()) e.rawFile else se.rawFile)).raw }
         val st = SessionSettings.fromJson(e.settingsJson)
-        val params = VideoAnalyzer.PARAMS.copy(strokes = VideoAnalyzer.PARAMS.strokes.copy(method = st.method))
+        val params = VideoAnalyzer.PARAMS.copy(strokes = VideoAnalyzer.PARAMS.strokes.copy(method = st.method, eventDefinition = st.events))
         val craw = nl.roeicoach.analysis.CrewRaw(raws, IntArray(seats.size) { seats[it].vetoed }, IntArray(seats.size) { seats[it].missing }, seats[0].direction)
         OpenedCrew(e, seats, nl.roeicoach.analysis.CrewResult.compute(e.videoName, craw, params, st.mode, seats.map { nl.roeicoach.core.OarSide.of(it.oarSide) }, e.riderHeightCm))
     }

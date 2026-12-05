@@ -24,6 +24,9 @@
     <string name="settings_height_field">Lengte (cm)</string>
     <string name="settings_display">Weergave in het afspeelscherm</string>
     <string name="settings_trail">Spoor</string>
+    <string name="settings_experimental">Experimenteel</string>
+    <string name="settings_blade_events">Inpik en uitpik op het blad (test)</string>
+    <string name="settings_blade_events_hint">Inpik is het moment dat het blad in het water komt, uitpik dat het er weer uit gaat. Aan: de analyse legt catch en finish op het blad in plaats van op de uiterste stand van de handen, voor een nauwkeurigere verhouding haal/recover; die verhouding verschijnt dan ook in Live. Nog in test. Geldt voor nieuwe analyses; een bewaarde sessie houdt de methode waarmee ze is berekend.</string>
     <string name="settings_live">Live en camera</string>
     <string name="settings_live_hint">Lens, 4K, stabilisatie en auto-zoom stel je in bij Live (tandwiel), want ze hangen af van de camera van je toestel.</string>
     <string name="trail_normal">Normaal</string>
@@ -279,7 +282,7 @@
     <string name="info_time_split">Per beeld (ms): decoderen %1$s, uitsnede %2$s, pose %3$s, herdetectie %4$s, rekenkern %5$s</string>
     <string name="info_size">Romplengte bronpixels: mediaan %1$s, minimum %2$s; uitsnede (lange zijde): mediaan %3$s, minimum %4$s</string>
     <string name="info_h_result">Resultaat</string>
-    <string name="info_result">%1$d halen, gemiddeld %2$s SPM, methode %3$s, bootreferentie %4$s</string>
+    <string name="info_result">%1$d halen, gemiddeld %2$s SPM, methode %3$s, inpik/uitpik %5$s, bootreferentie %4$s</string>
     <string name="info_reliable">Halen betrouwbaar %1$d, onzeker %2$d, tempo geschat %3$d</string>
     <string name="info_legs">Benen getekend: model %1$d beelden, terugval gemeten %2$d beelden</string>
     <string name="info_boat_note">Let op: het romp-volgen gaf te weinig metingen; de hoofdbron van de bootreferentie is het heupgemiddelde.</string>
@@ -644,6 +647,9 @@
     <string name="rp_ap_intro">Elke conclusie en elk kerngetal in dit rapport heeft hier een nummer met de bron en de onderbouwing. Hieronder staat ook welke halen zijn gebruikt.</string>
     <string name="rp_a_spm">Tempo = 60 / de tijd tussen twee opeenvolgende catches, gemiddeld over de halen van het gemiddelde. De catches zijn de gedetecteerde markeringen.</string>
     <string name="rp_a_drive">Stuwtijd = tijd van catch tot finish. Gedetecteerde markeringen, vroeger gelegd met de calibratie (handmethode: catch en finish 0,29 s; cyclusmethode: 0,06 s en 0,26 s) omdat de detectie het blad-in en blad-uit te laat ziet. Tijdkentallen (tempo, stuwtijd, recovertijd, ritme) staan op deze markeringen, de handvatkentallen op de keerpunten.</string>
+    <string name="event_def_hand">handextrema</string>
+    <string name="event_def_blade">blad (test)</string>
+    <string name="rp_a_events">Inpik/uitpik: %1$s.</string>
     <string name="rp_a_recover">Recovertijd = tijd van finish tot de volgende catch (zelfde markeringen als de stuwtijd).</string>
     <string name="rp_a_rhythm">Ritme = recovertijd als percentage van de stuwtijd. Is zo goed als de finish-detectie: de finish ligt bij MediaPipe structureel 200-300 ms te laat, calibratie haalt dat er grotendeels uit.</string>
     <string name="rp_a_length" formatted="false">Haallengte = integraal van de handvatsnelheid (benen + rug + armen, t.o.v. de boot) van het meest voorwaartse tot het meest achterwaartse punt van het handvat (de keerpunten, zie B.5), in T (afstand schouder-heup) of in m met de lengte van de roeier. Een drift van de bootreferentie wordt gecorrigeerd en boven 25% afgekeurd.</string>
