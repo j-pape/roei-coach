@@ -389,6 +389,7 @@
     <string name="session_pending_short">Nog niet geanalyseerd</string>
     <string name="session_pending_title">Nog niet geanalyseerd</string>
     <string name="session_pending_text">Deze opname is bewaard, maar de volledige analyse (met het zware model) is nog niet gedraaid. Tik op Analyseer om dat nu te doen; het duurt ongeveer zo lang als de opname zelf of langer en je telefoon moet daarvoor open blijven.</string>
+    <string name="session_analyse_cancel_msg">De opname blijft bewaard als \"nog niet geanalyseerd\" en je kunt de analyse later opnieuw starten met Analyseer. De voortgang van deze poging gaat verloren.</string>
     <string name="session_analyse_button">Analyseer</string>
     <string name="session_analyse_title">Analyse</string>
     <string name="session_analyse_novideo">De video van deze opname is niet meer te openen (verwijderd of verplaatst). Zonder de video kan de analyse niet draaien; de sessie blijft staan zoals ze was.</string>
@@ -738,9 +739,7 @@
     <string name="erg_hud_failed">Ergometer: geen verbinding</string>
     <string name="erg_demo_badge">DEMO</string>
     <string name="erg_after_share">Ruwe data delen</string>
-    <string name="erg_hud_split">split</string>
     <string name="erg_ratio_source_pm5">van de PM5</string>
-    <string name="erg_hud_spm">spm</string>
     <string name="erg_exit_disconnect">Ergometer verbreken</string>
 
     <!-- Ergometer-stand: alleen gebruik (automatisch kiezen, hands-free starten en stoppen) -->
@@ -756,7 +755,6 @@
     <string name="erg_phase_saving">Opname wordt bewaard…</string>
     <string name="erg_btn_start">Start</string>
     <string name="erg_btn_countdown">Aftellen %1$d s</string>
-    <string name="erg_btn_stop">Stop</string>
     <string name="erg_sum_strokes">%1$d halen</string>
     <string name="erg_sum_duration">duur %1$s</string>
     <string name="erg_sum_power">gem. %1$d W</string>

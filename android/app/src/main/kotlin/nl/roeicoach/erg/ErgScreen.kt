@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.sp
 import nl.roeicoach.R
 import nl.roeicoach.core.erg.ForceCurve
 import nl.roeicoach.live.LiveScreen
+import nl.roeicoach.live.HudSplit
+import nl.roeicoach.live.HudSpm
 import nl.roeicoach.live.LiveViewModel
 import nl.roeicoach.live.RecState
 import nl.roeicoach.ui.AppButton
@@ -200,20 +202,13 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
     LaunchedEffect(live.rec) { if (live.rec is RecState.Failed) vm.recordingEnded() }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        // rechts boven (waar bij Live de gps-split staat): split en tempo van het apparaat, groot; de verhouding alleen als het apparaat drive- en recoverytijden meldt (PM5)
-        Column(Modifier.align(Alignment.TopEnd).padding(end = 76.dp).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.End) {
-            if (c == null || c.splitPace) Row(verticalAlignment = Alignment.Bottom) {
-                Text(data.paceSec500?.let { ergPaceText(it).substringBeforeLast('.') } ?: "—", color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Bold)
-                Text(" " + stringResource(R.string.erg_hud_split), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
-            }
-            if (c == null || c.strokeRate) Row(verticalAlignment = Alignment.Bottom) {
-                Text(data.spm?.takeIf { it > 0 }?.let { "%.0f".format(java.util.Locale.US, it) } ?: "—", color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Bold)
-                Text(" " + stringResource(R.string.erg_hud_spm), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
-            }
+        // zelfde panelen als Live: links boven SPM (met de verhouding van de PM5 eronder), rechts boven de split; beide van het apparaat
+        if (c == null || c.strokeRate) HudSpm(data.spm?.takeIf { it > 0 }?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
             if (ergProvidesRatio(vm.choice, data)) nl.roeicoach.live.RatioLine(nl.roeicoach.core.LiveRatio.format(data.ratio), stringResource(R.string.erg_ratio_source_pm5))
         }
+        if (c == null || c.splitPace) HudSplit(data.paceSec500?.let { ergPaceText(it).substringBeforeLast('.') } ?: "—")
         // links in het midden: de grote status en de knoppen voor hands-free opnemen
-        Column(Modifier.align(Alignment.CenterStart).widthIn(max = 260.dp).background(PANEL, RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (phase != ErgRecordFlow.Phase.ACTIVE) Column(Modifier.align(Alignment.CenterStart).widthIn(max = 260.dp).background(PANEL, RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val statusText = when (phase) {
                 ErgRecordFlow.Phase.IDLE -> if (rec is RecState.Saving) stringResource(R.string.erg_phase_saving) else stringResource(R.string.erg_phase_idle)
                 ErgRecordFlow.Phase.COUNTDOWN -> stringResource(R.string.erg_phase_countdown, vm.flow.countdownLeft(now))
@@ -228,9 +223,8 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
                     AppButton({ vm.startHandsFree() }, Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(stringResource(R.string.erg_btn_start), fontSize = 24.sp) }
                     AppOutlinedButton({ vm.startCountdown() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.erg_btn_countdown, 10), fontSize = 16.sp, color = Color.White) }
                 }
-                ErgRecordFlow.Phase.COUNTDOWN, ErgRecordFlow.Phase.WAITING, ErgRecordFlow.Phase.ACTIVE ->
-                    AppButton({ vm.stopManual() }, Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(stringResource(R.string.erg_btn_stop), fontSize = 24.sp) }
-                ErgRecordFlow.Phase.STOPPING -> {}
+                // stoppen (of het aftellen afbreken) gaat met de ronde knop rechts, zoals in Live; hier geen tweede stopknop
+                ErgRecordFlow.Phase.COUNTDOWN, ErgRecordFlow.Phase.WAITING, ErgRecordFlow.Phase.ACTIVE, ErgRecordFlow.Phase.STOPPING -> {}
             }
         }
         // midden onder: roeierkeuze, naam en verbindingsstatus

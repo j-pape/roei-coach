@@ -101,7 +101,7 @@ fun SessionsScreen(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () 
     if (confirmCancel && vm.reanalysis != null) {
         AlertDialog(
             onDismissRequest = { confirmCancel = false }, title = { Text(stringResource(R.string.analysing_cancel_title)) },
-            text = { Text(stringResource(R.string.analysing_cancel_msg)) },
+            text = { Text(stringResource(R.string.session_analyse_cancel_msg)) },
             confirmButton = { TextButton(onClick = { confirmCancel = false; vm.cancelAnalysis() }) { Text(stringResource(R.string.analysing_stop), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.analysing_continue)) } },
         )

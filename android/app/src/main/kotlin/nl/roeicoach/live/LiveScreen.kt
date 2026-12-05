@@ -20,6 +20,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -284,20 +286,12 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
     val g = vm.gps
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
         // links boven: tempo (video), groot; in de Ergometer-stand verborgen zodra de ergometer zelf het tempo levert
-        if (showVideoSpm) Column(Modifier.align(Alignment.TopStart).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(if (v == null || v.lost) "--" else v.spm?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--", color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Bold)
-                Text(" " + stringResource(R.string.live_spm), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
-            }
+        if (showVideoSpm) HudSpm(if (v == null || v.lost) "--" else v.spm?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
             // verhouding haal : recover; staat uit tot de haal- en recoverdetectie gevalideerd is ([LiveParams.SHOW_RATIO])
             if (LiveParams.SHOW_RATIO) RatioLine(nl.roeicoach.core.LiveRatio.format(if (v == null || v.lost) null else v.ratio), null)
         }
         // rechts boven: split (gps), groot
-        if (showGps) Column(Modifier.align(Alignment.TopEnd).padding(end = 76.dp).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.End) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(g.splitSec?.let { GpsMath.formatSplit(it) } ?: "—", color = if (g.weak) WARN else Color.White, fontSize = 56.sp, fontWeight = FontWeight.Bold)
-                Text(" " + stringResource(R.string.live_split), color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp))
-            }
+        if (showGps) HudSplit(g.splitSec?.let { GpsMath.formatSplit(it) } ?: "—", warn = g.weak) {
             when {
                 vm.gpsDenied -> Text(stringResource(R.string.live_gps_denied), color = WARN, fontSize = 12.sp)
                 !g.hasFix -> Text(stringResource(R.string.live_gps_none), color = WARN, fontSize = 13.sp)
@@ -339,6 +333,30 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
                 color = Color(0xFFB0BEC5), fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 76.dp).widthIn(max = 420.dp).background(PANEL).padding(2.dp),
             )
         }
+    }
+}
+
+/** Het tempo-paneel (links boven), gedeeld door Live en de Ergometer-stand: groot, "SPM", met optioneel de verhoudingsregel eronder. */
+@Composable
+fun BoxScope.HudSpm(spm: String, ratio: (@Composable () -> Unit)? = null) {
+    Column(Modifier.align(Alignment.TopStart).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(spm, color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Bold)
+            Text(" " + stringResource(R.string.live_spm), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
+        }
+        ratio?.invoke()
+    }
+}
+
+/** Het split-paneel (rechts boven), gedeeld door Live (gps) en de Ergometer-stand (apparaat): "m:ss" en "/500 m"; `extra` voor meldingen eronder. */
+@Composable
+fun BoxScope.HudSplit(split: String, warn: Boolean = false, extra: @Composable ColumnScope.() -> Unit = {}) {
+    Column(Modifier.align(Alignment.TopEnd).padding(end = 76.dp).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.End) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(split, color = if (warn) WARN else Color.White, fontSize = 56.sp, fontWeight = FontWeight.Bold)
+            Text(" " + stringResource(R.string.live_split), color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp))
+        }
+        extra()
     }
 }
 
