@@ -1,5 +1,6 @@
 package nl.roeicoach.core.drone
 
+import nl.roeicoach.core.GoldenFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -10,13 +11,12 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPInputStream
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 
@@ -30,8 +30,7 @@ import kotlin.math.cos
  */
 class DroneGoldenTest {
     private fun load(name: String): JsonElement {
-        val s = DroneGoldenTest::class.java.getResourceAsStream("/golden/$name") ?: error("golden/$name ontbreekt in de testresources")
-        return s.use { Json.parseToJsonElement(it.readBytes().toString(Charsets.UTF_8)) }
+        return Json.parseToJsonElement(GoldenFiles.text("golden/$name"))
     }
 
     private fun JsonElement.o(k: String): JsonElement = jsonObject[k] ?: error("sleutel '$k' ontbreekt")
@@ -181,12 +180,6 @@ class DroneGoldenTest {
 
     private fun JsonElement.jsonPrimitive(): String = (this as JsonPrimitive).content
 
-    private fun gunzip(bytes: ByteArray): ByteArray {
-        val out = ByteArrayOutputStream()
-        GZIPInputStream(bytes.inputStream()).use { it.copyTo(out) }
-        return out.toByteArray()
-    }
-
     private fun poseOf(e: JsonElement) = BoatPose(
         e.o("cx").d(), e.o("cy").d(), e.o("axisRad").d(), e.o("lengthPx").d(), e.o("widthPx").d(), e.o("quality").d(), e.o("contrast").d(),
     )
@@ -209,7 +202,7 @@ class DroneGoldenTest {
         val g = load("drone-oars.json")
         for (c in g.o("cases").items()) {
             val id = c.o("id").jsonPrimitive()
-            val raw = DroneGoldenTest::class.java.getResourceAsStream("/golden/" + c.o("file").jsonPrimitive())!!.use { gunzip(it.readBytes()) }
+            val raw = GoldenFiles.bytes("golden/" + c.o("file").jsonPrimitive()) // .gz-bestanden zijn door de Gradle-taak prepareGoldenNative uitgepakt
             val f = GrayFrame(c.o("w").i(), c.o("h").i(), raw)
             val fresh = DroneHull.detect(f, null)
             checkPose(c.o("fresh"), fresh, "$id fresh")
@@ -268,7 +261,7 @@ class DroneGoldenTest {
 
     @Test
     fun riemhoekConventie() {
-        val axis = -Math.PI / 2 // boeg omhoog
+        val axis = -PI / 2 // boeg omhoog
         assertEquals(0.0, DroneGeometry.oarAngleDeg(Vec2(1.0, 0.0), OarSide.STARBOARD, axis), 1e-9)
         assertEquals(45.0, DroneGeometry.oarAngleDeg(Vec2(1.0, 1.0), OarSide.STARBOARD, axis), 1e-9)
         assertEquals(-45.0, DroneGeometry.oarAngleDeg(Vec2(1.0, -1.0), OarSide.STARBOARD, axis), 1e-9)
@@ -283,7 +276,7 @@ class DroneGoldenTest {
         val ang = DoubleArray(n) { i ->
             val t = times[i]
             val ph = (((t - shiftSec) % period) + period) % period / period
-            -60 + 95 * (0.5 - 0.5 * cos(Math.PI * 2 * ph))
+            -60 + 95 * (0.5 - 0.5 * cos(PI * 2 * ph))
         }
         return Pair(times, ang)
     }

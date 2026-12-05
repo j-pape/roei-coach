@@ -1,11 +1,9 @@
 package nl.roeicoach.core
 
 import kotlinx.serialization.json.JsonElement
-import org.junit.jupiter.api.DynamicContainer
-import org.junit.jupiter.api.DynamicTest
-import org.junit.jupiter.api.TestFactory
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import kotlin.test.assertEquals
+import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /**
  * Vergelijkt de Kotlin-kern met de golden data uit het lab (lab/eval/golden.mjs, formaat: docs/golden-data.md).
@@ -32,8 +30,14 @@ class GoldenTest {
 
     private fun sideOf(c: Ctx) = c.track.side
 
-    @TestFactory
-    fun golden(): List<DynamicContainer> = Golden.CLIPS.map { id ->
+    // Eén test per clip (voorheen een dynamische container per clip met een test per stap). Elke stap draait afzonderlijk; een mislukte stap
+    // stopt de volgende niet, en aan het eind meldt de test alle mislukte stappen met clip, stap en veld.
+    @Test fun goldenJ03() = golden("J03")
+    @Test fun goldenJ06() = golden("J06")
+    @Test fun goldenJ07() = golden("J07")
+    @Test fun golden31() = golden("31")
+
+    private fun golden(id: String) {
         val c = Ctx(id)
         val steps = listOf<Pair<String, (Ctx) -> Unit>>(
             "smoothing (One Euro)" to ::smoothing,
@@ -46,17 +50,14 @@ class GoldenTest {
             "scenario coach" to { x -> scenario(x, "coach") },
             "volgcamera (ROI)" to ::roi,
         )
-        DynamicContainer.dynamicContainer(
-            "clip $id",
-            steps.map { (name, fn) ->
-                DynamicTest.dynamicTest(name) { fn(c) }
-            } + DynamicTest.dynamicTest("samenvatting") {
-                c.report.write()
-                println("\n=== Golden clip $id ===\n" + c.report.text() + "\n")
-                val fails = c.report.failures("")
-                assertTrue(fails.isEmpty(), "afwijkingen t.o.v. golden clip $id:\n" + fails.joinToString("\n"))
-            },
-        )
+        val problems = ArrayList<String>()
+        for ((name, fn) in steps) {
+            try { fn(c) } catch (e: Throwable) { problems.add("clip $id, stap '$name': ${e::class.simpleName}: ${e.message}") }
+        }
+        println("\n=== Golden clip $id ===\n" + c.report.text() + "\n")
+        val fails = c.report.failures("")
+        if (fails.isNotEmpty()) problems.add("afwijkingen t.o.v. golden clip $id:\n" + fails.joinToString("\n"))
+        assertTrue(problems.isEmpty(), problems.joinToString("\n"))
     }
 
     private fun finish(c: Ctx, prefix: String) {

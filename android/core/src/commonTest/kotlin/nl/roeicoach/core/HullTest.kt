@@ -1,8 +1,8 @@
 package nl.roeicoach.core
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -89,7 +89,7 @@ class HullTest {
                 if (s.inliers != e["inliers"].int()) inlierMismatch++
             }
         }
-        println("hull-synthetic: $compared metingen vergeleken, max afwijking tx/ty ${"%.2e".format(maxDev)} px, ok-verschillen $okMismatch, inlier-verschillen $inlierMismatch")
+        println("hull-synthetic: $compared metingen vergeleken, max afwijking tx/ty ${sci(maxDev, 2)} px, ok-verschillen $okMismatch, inlier-verschillen $inlierMismatch")
         assertEquals(0, okMismatch, "ok-vlag per frame")
         assertTrue(maxDev < 1e-3, "tx/ty gelijk aan lab (max $maxDev px)")
         assertEquals(0, inlierMismatch, "aantal inliers per frame")

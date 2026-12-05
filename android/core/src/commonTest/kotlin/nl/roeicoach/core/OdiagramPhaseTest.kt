@@ -1,8 +1,8 @@
 package nl.roeicoach.core
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /**
  * O-diagram op J06 (golden-invoer): met de coach-halen is de piekvolgorde benen < rug < armen (in % van de haal) in elke haal, en de som van de drie segmenten is het handvat.

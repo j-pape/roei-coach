@@ -35,6 +35,10 @@ Coach-cycli komen uit `lab/eval/groundtruth/<clip>.json`. Opnieuw genereren is n
     piektijden, `rest` (niet toegewezen: beensnelheid na het strekmoment), `legsExtSec`/`legsExtUncertain` (strekmoment van de benen, zie analyse-algoritmes 16.4b), `valid`, `armsDerivedFraction` en `quality` = strokeAssess-oordeel: reliable, source, checks, hullChecks, legs {source, uncertain}, metrics), `sequence`, `average`, `averageUpTo`, en (fase 4) `kpis` (per slag `valid`, `reason`, `drift`, `kpis` en `odiagram` uit `strokeKpis`), `kpiSummary` (`n`, `mean`, `spread`, `odiagram`, `web`, `compare` over de betrouwbare slagen) en `timing` (per slag `sequenceTiming`: ms-pieken, onsets, afwijkingen, oordeel, zekerheid).
   - `roi {rois [[x,y,w,h]], wide [[x,y,w,h]]}`: de volgcamera opnieuw afgespeeld over de ruwe pose van persoon 0 (kader vóór de update) en de brede uitsnede.
 
+## Waar de golden-tests draaien (sinds 9a2)
+
+De golden-tests (`GoldenTest`, `GoldenOfflineTest`, `GoldenLegsInvariantTest`, `HullTest`, `CrewTest`, `OdiagramPhaseTest`, `DroneGoldenTest`, `ComModuleRealTest`) staan in `android/core/src/commonTest` en draaien op de JVM (`:core:jvmTest`), op Linux native (`:core:linuxX64Test`) en op de iOS-simulator (`:core:iosSimulatorArm64Test`, alleen op macOS/CI), met dezelfde toleranties. De bestanden blijven in `core/src/test/resources`; Gradle-taak `prepareGoldenNative` kopieert ze naar `core/build/golden-native/` en pakt de `.gz`-frames uit, en de tests lezen die map via de omgevingsvariabele `ROEI_GOLDEN_DIR` (kotlinx-io). Een mislukte stap noemt clip, stap en veld. `PlausibilityTest` en `LiveWindowBenchTest` blijven JVM-only (String.format, klokmeting).
+
 ## Tolerantie in `GoldenTest`
 
 | grootheid | tolerantie |
