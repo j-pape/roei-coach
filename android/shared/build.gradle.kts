@@ -20,12 +20,13 @@ kotlin {
         androidResources { enable = true } // nodig voor Compose Resources op Android
     }
 
-    // iOS-framework voor de Xcode-app (iosApp/); statisch ingebed, geen dynamisch framework nodig.
+    // iOS-framework voor de Xcode-app (iosApp/). Dynamisch (niet statisch): MediaPipe's Swift-package linkt met `-all_load`, en dat trekt bij een
+    // statisch framework elk object-bestand binnen, ook de dubbele Skiko-leden in het archief (20.894 "duplicate symbols"). Zie docs/fase-9b-plan.md.
     // Op Linux/Docker slaat Gradle de iOS-targets over (kotlin.native.ignoreDisabledTargets).
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
-            isStatic = true
+            isStatic = false
         }
     }
 
