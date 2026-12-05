@@ -74,15 +74,17 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-          OUT=$(xcrun simctl launch "$UDID" nl.roeicoach)
-          echo "$OUT"
+          # --console-pty: stdout/stderr van de app (o.a. "Uncaught Kotlin exception") komen in app-console.log
+          xcrun simctl launch --console-pty "$UDID" nl.roeicoach > app-console.log 2>&1 &
           sleep 15
           mkdir -p ../screenshots
           xcrun simctl io "$UDID" screenshot ../screenshots/simulator.png || true
           # de app moet nog draaien (anders is hij bij het starten gecrasht): zoek hem in launchd van de simulator
           xcrun simctl spawn "$UDID" launchctl list | grep -i roeicoach || true
           if ! xcrun simctl spawn "$UDID" launchctl list | grep -i "UIKitApplication:nl.roeicoach" | grep -qvE '^-'; then
-            echo "De app draait niet meer: gecrasht bij het starten. Log van het proces:"
+            echo "De app draait niet meer: gecrasht bij het starten. Console van de app:"
+            cat app-console.log || true
+            echo "Log van het proces:"
             xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "RoeiCoach" OR eventMessage CONTAINS "RoeiCoach"' | tail -n 150 || true
             ls -la ~/Library/Logs/DiagnosticReports/ || true
             exit 1
