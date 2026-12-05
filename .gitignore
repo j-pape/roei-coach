@@ -55,3 +55,9 @@ tools/video/out/
 
 # uitlegvideo MP4 (te groot voor git; de deploy neemt ze mee uit deze map)
 website/public/video/*.mp4
+
+# iOS (Xcode-project wordt door XcodeGen gegenereerd uit iosApp/project.yml)
+iosApp/*.xcodeproj/
+iosApp/build/
+iosApp/DerivedData/
+xcuserdata/
