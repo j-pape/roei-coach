@@ -1,12 +1,11 @@
 package nl.roeicoach.core
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.DynamicContainer
-import org.junit.jupiter.api.DynamicTest
-import org.junit.jupiter.api.TestFactory
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 
 /**
  * Golden-test van de OFFLINE-modus (opgenomen video, zonder romp-volgen zoals de app): de Kotlin-kern moet op dezelfde invoer dezelfde uitvoer
@@ -14,10 +13,11 @@ import kotlin.math.abs
  * `GoldenTest` gedekt; samen dekken ze beide modi.
  */
 class GoldenOfflineTest {
-    @TestFactory
-    fun offline(): List<DynamicContainer> = Golden.CLIPS.map { id ->
-        DynamicContainer.dynamicContainer("clip $id (offline)", listOf(DynamicTest.dynamicTest("offline-uitvoer gelijk aan lab") { check(id) }))
-    }
+    // Eén test per clip (voorheen een dynamische container met één dynamische test per clip).
+    @Test fun offlineJ03() = check("J03")
+    @Test fun offlineJ06() = check("J06")
+    @Test fun offlineJ07() = check("J07")
+    @Test fun offline31() = check("31")
 
     private fun check(id: String) {
         val doc = Golden.load(id)
@@ -128,7 +128,7 @@ class GoldenOfflineTest {
     @Test
     fun slidingMeanMatchesClassicWindowAwayFromEdges() {
         val t = List(100) { it / 10.0 }
-        val v = t.map { Math.sin(2 * Math.PI * it / 2.4) }
+        val v = t.map { sin(2 * PI * it / 2.4) }
         val a = slidingMean(t, v, 2.4, false)
         val b = slidingMean(t, v, 2.4, true)
         for (k in 15 until 85) assertEquals(a[k], b[k], 1e-12)

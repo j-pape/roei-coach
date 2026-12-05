@@ -11,7 +11,6 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import java.io.File
 import kotlin.math.abs
 
 // ---- JSON-hulpjes ----
@@ -32,8 +31,7 @@ object Golden {
     private val json = Json
 
     fun load(id: String): JsonElement {
-        val stream = Golden::class.java.getResourceAsStream("/golden/$id.json") ?: error("golden/$id.json ontbreekt in de testresources")
-        return stream.use { json.parseToJsonElement(it.readBytes().toString(Charsets.UTF_8)) }
+        return json.parseToJsonElement(GoldenFiles.text("golden/$id.json"))
     }
 
     fun params(base: JsonElement): AnalysisParams {
@@ -96,10 +94,10 @@ class Quantity(val name: String, val tolerance: String) {
         if (examples.size < 4) examples.add(msg)
     }
 
-    fun line(): String = "%-34s n=%-7d maxafw=%-10.3e tol=%-16s %s".format(name, n, maxDev, tolerance, if (fails == 0) "OK" else "FAALT ($fails)")
+    fun line(): String = "${name.padEnd(34)} n=${n.toString().padEnd(7)} maxafw=${sci(maxDev, 3).padEnd(10)} tol=${tolerance.padEnd(16)} ${if (fails == 0) "OK" else "FAALT ($fails)"}"
 }
 
-/** Verzamelt vergelijkingen per clip; schrijft aan het eind een rapport naar build/golden-report. */
+/** Verzamelt vergelijkingen per clip; het rapport (`text()`) wordt door de tests geprint. */
 class GoldenReport(val clip: String) {
     val quantities = LinkedHashMap<String, Quantity>()
 
@@ -115,7 +113,7 @@ class GoldenReport(val clip: String) {
         if (actual.isNaN() && expected.isNaN()) return
         val dev = abs(actual - expected) / scale
         if (dev > q.maxDev) { q.maxDev = dev; q.maxAt = where }
-        if (!(dev <= abs + rel * abs(expected) / scale)) q.fail("$where: $actual != $expected (afw ${"%.3e".format(dev)})")
+        if (!(dev <= abs + rel * abs(expected) / scale)) q.fail("$where: $actual != $expected (afw ${sci(dev, 3)})")
     }
 
     fun exact(q: Quantity, where: String, actual: Any?, expected: Any?) {
@@ -127,10 +125,4 @@ class GoldenReport(val clip: String) {
 
     fun text(prefix: String? = null): String =
         quantities.values.filter { prefix == null || it.name.startsWith(prefix) }.joinToString("\n") { it.line() }
-
-    fun write() {
-        val dir = File("build/golden-report")
-        dir.mkdirs()
-        File(dir, "$clip.txt").writeText("Golden-vergelijking clip $clip\n" + text() + "\n")
-    }
 }

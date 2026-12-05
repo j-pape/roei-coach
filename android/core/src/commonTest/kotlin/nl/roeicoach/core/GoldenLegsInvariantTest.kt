@@ -1,7 +1,7 @@
 package nl.roeicoach.core
 
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.assertTrue
+import kotlin.test.Test
 import kotlin.math.hypot
 
 /**
@@ -66,8 +66,7 @@ class GoldenLegsInvariantTest {
             }
             totalViolations += viol
             lines.add(
-                "%-4s frames %4d getekend model %4d terugval gemeten %4d overtredingen %d | heup-voet/been min %.2f max %.2f | legModel gelijk aan lab: %d frames; getekende voet gelijk aan lab-model (<0,02 T): %d van %d, max verschil %.2f T"
-                    .format(id, n, drawn, fallback, viol, if (drawn > 0) minReach else 0.0, maxReach, modelSame, footSame, footCmp, maxFootDiffT),
+                "${id.padEnd(4)} frames ${n.toString().padStart(4)} getekend model ${drawn.toString().padStart(4)} terugval gemeten ${fallback.toString().padStart(4)} overtredingen $viol | heup-voet/been min ${formatFixed(if (drawn > 0) minReach else 0.0, 2)} max ${formatFixed(maxReach, 2)} | legModel gelijk aan lab: $modelSame frames; getekende voet gelijk aan lab-model (<0,02 T): $footSame van $footCmp, max verschil ${formatFixed(maxFootDiffT, 2)} T",
             )
         }
         println("\n=== Been-invarianten (getekend been, zonder hull) ===\n" + lines.joinToString("\n") + "\n")

@@ -6,11 +6,11 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.math.sqrt
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /** Spiegel van lab/tests/crew.test.ts (bouwstenen, uitspraken, synthetische sub-frame-toets) plus pariteit met het lab op J06 (slag + boeg). */
 class CrewTest {
@@ -311,7 +311,7 @@ class CrewTest {
                 assertTrue(est.size >= 8, "n=${est.size}")
                 val med = crewMedian(est)!!
                 val p90 = crewQuantile(est.map { abs(it - shiftMs) }, 0.9)!!
-                println("verschuiving $shiftMs ms ${if (isCatch) "catch" else "finish"}: n=${est.size} mediaan ${"%.1f".format(med)} ms, p90 |fout| ${"%.1f".format(p90)} ms (ruis ${"%.2f".format(sigma)} px)")
+                println("verschuiving $shiftMs ms ${if (isCatch) "catch" else "finish"}: n=${est.size} mediaan ${formatFixed(med, 1)} ms, p90 |fout| ${formatFixed(p90, 1)} ms (ruis ${formatFixed(sigma, 2)} px)")
                 assertTrue(abs(med - shiftMs) <= 15, "verschuiving $shiftMs ${if (isCatch) "catch" else "finish"}: mediaan $med")
             }
         }

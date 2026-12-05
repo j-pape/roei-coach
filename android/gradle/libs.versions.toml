@@ -7,6 +7,7 @@ lifecycle = "2.11.1"
 activityCompose = "1.13.0"
 junit = "5.14.5"
 kotlinxSerialization = "1.13.0"
+kotlinxIo = "0.9.3"
 mediapipe = "1.2.3"
 media3 = "1.11.1"
 coroutines = "1.11.0"
@@ -30,6 +31,7 @@ androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinxIo" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 
 mediapipe-tasks-vision = { module = "com.google.mediapipe:tasks-vision", version.ref = "mediapipe" }

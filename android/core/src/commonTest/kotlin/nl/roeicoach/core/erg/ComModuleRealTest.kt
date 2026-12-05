@@ -1,14 +1,15 @@
 package nl.roeicoach.core.erg
 
+import nl.roeicoach.core.GoldenFiles
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 /**
  * Echte opname van een WaterRower met ComModule ("S4 Comms 41", FTMS Rower Data 0x2AD1, december 2026, één toestel): 56 pakketten in ca. 64 s, de teller van 0 naar 18.
@@ -18,7 +19,7 @@ class ComModuleRealTest {
     private class Pkt(val t: Long, val bytes: ByteArray)
 
     private val packets: List<Pkt> = run {
-        val text = ComModuleRealTest::class.java.getResourceAsStream("/erg/comModule-s4-20261202.json")!!.bufferedReader().readText()
+        val text = GoldenFiles.text("erg/comModule-s4-20261202.json")
         Json.parseToJsonElement(text).jsonObject["packets"]!!.jsonArray.map {
             val o = it.jsonObject
             val hex = o["d"]!!.jsonPrimitive.content
