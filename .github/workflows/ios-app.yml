@@ -74,8 +74,8 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-          # --console-pty: stdout/stderr van de app (o.a. "Uncaught Kotlin exception") komen in app-console.log
-          xcrun simctl launch --console-pty "$UDID" nl.roeicoach > app-console.log 2>&1 &
+          # --console: stdout/stderr van de app (o.a. "Uncaught Kotlin exception") komen in app-console.log
+          xcrun simctl launch --console "$UDID" nl.roeicoach > app-console.log 2>&1 &
           sleep 15
           mkdir -p ../screenshots
           xcrun simctl io "$UDID" screenshot ../screenshots/simulator.png || true
