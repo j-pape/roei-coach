@@ -1,30 +1,41 @@
-// :core = de analysekern: pure Kotlin/JVM, geen Android-afhankelijkheden (port van lab/src/analysis).
+// :core = de analysekern: Kotlin Multiplatform (jvm voor de Android-app, iosArm64/iosSimulatorArm64 voor de iOS-app), geen platformafhankelijkheden
+// (port van lab/src/analysis). Productiecode staat volledig in commonMain.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
-}
-
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    alias(libs.plugins.kotlin.multiplatform)
 }
 
 kotlin {
-    compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
+    // Gewone JVM-target (geen Android-library-target): :app is een Android-app en haalt de JVM-jar binnen, precies zoals vóór de KMP-omzetting.
+    jvm {
+        compilerOptions {
+            jvmTarget = JvmTarget.JVM_17
+        }
+    }
+    // iOS-targets: bouwen alleen op macOS; op Linux/Docker slaat Gradle ze over (zie kotlin.native.ignoreDisabledTargets in gradle.properties).
+    iosArm64()
+    iosSimulatorArm64()
+
+    sourceSets {
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+        // De golden-tests lezen JSON/gz uit de testresources en gebruiken JUnit 5 (@TestFactory); die blijven daarom JVM-only.
+        // De golden-resources blijven op src/test/resources: de lab-scripts (lab/eval/golden*.mjs) schrijven daarheen en :app leest ze ook.
+        jvmTest {
+            resources.srcDir("src/test/resources")
+        }
+        jvmTest.dependencies {
+            implementation(project.dependencies.platform(libs.junit.bom))
+            implementation(libs.junit.jupiter)
+            implementation(libs.kotlinx.serialization.json)
+            runtimeOnly(libs.junit.platform.launcher)
+        }
     }
 }
 
-dependencies {
-    testImplementation(platform(libs.junit.bom))
-    testImplementation(libs.junit.jupiter)
-    testRuntimeOnly(libs.junit.platform.launcher)
-    // alleen om de golden-JSON in de tests te lezen
-    testImplementation(libs.kotlinx.serialization.json)
-}
-
-tasks.test {
+tasks.named<Test>("jvmTest") {
     useJUnitPlatform()
     testLogging {
         events("passed", "failed", "skipped")
