@@ -48,7 +48,7 @@ private fun loadImage(path: String): ImageBitmap? {
 fun PoseSpikeScreen() {
     val path = remember { NSBundle.mainBundle.pathForResource("spike-person", "jpg") }
     val image = remember { path?.let { loadImage(it) } }
-    var landmarks by remember { mutableStateOf<List<Landmark>?>(null) }
+    var landmarks by remember { mutableStateOf<List<PoseLandmark>?>(null) }
     var status by remember { mutableStateOf("bezig...") }
 
     LaunchedEffect(Unit) {

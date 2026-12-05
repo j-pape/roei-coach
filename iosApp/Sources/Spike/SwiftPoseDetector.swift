@@ -30,14 +30,14 @@ final class SwiftPoseDetector: NSObject, PoseDetector {
         super.init()
     }
 
-    func detect(imagePath: String) -> [Landmark]? {
+    func detect(imagePath: String) -> [PoseLandmark]? {
         guard let landmarker = landmarker else { print("POSE_DETECT geen landmarker"); return nil }
         guard let uiImage = UIImage(contentsOfFile: imagePath) else { print("POSE_DETECT beeld niet te laden: \(imagePath)"); return nil }
         do {
             let mpImage = try MPImage(uiImage: uiImage)
             let result = try landmarker.detect(image: mpImage)
             guard let pose = result.landmarks.first else { print("POSE_DETECT geen persoon gevonden"); return nil }
-            return pose.map { Landmark(x: $0.x, y: $0.y, z: $0.z, visibility: $0.visibility?.floatValue ?? 0) }
+            return pose.map { PoseLandmark(x: $0.x, y: $0.y, z: $0.z, visibility: $0.visibility?.floatValue ?? 0) }
         } catch {
             print("POSE_DETECT mislukt: \(error)")
             return nil
