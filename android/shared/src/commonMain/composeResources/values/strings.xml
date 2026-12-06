@@ -1,6 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teksten van de gedeelde schermen (:shared, Compose Resources; zelfde formaat als Android, %1$s werkt). Alleen Nederlands.
+     Fase 9b-2: alleen wat Home, Help, Instellingen en de gedeelde componenten nodig hebben; de rest van strings.xml verhuist in 9b-3.
+     Vier teksten (app_name, back, erg_title, erg_disclaimer) staan bewust OOK in :app (res/values/strings.xml): :app gebruikt ze nog via
+     R.string (manifest, Context.getString, schermen die in :app blijven). Houd ze gelijk; de test StringsSharedTest in :app bewaakt dat. -->
 <resources>
-    <string name="skeleton_title">Roei-coach</string>
-    <string name="skeleton_body">Dit scherm komt uit de gedeelde Compose-module en draait op Android en iOS.</string>
-    <string name="skeleton_button">Tik hier</string>
-    <string name="skeleton_count">Aantal tikken: %1$d</string>
+    <string name="app_name">Roei-coach</string>
+    <string name="home_title">Kies een stand</string>
+    <string name="mode_live">Live</string>
+    <string name="mode_live_desc">Camera met tempo en split, en de opname bewaard voor later</string>
+    <string name="mode_gallery">Opname analyseren</string>
+    <string name="mode_gallery_desc">Een video uit de galerij: één roeier, een ploeg of (experimenteel) bovenaanzicht</string>
+    <string name="mode_analysis">Analyse</string>
+    <string name="mode_analysis_desc">Bewaarde analyses: tempo, O-diagram, web, kentallen en volgorde</string>
+    <string name="home_version">Versie %1$s</string>
+    <string name="settings_title">Instellingen</string>
+    <string name="settings_intro">Standaardwaarden voor nieuwe analyses en weergaven. Per analyse blijft alles aanpasbaar.</string>
+    <string name="settings_analysis">Analyse van een opname</string>
+    <string name="settings_gpu">GPU voor pose-herkenning proberen</string>
+    <string name="settings_gpu_hint">Met terugval op de CPU. Schakel uit als de analyse op jouw toestel vastloopt of afwijkt.</string>
+    <string name="settings_height">Standaardlengte van de roeier</string>
+    <string name="settings_height_hint">Lengte in cm (100 tot 230). Leeg: de app rekent met een standaard rompmaat. Per analyse te wijzigen.</string>
+    <string name="settings_height_field">Lengte (cm)</string>
+    <string name="settings_display">Weergave in het afspeelscherm</string>
+    <string name="settings_trail">Spoor</string>
+    <string name="settings_experimental">Experimenteel</string>
+    <string name="settings_blade_events">Inpik en uitpik op het blad (test)</string>
+    <string name="settings_blade_events_hint">Inpik is het moment dat het blad in het water komt, uitpik dat het er weer uit gaat. Aan: de analyse legt de inpik en uitpik op het blad in plaats van op de uiterste stand van de handen, voor een nauwkeurigere verhouding haal/recover; die verhouding verschijnt dan ook in Live. Nog in test. Geldt voor nieuwe analyses; een bewaarde sessie houdt de methode waarmee ze is berekend.</string>
+    <string name="settings_live">Live en camera</string>
+    <string name="settings_live_hint">Lens, 4K, stabilisatie en auto-zoom stel je in bij Live (tandwiel), want ze hangen af van de camera van je toestel.</string>
+    <string name="trail_normal">Normaal</string>
+    <string name="trail_hand">Hand</string>
+    <string name="trail_back">Rug</string>
+    <string name="help_title">Hulp en over</string>
+    <string name="help_lead">De kwaliteit van de analyse hangt vooral af van het beeld.</string>
+    <string name="help_camera_title">Camerapositie</string>
+    <string name="help_camera_1">Zijaanzicht: de camera staat loodrecht op de vaarrichting. Schuin van voren of achteren werkt veel slechter.</string>
+    <string name="help_camera_2">Telefoon liggend, dichtbij genoeg dat de roeier duidelijk in beeld is. Een klein figuurtje geeft onbetrouwbare cijfers.</string>
+    <string name="help_camera_3">Stabiel: telefoonhouder of klem. Meebewegen op de fiets of in de coachboot mag.</string>
+    <string name="help_camera_4">Houd de roeier de hele tijd in beeld, minstens tien halen achter elkaar.</string>
+    <string name="help_tap_title">De roeier aantikken</string>
+    <string name="help_tap_text">In Live tik je op de roeier die je wilt volgen (in de Ergometer-stand kiest de app zelf). Bij Opname analyseren tik je ook op de roeier; het gestippelde kader is het startkader van de volgcamera. Bij een ploeg kies je 2x of 4x, bevestig je de plaatsen en is de slag de referentie.</string>
+    <string name="help_read_title">Banden, stippen en het teken ≈</string>
+    <string name="help_read_band_t">Grijze band</string>
+    <string name="help_read_band">de middelste helft (p25 tot p75) van de betrouwbare halen; de lijn is de mediaan. Smal is regelmatig, breed is wisselend.</string>
+    <string name="help_read_dot_t">Open of grijze stip</string>
+    <string name="help_read_dot">een onzekere haal. Hij telt niet mee in het gemiddelde.</string>
+    <string name="help_read_approx_t">≈ (indicatief)</string>
+    <string name="help_read_approx">het getal is gevoelig voor de catch- en finishtijden of de piekkeuze. Gebruik het als richting, niet als meting.</string>
+    <string name="help_read_color_t">Groen en rood</string>
+    <string name="help_read_color">beter of slechter dan de referentie. Het zegt niets over goed of fout roeien op zich.</string>
+    <string name="help_read_blade_t">Handvat-timing</string>
+    <string name="help_read_blade">plaatsings- en uitdraaitijd worden aan het handvat gemeten, niet aan het blad.</string>
+    <string name="help_share_title">Delen</string>
+    <string name="help_share_text">Een analysevideo, PDF-rapport of de ruwe ergometerdata deel je via het deelmenu van je telefoon. Er wordt niets gedeeld zonder dat jij dat kiest. Een rapport van een sessie met ergometer bevat stilstaande beelden uit de video; die zijn niet vervaagd.</string>
+    <string name="help_erg_title">Ergometer</string>
+    <string name="help_erg_what">Kies op het startscherm de stand Ergometer om te filmen terwijl de app de gegevens van een Concept2 PM5 (Bluetooth) of een WaterRower met S4-monitor meeleest. Op het scherm zie je alleen split en tempo (en bij de PM5 de verhouding haal : recover). Alle gegevens van de ergometer, ook vermogen, hartslag en krachtcurve, worden wel opgenomen: in de analyse achteraf loopt de krachtcurve mee in de speler en staan bevindingen over de combinatie van kracht en houding.</string>
+    <string name="help_erg_how">Zet de telefoon op een statief, kies de ergometer en verbind. De app kiest zelf de roeier en begint bij de eerste haal; na ongeveer 15 seconden zonder halen stopt ze vanzelf. Daarna kies je Nu analyseren of Later (dan staat de opname in de lijst Analyse met de knop Analyseer). De geluidssignalen kun je uitzetten. Gebruik "Ruwe data delen" om de berichten van de ergometer te bewaren of te mailen.</string>
+    <string name="help_erg_pm5">PM5: de krachtcurve is per haal beschikbaar en wordt exact op de video gelegd (via de PM5-klok). Je kunt de koppeling nog bijstellen met de schuif in de speler.</string>
+    <string name="help_erg_ftms">WaterRower: er is geen krachtcurve, wel vermogen, split en tempo per haal. De koppeling met de video is per haal en dus minder precies.</string>
+    <string name="erg_disclaimer">Roei-coach is niet verbonden aan Concept2 of WaterRower. De namen worden alleen gebruikt om aan te geven met welke ergometers de app samenwerkt.</string>
+    <string name="about_title">Over Roei-coach</string>
+    <string name="about_version">Versie %1$s</string>
+    <string name="about_text">Een gratis hulpmiddel voor de roeicoach. Alles draait op je toestel: de app stuurt geen video, locatie of gegevens naar internet.</string>
+    <string name="about_privacy">Privacyverklaring</string>
+    <string name="about_privacy_note">Ook te lezen op roei-coach.nl/privacy.</string>
+    <string name="about_privacy_url" translatable="false">https://roei-coach.nl/privacy</string>
+    <string name="about_privacy_open_failed">Er is geen app om de privacyverklaring te openen.</string>
+    <string name="cd_settings">Instellingen openen</string>
+    <string name="cd_help">Hulp en over openen</string>
+    <string name="back">Terug</string>
+    <string name="settings_erg_debug">Ergometer-test (alleen debug-build)</string>
+    <string name="erg_title">Ergometer-test</string>
+    <string name="mode_erg">Ergometer</string>
+    <string name="mode_erg_desc">Opnemen op een Concept2 PM5 of WaterRower: video en ergometerdata samen</string>
+    <string name="home_unavailable">Nog niet beschikbaar op iPhone</string>
 </resources>

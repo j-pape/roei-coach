@@ -1,4 +1,4 @@
-# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart een schermafdruk.
+# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen).
 # Geen codesigning (CODE_SIGNING_ALLOWED=NO); ondertekenen en TestFlight komen in stap 9d.
 name: ios-app
 
@@ -70,7 +70,7 @@ jobs:
           xcodebuild -project RoeiCoach.xcodeproj -scheme RoeiCoach -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build | tee build/xcodebuild.log | tail -n 60
-      - name: Simulator starten, app installeren en starten
+      - name: Simulator starten en app installeren
         working-directory: iosApp
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
@@ -79,23 +79,39 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-          # --console: stdout/stderr van de app (o.a. "Uncaught Kotlin exception") komen in app-console.log
-          xcrun simctl launch --console "$UDID" nl.roeicoach > app-console.log 2>&1 &
-          # wachten tot de app als proces draait (de simulator is traag; met MediaPipe erbij duurt het starten langer), dan nog even laten tekenen
-          running() { xcrun simctl spawn "$UDID" launchctl list | grep "UIKitApplication:nl.roeicoach" | grep -qvE '^-'; }
-          for i in $(seq 1 90); do running && break; sleep 1; done
-          sleep 8
+      - name: Schermen starten en schermafdrukken maken (Home, Help, Instellingen)
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
           mkdir -p ../screenshots
-          xcrun simctl io "$UDID" screenshot ../screenshots/simulator.png || true
-          xcrun simctl spawn "$UDID" launchctl list | grep -i roeicoach || true
-          if ! running; then
-            echo "De app draait niet (meer): gecrasht bij het starten of nooit gestart. Console van de app:"
-            cat app-console.log || true
-            echo "Log van het proces:"
-            xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "RoeiCoach" OR process == "dyld" OR eventMessage CONTAINS "nl.roeicoach"' | grep -v "LSApplicationProxy\|nw_activity" | tail -n 120 || true
-            ls -la ~/Library/Logs/DiagnosticReports/ || true
-            exit 1
-          fi
+          running() { xcrun simctl spawn "$UDID" launchctl list | grep "UIKitApplication:nl.roeicoach" | grep -qvE '^-'; }
+          # elk scherm: app opnieuw starten met `-screen <naam>` (zonder argument: het gewone startscherm), wachten tot hij draait, laten tekenen,
+          # schermafdruk maken en controleren dat hij nog draait. Een crash (ook na het starten) laat de stap falen.
+          # --console: stdout/stderr van de app (o.a. "Uncaught Kotlin exception") komen in app-console-<naam>.log
+          shot() {
+            name="$1"; shift
+            xcrun simctl terminate "$UDID" nl.roeicoach || true
+            sleep 2
+            xcrun simctl launch --console "$UDID" nl.roeicoach "$@" > "app-console-$name.log" 2>&1 &
+            for i in $(seq 1 90); do running && break; sleep 1; done
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "../screenshots/$name.png" || true
+            cp "app-console-$name.log" "../screenshots/app-console-$name.log" || true
+            if ! running; then
+              echo "De app draait niet (meer) bij scherm '$name': gecrasht bij het starten of nooit gestart. Console van de app:"
+              cat "app-console-$name.log" || true
+              echo "Log van het proces:"
+              xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "RoeiCoach" OR process == "dyld" OR eventMessage CONTAINS "nl.roeicoach"' | grep -v "LSApplicationProxy\|nw_activity" | tail -n 120 || true
+              ls -la ~/Library/Logs/DiagnosticReports/ || true
+              exit 1
+            fi
+            if grep -qiE "Uncaught Kotlin exception|Fatal error|terminating with uncaught" "app-console-$name.log"; then
+              echo "Foutmelding in de console van scherm '$name':"; cat "app-console-$name.log"; exit 1
+            fi
+          }
+          shot home
+          shot help -screen help
+          shot settings -screen settings
       - name: "Spike A: MediaPipe-pose op iOS (-spike pose)"
         working-directory: iosApp
         run: |

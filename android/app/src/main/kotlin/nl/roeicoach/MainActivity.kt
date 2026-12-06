@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import nl.roeicoach.gallery.DebugAutoRun
@@ -18,9 +19,11 @@ import nl.roeicoach.live.LiveViewModel
 import nl.roeicoach.sessions.SessionsDebug
 import nl.roeicoach.sessions.SessionsScreen
 import nl.roeicoach.sessions.SessionsViewModel
+import nl.roeicoach.ui.AppSettings
 import nl.roeicoach.ui.HelpScreen
 import nl.roeicoach.ui.HomeScreen
 import nl.roeicoach.ui.SettingsScreen
+import nl.roeicoach.ui.appVersion
 import nl.roeicoach.ui.theme.RoeiCoachTheme
 
 class MainActivity : ComponentActivity() {
@@ -38,25 +41,29 @@ class MainActivity : ComponentActivity() {
         debugCrewOpen(intent)
         setContent {
             RoeiCoachTheme {
+                val version = remember { appVersion(this@MainActivity) }
                 var settingsOpen by rememberSaveable { mutableStateOf(false) }
                 var helpOpen by rememberSaveable { mutableStateOf(false) }
                 val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-                val sharedDemo = intent.getStringExtra("debug_shared") == "1"
-                // alleen debuggable builds: `--es debug_shared 1` toont het gedeelde Compose-scherm uit :shared (walking skeleton fase 9b-1)
-                if (debuggable && sharedDemo) nl.roeicoach.shared.SkeletonScreen()
-                else if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { id -> erg.screenOpen = false; sessions.open = true; if (id != null) sessions.analyse(id) })
+                if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { id -> erg.screenOpen = false; sessions.open = true; if (id != null) sessions.analyse(id) })
                 else if (erg.open) nl.roeicoach.erg.ErgDebugScreen(erg, onBack = { erg.open = false })
                 else if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; sessions.open = true; sessions.analyse(id) })
                 else if (gallery.galleryOpen) GalleryScreen(gallery, onBack = { gallery.galleryOpen = false })
                 else if (sessions.open) SessionsScreen(sessions, gallery, onBack = { sessions.open = false })
-                else if (settingsOpen) SettingsScreen(gallery, onBack = { settingsOpen = false }, onErgDebug = if (debuggable) ({ erg.sessionMode = false; erg.open = true }) else null)
-                else if (helpOpen) HelpScreen(onBack = { helpOpen = false })
+                else if (settingsOpen) SettingsScreen(AppSettings.get(this), onBack = { settingsOpen = false }, onUseGpuChanged = { gallery.useGpu = it }, onErgDebug = if (debuggable) ({ erg.sessionMode = false; erg.open = true }) else null)
+                else if (helpOpen) HelpScreen(version = version, onBack = { helpOpen = false }, onOpenUrl = ::openUrl)
                 else HomeScreen(
+                    version = version,
                     onGallery = { gallery.galleryOpen = true }, onLive = { live.liveOpen = true }, onAnalysis = { sessions.open = true },
                     onSettings = { settingsOpen = true }, onHelp = { helpOpen = true }, onErg = { erg.sessionMode = true; erg.screenOpen = true },
                 )
             }
         }
+    }
+
+    /** De privacylink in de browser openen; lukt dat niet (geen browser), dan een melding. */
+    private fun openUrl(url: String, failedMessage: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (_: Exception) { android.widget.Toast.makeText(this, failedMessage, android.widget.Toast.LENGTH_LONG).show() }
     }
 
     override fun onNewIntent(intent: Intent) {
