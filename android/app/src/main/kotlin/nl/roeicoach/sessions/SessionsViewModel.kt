@@ -13,12 +13,15 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import nl.roeicoach.R
 import nl.roeicoach.data.OpenedSession
+import nl.roeicoach.data.SessionReanalysis
 import nl.roeicoach.data.SessionAnalytics
 import nl.roeicoach.data.SessionEntity
 import nl.roeicoach.data.SessionStore
@@ -26,6 +29,9 @@ import nl.roeicoach.gallery.GalleryViewModel
 import java.io.File
 
 enum class OdMode { Mean, Selected, All }
+
+/** Voortgang van de analyse achteraf van een opgeslagen live-opname (zie [SessionsViewModel.analyse]). */
+class Reanalysis(val sessionId: Long, val done: Int, val total: Int, val startMs: Long)
 
 /** Stand van de analyse-stand: sessielijst, het geopende overzicht, de keuzes in de grafieken en het delen van het rapport. */
 class SessionsViewModel(app: Application) : AndroidViewModel(app) {
@@ -35,6 +41,56 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
 
     var current by mutableStateOf<OpenedSession?>(null)
         private set
+
+    // ---- analyse achteraf van een opgeslagen live-opname ----
+    /** Loopt er een analyse achteraf, dan de voortgang; anders null. */
+    var reanalysis by mutableStateOf<Reanalysis?>(null)
+        private set
+    /** Melding na een mislukte of onmogelijke analyse (tekst-id), of null. */
+    var analyseMessage by mutableStateOf<Int?>(null)
+    /** De geopende sessie die nog niet geanalyseerd is (scherm met de knop "Analyseer"), of null. */
+    var pendingOpen by mutableStateOf<SessionEntity?>(null)
+    private var analyseJob: Job? = null
+
+    /**
+     * Analyseert de opgeslagen video van een sessie met het zware model en vervangt het live-resultaat. Zonder video (verwijderd of rechten vervallen) volgt een melding en blijft
+     * de sessie ongewijzigd. Daarna opent het overzicht van de sessie.
+     */
+    fun analyse(id: Long) {
+        if (reanalysis != null) return
+        analyseMessage = null
+        analyseJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            val e = store.session(id)
+            if (e == null) { analyseMessage = R.string.session_analyse_failed; return@launch }
+            if (!SessionReanalysis.videoAvailable(app, e)) { analyseMessage = R.string.session_analyse_novideo; pendingOpen = null; return@launch }
+            val startMs = SystemClock.elapsedRealtime()
+            reanalysis = Reanalysis(id, 0, 1, startMs)
+            try {
+                val (result, settings) = withContext(Dispatchers.Default) {
+                    SessionReanalysis.run(app, store, e) { done, total ->
+                        val cur = reanalysis
+                        if (cur != null && (done == total || done % 5 == 0)) reanalysis = Reanalysis(id, done, total, startMs)
+                    }
+                }
+                store.replaceResult(id, result, settings)
+                Log.i(TAG, "SESSION_REANALYSED id=$id strokes=${result.strokeList.size} ms=${SystemClock.elapsedRealtime() - startMs}")
+                pendingOpen = null
+                reanalysis = null
+                openSession(id)
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                Log.e(TAG, "analyse achteraf mislukt", t)
+                analyseMessage = R.string.session_analyse_failed
+            } finally {
+                reanalysis = null
+            }
+        }
+    }
+
+    /** Breekt de analyse achteraf af; de sessie blijft zoals ze was ("nog niet geanalyseerd"). */
+    fun cancelAnalysis() { analyseJob?.cancel(); reanalysis = null }
     var loading by mutableStateOf(false)
         private set
     var failed by mutableStateOf(false)
@@ -104,7 +160,7 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
     /** Verwijdert alle bewaarde analyses (de video's blijven staan). */
     fun deleteAll() = viewModelScope.launch { store.deleteAll(); closeSession(); refId = null }
 
-    fun closeSession() { current = null; failed = false; playing = false; selectedStroke = null }
+    fun closeSession() { current = null; failed = false; playing = false; selectedStroke = null; pendingOpen = null }
 
     fun rename(id: Long, name: String) = viewModelScope.launch {
         store.rename(id, name)

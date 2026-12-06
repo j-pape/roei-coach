@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -17,6 +18,17 @@ abstract class SessionDao {
         val id = insertSession(s)
         insertStrokes(strokes.map { it.copy(sessionId = id) })
         return id
+    }
+
+    @Update abstract suspend fun updateSession(s: SessionEntity)
+    @Query("DELETE FROM strokes WHERE sessionId = :id") abstract suspend fun deleteStrokes(id: Long)
+
+    /** Vervangt de samenvatting en de halen van een bestaande sessie (de analyse van een live-opname achteraf) in één transactie; id, naam, erg-gegevens en maker blijven. */
+    @Transaction
+    open suspend fun replaceAnalysis(s: SessionEntity, strokes: List<StrokeEntity>) {
+        updateSession(s)
+        deleteStrokes(s.id)
+        insertStrokes(strokes.map { it.copy(sessionId = s.id) })
     }
 
     @Query("SELECT * FROM sessions ORDER BY createdAt DESC") abstract fun observeSessions(): Flow<List<SessionEntity>>

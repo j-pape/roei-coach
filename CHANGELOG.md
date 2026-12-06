@@ -1,7 +1,18 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.7.2. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.8.0. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 0.8.0
+
+**Live en Ergometer eenvoudiger: tijdens het roeien alleen wat je nodig hebt, de analyse volgt achteraf.**
+
+- **Live:** het scherm toont het camerabeeld om te richten, groot de SPM en de split per 500 m (gps, zoals voorheen), een REC-aanduiding en de stopknop. Geen skelet, sporen, benen, rug, armen of krachtbron meer tijdens het roeien. De analyse draait op 15 beelden per seconde met het huidige model (terugval 10 bij een trage telefoon); de opname blijft 30 fps. Dat is lichter voor batterij en warmte en even nauwkeurig voor tempo.
+- **Ergometer:** split en SPM van de ergometer, groot in beeld. Vermogen, hartslag en de krachtcurve zijn van het scherm; de ergometer neemt ze wel op, ze staan in de analyse achteraf. Bij een PM5 verschijnt "Verhouding 1 : x (van de PM5)" uit de drive- en recovertijden van het apparaat; bij een WaterRower niet.
+- **Na het stoppen:** "Opname bewaard", met **Nu analyseren** (het zware model op de opgeslagen video, met voortgang) of **Later**. Later staat de opname in de lijst Analyse als "Nog niet geanalyseerd" met een knop **Analyseer**; bij een Ergometer-opname blijft de koppeling met de ergometergegevens behouden. Is de video verwijderd, dan meldt de app dat en blijft de opname staan. Terug tijdens de analyse vraagt eerst om bevestiging.
+- **Verhouding haal : recover:** de berekening (som over de laatste 4 halen, "1 : 2,1") zit erin, maar in Live op het water zie je haar alleen als je de nieuwe experimentele instelling **Inpik en uitpik op het blad (test)** aanzet (Instellingen > Experimenteel). Met de handpositie wijken catch en finish op sommige opnames af van wat de coach aanwijst; de bladmethode is nauwkeuriger maar nog in test. De instelling geldt ook voor analyses en de heranalyse; elke sessie onthoudt welke methode is gebruikt (zichtbaar in de Analyse-info en de bronnen van het rapport), oude sessies blijven op de handpositie.
+- **Weg:** de benen-instelling, "bevries beeld" en voetenbord aanwijzen, de bootreferentie-regel en de debugopdracht `debug_live_bench`; de romp- en bootpuntmetingen staan niet meer in het zijspoor (oudere bestanden blijven leesbaar).
+- Techniek: databaseschema 7 (`sessions.analysisState`, migratie 6 naar 7; bestaande sessies zijn "geanalyseerd"); `core/LiveRatio.kt` met tests; meetscripts `lab/eval/live-signal-*.mjs` en `live-hull-score.mjs`; de golden-uitkomsten van de galerij zijn ongewijzigd. Geen nieuwe machtigingen; gps-gebruik ongewijzigd (alleen voorgrond, alleen op het toestel).
 
 ## 0.7.2
 

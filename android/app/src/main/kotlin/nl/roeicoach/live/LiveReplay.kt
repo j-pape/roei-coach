@@ -45,8 +45,8 @@ object LiveReplay {
         val realtime = intent.getStringExtra("debug_live_mode") == "realtime"
         val name = intent.getStringExtra("debug_live_name") ?: File(path).nameWithoutExtension
         val hold = intent.getStringExtra("debug_live_hold")?.toLongOrNull() ?: 0L
-        sidecarTest = intent.getStringExtra("debug_live_sidecar") == "1"
-        vm.engine.debugNoLegSeed = intent.getStringExtra("debug_live_noleg") == "1"
+        saveAsSession = intent.getStringExtra("debug_live_save") == "1"
+        sidecarTest = saveAsSession || intent.getStringExtra("debug_live_sidecar") == "1"
         vm.replay = true
         vm.rowerTap = center
         vm.liveOpen = true
@@ -105,10 +105,16 @@ object LiveReplay {
         if (writer != null) {
             engine.frameSink = null
             val strokes = synchronized(engine.sessionStrokes) { engine.sessionStrokes.toList() }
-            writer.finish(SidecarWriter.Footer(strokes, listOf(GpsPoint(1.0, 52.0, 5.0, 4.0, 5.0), GpsPoint(2.0, 52.0, 5.00006, 4.0, 5.0)), engine.bootSourceLabel, engine.footMode, engine.footSeedPx, engine.footReseeds, ms / 1000.0, "-", emptyMap(), emptyList()))
+            writer.finish(SidecarWriter.Footer(strokes, listOf(GpsPoint(1.0, 52.0, 5.0, 4.0, 5.0), GpsPoint(2.0, 52.0, 5.00006, 4.0, 5.0)), null, "none", null, 0, ms / 1000.0, "-", emptyMap(), emptyList()))
             val back = SidecarReader.read(sideFile)
             val nonEmpty = back.frames.count { it.persons.isNotEmpty() }
-            android.util.Log.i("RoeiCoach", "SIDECAR_TEST written=${writer.frameCount} read=${back.frames.size} withPerson=$nonEmpty strokes=${back.strokes.size} gps=${back.gps.size} bytes=${sideFile.length()} foot=${back.footMode} wh=${back.width}x${back.height}")
+            if (saveAsSession) {
+                val fps = if (back.frames.size > 1) (back.frames.size - 1) / (back.frames.last().timeSec - back.frames.first().timeSec).coerceAtLeast(1e-3) else 15.0
+                val id = try { nl.roeicoach.data.SessionRecorder.saveLive(ctx, back, File(path).name, Uri.fromFile(File(path)).toString(), fps) } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "replay: sessie bewaren mislukt", e); null }
+                android.util.Log.i("RoeiCoach", "SESSION_SAVED id=$id live=replay-$name")
+                vm.rec = RecState.Saved(name, back.frames.size, ms / 1000.0, id)
+            }
+            android.util.Log.i("RoeiCoach", "SIDECAR_TEST written=${writer.frameCount} read=${back.frames.size} withPerson=$nonEmpty strokes=${back.strokes.size} gps=${back.gps.size} bytes=${sideFile.length()} wh=${back.width}x${back.height}")
         }
         android.util.Log.i("RoeiCoach", "LIVE_REPLAY_DONE name=$name mode=${if (realtime) "realtime" else "parity"} offered=$offered strokes=${engine.sessionStrokes.size} ms=$ms")
         if (holdMs > 0) delay(holdMs)
@@ -116,6 +122,8 @@ object LiveReplay {
 
     @Volatile private var lastPts = 0.0
     @Volatile private var sidecarTest = false
+    /** `debug_live_save 1`: na het afspelen de opname bewaren als sessie ("nog niet geanalyseerd") en het venster "Opname bewaard" tonen, zoals na het stoppen van een echte opname. */
+    @Volatile private var saveAsSession = false
     @Volatile private var forcedRotation: Int? = null
 
     private fun write(ctx: Context, vm: LiveViewModel, name: String, realtime: Boolean, offered: Int, skipped: Int, wallMs: Long) {
@@ -124,19 +132,12 @@ object LiveReplay {
         val o = JSONObject()
         o.put("format", "roei-coach-live-replay-1").put("name", name).put("mode", if (realtime) "realtime" else "parity")
         o.put("offered", offered).put("skippedNoBuffer", skipped).put("wallMs", wallMs)
-        o.put("framesIn", st.framesIn).put("framesDone", st.framesDone).put("framesDropped", st.framesDropped).put("hullSkipped", e.hullSkippedFrames)
+        o.put("framesIn", st.framesIn).put("framesDone", st.framesDone).put("framesDropped", st.framesDropped)
         o.put("analysisFps", e.governor.fps).put("fpsSwitches", st.fpsSwitches).put("avgMsPerFrame", e.governor.avgMs)
         o.put(
             "stepMs",
-            JSONObject().put("crop", st.cropMs).put("pose", st.poseMs).put("poseThread", st.poseThreadMs).put("hull", st.hullMs).put("tap", st.tapMs).put("hullThread", st.hullThreadMs)
-                .put("fastSnapshot", st.fastMs).put("fullSnapshot", st.fullMs).put("fullCount", st.fullCount).put("latency", st.latencyMs),
+            JSONObject().put("crop", st.cropMs).put("pose", st.poseMs).put("poseThread", st.poseThreadMs).put("fastSnapshot", st.fastMs).put("latency", st.latencyMs),
         )
-        // controle: het auto-voetenbord moet na ~2-3 halen gezaaid zijn (hooguit 4 halen bekend op dat moment)
-        val seeded = e.firstSeedAtSec != null
-        val seedOk = seeded && e.firstSeedAtStrokes <= 4
-        o.put("seedCheck", JSONObject().put("pass", seedOk).put("seeded", seeded).put("atSec", e.firstSeedAtSec ?: JSONObject.NULL).put("atStrokes", e.firstSeedAtStrokes).put("status", e.seedStatus))
-        android.util.Log.i("RoeiCoach", "LIVE_REPLAY_CHECK name=$name seedPass=$seedOk seeded=$seeded atSec=${e.firstSeedAtSec} atStrokes=${e.firstSeedAtStrokes} status=${e.seedStatus}")
-        o.put("footMode", e.footMode).put("footReseeds", e.footReseeds).put("bootSource", e.bootSourceLabel ?: JSONObject.NULL)
         val strokes = JSONArray()
         synchronized(e.sessionStrokes) {
             for (s in e.sessionStrokes) strokes.put(JSONObject().put("catch", s.catchTimeSec).put("finish", s.finishTimeSec).put("next", s.nextCatchTimeSec).put("spm", s.spm).put("spmRobust", s.spmRobust).put("rollingSpmRobust", s.rollingSpmRobust))

@@ -88,7 +88,7 @@ object AnalysisInfo {
         }
         out.add(s(R.string.info_size, f0(t.torsoMedianPx), f0(t.torsoMinPx), f0(t.cropMedianPx), f0(t.cropMinPx)))
         out.add(s(R.string.info_h_result))
-        out.add(s(R.string.info_result, strokes.size, f1(if (strokes.isEmpty()) 0.0 else strokes.map { it.spmRobust }.average()), r.params.strokes.method.id + "/" + r.mode.name.lowercase(), r.boatSource?.id ?: "-"))
+        out.add(s(R.string.info_result, strokes.size, f1(if (strokes.isEmpty()) 0.0 else strokes.map { it.spmRobust }.average()), r.params.strokes.method.id + "/" + r.mode.name.lowercase(), r.boatSource?.id ?: "-", s(if (r.params.strokes.eventDefinition == nl.roeicoach.core.EventDefinition.BLADE) R.string.event_def_blade else R.string.event_def_hand)))
         out.add(s(R.string.info_reliable, reliable, unsure, strokes.count { it.tempoEstimated }))
         out.add(s(R.string.info_legs, legs.model, legs.fallback))
         out.add(s(R.string.info_h_boat))

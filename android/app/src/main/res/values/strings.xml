@@ -4,7 +4,7 @@
     <string name="app_name">Roei-coach</string>
     <string name="home_title">Kies een stand</string>
     <string name="mode_live">Live</string>
-    <string name="mode_live_desc">Camera met skelet, tempo, snelheid en split</string>
+    <string name="mode_live_desc">Camera met tempo en split, en de opname bewaard voor later</string>
     <string name="mode_gallery">Opname analyseren</string>
     <string name="mode_gallery_desc">Een video uit de galerij: één roeier, een ploeg of (experimenteel) bovenaanzicht</string>
     <string name="mode_analysis">Analyse</string>
@@ -24,6 +24,9 @@
     <string name="settings_height_field">Lengte (cm)</string>
     <string name="settings_display">Weergave in het afspeelscherm</string>
     <string name="settings_trail">Spoor</string>
+    <string name="settings_experimental">Experimenteel</string>
+    <string name="settings_blade_events">Inpik en uitpik op het blad (test)</string>
+    <string name="settings_blade_events_hint">Inpik is het moment dat het blad in het water komt, uitpik dat het er weer uit gaat. Aan: de analyse legt de inpik en uitpik op het blad in plaats van op de uiterste stand van de handen, voor een nauwkeurigere verhouding haal/recover; die verhouding verschijnt dan ook in Live. Nog in test. Geldt voor nieuwe analyses; een bewaarde sessie houdt de methode waarmee ze is berekend.</string>
     <string name="settings_live">Live en camera</string>
     <string name="settings_live_hint">Lens, 4K, stabilisatie en auto-zoom stel je in bij Live (tandwiel), want ze hangen af van de camera van je toestel.</string>
     <string name="trail_normal">Normaal</string>
@@ -37,7 +40,7 @@
     <string name="help_camera_3">Stabiel: telefoonhouder of klem. Meebewegen op de fiets of in de coachboot mag.</string>
     <string name="help_camera_4">Houd de roeier de hele tijd in beeld, minstens tien halen achter elkaar.</string>
     <string name="help_tap_title">De roeier aantikken</string>
-    <string name="help_tap_text">Live en bij Opname analyseren tik je op de roeier die je wilt volgen. Het gestippelde kader is het startkader van de volgcamera. Bij een ploeg kies je 2x of 4x, bevestig je de plaatsen en is de slag de referentie.</string>
+    <string name="help_tap_text">In Live tik je op de roeier die je wilt volgen (in de Ergometer-stand kiest de app zelf). Bij Opname analyseren tik je ook op de roeier; het gestippelde kader is het startkader van de volgcamera. Bij een ploeg kies je 2x of 4x, bevestig je de plaatsen en is de slag de referentie.</string>
     <string name="help_read_title">Banden, stippen en het teken ≈</string>
     <string name="help_read_band_t">Grijze band</string>
     <string name="help_read_band">de middelste helft (p25 tot p75) van de betrouwbare halen; de lijn is de mediaan. Smal is regelmatig, breed is wisselend.</string>
@@ -52,8 +55,8 @@
     <string name="help_share_title">Delen</string>
     <string name="help_share_text">Een analysevideo, PDF-rapport of de ruwe ergometerdata deel je via het deelmenu van je telefoon. Er wordt niets gedeeld zonder dat jij dat kiest. Een rapport van een sessie met ergometer bevat stilstaande beelden uit de video; die zijn niet vervaagd.</string>
     <string name="help_erg_title">Ergometer</string>
-    <string name="help_erg_what">Kies op het startscherm de stand Ergometer om te filmen terwijl de app de gegevens van een Concept2 PM5 (Bluetooth) of een WaterRower met S4-monitor meeleest. De app legt de ergometer en de video naast elkaar: de krachtcurve loopt mee in de speler en in het overzicht staan bevindingen over de combinatie van kracht en houding.</string>
-    <string name="help_erg_how">Zet de telefoon op een statief, kies de ergometer en verbind. De app kiest zelf de roeier en begint bij de eerste haal; na ongeveer 15 seconden zonder halen stopt ze vanzelf. De geluidssignalen kun je uitzetten. Gebruik "Ruwe data delen" om de berichten van de ergometer te bewaren of te mailen.</string>
+    <string name="help_erg_what">Kies op het startscherm de stand Ergometer om te filmen terwijl de app de gegevens van een Concept2 PM5 (Bluetooth) of een WaterRower met S4-monitor meeleest. Op het scherm zie je alleen split en tempo (en bij de PM5 de verhouding haal : recover). Alle gegevens van de ergometer, ook vermogen, hartslag en krachtcurve, worden wel opgenomen: in de analyse achteraf loopt de krachtcurve mee in de speler en staan bevindingen over de combinatie van kracht en houding.</string>
+    <string name="help_erg_how">Zet de telefoon op een statief, kies de ergometer en verbind. De app kiest zelf de roeier en begint bij de eerste haal; na ongeveer 15 seconden zonder halen stopt ze vanzelf. Daarna kies je Nu analyseren of Later (dan staat de opname in de lijst Analyse met de knop Analyseer). De geluidssignalen kun je uitzetten. Gebruik "Ruwe data delen" om de berichten van de ergometer te bewaren of te mailen.</string>
     <string name="help_erg_pm5">PM5: de krachtcurve is per haal beschikbaar en wordt exact op de video gelegd (via de PM5-klok). Je kunt de koppeling nog bijstellen met de schuif in de speler.</string>
     <string name="help_erg_ftms">WaterRower: er is geen krachtcurve, wel vermogen, split en tempo per haal. De koppeling met de video is per haal en dus minder precies.</string>
     <string name="erg_disclaimer">Roei-coach is niet verbonden aan Concept2 of WaterRower. De namen worden alleen gebruikt om aan te geven met welke ergometers de app samenwerkt.</string>
@@ -165,14 +168,12 @@
     <string name="drone_heading_value">spreiding %1$s° · bereik %2$s° · maximale draaisnelheid %3$s°/s</string>
     <string name="live_cd_back">Terug naar het startscherm</string>
     <string name="live_cd_zoom">Zoom %1$s keer</string>
-    <string name="live_cd_freeze">Voetenbord aanwijzen</string>
-    <string name="live_cd_unfreeze">Beeld weer laten lopen</string>
     <string name="live_cd_clear_rower">Andere roeier kiezen</string>
     <string name="live_cd_settings">Live-instellingen</string>
     <string name="live_cd_rec_start">Opname starten</string>
     <string name="live_cd_rec_stop">Opname stoppen</string>
     <string name="live_exit_title">Opname stoppen?</string>
-    <string name="live_exit_msg">Er loopt een opname. Stoppen bewaart de opname en de analyse; daarna ga je terug naar het startscherm.</string>
+    <string name="live_exit_msg">Er loopt een opname. Stoppen bewaart de opname; daarna kies je of je meteen analyseert of later.</string>
     <string name="live_exit_stop">Stoppen en bewaren</string>
     <string name="not_available_yet">Nog niet beschikbaar</string>
 
@@ -281,7 +282,7 @@
     <string name="info_time_split">Per beeld (ms): decoderen %1$s, uitsnede %2$s, pose %3$s, herdetectie %4$s, rekenkern %5$s</string>
     <string name="info_size">Romplengte bronpixels: mediaan %1$s, minimum %2$s; uitsnede (lange zijde): mediaan %3$s, minimum %4$s</string>
     <string name="info_h_result">Resultaat</string>
-    <string name="info_result">%1$d halen, gemiddeld %2$s SPM, methode %3$s, bootreferentie %4$s</string>
+    <string name="info_result">%1$d halen, gemiddeld %2$s SPM, methode %3$s, inpik/uitpik %5$s, bootreferentie %4$s</string>
     <string name="info_reliable">Halen betrouwbaar %1$d, onzeker %2$d, tempo geschat %3$d</string>
     <string name="info_legs">Benen getekend: model %1$d beelden, terugval gemeten %2$d beelden</string>
     <string name="info_boat_note">Let op: het romp-volgen gaf te weinig metingen; de hoofdbron van de bootreferentie is het heupgemiddelde.</string>
@@ -325,14 +326,19 @@
     <string name="live_perm_camera_denied">Zonder cameratoestemming werkt de live-stand niet. Geef de toestemming in de instellingen van het toestel.</string>
     <string name="live_perm_settings">Instellingen openen</string>
     <string name="live_tap_hint">Tik op de roeier om te beginnen. Tip: zet de telefoon in een stuurhouder of klem.</string>
-    <string name="live_warming">Analyseren…</string>
+    <string name="live_warming">Even meten…</string>
     <string name="live_lost">Roeier kwijt; tik op de roeier om opnieuw te beginnen</string>
     <string name="live_stopped">De roeier was te lang kwijt. Tik op de roeier om opnieuw te beginnen.</string>
     <string name="live_too_small_soft">Roeier te klein in beeld — zoom in of kom dichterbij</string>
     <string name="live_too_small_hard">Roeier veel te klein in beeld — zoom in of kom dichterbij, anders is de analyse onbetrouwbaar</string>
     <string name="live_spm">SPM</string>
     <string name="live_split">/500 m</string>
-    <string name="live_kmh">km/u</string>
+    <string name="live_ratio_label">Verhouding</string>
+    <string name="live_saved_title">Opname bewaard</string>
+    <string name="live_saved_msg">De video en de meetdata staan opgeslagen. Wil je de opname nu analyseren? Dat duurt even en gebruikt het zware model. Je kunt het ook later doen in de lijst Analyse.</string>
+    <string name="live_saved_nosession">De video is bewaard in Movies/Roei-coach, maar de opname kon niet aan de lijst Analyse worden toegevoegd.</string>
+    <string name="live_saved_now">Nu analyseren</string>
+    <string name="live_saved_later">Later</string>
     <string name="live_gps_weak">GPS zwak</string>
     <string name="live_gps_none">Geen GPS</string>
     <string name="live_gps_denied">Geen locatietoestemming: geen snelheid en split</string>
@@ -342,16 +348,6 @@
     <string name="live_rec_saved">Opname bewaard in Movies/Roei-coach (met meetdata)</string>
     <string name="live_rec_failed">Opname mislukt (%1$s)</string>
     <string name="live_rec_no_audio">Opname zonder geluid (geen microfoontoestemming)</string>
-    <string name="live_boat_src">Bootref.: %1$s</string>
-    <string name="live_src_hull">romp</string>
-    <string name="live_src_tap">voetenbord</string>
-    <string name="live_src_tap_auto">voetenbord (auto)</string>
-    <string name="live_src_tap_late">voetenbord (getikt)</string>
-    <string name="live_src_hip">heupgem.</string>
-    <string name="live_strokes">%1$d halen</string>
-    <string name="live_freeze">Bevries beeld</string>
-    <string name="live_unfreeze">Doorgaan</string>
-    <string name="live_freeze_hint">Tik op het voetenbord van de roeier</string>
     <string name="live_other_rower">Andere roeier</string>
     <string name="live_settings">Instellingen</string>
     <string name="live_set_lens">Lens</string>
@@ -359,7 +355,6 @@
     <string name="live_set_stab">Beeldstabilisatie (OIS/EIS, waar ondersteund)</string>
     <string name="live_set_autozoom">Automatisch zoomen (roeier op ~90-120 px)</string>
     <string name="live_set_debug">Analyse-fps en tijden in beeld (debug)</string>
-    <string name="live_set_legs">Benen</string>
     <string name="live_set_applied">Wijzigingen gelden na het sluiten van dit venster</string>
     <string name="live_close">Sluiten</string>
     <string name="live_camera_error">De camera kon niet worden gestart: %1$s</string>
@@ -368,22 +363,17 @@
     <string name="live_info_camera">Lens %1$s, zoom %2$s×, analysebeeld %3$s, opname %4$s, stabilisatie %5$s</string>
     <string name="live_info_h_pipeline">Verwerking</string>
     <string name="live_info_frames">Beelden aangeboden %1$d, verwerkt %2$d, vervangen of laten vallen %3$d; analyse %4$s fps (terugval-wissels %5$d), gemiddeld %6$s ms per beeld</string>
-    <string name="live_info_steps">Poze-draad (ms per beeld): uitsnede %1$s, pose %2$s, totaal %3$s. Romp-draad: romp-volgen %4$s, bootpunt %5$s, totaal %6$s</string>
-    <string name="live_info_snap">Momentopname (ms): haaldetectie %1$s, volledig (beoordeling, beenmodel, krachtbron) %2$s, %3$d keer; vertraging camera naar scherm %4$s ms</string>
-    <string name="live_info_split1">Gemiddeld per beeld (ms): wacht voor pose-draad %1$s, kopie %2$s | crop %3$s, bitmap %4$s, MPImage %5$s, model %6$s, resultaat %7$s, overig (identiteit, kader) %8$s, herdetectie %9$s, wacht op romp-draad %10$s</string>
-    <string name="live_info_split2">Trage uitsnede-pad (supersampling) op %1$d van %2$d beelden; roeier kwijt op %3$d beelden; uitsnede lange zijde gem. %4$s bronpixels; pose-draad gem. %5$s ms, romp-draad gem. %6$s ms</string>
+    <string name="live_info_steps">Poze-draad (ms per beeld): uitsnede %1$s, pose %2$s, totaal %3$s</string>
+    <string name="live_info_snap">Haaldetectie (ms): %1$s; vertraging camera naar scherm %2$s ms</string>
+    <string name="live_info_split1">Gemiddeld per beeld (ms): wacht voor pose-draad %1$s, kopie %2$s | crop %3$s, bitmap %4$s, MPImage %5$s, model %6$s, resultaat %7$s, overig (identiteit, kader) %8$s, herdetectie %9$s</string>
+    <string name="live_info_split2">Trage uitsnede-pad (supersampling) op %1$d van %2$d beelden; roeier kwijt op %3$d beelden; uitsnede lange zijde gem. %4$s bronpixels; pose-draad gem. %5$s ms</string>
     <string name="live_info_copy">Kopie camerabeeld %1$s ms per beeld; schermdraaiing %2$s graden, beeldrotatie %3$d graden</string>
     <string name="live_info_resets">Herstarts van de pijplijn (analysevenster leeg): %1$d, laatste reden: %2$s</string>
-    <string name="live_info_hull_skip">Romp-volgen overgeslagen op %1$d van %2$d beelden (elk 2e beeld als het bootpunt betrouwbaar is)</string>
     <string name="live_info_size">Roeiergrootte: romp mediaan %1$s px (zacht &lt; %2$s, hard &lt; %3$s), niveau %4$s</string>
-    <string name="live_info_foot">Bootpunt: %1$s, herzaaiingen %2$d</string>
-    <string name="live_info_foot_none">Bootpunt: niet gezaaid: %1$s</string>
-    <string name="live_info_foot_auto">automatisch gezaaid op %1$s, %2$s px</string>
-    <string name="live_info_foot_late">getikt op een bevroren beeld op %1$s, %2$s px</string>
     <string name="live_info_gps">GPS: %1$s, snelheid %2$s m/s, %3$s</string>
     <string name="live_info_device">Batterij %1$d%%, verbruik sinds start %2$s mAh, stroom %3$s mA, thermisch %4$s (headroom %5$s), %6$s min bezig</string>
     <string name="live_info_rec">Opname: %1$s, %2$s beelden meetdata (%3$s per s; alleen tijdens de opname, op de analyse-fps)</string>
-    <string name="live_info_result">%1$d halen in deze sessie, laatste SPM %2$s, bootreferentie %3$s</string>
+    <string name="live_info_result">%1$d halen in deze sessie, laatste SPM %2$s, verhouding haal:recover %3$s</string>
     <string name="live_info_on">aan</string>
     <string name="live_info_off">uit</string>
     <string name="gallery_gps_from_sidecar">GPS uit het meetbestand bij deze opname</string>
@@ -399,6 +389,14 @@
     <string name="session_item_info_none">Geen halen gevonden</string>
     <string name="session_source_gallery">Galerij</string>
     <string name="session_source_live">Live-opname</string>
+    <string name="session_pending_short">Nog niet geanalyseerd</string>
+    <string name="session_pending_title">Nog niet geanalyseerd</string>
+    <string name="session_pending_text">Deze opname is bewaard, maar de volledige analyse (met het zware model) is nog niet gedraaid. Tik op Analyseer om dat nu te doen; het duurt ongeveer zo lang als de opname zelf of langer en je telefoon moet daarvoor open blijven.</string>
+    <string name="session_analyse_cancel_msg">De opname blijft bewaard als \"nog niet geanalyseerd\" en je kunt de analyse later opnieuw starten met Analyseer. De voortgang van deze poging gaat verloren.</string>
+    <string name="session_analyse_button">Analyseer</string>
+    <string name="session_analyse_title">Analyse</string>
+    <string name="session_analyse_novideo">De video van deze opname is niet meer te openen (verwijderd of verplaatst). Zonder de video kan de analyse niet draaien; de sessie blijft staan zoals ze was.</string>
+    <string name="session_analyse_failed">De analyse is mislukt. De sessie blijft staan zoals ze was; probeer het later opnieuw.</string>
     <string name="session_rename_short">Naam</string>
     <string name="sessions_delete_all">Alles wissen</string>
     <string name="sessions_delete_all_title">Alle analyses verwijderen?</string>
@@ -649,6 +647,9 @@
     <string name="rp_ap_intro">Elke conclusie en elk kerngetal in dit rapport heeft hier een nummer met de bron en de onderbouwing. Hieronder staat ook welke halen zijn gebruikt.</string>
     <string name="rp_a_spm">Tempo = 60 / de tijd tussen twee opeenvolgende catches, gemiddeld over de halen van het gemiddelde. De catches zijn de gedetecteerde markeringen.</string>
     <string name="rp_a_drive">Stuwtijd = tijd van catch tot finish. Gedetecteerde markeringen, vroeger gelegd met de calibratie (handmethode: catch en finish 0,29 s; cyclusmethode: 0,06 s en 0,26 s) omdat de detectie het blad-in en blad-uit te laat ziet. Tijdkentallen (tempo, stuwtijd, recovertijd, ritme) staan op deze markeringen, de handvatkentallen op de keerpunten.</string>
+    <string name="event_def_hand">handextrema</string>
+    <string name="event_def_blade">blad (test)</string>
+    <string name="rp_a_events">Inpik/uitpik: %1$s.</string>
     <string name="rp_a_recover">Recovertijd = tijd van finish tot de volgende catch (zelfde markeringen als de stuwtijd).</string>
     <string name="rp_a_rhythm">Ritme = recovertijd als percentage van de stuwtijd. Is zo goed als de finish-detectie: de finish ligt bij MediaPipe structureel 200-300 ms te laat, calibratie haalt dat er grotendeels uit.</string>
     <string name="rp_a_length" formatted="false">Haallengte = integraal van de handvatsnelheid (benen + rug + armen, t.o.v. de boot) van het meest voorwaartse tot het meest achterwaartse punt van het handvat (de keerpunten, zie B.5), in T (afstand schouder-heup) of in m met de lengte van de roeier. Een drift van de bootreferentie wordt gecorrigeerd en boven 25% afgekeurd.</string>
@@ -743,17 +744,8 @@
     <string name="erg_hud_reconnecting">Ergometer: opnieuw verbinden…</string>
     <string name="erg_hud_failed">Ergometer: geen verbinding</string>
     <string name="erg_demo_badge">DEMO</string>
-    <string name="erg_after_title">Opname bewaard</string>
-    <string name="erg_after_text">De video, het zijspoor en de ruwe ergometerdata staan opgeslagen. De sessie staat in de analyse-lijst.</string>
-    <string name="erg_after_analysis">Naar de analyse</string>
     <string name="erg_after_share">Ruwe data delen</string>
-    <string name="erg_after_new">Nieuwe opname</string>
-    <string name="erg_hud_split">split</string>
-    <string name="erg_hud_watt">W</string>
-    <string name="erg_hud_spm">spm</string>
-    <string name="erg_hud_hr">hartslag</string>
-    <string name="erg_hud_curve">kracht laatste haal</string>
-    <string name="erg_hud_unit_n">N</string>
+    <string name="erg_ratio_source_pm5">van de PM5</string>
     <string name="erg_exit_disconnect">Ergometer verbreken</string>
 
     <!-- Ergometer-stand: alleen gebruik (automatisch kiezen, hands-free starten en stoppen) -->
@@ -769,7 +761,6 @@
     <string name="erg_phase_saving">Opname wordt bewaard…</string>
     <string name="erg_btn_start">Start</string>
     <string name="erg_btn_countdown">Aftellen %1$d s</string>
-    <string name="erg_btn_stop">Stop</string>
     <string name="erg_sum_strokes">%1$d halen</string>
     <string name="erg_sum_duration">duur %1$s</string>
     <string name="erg_sum_power">gem. %1$d W</string>

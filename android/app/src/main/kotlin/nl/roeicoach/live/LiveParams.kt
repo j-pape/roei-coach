@@ -4,6 +4,13 @@ package nl.roeicoach.live
  * Parameters van de live-stand (fase 3). Alles wat een drempel of tijdconstante is staat hier, met de reden erbij.
  */
 object LiveParams {
+    /**
+     * Toon de verhouding haal : recover in Live op het water: alleen met inpik/uitpik op het blad (instelling "Experimenteel", [nl.roeicoach.core.EventDefinition.BLADE]); met de
+     * handextrema wijkt de verhouding op sommige opnames te veel af van de coach (zie docs/analyse-algoritmes.md). De berekening loopt altijd mee. De Ergometer-stand toont zijn
+     * eigen verhouding (PM5) los hiervan.
+     */
+    fun showRatio(def: nl.roeicoach.core.EventDefinition): Boolean = def == nl.roeicoach.core.EventDefinition.BLADE
+
     // ---- roeiergrootte (romplengte schouder-heup in pixels van het analysebeeld, dus 1080p-bronpixels) ----
     /** Zachte waarschuwing: de roeier is klein; de analyse werkt nog maar wordt minder nauwkeurig. De coach-clip werkte goed met romp 66-75 px. */
     const val SIZE_SOFT_PX = 60.0
@@ -26,29 +33,24 @@ object LiveParams {
     const val ZOOM_SETTLE_MS = 2500L
 
     // ---- analyse-snelheid ----
-    const val FPS_FULL = 30.0
-    const val FPS_FALLBACK = 15.0
-    /** Gemiddelde verwerkingstijd per beeld waarboven de analyse naar 15 fps gaat (budget 33 ms bij 30 fps, met marge voor camera en opname). */
-    const val SLOW_MS = 30.0
-    /** Pas onder deze waarde (gemiddeld over [RECOVER_HOLD_SEC]) terug naar 30 fps. */
-    const val FAST_MS = 24.0
+    /** Streef-fps van de analyse (de opname zelf blijft 30 fps): 15 fps is voor SPM en verhouding even goed als 30 (meting 0.8.0, zie docs/analyse-algoritmes.md). */
+    const val FPS_FULL = 15.0
+    /** Terugval als het toestel de 15 fps niet haalt. */
+    const val FPS_FALLBACK = 10.0
+    /** Gemiddelde verwerkingstijd per beeld waarboven de analyse naar de terugval gaat (budget 66 ms bij 15 fps, met marge voor camera en opname). */
+    const val SLOW_MS = 55.0
+    /** Pas onder deze waarde (gemiddeld over [RECOVER_HOLD_SEC]) terug naar de streef-fps. */
+    const val FAST_MS = 40.0
     const val GOVERNOR_WINDOW_FRAMES = 60
     const val RECOVER_HOLD_SEC = 10.0
 
-    // ---- momentopnamen van de rekenkern ----
+    // ---- haaldetectie ----
     /** Tijdvenster dat de rekenkern ziet (s): ruim 3 halen bij 20 slagen/min. */
     const val WINDOW_SEC = 12.0
-    /** Venster (s) van de volledige momentopname (beoordeling, beenmodel, krachtbron); korter dan [WINDOW_SEC] omdat de kosten kwadratisch groeien. */
-    const val FULL_WINDOW_SEC = 8.0
     /** Haaldetectie en tempo (goedkoop, ~5 ms): zo vaak. */
     const val FAST_INTERVAL_MS = 300L
-    /** Beoordeling, beenmodel en krachtbron (duur: 0,2-1 s): hooguit zo vaak, en direct na een nieuwe haal. */
-    const val FULL_INTERVAL_MS = 2500L
-    const val FULL_AFTER_STROKE_MIN_MS = 1000L
-    /** Bij het weergeven wordt het skelet vanaf de laatste momentopname met de laatste 2 s ruwe frames gladgestreken. */
-    const val TAIL_SMOOTH_SEC = 2.0
 
-    // ---- romp-volgen adaptief ----
+    // ---- romp-volgen adaptief (alleen de galerij-analyse, zie HullStep) ----
     /** Is het bootpunt betrouwbaar (aandeel ok over de laatste N metingen), dan elk 2e beeld romp-volgen. */
     const val HULL_SKIP_TAP_OK_FRACTION = 0.9
     const val HULL_SKIP_TAP_WINDOW = 30

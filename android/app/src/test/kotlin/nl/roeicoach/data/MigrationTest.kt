@@ -73,7 +73,7 @@ class MigrationTest {
             assertNull(s.selectionJson)
             db.sessions().setSelection(1, "[3,4,6]", s.kpiMeanJson, null, null)
             assertEquals(listOf(3, 4, 6), SessionJson.selectionFrom(db.sessions().session(1)!!.selectionJson))
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
             // 2 -> 3: de sessie is geen ploegsessie en de tabel `seats` bestaat (insert en lezen, cascade bij verwijderen)
             assertNull(s.boatType)
             assertTrue(db.sessions().seats(1).isEmpty())
@@ -98,7 +98,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "mig34.db").addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
         try {
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
             val s = db.sessions().session(1)!!
             assertEquals("4x", s.boatType)
             val seats = db.sessions().seats(1)
@@ -125,7 +125,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "mig45.db").addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
         try {
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
             val s = db.sessions().session(1)!!
             assertEquals("zijaanzicht", s.viewMode)
             assertEquals("8+", s.boatType)
@@ -150,7 +150,7 @@ class MigrationTest {
         }
         val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "mig56.db").addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
         try {
-            assertEquals(6, db.openHelper.readableDatabase.version)
+            assertEquals(7, db.openHelper.readableDatabase.version)
             val s = db.sessions().session(1)!!
             assertEquals("Jos", s.name)
             assertEquals("4x", s.boatType)
@@ -183,7 +183,24 @@ class MigrationTest {
         avgForceN = 400.0, workJ = 410.0, powerW = 190, splitSec500 = 120.0, spm = 28.0, heartRate = null, dragFactor = 115, anomalies = "", videoStartSec = videoStart, videoStrokeIdx = i, curveJson = null,
     )
 
+    @Test fun migration6to7MarksExistingSessionsAsAnalysed() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase("mig67.db")
+        createFromSchema(ctx, "mig67.db", 6)
+        val db = Room.databaseBuilder(ctx, AppDatabase::class.java, "mig67.db").addMigrations(*Migrations.ALL).allowMainThreadQueries().build()
+        try {
+            assertEquals(7, db.openHelper.readableDatabase.version)
+            val s = db.sessions().session(1)!!
+            assertEquals(ANALYSIS_DONE, s.analysisState)
+            assertEquals(false, s.needsAnalysis)
+            assertEquals(11, s.strokeCount)
+        } finally { db.close(); ctx.deleteDatabase("mig67.db") }
+    }
+
     @Test fun schemaFilesExistForBothVersions() {
+        assertTrue(File(dir, "7.json").exists())
+        assertTrue(File(dir, "7.json").readText().contains("analysisState"))
+        assertTrue(Migrations.ALL.any { it.startVersion == 6 && it.endVersion == 7 })
         assertTrue(File(dir, "1.json").exists())
         assertTrue(File(dir, "2.json").exists())
         assertTrue(File(dir, "2.json").readText().contains("selectionJson"))

@@ -136,7 +136,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
 
     // ---- bronnen
     val figSources = listOf(
-        SourceNote("A.1", texts.shortLabel("spm"), texts.s(R.string.rp_a_spm)),
+        SourceNote("A.1", texts.shortLabel("spm"), texts.s(R.string.rp_a_spm) + " " + texts.s(R.string.rp_a_events, texts.s(if (o.result.params.strokes.eventDefinition == nl.roeicoach.core.EventDefinition.BLADE) R.string.event_def_blade else R.string.event_def_hand))),
         SourceNote("A.2", texts.shortLabel("driveSec"), texts.s(R.string.rp_a_drive)),
         SourceNote("A.3", texts.shortLabel("recoverSec"), texts.s(R.string.rp_a_recover)),
         SourceNote("A.4", texts.shortLabel("rhythm"), texts.s(R.string.rp_a_rhythm)),

@@ -69,6 +69,12 @@ fun SettingsScreen(gallery: GalleryViewModel, onBack: () -> Unit, onErgDebug: ((
                     }
                 }
                 AppCard(stringResource(R.string.settings_live), hint = stringResource(R.string.settings_live_hint)) {}
+                AppCard(stringResource(R.string.settings_experimental), hint = stringResource(R.string.settings_blade_events_hint)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.settings_blade_events), modifier = Modifier.weight(1f))
+                        Switch(checked = settings.bladeEvents, onCheckedChange = { settings.updateBladeEvents(it) })
+                    }
+                }
                 if (onErgDebug != null) AppCard(stringResource(R.string.settings_erg_debug)) { AppOutlinedButton(onErgDebug) { Text(stringResource(R.string.erg_title)) } }
             }
         }

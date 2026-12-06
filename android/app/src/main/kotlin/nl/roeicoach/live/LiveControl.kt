@@ -68,7 +68,7 @@ class AutoZoom(
 
 /**
  * Analyse-snelheid: gaat de gemiddelde verwerkingstijd per beeld ([LiveParams.GOVERNOR_WINDOW_FRAMES] beelden) boven [LiveParams.SLOW_MS], dan
- * analyseert de app 15 in plaats van 30 beelden per seconde (de opname blijft 30 fps). Terug naar 30 pas na [LiveParams.RECOVER_HOLD_SEC] onder
+ * analyseert de app [LiveParams.FPS_FALLBACK] in plaats van [LiveParams.FPS_FULL] beelden per seconde (de opname blijft 30 fps). Terug pas na [LiveParams.RECOVER_HOLD_SEC] onder
  * [LiveParams.FAST_MS] (hysterese).
  */
 class AnalysisGovernor {

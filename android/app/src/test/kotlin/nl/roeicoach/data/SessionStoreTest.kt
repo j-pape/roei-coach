@@ -6,6 +6,7 @@ import kotlinx.coroutines.runBlocking
 import nl.roeicoach.analysis.AnalysisResult
 import nl.roeicoach.analysis.VideoAnalyzer
 import nl.roeicoach.core.AnalysisMode
+import nl.roeicoach.core.withEventDefinition
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -157,5 +158,70 @@ class SessionStoreTest {
         assertTrue(SessionJson.kpisFrom(e.kpiMeanJson)!!["length"]!! > 0)
         store.setSelection(id, null, auto)
         assertTrue(store.open(id)!!.derived.selection.auto)
+    }
+
+    @Test fun pendingLiveSessionBecomesAnalysedWhenTheResultIsReplaced() = runBlocking {
+        val live = analyse("J06")
+        val id = store.save(live, "content://media/2", SessionRecorder.SOURCE_LIVE, settings, name = "Roeier", analysisState = ANALYSIS_PENDING)
+        val before = store.session(id)!!
+        assertTrue(before.needsAnalysis)
+        assertEquals(ANALYSIS_PENDING, before.analysisState)
+        // de zware analyse achteraf: een ander resultaat (hier J07) vervangt het live-resultaat, id en naam blijven
+        val heavy = analyse("J07")
+        assertTrue(store.replaceResult(id, heavy, settings))
+        val after = store.session(id)!!
+        assertFalse(after.needsAnalysis)
+        assertEquals(ANALYSIS_DONE, after.analysisState)
+        assertEquals("Roeier", after.name)
+        assertEquals(SessionRecorder.SOURCE_LIVE, after.source)
+        assertEquals(heavy.strokeList.size, after.strokeCount)
+        assertEquals(heavy.strokeList.size, store.strokes(id).size)
+        assertEquals(1, store.list().size)
+        // heropenen geeft het nieuwe resultaat
+        assertEquals(heavy.strokeList.size, store.open(id)!!.result.strokeList.size)
+        assertFalse(store.replaceResult(id + 99, heavy, settings))
+    }
+
+    @Test fun startOfFallsBackToTheTapFrameWithoutTrackingFrames() {
+        val raw = GoldenInput.raw("J06")
+        // de golden-invoer heeft geen volgkaders per beeld: terugval op het tikkader en de starttijd van de opname
+        val (roi, t) = SessionReanalysis.startOf(raw)
+        assertEquals(raw.initialRoi.x, roi.x, 0.0)
+        assertEquals(raw.startSec, t, 0.0)
+    }
+
+    @Test fun eventDefinitionIsStoredInSettingsAndOldSessionsAreHandExtrema() {
+        val blade = SessionSettings(VideoAnalyzer.PARAMS.strokes.method, AnalysisMode.Live, "CPU", true, nl.roeicoach.core.EventDefinition.BLADE)
+        assertEquals(nl.roeicoach.core.EventDefinition.BLADE, SessionSettings.fromJson(blade.toJson()).events)
+        // instellingen van voor 0.8.0 kennen het veld niet: handextrema
+        val old = """{"method":"hand","mode":"live","delegate":"CPU","hullTracking":true}"""
+        assertEquals(nl.roeicoach.core.EventDefinition.HAND_EXTREMA, SessionSettings.fromJson(old).events)
+        assertEquals(nl.roeicoach.core.EventDefinition.HAND_EXTREMA, SessionSettings(VideoAnalyzer.PARAMS.strokes.method, AnalysisMode.Live, "CPU", true).events)
+    }
+
+    @Test fun settingOffGivesTheSameResultAsBefore() {
+        // uit = de standaardparameters: dezelfde halen als zonder de instelling
+        val base = AnalysisResult.compute("J06.mp4", GoldenInput.raw("J06"), VideoAnalyzer.PARAMS, AnalysisMode.Live)
+        val off = AnalysisResult.compute("J06.mp4", GoldenInput.raw("J06"), VideoAnalyzer.PARAMS.withEventDefinition(nl.roeicoach.core.EventDefinition.HAND_EXTREMA), AnalysisMode.Live)
+        assertEquals(base.strokeList.size, off.strokeList.size)
+        base.strokeList.forEachIndexed { i, s ->
+            assertEquals(s.catchTimeSec, off.strokeList[i].catchTimeSec, 0.0)
+            assertEquals(s.finishTimeSec, off.strokeList[i].finishTimeSec, 0.0)
+        }
+        assertEquals(nl.roeicoach.core.EventDefinition.HAND_EXTREMA, base.params.strokes.eventDefinition)
+    }
+
+    @Test fun bladeDefinitionIsUsedAndPersistedAndReopenedWithTheStoredValue() = runBlocking {
+        val params = VideoAnalyzer.PARAMS.withEventDefinition(nl.roeicoach.core.EventDefinition.BLADE)
+        val r = AnalysisResult.compute("J06.mp4", GoldenInput.raw("J06"), params, AnalysisMode.Live)
+        assertEquals(nl.roeicoach.core.EventDefinition.BLADE, r.params.strokes.eventDefinition)
+        val bladeSettings = SessionSettings(params.strokes.method, AnalysisMode.Live, "CPU", true, params.strokes.eventDefinition)
+        val id = store.save(r, "content://media/7", SessionRecorder.SOURCE_GALLERY, bladeSettings)
+        assertEquals(nl.roeicoach.core.EventDefinition.BLADE, SessionSettings.fromJson(store.session(id)!!.settingsJson).events)
+        // heropenen gebruikt de bewaarde definitie, ook als de instelling nu anders staat
+        assertEquals(nl.roeicoach.core.EventDefinition.BLADE, store.open(id)!!.result.params.strokes.eventDefinition)
+        // een sessie zonder bewaarde definitie opent met de handextrema
+        val hid = store.save(analyse("J06"), "content://media/8", SessionRecorder.SOURCE_GALLERY, settings)
+        assertEquals(nl.roeicoach.core.EventDefinition.HAND_EXTREMA, store.open(hid)!!.result.params.strokes.eventDefinition)
     }
 }

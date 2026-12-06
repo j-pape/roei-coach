@@ -93,18 +93,27 @@ class LiveLogicTest {
 
     @Test
     fun governorFallsBackAndRecovers() {
+        // streef 15 fps, terugval 10 fps als de verwerking te traag is (> SLOW_MS), terug na 10 s onder FAST_MS
         val g = AnalysisGovernor()
         var t = 0.0
-        repeat(60) { t += 1 / 30.0; g.add(25.0, t) }
-        assertEquals(30.0, g.fps, 0.0)
+        repeat(60) { t += 1 / 15.0; g.add(30.0, t) }
+        assertEquals(LiveParams.FPS_FULL, g.fps, 0.0)
+        assertEquals(15.0, g.fps, 0.0)
         var switched = false
-        repeat(80) { t += 1 / 30.0; switched = g.add(36.0, t) || switched }
+        repeat(80) { t += 1 / 15.0; switched = g.add(70.0, t) || switched }
         assertTrue(switched)
+        assertEquals(10.0, g.fps, 0.0)
+        // snel genoeg, maar nog geen 10 s: blijft 10
+        repeat(60) { t += 1 / 10.0; g.add(30.0, t) }
+        assertEquals(10.0, g.fps, 0.0)
+        repeat(200) { t += 1 / 10.0; g.add(30.0, t) }
         assertEquals(15.0, g.fps, 0.0)
-        // snel genoeg, maar nog geen 10 s: blijft 15
-        repeat(100) { t += 1 / 15.0; g.add(18.0, t) }
-        assertEquals(15.0, g.fps, 0.0)
-        repeat(200) { t += 1 / 15.0; g.add(18.0, t) }
-        assertEquals(30.0, g.fps, 0.0)
+    }
+
+    @Test
+    fun ratioOnTheWaterOnlyWithBladeEvents() {
+        // de verhouding verschijnt in Live alleen met inpik/uitpik op het blad (experimentele instelling)
+        assertFalse(LiveParams.showRatio(nl.roeicoach.core.EventDefinition.HAND_EXTREMA))
+        assertTrue(LiveParams.showRatio(nl.roeicoach.core.EventDefinition.BLADE))
     }
 }

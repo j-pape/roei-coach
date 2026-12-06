@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import nl.roeicoach.core.Pt
-import nl.roeicoach.gallery.LegMode
 
 sealed interface RecState {
     data object Idle : RecState
@@ -18,7 +17,8 @@ sealed interface RecState {
     data object Starting : RecState
     class Recording(val startMs: Long, val name: String) : RecState
     data object Saving : RecState
-    class Saved(val name: String, val frames: Int, val durationSec: Double = 0.0) : RecState
+    /** Bewaard; `sessionId` = de sessie in de lijst (null als het bewaren daarvan mislukte). */
+    class Saved(val name: String, val frames: Int, val durationSec: Double = 0.0, val sessionId: Long? = null) : RecState
     class Failed(val reason: String) : RecState
 }
 
@@ -42,15 +42,9 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
     var caps by mutableStateOf<CameraCaps?>(null)
     var cameraError by mutableStateOf<String?>(null)
     var zoom by mutableStateOf(1f)
-    var frozen by mutableStateOf<Bitmap?>(null)
-    /** Het zojuist aangewezen voetenbord (genormaliseerd in het getoonde beeld), een paar seconden als richtkruis getoond; null = niets. */
-    var footMarker by mutableStateOf<Pt?>(null)
-    private var frozenAtSec = 0.0
     var recNoAudio by mutableStateOf(false)
     /** Schermdraaiing zoals de camera die gebruikt (voor de Analyse-info). */
     var displayRotationText = "-"
-    /** Debug: benchmark met de echte camera en een vast kader (zie [LiveBench]). */
-    var bench by mutableStateOf<BenchConfig?>(null)
     /** Debug: een videobestand speelt als camerabron (zie [LiveReplay]); het scherm gebruikt dan geen camera. */
     var replay by mutableStateOf(false)
     var replayFrame by mutableStateOf<Bitmap?>(null)
@@ -63,8 +57,6 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
     /** Standaard uit in deze versie. */
     var autoZoom by mutableStateOf(prefs.getBoolean("autozoom", false))
     var showDebug by mutableStateOf(prefs.getBoolean("debug", nl.roeicoach.analysis.AnalysisInfo.isDebuggable(app)))
-    /** Standaard hybride (besluit coach). */
-    var legMode by mutableStateOf(LegMode.Hybrid)
     fun saveSettings() {
         prefs.edit().putString("lens", lensId).putBoolean("4k", record4k).putBoolean("stab", stabilization).putBoolean("autozoom", autoZoom).putBoolean("debug", showDebug).apply()
     }
@@ -113,30 +105,20 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
         when (e) {
             is LiveEvent.Catch -> lastCatchMs = SystemClock.uptimeMillis()
             is LiveEvent.Finish -> lastFinishMs = SystemClock.uptimeMillis()
-            LiveEvent.Lost -> { lostNotice = true; rowerTap = null; footMarker = null }
+            LiveEvent.Lost -> { lostNotice = true; rowerTap = null }
             LiveEvent.Started -> lostNotice = false
             is LiveEvent.AutoSelected -> { rowerTap = Pt(e.x, e.y); lostNotice = false }
-            LiveEvent.ViewChanged -> { rowerTap = null; lostNotice = false; footMarker = null }
+            LiveEvent.ViewChanged -> { rowerTap = null; lostNotice = false }
         }
     }
 
     fun onTapRower(x: Double, y: Double) {
-        frozen?.let {
-            // bevroren beeld: deze tik wijst het voetenbord aan
-            engine.seedFoot(Pt(x, y), frozenAtSec)
-            footMarker = Pt(x, y)
-            frozen = null
-            return
-        }
         rowerTap = Pt(x, y)
         lostNotice = false
         engine.selectRower(x, y)
     }
 
-    fun clearRower() { rowerTap = null; footMarker = null; engine.clearSelection(); view = null }
-
-    fun freeze(bitmap: Bitmap?) { if (bitmap != null) { frozenAtSec = view?.timeSec ?: 0.0; frozen = bitmap } }
-    fun unfreeze() { frozen = null }
+    fun clearRower() { rowerTap = null; engine.clearSelection(); view = null }
 
     /** Zoomstappen en pinch: de analyse begint dan opnieuw (de bootverplaatsing is niet meer vergelijkbaar). */
     fun onZoomChanged(newZoom: Float) {
