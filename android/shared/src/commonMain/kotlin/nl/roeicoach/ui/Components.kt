@@ -25,12 +25,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import nl.roeicoach.R
-import nl.roeicoach.gallery.PlayerIcons
+import nl.roeicoach.core.TrailMode
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.back
+import nl.roeicoach.shared.resources.trail_back
+import nl.roeicoach.shared.resources.trail_hand
+import nl.roeicoach.shared.resources.trail_normal
+import org.jetbrains.compose.resources.stringResource
 
 /*
  * Gemeenschappelijke bouwstenen, zodat elk scherm er hetzelfde uitziet:
@@ -44,9 +48,8 @@ import nl.roeicoach.gallery.PlayerIcons
 val MIN_TOUCH = 48.dp
 
 /** Tekst van een spoor-modus (Normaal, Hand, Rug). */
-fun trailLabelRes(m: nl.roeicoach.core.TrailMode): Int = when (m) {
-    nl.roeicoach.core.TrailMode.Normal -> R.string.trail_normal; nl.roeicoach.core.TrailMode.Hand -> R.string.trail_hand; nl.roeicoach.core.TrailMode.Back -> R.string.trail_back
-}
+@Composable
+fun trailLabel(m: TrailMode): String = stringResource(when (m) { TrailMode.Normal -> Res.string.trail_normal; TrailMode.Hand -> Res.string.trail_hand; TrailMode.Back -> Res.string.trail_back })
 
 /** Kaart in de 0.4.1-stijl. `accent` tekent een gekleurde rand (bijvoorbeeld de kleur van een plaats). */
 @Composable
@@ -68,7 +71,7 @@ fun AppCard(title: String? = null, hint: String? = null, modifier: Modifier = Mo
 @Composable
 fun ScreenHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (onBack != null) AppIconButton(PlayerIcons.ArrowBack, stringResource(R.string.back), onBack)
+        if (onBack != null) AppIconButton(UiIcons.ArrowBack, stringResource(Res.string.back), onBack)
         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
