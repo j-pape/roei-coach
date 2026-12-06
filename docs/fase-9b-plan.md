@@ -94,6 +94,29 @@ Volgorde-opmerking: 9b-6 en 9c-1 kunnen pas echt getest worden als het Apple-acc
 - **Haalbaarheidsproefjes direct na 9b-1:** MediaPipeTasksVision in Swift en het skelet over een AVPlayer-video.
 - **Tot het Apple-account er is:** testen op de simulator in CI (screenshots); daarna 9d naar voren halen voor TestFlight op de iPhone 13 Pro.
 
+## Uitkomst haalbaarheidsproefjes (stap 9b-1a, 5-12-2026)
+
+Beide proeven draaien in CI op de iOS-simulator (iPhone 17 Pro, iOS 26.5, Apple Silicon-runner) en zijn in `ios-app.yml` opgenomen; code in `iosApp/Sources/Spike/` en `android/shared/src/*/kotlin/nl/roeicoach/shared/spike/`, testbestanden via `iosApp/scripts/fetch-spike-assets.sh` (niet in git).
+
+**Spike A, MediaPipe-pose via een Swift-brug: werkt.** `POSE_OK n=33 ms=75..99 first_ms=209..304`: 33 punten op een publiekdomein-portret (Library of Congress, via Wikimedia Commons), de punten liggen op het lichaam (schermafdruk bekeken).
+- *Package:* `https://github.com/google-ai-edge/mediapipe`, product `MediaPipeTasksVision`, versie 1.2.3 (gelijk aan de Android-app; 1.3.0 bestaat sinds 3 december). Google publiceert dus wel SPM (naast CocoaPods), als binaire xcframeworks.
+- *Minimale iOS-versie:* **iOS 15** (`.iOS(.v15)` in de `Package.swift`); onze iOS 17 zit er ruim boven.
+- *Delegate:* de iOS-opties kennen `baseOptions.delegate` met `.CPU` en `.GPU`; de proef gebruikt `.CPU` (XNNPACK, in de log: "Created TensorFlow Lite XNNPACK delegate for CPU"). GPU is niet getest (de simulator is daarvoor niet representatief).
+- *Tijd op de simulator (CPU, `pose_landmarker_full`, 960x1198-beeld):* 75 tot 99 ms warm, 209 tot 304 ms bij de eerste herkenning. Niet representatief voor een iPhone 13 Pro; die moet het echt meten (9c-2).
+- *Koppeling:* Kotlin-interface `PoseDetector` (commonMain), Swift implementeert hem en zet hem bij het starten in `PoseBridge.shared.detector`. Dat patroon werkt zonder cinterop.
+- *Problemen onderweg (alle opgelost, allemaal relevant voor 9c-2):*
+  1. **`unsafeFlags`:** het package gebruikt `-all_load` (`unsafeFlags`), en Xcode weigert dat bij een package dat op versie wordt opgehaald ("uses unsafe build flags"). Oplossing: in `project.yml` op **revisie** vastzetten (de commit van tag v1.2.3, `1b9800ed...`). Google noemt dit zelf in de `Package.swift`.
+  2. **`-all_load` botst met het statische Kotlin-framework:** ca. 20.900 dubbele symbolen (Skiko zit meerdere keren in het statische archief; `-all_load` trekt alles binnen). Oplossing: het `Shared`-framework **dynamisch** maken (`isStatic = false`); dat is nu zo ingesteld in `android/shared/build.gradle.kts`. Gevolg: het framework wordt ingebed in de app (iets grotere app, geen probleem voor de App Store).
+  3. **Naamsbotsing:** MediaPipe heeft in Swift al een type `Landmark`; de Kotlin-klasse heet daarom `PoseLandmark`.
+- *Resterend:* het model (`.task`, ca. 9 MB) zit als app-resource (CI haalt het op met SHA-256-controle); echte beelden (pixelbuffers uit de camera of `AVAssetReader`) en de live-modus (`detectAsync`) zijn niet geprobeerd.
+
+**Spike B, overlay op AVPlayer in Compose (`UIKitView`): werkt, met een omweg.**
+- *Z-volgorde:* de Compose-`Canvas` en -tekst op de `UIKitView` met de `AVPlayerLayer` worden **boven** de video getekend (schermafdruk bekeken: stip, lijn en tijd over de testbeelden). Dat was het grootste risico.
+- *Gemeten verschil speltijd tegenover overlay-tijd:* bij afspelen 1 tot 10 ms in drie runs (2 tot 7 ms in de laatste; de overlay leest `player.currentTime()` per Compose-beeld, dus hooguit een beeld achter), na zoeken **0 ms**. `itemTimeForHostTime` gaf bij afspelen exact dezelfde waarde als `currentTime` (1 beeld = 33 ms; het verschil zit dus ruim binnen een beeld).
+- *Pauzeren en zoeken:* `seekToTime` met nultolerantie naar 5,0 en 1,0 s (gepauzeerd) leverde precies 5000 en 1000 ms op; de overlay volgt exact. In de schermafdrukken van de gepauzeerde standen (5,0 en 1,0 s) klopt het ingebrande getal in de video (testsrc, 5 en 1) met de overlay-tijd, de stip en de lijn. Let op: de simulator is zo traag dat een schermafdruk 3 tot 10 s duurt; de drie "afspelen"-afdrukken (2, 5 en 8 s) zijn daardoor te laat gemaakt en tonen al de gepauzeerde stand. De synchronisatie tijdens het afspelen rust daarom op de `SYNC`-logregels (1 tot 10 ms), niet op die afdrukken; de CI laat de app op een ack-bestand wachten bij de zoekstanden.
+- *Omweg:* de `onResize`-parameter van `UIKitView` werd in 1.13.0 voor een eigen lambda niet aangeroepen (laag-afmetingen bleven 0x0, video onzichtbaar). Oplossing: een eigen `UIView`-subklasse die `layoutSubviews` overschrijft en de `AVPlayerLayer` laat meegroeien (`PlayerContainerView`).
+- *Zorgen voor het echte toestel:* (1) de simulator is traag (een schermafdruk duurde 3 tot 10 s); de timing van beeldweergave en CPU/GPU-belasting zeggen weinig over een iPhone; (2) de proef gebruikt de speltijd per Compose-beeld; bij 30 of 60 fps video en een zware pose-overlay moet op het toestel worden gemeten of het skelet netjes meeloopt (mogelijk beter: per videobeeld via `AVPlayerItemVideoOutput`/`CADisplayLink`); (3) `UIKitView` met een eigen subklasse en een rode achtergrond-diagnose is nog niet op een echte iPhone gezien; (4) de proef tekent geen skelet en test geen pinch/zoom.
+
 ## 5. Risico's en open vragen
 
 1. **Overlay op video en camera in Compose iOS (hoog):** een `UIKitView` met AVPlayer of camera onder Compose-tekening werkt in principe (CMP 1.13 verbetert de interop), maar het skelet moet per frame synchroon met het beeld getekend worden; op iOS lopen UIKit-laag en Compose-laag niet in dezelfde render-pas. Maatregel: in 9c-1 eerst een proef met het skelet over een speler voordat de rest erop gebouwd wordt; terugval is de overlay als `CALayer` in Swift.

@@ -52,6 +52,11 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
+      - name: Testbestanden voor de haalbaarheidsproeven ophalen (model, testbeeld, testvideo)
+        working-directory: iosApp
+        run: |
+          brew install ffmpeg
+          ./scripts/fetch-spike-assets.sh
       - name: XcodeGen installeren en het Xcode-project genereren
         working-directory: iosApp
         run: |
@@ -76,19 +81,62 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
           # --console: stdout/stderr van de app (o.a. "Uncaught Kotlin exception") komen in app-console.log
           xcrun simctl launch --console "$UDID" nl.roeicoach > app-console.log 2>&1 &
-          sleep 15
+          # wachten tot de app als proces draait (de simulator is traag; met MediaPipe erbij duurt het starten langer), dan nog even laten tekenen
+          running() { xcrun simctl spawn "$UDID" launchctl list | grep "UIKitApplication:nl.roeicoach" | grep -qvE '^-'; }
+          for i in $(seq 1 90); do running && break; sleep 1; done
+          sleep 8
           mkdir -p ../screenshots
           xcrun simctl io "$UDID" screenshot ../screenshots/simulator.png || true
-          # de app moet nog draaien (anders is hij bij het starten gecrasht): zoek hem in launchd van de simulator
           xcrun simctl spawn "$UDID" launchctl list | grep -i roeicoach || true
-          if ! xcrun simctl spawn "$UDID" launchctl list | grep -i "UIKitApplication:nl.roeicoach" | grep -qvE '^-'; then
-            echo "De app draait niet meer: gecrasht bij het starten. Console van de app:"
+          if ! running; then
+            echo "De app draait niet (meer): gecrasht bij het starten of nooit gestart. Console van de app:"
             cat app-console.log || true
             echo "Log van het proces:"
-            xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "RoeiCoach" OR eventMessage CONTAINS "RoeiCoach"' | tail -n 150 || true
+            xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "RoeiCoach" OR process == "dyld" OR eventMessage CONTAINS "nl.roeicoach"' | grep -v "LSApplicationProxy\|nw_activity" | tail -n 120 || true
             ls -la ~/Library/Logs/DiagnosticReports/ || true
             exit 1
           fi
+      - name: "Spike A: MediaPipe-pose op iOS (-spike pose)"
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          sleep 2
+          xcrun simctl launch --console "$UDID" nl.roeicoach -spike pose > spike-pose.log 2>&1 &
+          for i in $(seq 1 180); do grep -qE "POSE_OK|POSE_FAIL" spike-pose.log && break; sleep 1; done
+          sleep 3
+          mkdir -p ../screenshots
+          xcrun simctl io "$UDID" screenshot ../screenshots/spike-pose.png || true
+          cp spike-pose.log ../screenshots/spike-pose.log
+          cat spike-pose.log
+          grep -E "POSE_OK n=33 ms=" spike-pose.log
+      - name: "Spike B: skelet-overlay op AVPlayer (-spike overlay)"
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          sleep 2
+          xcrun simctl launch --console "$UDID" nl.roeicoach -spike overlay > spike-overlay.log 2>&1 &
+          mkdir -p ../screenshots
+          rm -f /tmp/spike_ack_*
+          seen=""
+          for i in $(seq 1 400); do
+            pending=0
+            for m in $(grep -o 'SHOT_[A-Z_0-9]*' spike-overlay.log | sort -u); do
+              case " $seen " in
+                *" $m "*) ;;
+                *) seen="$seen $m"; pending=1
+                   xcrun simctl io "$UDID" screenshot "../screenshots/overlay-$m.png" || true
+                   touch "/tmp/spike_ack_${m#SHOT_}";;
+              esac
+            done
+            [ "$pending" = 0 ] && grep -q OVERLAY_DONE spike-overlay.log && break
+            sleep 1
+          done
+          cp spike-overlay.log ../screenshots/spike-overlay.log
+          cat spike-overlay.log
+          grep -q OVERLAY_DONE spike-overlay.log
+          grep -c "^SYNC" spike-overlay.log
       - name: Schermafdruk bewaren
         if: always()
         uses: actions/upload-artifact@v4
