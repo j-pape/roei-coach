@@ -81,6 +81,15 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             | tee build/archive.log | tail -n 80
+      # Bij het exporteren ondertekent Xcode de app en het Kotlin-framework, maar de met Swift Package Manager ingebedde MediaPipe-frameworks bleven
+      # ongetekend (Apple: "Invalid Signature", code 90035). Ze krijgen daarom eerst een ad-hoc-handtekening; het exporteren vervangt die door de distributiehandtekening.
+      - name: Ingebedde frameworks in het archive ad-hoc ondertekenen
+        working-directory: iosApp
+        run: |
+          for f in build/RoeiCoach.xcarchive/Products/Applications/*.app/Frameworks/*.framework; do
+            echo "ondertekenen: $f"
+            codesign --force --sign - --timestamp=none "$f"
+          done
       - name: Exporteren en uploaden naar App Store Connect
         working-directory: iosApp
         run: |
