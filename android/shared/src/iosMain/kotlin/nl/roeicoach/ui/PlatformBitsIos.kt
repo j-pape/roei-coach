@@ -19,6 +19,7 @@ actual fun phoneNanos(): Long = elapsedMs() * 1_000_000L
 actual fun epochMs(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
 /** Naar de console van de app, direct weggeschreven (de CI leest die regel voor regel). */
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 private fun emit(line: String) { println(line); fflush(null) }
 
 actual fun logInfo(tag: String, msg: String) { emit("I/$tag: $msg") }
