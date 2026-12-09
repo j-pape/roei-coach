@@ -28,6 +28,8 @@ import org.robolectric.annotation.Config
 import java.io.File
 import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.rp_erg_frames_missing
+import nl.roeicoach.data.inMemory
+import nl.roeicoach.data.attachErg
 
 /**
  * Ergometer-sectie van het rapport (stap F): scherm en rapport zeggen hetzelfde (zelfde bevindingsteksten, zelfde halen), de tabel toont alleen de kolommen die het apparaat levert, de beelden

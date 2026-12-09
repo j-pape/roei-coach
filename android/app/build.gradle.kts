@@ -8,12 +8,6 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.ksp)
-}
-
-ksp {
-    // schema's van de Room-database in git, voor migratietests (zie data/AppDatabase.kt)
-    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 /**
@@ -137,6 +131,7 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":storage")) // Room KMP-database, Okio-bestandsopslag en de sessie-opslag (fase 9b-5)
     implementation(project(":shared")) // gedeelde Compose-schermen (fase 9b); voorlopig alleen via een debug-ingang zichtbaar
 
     implementation(libs.androidx.core.ktx)
@@ -159,8 +154,6 @@ dependencies {
     implementation(libs.camera.view)
     implementation(libs.play.services.location)
     implementation(libs.room.runtime)
-    implementation(libs.room.ktx)
-    ksp(libs.room.compiler)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(platform(libs.junit.bom))

@@ -30,6 +30,7 @@ import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.ov_share_chooser
 import nl.roeicoach.shared.resources.session_analyse_failed
 import nl.roeicoach.shared.resources.session_analyse_novideo
+import nl.roeicoach.data.openDrone
 
 enum class OdMode { Mean, Selected, All }
 

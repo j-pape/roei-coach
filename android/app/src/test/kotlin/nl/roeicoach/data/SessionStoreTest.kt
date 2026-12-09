@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import okio.Path.Companion.toOkioPath
 
 /** Opslag van sessies: Room (in-memory) en het ruwe per-frame-bestand, met de golden-invoer van J06. Heropenen geeft hetzelfde resultaat zonder beeldverwerking. */
 @RunWith(RobolectricTestRunner::class)
@@ -44,9 +45,9 @@ class SessionStoreTest {
     @Test fun rawFileRoundTripGivesTheSameAnalysis() {
         val r = analyse()
         val f = File(tmp.root, "raw.json.gz")
-        RawStore.write(f, RawBundle(r.raw, emptyList()))
+        RawStore.write(okio.FileSystem.SYSTEM, f.toOkioPath(), RawBundle(r.raw, emptyList()))
         assertTrue(f.length() in 10_000..2_000_000)
-        val back = RawStore.read(f)
+        val back = RawStore.read(okio.FileSystem.SYSTEM, f.toOkioPath())
         assertEquals(r.raw.frames.size, back.raw.frames.size)
         assertEquals(r.video.width, back.raw.video.width)
         val r2 = AnalysisResult.compute("J06.mp4", back.raw, VideoAnalyzer.PARAMS, AnalysisMode.Offline)
@@ -72,7 +73,7 @@ class SessionStoreTest {
         assertEquals(SessionAnalytics.VERSION, e.analysisVersion)
         assertNotNull(e.kpiMeanJson)
         assertNotNull(e.odiagramJson)
-        assertTrue(store.fileOf(e).exists())
+        assertTrue(store.fileOfAsFile(e).exists())
         val strokes = store.strokes(id)
         assertEquals(r.strokeList.size, strokes.size)
         assertEquals(strokes.indices.toList(), strokes.map { it.idx })
@@ -100,7 +101,7 @@ class SessionStoreTest {
         val opened = store.open(id)!!
         assertTrue(opened.derived.torsoFromHeight)
         assertEquals(0.29 * 1.78, opened.derived.torsoMeters, 1e-9)
-        val raw = store.fileOf(store.session(id)!!)
+        val raw = store.fileOfAsFile(store.session(id)!!)
         assertTrue(raw.exists())
         assertEquals(1, store.count())
         store.delete(id)

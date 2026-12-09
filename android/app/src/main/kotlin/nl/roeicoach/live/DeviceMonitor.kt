@@ -6,11 +6,6 @@ import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
 
-/** Eén meting van batterij en temperatuur (voor duurtests van 30-60 min). */
-class DeviceSample(
-    val tSec: Double, val batteryPct: Int, val chargeUah: Long, val currentMa: Double?, val thermalStatus: Int, val thermalHeadroom: Float?,
-)
-
 /**
  * Batterij (%, lading in µAh, stroom) en thermische status (PowerManager) elke [intervalMs] ms, sinds de start van de live-stand.
  * Verbruik = verschil in `BATTERY_PROPERTY_CHARGE_COUNTER` (µAh) met de eerste meting; op de emulator geeft de batterij geen betrouwbare waarden.

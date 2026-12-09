@@ -23,5 +23,6 @@ dependencyResolutionManagement {
 rootProject.name = "roei-coach"
 
 include(":core")
+include(":storage")
 include(":shared")
 include(":app")

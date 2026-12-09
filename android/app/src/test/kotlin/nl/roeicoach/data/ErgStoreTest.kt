@@ -70,8 +70,8 @@ class ErgStoreTest {
         assertEquals("DEMO_PM5", e.ergKind); assertEquals("Demo PM5", e.ergName); assertEquals("demo-fw", e.ergFirmware); assertEquals("EXACT", e.ergSyncMode)
         assertEquals(nl.roeicoach.erg.ErgAnalysis.VERSION, e.ergAnalysisVersion)
         // het log staat in de sessiemap (en het ingaande bestand is verplaatst)
-        val f = store.ergFileOf(e)!!
-        assertTrue(f.exists()); assertEquals("erg-raw.jsonl.gz", f.name); assertEquals(store.fileOf(e).parentFile, f.parentFile)
+        val f = store.ergFileOfAsFile(e)!!
+        assertTrue(f.exists()); assertEquals("erg-raw.jsonl.gz", f.name); assertEquals(store.fileOfAsFile(e).parentFile, f.parentFile)
         assertFalse(File(tmp.root, "in/erg.jsonl.gz").exists())
         val o = store.open(id)!!
         val erg = o.result.erg!!
@@ -135,7 +135,7 @@ class ErgStoreTest {
         store.recomputeErg(id)
         assertEquals(300.0, store.open(id)!!.result.erg!!.manualOffsetMs, 0.0)
         // zonder log kan er niet herberekend worden en gaat er niets stuk
-        store.ergFileOf(store.session(id)!!)!!.delete()
+        store.ergFileOfAsFile(store.session(id)!!)!!.delete()
         assertFalse(store.recomputeErg(id))
     }
 
@@ -146,7 +146,7 @@ class ErgStoreTest {
         val sideFile = File(sidecars, "$name.roei.json").also { it.writeText("{}") }
         val sideErg = File(sidecars, "$name.erg-raw.jsonl.gz").also { it.writeText("x") }
         val other = File(sidecars, "Roei-coach-andere.roei.json").also { it.writeText("{}") }
-        val dirOf = store.fileOf(e).parentFile!!
+        val dirOf = store.fileOfAsFile(e).parentFile!!
         assertTrue(dirOf.exists())
         store.delete(id)
         assertNull(store.session(id))
@@ -162,7 +162,7 @@ class ErgStoreTest {
         val gName = store.session(gallery)!!.videoName.removeSuffix(".mp4")
         val live = store.session(a)!!.videoName.removeSuffix(".mp4")
         File(sidecars, "$live.roei.json").writeText("{}")
-        val dirs = listOf(a, b, gallery).map { store.fileOf(store.session(it)!!).parentFile!! }
+        val dirs = listOf(a, b, gallery).map { store.fileOfAsFile(store.session(it)!!).parentFile!! }
         store.deleteAll()
         assertEquals(0, store.count())
         assertTrue(dirs.none { it.exists() })

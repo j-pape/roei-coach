@@ -30,7 +30,7 @@ object SessionReanalysis {
 
     /** Draait de analyse (zwaar werk: niet op de hoofdthread) en geeft het resultaat; bewaren doet [SessionStore.replaceResult]. */
     suspend fun run(context: Context, store: SessionStore, e: SessionEntity, onProgress: (done: Int, total: Int) -> Unit): Pair<AnalysisResult, SessionSettings> {
-        val bundle = RawStore.read(store.fileOf(e))
+        val bundle = RawStore.read(store.fileSystem, store.fileOf(e))
         val (roi, startSec) = startOf(bundle.raw)
         val uri = Uri.parse(e.videoUri)
         val useGpu = nl.roeicoach.ui.AppSettings.get(context).useGpu

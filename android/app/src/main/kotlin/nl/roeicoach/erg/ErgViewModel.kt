@@ -24,6 +24,10 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import nl.roeicoach.live.SidecarReader
+import nl.roeicoach.live.readGpsOnly
+import nl.roeicoach.data.attachErg
+import nl.roeicoach.data.ergFileOfAsFile
 
 enum class ErgChoice(val label: String, val demo: Boolean = false) {
     PM5("PM5"), FTMS("WaterRower / FTMS"), DEMO_PM5("Demo PM5", true), DEMO_WATERROWER("Demo WaterRower", true)
@@ -230,10 +234,10 @@ class ErgViewModel(app: Application) : AndroidViewModel(app) {
                     runCatching {
                         kotlinx.coroutines.runBlocking {
                             val store = nl.roeicoach.data.SessionStore(app)
-                            val clock = runCatching { nl.roeicoach.live.SidecarReader.readGpsOnly(File(finished.parentFile, "$name.roei.json")).clock }.getOrNull()
+                            val clock = runCatching { SidecarReader.readGpsOnly(File(finished.parentFile, "$name.roei.json")).clock }.getOrNull()
                             val kind = source?.kind ?: nl.roeicoach.core.erg.ErgDeviceKind.PM5
                             store.attachErg(sessionId, finished, clock, kind, deviceName, (source?.state?.value as? ErgConnState.Connected)?.firmware ?: processorFirmware())
-                            store.session(sessionId)?.let { e -> keep = store.ergFileOf(e) }
+                            store.session(sessionId)?.let { e -> keep = store.ergFileOfAsFile(e) }
                         }
                     }.onFailure { android.util.Log.e("RoeiCoach", "erg-log aan sessie koppelen mislukt", it) }
                 }

@@ -32,6 +32,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 import kotlin.math.cos
+import nl.roeicoach.data.inMemory
+import nl.roeicoach.data.fileOfAsFile
+import nl.roeicoach.data.saveDrone
+import nl.roeicoach.data.openDrone
 
 /** Drone-modus in de app: grijsbeeld uit het gedecodeerde frame (rotatie, verkleinen), bewaren en heropenen van de metingen en de sessie met kijkhoek bovenaanzicht. */
 @RunWith(RobolectricTestRunner::class)
@@ -136,7 +140,7 @@ class DroneAppTest {
         assertEquals(o.result.seats[0].strokes, e.strokeCount)
         assertEquals(o.result.spm!!, e.meanSpm!!, 1e-9)
         assertTrue(e.rawFile.endsWith("drone.json.gz"))
-        assertTrue(store.fileOf(e).exists())
+        assertTrue(store.fileOfAsFile(e).exists())
         val (e2, back) = store.openDrone(id)!!
         assertEquals(e.id, e2.id)
         assertEquals(PrecheckLevel.OK, back.result.precheck.level)
@@ -144,7 +148,7 @@ class DroneAppTest {
         assertNull(store.openDrone(9999))
         store.delete(id)
         assertNull(store.session(id))
-        assertTrue(!store.fileOf(e).exists())
+        assertTrue(!store.fileOfAsFile(e).exists())
     }
 
     @Test fun uncertainDroneSessionKeepsNoNumbers() = runBlocking {

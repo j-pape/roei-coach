@@ -16,8 +16,11 @@ import nl.roeicoach.core.erg.PhoneVideoMap
 import nl.roeicoach.core.erg.SyncQuality
 import nl.roeicoach.data.ErgStrokeEntity
 import nl.roeicoach.live.SidecarClock
-import org.json.JSONArray
-import org.json.JSONObject
+import nl.roeicoach.json.JsonArr
+import nl.roeicoach.json.JsonNull
+import nl.roeicoach.json.JsonObj
+import nl.roeicoach.json.javaRound
+import nl.roeicoach.json.roundTo
 
 /** Uitkomst van de erg-analyse van één log: de halen met hun videotijd en de synchronisatie. */
 class ErgComputed(val rows: List<ErgStrokeRow>, val sync: ErgSyncInfo)
@@ -92,19 +95,19 @@ object ErgPlayerMap {
 
 /** JSON-codering van de erg-gegevens in de database. */
 object ErgJson {
-    private fun num(x: Double?): Any = if (x == null || x.isNaN() || x.isInfinite()) JSONObject.NULL else Math.round(x * 1e6) / 1e6
+    private fun num(x: Double?): Any = if (x == null || x.isNaN() || x.isInfinite()) JsonNull else roundTo(x, 6)
 
-    fun syncToJson(i: ErgSyncInfo, clock: SidecarClock?): String = JSONObject()
+    fun syncToJson(i: ErgSyncInfo, clock: SidecarClock?): String = JsonObj()
         .put("mode", i.mode.name).put("quality", i.quality.name).put("offsetSec", num(i.offsetSec)).put("driftPpm", num(i.driftPpm)).put("refVideoSec", num(i.refVideoSec))
-        .put("matched", i.matched).put("spreadMs", num(i.spreadMs)).put("precisionSec", num(i.precisionSec)).put("shift", i.shift ?: JSONObject.NULL).put("priorOnly", i.priorOnly)
-        .put("rateMismatchPct", num(i.rateMismatchPct)).put("clockUncertaintyMs", num(i.clockUncertaintyMs)).put("clockSource", i.clockSource ?: JSONObject.NULL)
-        .put("clock", clock?.let { JSONObject().put("frame0CameraNs", it.frame0CameraNs).put("timestampSource", it.timestampSource).put("refElapsedRealtimeNs", it.refElapsedRealtimeNs).put("refNanoTimeNs", it.refNanoTimeNs) } ?: JSONObject.NULL)
+        .put("matched", i.matched).put("spreadMs", num(i.spreadMs)).put("precisionSec", num(i.precisionSec)).put("shift", i.shift ?: JsonNull).put("priorOnly", i.priorOnly)
+        .put("rateMismatchPct", num(i.rateMismatchPct)).put("clockUncertaintyMs", num(i.clockUncertaintyMs)).put("clockSource", i.clockSource ?: JsonNull)
+        .put("clock", clock?.let { JsonObj().put("frame0CameraNs", it.frame0CameraNs).put("timestampSource", it.timestampSource).put("refElapsedRealtimeNs", it.refElapsedRealtimeNs).put("refNanoTimeNs", it.refNanoTimeNs) } ?: JsonNull)
         .toString()
 
-    private fun JSONObject.dbl(k: String): Double? = if (has(k) && !isNull(k)) getDouble(k) else null
+    private fun JsonObj.dbl(k: String): Double? = if (has(k) && !isNull(k)) getDouble(k) else null
 
     fun syncFromJson(s: String): ErgSyncInfo {
-        val o = JSONObject(s)
+        val o = JsonObj(s)
         return ErgSyncInfo(
             ErgSyncMode.valueOf(o.getString("mode")), SyncQuality.valueOf(o.getString("quality")), o.optDouble("offsetSec", 0.0), o.optDouble("driftPpm", 0.0), o.optDouble("refVideoSec", 0.0),
             o.optInt("matched", 0), o.dbl("spreadMs"), o.dbl("precisionSec"), if (o.has("shift") && !o.isNull("shift")) o.getInt("shift") else null, o.optBoolean("priorOnly"),
@@ -115,16 +118,16 @@ object ErgJson {
     /** De klokgegevens van het zijspoor, bewaard bij de sessie zodat de analyse opnieuw te draaien is zonder het zijspoor. */
     fun clockFromJson(s: String?): SidecarClock? {
         if (s == null) return null
-        val c = JSONObject(s).optJSONObject("clock") ?: return null
+        val c = JsonObj(s).optJSONObject("clock") ?: return null
         return SidecarClock(c.getLong("frame0CameraNs"), c.getString("timestampSource"), c.getLong("refElapsedRealtimeNs"), c.getLong("refNanoTimeNs"))
     }
 
-    fun curveToJson(c: ForceCurve): String = JSONObject()
+    fun curveToJson(c: ForceCurve): String = JsonObj()
         .put("u", c.unit.unit.name).put("ok", c.unit.confident).put("r", num(c.unit.ratioToPeak)).put("x", c.xKind.name).put("s", num(c.spacing)).put("fmt", c.format.name)
-        .put("f", JSONArray().also { a -> c.forcesN.forEach { a.put(Math.round(it * 10) / 10.0) } }).toString()
+        .put("f", JsonArr().also { a -> c.forcesN.forEach { a.put(javaRound(it * 10) / 10.0) } }).toString()
 
     fun curveFromJson(s: String): ForceCurve {
-        val o = JSONObject(s)
+        val o = JsonObj(s)
         val f = o.getJSONArray("f")
         return ForceCurve(
             List(f.length()) { f.getDouble(it) }, ForceAxis.valueOf(o.getString("x")), o.dbl("s"), ForceCurveFormat.valueOf(o.getString("fmt")),

@@ -330,7 +330,7 @@ private fun SessionList(vm: SessionsViewModel, gallery: GalleryViewModel, onBack
 
 @Composable
 private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: SessionEntity, onRename: () -> Unit, onDelete: () -> Unit) {
-    val thumb = remember(s.id, s.thumbFile) { vm.store.thumbOf(s)?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath) }.getOrNull() } }
+    val thumb = remember(s.id, s.thumbFile) { vm.store.thumbOf(s)?.let { runCatching { BitmapFactory.decodeFile(it.toString()) }.getOrNull() } }
     val drone = s.viewMode == nl.roeicoach.data.VIEW_TOP
     Card(
         modifier = Modifier.fillMaxWidth().clickable { if (s.needsAnalysis) vm.pendingOpen = s else if (drone) vm.openDrone(gallery, s.id) else vm.openSession(s.id) }, shape = RoundedCornerShape(16.dp),
@@ -345,7 +345,7 @@ private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: Sess
                 val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale("nl", "NL")).format(Date(s.createdAt))
                 Text("$date · " + stringResource(if (s.source == "live") Res.string.session_source_live else Res.string.session_source_gallery), style = MaterialTheme.typography.bodySmall)
                 // opname in de Ergometer-stand: herkenbaar met het apparaat
-                if (s.ergKind != null) Text("\uD83D\uDEA3 " + stringResource(Res.string.session_erg_label, s.ergName ?: s.ergKind) + (if (s.ergKind.startsWith("DEMO")) " · " + stringResource(Res.string.erg_demo_label) else ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                s.ergKind?.let { ergKind -> Text("\uD83D\uDEA3 " + stringResource(Res.string.session_erg_label, s.ergName ?: ergKind) + (if (ergKind.startsWith("DEMO")) " · " + stringResource(Res.string.erg_demo_label) else ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
                 if (s.needsAnalysis) Text(stringResource(Res.string.session_pending_short), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold)
                 else if (drone) Text(
                     stringResource(Res.string.session_drone_prefix) + " · " + if (s.strokeCount == 0) stringResource(Res.string.session_drone_uncertain) else stringResource(Res.string.session_drone_info, s.strokeCount, String.format(Locale.US, "%.1f", s.meanSpm ?: 0.0).replace('.', ',')),
@@ -635,7 +635,7 @@ private fun OtherCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts, onH
             val v = speeds.average()
             row(stringResource(Res.string.ov_f_speed), texts.s(Res.string.ov_f_speed_v, texts.num(v * 3.6), nl.roeicoach.live.GpsMath.splitSec(v)?.let { nl.roeicoach.live.GpsMath.formatSplit(it) } ?: "—"))
         }
-        row(stringResource(Res.string.ov_height), if (e.riderHeightCm != null) texts.s(Res.string.ov_height_set, e.riderHeightCm, texts.num(d.torsoMeters, 2)) else stringResource(Res.string.ov_height_none))
+        row(stringResource(Res.string.ov_height), e.riderHeightCm?.let { texts.s(Res.string.ov_height_set, it, texts.num(d.torsoMeters, 2)) } ?: stringResource(Res.string.ov_height_none))
         TextButton(onClick = onHeight) { Text(stringResource(Res.string.ov_height_edit)) }
         d.quality?.let { q ->
             val err = q.positionErrorT

@@ -254,7 +254,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     }
     val margins = listOf(texts.s(Res.string.rp_d_margins), texts.s(Res.string.rp_d_indicative), texts.s(Res.string.rp_d_arms))
     val unitNotes = ArrayList<String>()
-    unitNotes.add(texts.s(Res.string.rp_e_t, if (e.riderHeightCm != null) texts.s(Res.string.ov_height_set, e.riderHeightCm, texts.num(d.torsoMeters, 2)) else texts.s(Res.string.ov_height_none)))
+    unitNotes.add(texts.s(Res.string.rp_e_t, e.riderHeightCm?.let { texts.s(Res.string.ov_height_set, it, texts.num(d.torsoMeters, 2)) } ?: texts.s(Res.string.ov_height_none)))
     d.quality?.let { q -> unitNotes.add(texts.s(Res.string.rp_e_quality, Math.round(q.torsoPx).toInt(), texts.num(q.fps, 0), if (texts.meters) texts.num(q.positionErrorT * d.torsoMeters * 100, 1) + " cm" else texts.num(q.positionErrorT, 3) + " T")) }
     unitNotes.add(texts.s(Res.string.rp_e_versions, BuildConfig.VERSION_NAME, SessionAnalytics.VERSION, o.result.params.strokes.method.id))
     return ReportModel(figures, conc, warning, if (n > 0) texts.s(Res.string.rp_c_used, n, usedList) else "", figSources, concSources, strokeRows, margins, unitNotes)

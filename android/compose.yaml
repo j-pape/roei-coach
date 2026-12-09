@@ -1,7 +1,7 @@
 name: roei-coach-android
 # Reproduceerbare Android-build zonder Android Studio. Eerste keer: image bouwen en Gradle/SDK-afhankelijkheden downloaden (duurt lang;
 # daarna in het volume `gradle-cache`).
-#   docker compose run --rm core-test      # JVM-tests van :core (Kotlin Multiplatform; :core:jvmTest, incl. golden data; iOS-targets worden op Linux overgeslagen)
+#   docker compose run --rm core-test      # JVM- en Linux-native-tests van :core en :storage (Kotlin Multiplatform; incl. golden data en de migraties 1 tot 7; iOS-targets worden op Linux overgeslagen)
 #   docker compose run --rm app-build      # debug-APK: app/build/outputs/apk/debug/app-debug.apk
 #   docker compose --profile build run --rm app-release # release-AAB en -APK (R8), ondertekend als keystore.properties of ROEI_*-variabelen er zijn
 #   docker compose run --rm gradle <taken> # willekeurige Gradle-opdracht, bijv. `gradle :core:jvmTest --tests '*Golden*'`
@@ -29,7 +29,7 @@ services:
     init: true
   core-test:
     extends: gradle
-    command: [":core:jvmTest", ":core:linuxX64Test"]
+    command: [":core:jvmTest", ":core:linuxX64Test", ":storage:jvmTest", ":storage:linuxX64Test"]
     profiles: ["test"]
   app-build:
     extends: gradle
