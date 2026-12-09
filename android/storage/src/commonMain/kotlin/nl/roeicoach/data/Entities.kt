@@ -87,6 +87,10 @@ data class SessionEntity(
 const val ANALYSIS_DONE = "done"
 const val ANALYSIS_PENDING = "pending"
 
+/** Bron van een sessie: een analyse van een video uit de galerij, of een live-opname. */
+const val SOURCE_GALLERY = "gallery"
+const val SOURCE_LIVE = "live"
+
 const val VIEW_SIDE = "zijaanzicht"
 const val VIEW_TOP = "bovenaanzicht"
 

@@ -25,7 +25,7 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MigrationTest {
-    private val dir = File("schemas/nl.roeicoach.data.AppDatabase")
+    private val dir = File("../storage/schemas/nl.roeicoach.data.AppDatabase") // de schema-export van Room staat sinds fase 9b-5 in :storage
 
     private fun createV1(ctx: Context, name: String) = createFromSchema(ctx, name, 1)
 
@@ -195,6 +195,17 @@ class MigrationTest {
             assertEquals(false, s.needsAnalysis)
             assertEquals(11, s.strokeCount)
         } finally { db.close(); ctx.deleteDatabase("mig67.db") }
+    }
+
+    /**
+     * Fase 9b-5 (Room KMP): schema 7 en zijn identity-hash zijn gelijk gebleven aan die van de uitgebrachte versie (0.8.x). Wie dit wijzigt, wijzigt de database van bestaande gebruikers:
+     * dan hoort er een nieuwe schemaversie met migratie bij, geen aangepaste hash.
+     */
+    @Test fun schemaSevenIdentityHashIsUnchanged() {
+        val v7 = JSONObject(File(dir, "7.json").readText()).getJSONObject("database")
+        assertEquals(7, v7.getInt("version"))
+        assertEquals("b6e0b8dc472c73ca7e9f7fa7b34b08e8", v7.getString("identityHash"))
+        assertEquals(listOf("sessions", "strokes", "seats", "erg_strokes"), (0 until v7.getJSONArray("entities").length()).map { v7.getJSONArray("entities").getJSONObject(it).getString("tableName") })
     }
 
     @Test fun schemaFilesExistForBothVersions() {

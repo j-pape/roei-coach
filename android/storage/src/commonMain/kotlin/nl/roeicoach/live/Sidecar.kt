@@ -1,8 +1,5 @@
 package nl.roeicoach.live
 
-import android.util.JsonReader
-import android.util.JsonToken
-import android.util.JsonWriter
 import nl.roeicoach.analysis.RawExtraction
 import nl.roeicoach.core.BoatSample
 import nl.roeicoach.core.Landmark
@@ -11,10 +8,16 @@ import nl.roeicoach.core.Pt
 import nl.roeicoach.core.RawFrame
 import nl.roeicoach.core.Roi
 import nl.roeicoach.core.Stroke
-import java.io.BufferedWriter
-import java.io.File
-import java.io.FileReader
-import java.io.FileWriter
+import nl.roeicoach.json.JsonPull
+import nl.roeicoach.json.JsonStreamWriter
+import nl.roeicoach.json.JsonToken
+import nl.roeicoach.json.roundTo
+import nl.roeicoach.storage.Lock
+import okio.BufferedSink
+import okio.FileSystem
+import okio.Path
+import okio.buffer
+import okio.use
 
 /**
  * Zijspoor-bestand bij een live-opname (`<videonaam>.roei.json`), in een eigen formaat dat het keypoints-schema (docs/keypoints-schema.md) volgt waar
@@ -23,9 +26,10 @@ import java.io.FileWriter
  * (`strokes`), de GPS-reeks, de bootreferentie, de tikpunten en de app-versie. Tijden in seconden vanaf het eerste videobeeld.
  * Het wordt tijdens de opname beeld voor beeld weggeschreven (geen geheugengroei bij lange opnames).
  */
-class SidecarWriter(private val file: File) {
-    private val out: BufferedWriter = BufferedWriter(FileWriter(file.also { it.parentFile?.mkdirs() }), 1 shl 16)
-    private val w = JsonWriter(out)
+class SidecarWriter(private val fs: FileSystem, private val file: Path) {
+    private val lock = Lock()
+    private val out: BufferedSink = fs.also { f -> file.parent?.let { f.createDirectories(it) } }.sink(file).buffer()
+    private val w = JsonStreamWriter(out)
     private var t0: Double? = null
     private var frames = 0
     private var closed = false
@@ -38,12 +42,8 @@ class SidecarWriter(private val file: File) {
         val clock: SidecarClock? = null,
     )
 
-    init {
-        file.parentFile?.mkdirs()
-    }
-
     fun begin(h: Header) {
-        synchronized(this) {
+        lock.withLock {
         w.beginObject()
         w.name("format").value("roei-coach-live-sidecar")
         w.name("schemaVersion").value(if (h.clock != null) 2 else 1)
@@ -64,8 +64,8 @@ class SidecarWriter(private val file: File) {
 
     /** Eén beeld. Het eerste beeld legt de tijdnul vast. */
     fun addFrame(f: RawFrame) {
-        synchronized(this) {
-        if (closed) return@synchronized
+        lock.withLock {
+        if (closed) return@withLock
         val t = f.timeSec - (t0 ?: f.timeSec.also { t0 = it })
         w.beginObject()
         w.name("i").value(frames++)
@@ -97,8 +97,8 @@ class SidecarWriter(private val file: File) {
     )
 
     fun finish(f: Footer) {
-        synchronized(this) {
-        if (closed) return@synchronized
+        lock.withLock {
+        if (closed) return@withLock
         closed = true
         w.endArray()
         val zero = t0 ?: 0.0
@@ -137,12 +137,12 @@ class SidecarWriter(private val file: File) {
     }
 
     fun abort() {
-        synchronized(this) { if (!closed) { closed = true; runCatching { w.close() }; file.delete() } }
+        lock.withLock { if (!closed) { closed = true; runCatching { w.close() }; runCatching { fs.delete(file) } } }
     }
 
     val frameCount: Int get() = frames
 
-    private fun r(x: Double, d: Int): Double { val m = Math.pow(10.0, d.toDouble()); return Math.round(x * m) / m }
+    private fun r(x: Double, d: Int): Double = roundTo(x, d)
 }
 
 /** Gelezen zijspoor: ruwe beelden en GPS, genoeg om de analyse te laden zonder de beelden opnieuw door het model te halen. */
@@ -156,10 +156,10 @@ class SidecarData(
 
 object SidecarReader {
     /** Alleen GPS, halen en kopgegevens (de beelden worden overgeslagen: snel, ook voor lange opnames). */
-    fun readGpsOnly(file: File): SidecarData = read(file, skipFrames = true)
+    fun readGpsOnly(fs: FileSystem, file: Path): SidecarData = read(fs, file, skipFrames = true)
 
-    fun read(file: File, skipFrames: Boolean = false): SidecarData {
-        JsonReader(FileReader(file).buffered()).use { r ->
+    fun read(fs: FileSystem, file: Path, skipFrames: Boolean = false): SidecarData {
+        JsonPull(fs.source(file).buffer()).use { r ->
             var width = 0; var height = 0; var rotation = 0; var duration = 0.0; var appVersion = ""; var footMode = "none"; var seed: Pt? = null; var tap: Pt? = null; var ver = 0; var clock: SidecarClock? = null
             val frames = ArrayList<RawFrame>(); val gps = ArrayList<GpsPoint>(); val strokes = ArrayList<Stroke>()
             r.beginObject()
@@ -237,12 +237,12 @@ object SidecarReader {
         }
     }
 
-    private fun readSample(r: JsonReader): BoatSample {
+    private fun readSample(r: JsonPull): BoatSample {
         r.beginArray(); val tx = r.nextDouble(); val ty = r.nextDouble(); val ok = r.nextInt() == 1; val inl = r.nextInt(); r.endArray()
         return BoatSample(tx, ty, ok, inl)
     }
 
-    private fun readFrame(r: JsonReader): RawFrame {
+    private fun readFrame(r: JsonPull): RawFrame {
         var i = 0; var t = 0.0; var person: List<Landmark>? = null; var b: BoatSample? = null; var tp: BoatSample? = null; var roi: Roi? = null
         r.beginObject()
         while (r.hasNext()) when (r.nextName()) {

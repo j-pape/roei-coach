@@ -45,6 +45,9 @@ import java.io.File
 import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.gallery_analysis_failed
 import nl.roeicoach.shared.resources.gallery_open_failed
+import nl.roeicoach.data.save
+import nl.roeicoach.data.saveDrone
+import nl.roeicoach.live.readGpsOnly
 
 /** Stand van de MP4-export (leeft in de ViewModel, dus ook na draaien van het scherm). */
 sealed interface ExportState {

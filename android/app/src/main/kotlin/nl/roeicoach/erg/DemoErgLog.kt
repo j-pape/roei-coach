@@ -9,6 +9,7 @@ import nl.roeicoach.core.erg.RawErgPacket
 import nl.roeicoach.data.SessionStore
 import nl.roeicoach.live.SidecarClock
 import java.io.File
+import nl.roeicoach.data.attachErg
 
 /**
  * Demo-erg-log dat op de inpikken van een bestaande video-analyse past (debug en end-to-end tests): de halen van het log beginnen `offsetSec` vóór de inpikken, zodat de synchronisatie

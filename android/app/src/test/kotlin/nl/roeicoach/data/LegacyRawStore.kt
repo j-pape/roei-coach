@@ -19,16 +19,17 @@ import java.io.OutputStream
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
-/** Ruwe per-frame-analyse met de GPS-punten, zoals ze uit de beeldverwerking komen (de invoer van de rekenkern in :core). */
-class RawBundle(val raw: RawExtraction, val gps: List<GpsPoint>)
 
 /**
+ * LEGACY-KOPIE (testgereedschap, fase 9b-5): de `RawStore` van vóór de verhuizing naar `:storage`, letterlijk, met `android.util.JsonWriter`/`JsonReader` en `java.util.zip`.
+ * Dient om te bewijzen dat de nieuwe Okio-versie dezelfde bytes schrijft en bestanden van de oude versie leest. Niet gebruiken in productiecode.
+ *
  * De volledige per-frame-uitkomst van een analyse als gecomprimeerd JSON-bestand (`.json.gz`) naast de database. Het bevat de ruwe landmarks van de
  * roeier (33 punten per beeld), de romp- en bootpunt-metingen en het volgkader: alles wat de rekenkern uit :core nodig heeft. Heropenen leest dit
  * bestand en draait alleen de rekenkern (seconden); de video hoeft niet opnieuw door het model. Positie 6 decimalen (genormaliseerd: < 0,003 px op
  * 1080p), zichtbaarheid 4, bootmeting 3. Formaat: `roei-coach-session-raw`, schemaVersion 1.
  */
-object RawStore {
+object LegacyRawStore {
     const val FORMAT = "roei-coach-session-raw"
     const val SCHEMA = 1
 
