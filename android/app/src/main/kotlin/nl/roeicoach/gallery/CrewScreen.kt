@@ -382,7 +382,7 @@ private fun SeatCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupResult,
     val dim = hl != null && hl != k
     val refSeat = crew.seats[g.refSeat]
     Box(modifier = Modifier.alpha(if (dim) 0.55f else 1f)) {
-        CrewCard(CrewTexts.title(crew, k) + (if (ref == CrewReference.Crew) stringResource(Res.string.crew_vs_crew) else "") + ": " + CrewTexts.verdictLine(v, seat.armsBiased), if (hl == k) CrewTexts.color(k) else null) {
+        CrewCard(CrewTexts.title(crew, k) + (if (ref == CrewReference.Crew) " " + stringResource(Res.string.crew_vs_crew) else "") + ": " + CrewTexts.verdictLine(v, seat.armsBiased), if (hl == k) CrewTexts.color(k) else null) {
             Text(CrewTexts.eventLine("catch", tl.catchSummary, seat.armsBiased), style = MaterialTheme.typography.bodyMedium)
             Text(CrewTexts.eventLine("finish", tl.finishSummary, seat.armsBiased), style = MaterialTheme.typography.bodyMedium)
             Text(CrewTexts.consistencyLine(tl.catchSummary, tl.finishSummary), style = MaterialTheme.typography.bodySmall)
