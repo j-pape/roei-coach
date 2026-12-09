@@ -153,7 +153,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     if (firm == 0) conc.add(Conclusion("B.2", texts.s(Res.string.rp_c_seq_none), Tone.Neutral))
     else {
         val dOk = firmStrokes.count { it.timing!!.drive == SequenceVerdict.Ok }
-        val dEarlyFirm = firmStrokes.count { s -> s.timing!!.drive == SequenceVerdict.Early && s.timing.driveFindings.any { it.firm } }
+        val dEarlyFirm = firmStrokes.count { s -> s.timing!!.drive == SequenceVerdict.Early && s.timing!!.driveFindings.any { it.firm } }
         val dEarlyMaybe = firmStrokes.count { s -> s.timing!!.drive == SequenceVerdict.Early } - dEarlyFirm
         val dJudged = firmStrokes.count { it.timing!!.drive != SequenceVerdict.Unknown }
         conc.add(
@@ -164,7 +164,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
             },
         )
         val rOk = firmStrokes.count { it.timing!!.recovery == SequenceVerdict.Ok }
-        val rEarlyFirm = firmStrokes.count { s -> s.timing!!.recovery == SequenceVerdict.Early && s.timing.recoveryFindings.any { it.firm } }
+        val rEarlyFirm = firmStrokes.count { s -> s.timing!!.recovery == SequenceVerdict.Early && s.timing!!.recoveryFindings.any { it.firm } }
         val rEarlyMaybe = firmStrokes.count { s -> s.timing!!.recovery == SequenceVerdict.Early } - rEarlyFirm
         val rJudged = firmStrokes.count { it.timing!!.recovery != SequenceVerdict.Unknown }
         conc.add(

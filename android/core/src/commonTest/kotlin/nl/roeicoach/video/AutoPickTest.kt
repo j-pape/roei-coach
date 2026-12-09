@@ -1,9 +1,9 @@
 package nl.roeicoach.video
 
 import nl.roeicoach.core.Landmark
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class AutoPickTest {
     private fun c(x: Double, y: Double, t: Double) = AutoPick.Candidate(x, y, t)

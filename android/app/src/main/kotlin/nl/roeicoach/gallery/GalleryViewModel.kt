@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import nl.roeicoach.analysis.AnalysisResult
 import nl.roeicoach.analysis.DebugExport
 import nl.roeicoach.analysis.PoseModel
+import nl.roeicoach.analysis.PoseUse
 import nl.roeicoach.analysis.PoseRunner
 import nl.roeicoach.analysis.VideoAnalyzer
 import nl.roeicoach.core.withEventDefinition
@@ -332,7 +333,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
             val vw = s.video.width.toDouble(); val vh = s.video.height.toDouble()
             val poses = withContext(Dispatchers.Default) {
                 wide?.takeIf { it.first == s.timeSec }?.second ?: try {
-                    PoseRunner(getApplication(), PoseModel.FULL, mode = RunningMode.IMAGE, numPoses = 8).use { it.detect(s.preview, 0) }.also { wide = s.timeSec to it }
+                    PoseRunner(getApplication(), PoseModel.forUse(PoseUse.FindPersons), mode = RunningMode.IMAGE, numPoses = 8).use { it.detect(s.preview, 0) }.also { wide = s.timeSec to it }
                 } catch (e: Exception) { Log.w(TAG, "plaatsvoorstel mislukt", e); emptyList() }
             }
             // de gekozen slag: de detectie het dichtst bij de tik; daaruit romplengte en richting (naar de voeten)
@@ -738,7 +739,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Zoek personen op het volledige voorbeeldbeeld en laat [AutoPick] beslissen of de app zelf mag kiezen. */
     private fun autoDecide(bitmap: Bitmap, info: VideoInfo): AutoPick.Decision = try {
-        PoseRunner(getApplication(), PoseModel.FULL, mode = RunningMode.IMAGE, numPoses = 5).use { pose ->
+        PoseRunner(getApplication(), PoseModel.forUse(PoseUse.FindPersons), mode = RunningMode.IMAGE, numPoses = 5).use { pose ->
             val cands = pose.detect(bitmap, 0).mapNotNull { p ->
                 val m = torsoMeasure(p, 0.4, info.width.toDouble(), info.height.toDouble()) ?: return@mapNotNull null
                 AutoPick.Candidate(m.x, m.y, m.torsoPx / info.height)

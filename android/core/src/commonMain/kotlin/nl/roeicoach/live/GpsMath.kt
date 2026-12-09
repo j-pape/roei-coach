@@ -17,20 +17,24 @@ class GpsReading(val speedMps: Double?, val weak: Boolean, val hasFix: Boolean) 
 }
 
 object GpsMath {
+    /** Zoals toRadians in de JDK (17): graden x deze constante. */
+    private const val DEG_TO_RAD = 0.017453292519943295
+
     /** Tijd per 500 m (s) bij `speedMps`; null bij stilstand of onder [LiveParams.GPS_MIN_SPEED]. 4 m/s -> 125 s. */
     fun splitSec(speedMps: Double): Double? = if (speedMps < LiveParams.GPS_MIN_SPEED) null else 500.0 / speedMps
 
     /** "m:ss" met afronding op hele seconden (2:05). */
     fun formatSplit(sec: Double): String {
         val s = sec.roundToInt()
-        return "%d:%02d".format(s / 60, s % 60)
+        val rest = s % 60
+        return "${s / 60}:${if (rest < 10) "0" else ""}$rest"
     }
 
     /** Afstand in meters tussen twee posities (equirectangulaire benadering, ruim goed genoeg voor 1 s tussen fixes). */
     fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val r = 6_371_000.0
-        val x = Math.toRadians(lon2 - lon1) * cos(Math.toRadians((lat1 + lat2) / 2))
-        val y = Math.toRadians(lat2 - lat1)
+        val x = (lon2 - lon1) * DEG_TO_RAD * cos(((lat1 + lat2) / 2) * DEG_TO_RAD)
+        val y = (lat2 - lat1) * DEG_TO_RAD
         return hypot(x, y) * r
     }
 }

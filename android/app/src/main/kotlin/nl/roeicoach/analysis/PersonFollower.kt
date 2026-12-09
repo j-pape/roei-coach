@@ -64,8 +64,8 @@ class PersonFollower(
     fps: Double,
     initialRoi: Roi,
     preferGpu: Boolean = false,
-    /** Pose-model, ook voor de herdetectie. Galerij/ploeg: [PoseModel.analysis] (heavy); live: full. */
-    private val model: PoseModel = PoseModel.FULL,
+    /** Pose-model, ook voor de herdetectie. Galerij/ploeg: [PoseUse.RecordedAnalysis] (heavy); live: full. */
+    private val model: PoseModel = PoseModel.forUse(PoseUse.Live),
     /** Live: de uitsnede mag tot [YuvCrop.ALIAS_MAX_SCALE] x verkleind worden in het snelle pad (de galerij houdt de supersampling). */
     private val fastDownscale: Boolean = false,
     /**

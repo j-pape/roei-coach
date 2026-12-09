@@ -17,18 +17,6 @@ import java.io.FileReader
 import java.io.FileWriter
 
 /**
- * Klokgegevens (sidecar schemaVersion 2): absolute cameratijdstempel (ns) van het eerste beeld in het zijspoor (videotijd 0), de bron van de camerastempels
- * (`REALTIME` of `UNKNOWN`, SENSOR_INFO_TIMESTAMP_SOURCE) en een referentiepaar (`elapsedRealtimeNanos`, `System.nanoTime`) genomen bij het starten van de opname.
- * Zie `nl.roeicoach.core.erg.ErgClock` voor de mapping naar de telefoonklok van het erg-log.
- */
-class SidecarClock(val frame0CameraNs: Long, val timestampSource: String, val refElapsedRealtimeNs: Long, val refNanoTimeNs: Long) {
-    fun mapping() = nl.roeicoach.core.erg.ErgClock.phoneVideoMap(frame0CameraNs, nl.roeicoach.core.erg.ErgClock.sourceOf(timestampSource), refElapsedRealtimeNs, refNanoTimeNs)
-}
-
-/** Eén GPS-punt in het zijspoor: tijd (s) vanaf het begin van de opname, positie, snelheid (m/s) en nauwkeurigheid (m). */
-class GpsPoint(val t: Double, val lat: Double, val lon: Double, val speedMps: Double?, val accuracyM: Double?)
-
-/**
  * Zijspoor-bestand bij een live-opname (`<videonaam>.roei.json`), in een eigen formaat dat het keypoints-schema (docs/keypoints-schema.md) volgt waar
  * dat past: per beeld de ruwe landmarks (`p`: x, y, zichtbaarheid plat, genormaliseerd in het getoonde beeld, zoals in de debug-export), de
  * romp-meting (`b`) en de bootpunt-meting (`tp`) als `[tx, ty, ok, inliers]`, het volgkader (`roi`). Daarnaast de halen zoals de coach ze live zag
@@ -67,7 +55,7 @@ class SidecarWriter(private val file: File) {
             w.name("clock").beginObject().name("frame0CameraNs").value(c.frame0CameraNs).name("timestampSource").value(c.timestampSource)
                 .name("refElapsedRealtimeNs").value(c.refElapsedRealtimeNs).name("refNanoTimeNs").value(c.refNanoTimeNs).endObject()
         }
-        w.name("model").value("pose_landmarker_full").name("delegate").value(h.delegate)
+        w.name("model").value(nl.roeicoach.analysis.PoseModel.forUse(nl.roeicoach.analysis.PoseUse.Live).modelName).name("delegate").value(h.delegate)
         w.name("rowerTap")
         if (h.rowerTap == null) w.nullValue() else w.beginObject().name("x").value(h.rowerTap.x).name("y").value(h.rowerTap.y).name("atSec").value(h.rowerTapAtSec ?: 0.0).endObject()
         w.name("frames").beginArray()
@@ -124,8 +112,8 @@ class SidecarWriter(private val file: File) {
         w.name("gps").beginArray()
         for (g in f.gps) {
             w.beginObject().name("t").value(r(g.t, 2)).name("lat").value(g.lat).name("lon").value(g.lon)
-            w.name("speed"); if (g.speedMps == null) w.nullValue() else w.value(r(g.speedMps, 2))
-            w.name("acc"); if (g.accuracyM == null) w.nullValue() else w.value(r(g.accuracyM, 1))
+            w.name("speed"); if (g.speedMps == null) w.nullValue() else w.value(r(g.speedMps!!, 2))
+            w.name("acc"); if (g.accuracyM == null) w.nullValue() else w.value(r(g.accuracyM!!, 1))
             w.endObject()
         }
         w.endArray()
@@ -272,18 +260,5 @@ object SidecarReader {
         }
         r.endObject()
         return RawFrame(i, t, listOfNotNull(person), roi?.let { listOf(PersonRoi(0, it)) }, b, tp)
-    }
-}
-
-/** GPS bij het afspelen van een opname: gladgestreken snelheid (venster [LiveParams.GPS_WINDOW_SEC]) op afspeeltijd `t` uit de GPS-punten van het zijspoor. */
-object GpsPlayback {
-    fun at(points: List<GpsPoint>, t: Double): GpsReading {
-        if (points.isEmpty()) return GpsReading.NONE
-        val s = SpeedSmoother()
-        for (p in points) {
-            if (p.t > t) break
-            s.add(GpsFix(p.t, p.speedMps, p.accuracyM, p.lat, p.lon))
-        }
-        return s.reading(t)
     }
 }

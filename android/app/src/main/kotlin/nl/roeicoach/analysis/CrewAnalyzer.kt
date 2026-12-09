@@ -22,18 +22,6 @@ import nl.roeicoach.video.PersonPick
 import nl.roeicoach.video.VideoDecoder
 import kotlin.math.roundToLong
 
-/** Ruwe uitkomst van het ploeg-volgen: per plaats (0 = slag) een eigen [RawExtraction] met een gedeeld bootkader (romp-volgen draait één keer per boot). */
-class CrewRaw(
-    val seats: List<RawExtraction>,
-    /** Per plaats: aantal beelden waarin de plaats door de ploegregels (volgorde, dezelfde persoon, buiten de slag) is geweigerd. */
-    val vetoed: IntArray,
-    /** Per plaats: aantal beelden zonder detectie. */
-    val missing: IntArray,
-    val direction: Int,
-    /** Per plaats: kandidaten die het stijve plaatsmodel (buiten de slag) heeft geweigerd. */
-    val rejected: IntArray = IntArray(seats.size),
-)
-
 /**
  * Beeldverwerking voor een ploeg (fase 5a): per plaats een eigen [PersonFollower] (numPoses = 1, eigen volgkader), één romp-volgen voor de boot (met de
  * pose van de slag als hint), en de ploegregels uit :core (`CrewTrack.kt`): identiteitspoort 1,1 T, stijf plaatsmodel (de heup blijft binnen de slag van de
@@ -94,7 +82,7 @@ object CrewAnalyzer {
                     val t = nl.roeicoach.core.torsoMeasure(p, 0.4, vw, vh)?.torsoPx
                     (r == null || h == null || t == null || s0 == null || r.inRange(h - s0, t)).also { ok -> if (!ok) rejected[k]++ }
                 }
-                followers.add(PersonFollower(context, vw, vh, info.rotation, fps, seeds[k], preferGpu, PoseModel.analysis, false, if (n > 1) CrewTrackParams.IDENTITY_GATE_T else null, if (n > 1 && k > 0) accept else null, n > 1, if (k == 0 && n == 1) 60 else Int.MAX_VALUE))
+                followers.add(PersonFollower(context, vw, vh, info.rotation, fps, seeds[k], preferGpu, PoseModel.forUse(PoseUse.RecordedAnalysis), false, if (n > 1) CrewTrackParams.IDENTITY_GATE_T else null, if (n > 1 && k > 0) accept else null, n > 1, if (k == 0 && n == 1) 60 else Int.MAX_VALUE))
             }
             var stopped = false
             decoder.decodeRaster(fps, startSec) { i, pts, frame ->

@@ -1,9 +1,9 @@
 package nl.roeicoach.video
 
 import nl.roeicoach.core.Stroke
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.Test
 
 class LoopLogicTest {
     private fun stroke(i: Int, c: Double, f: Double, n: Double) = Stroke(i, c, f, n, n - c, f - c, n - f, 60 / (n - c), 60 / (n - c))

@@ -101,7 +101,7 @@ class AnalysisResult(
             // opgenomen video: offline-modus (heupgemiddelde met naar binnen geschoven randvensters); live blijft causaal
             val mp = paramsForMode(mode, baseParams)
             val params = mp.analysis
-            val t0 = System.nanoTime()
+            val t0 = nl.roeicoach.core.MonoClock.nanoTime()
             val size = VideoSize(raw.video.width.toDouble(), raw.video.height.toDouble())
             val a = analyse(raw.frames, size, params)
             val track = a.derived.tracks.firstOrNull()
@@ -123,7 +123,7 @@ class AnalysisResult(
             } else if (track != null) {
                 legs = legModel(a.frames, track.personIndex, track.side, size.width, size.height, mv, mp.legs, emptyList(), hullBoat, true, LegExtra(tapBoat, if (raw.footAuto) null else raw.footTapPx))
             }
-            val coreMs = (System.nanoTime() - t0) / 1_000_000
+            val coreMs = (nl.roeicoach.core.MonoClock.nanoTime() - t0) / 1_000_000
             return AnalysisResult(
                 fileName, raw.video, raw.fps, params, raw, a.frames, track, strokes, cycles, assessed, legs,
                 DoubleArray(a.frames.size) { a.frames[it].timeSec }, coreMs, mode, hullBoat, tapBoat,

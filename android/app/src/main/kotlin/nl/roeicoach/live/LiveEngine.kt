@@ -294,7 +294,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
 
     /** Zoekt personen op het hele beeld en laat de selector beslissen; bij een winnaar volgt de gewone tik-route ([beginTracking] bij het volgende beeld). */
     private fun runAutoSelect(f: PooledFrame) {
-        val pose = autoPose ?: PoseRunner(context, nl.roeicoach.analysis.PoseModel.FULL, preferGpu = false, mode = com.google.mediapipe.tasks.vision.core.RunningMode.IMAGE, numPoses = 5).also { autoPose = it }
+        val pose = autoPose ?: PoseRunner(context, nl.roeicoach.analysis.PoseModel.forUse(nl.roeicoach.analysis.PoseUse.FindPersons), preferGpu = false, mode = com.google.mediapipe.tasks.vision.core.RunningMode.IMAGE, numPoses = 5).also { autoPose = it }
         val cr = autoCropper ?: nl.roeicoach.analysis.Cropper().also { autoCropper = it }
         val bmp = cr.crop(f.yuv(), Roi(0.0, 0.0, 1.0, 1.0), rotation, dispW.toDouble(), dispH.toDouble(), 640.0, true)
         val persons = pose.detect(bmp, 0)
@@ -316,7 +316,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
     private fun beginTracking(tap: Tap) {
         resetPipeline("tik")
         val roi = RoiSelection.initialRoiAt(tap.roiCenter.x, tap.roiCenter.y, dispW, dispH)
-        follower = PersonFollower(context, dispW.toDouble(), dispH.toDouble(), rotation, VideoAnalyzer.FPS, roi, preferGpu = false, model = nl.roeicoach.analysis.PoseModel.FULL, fastDownscale = true)
+        follower = PersonFollower(context, dispW.toDouble(), dispH.toDouble(), rotation, VideoAnalyzer.FPS, roi, preferGpu = false, model = nl.roeicoach.analysis.PoseModel.forUse(nl.roeicoach.analysis.PoseUse.Live), fastDownscale = true)
         delegateUsed = follower!!.delegateUsed
         tracking = true
         onEvent(LiveEvent.Started)
