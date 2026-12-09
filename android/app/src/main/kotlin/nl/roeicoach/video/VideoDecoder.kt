@@ -8,17 +8,6 @@ import android.net.Uri
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Eigenschappen van de video zoals de coach hem ziet (na rotatie). */
-class VideoInfo(
-    /** Afmetingen van het getoonde beeld (na rotatie). */
-    val width: Int,
-    val height: Int,
-    val rotation: Int,
-    val durationSec: Double,
-    val mime: String,
-    val frameRateHint: Double,
-)
-
 /**
  * Decodeert een video frame voor frame met MediaExtractor + MediaCodec (naar buffers, niet naar een scherm) en levert het
  * analyseraster (zie [FrameRaster]).

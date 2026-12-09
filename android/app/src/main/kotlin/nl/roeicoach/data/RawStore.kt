@@ -60,7 +60,7 @@ object RawStore {
         val t = r.timing
         w.name("timing").beginObject().name("decodeMs").value(t.decodeMs).name("cropMs").value(t.cropMs).name("poseMs").value(t.poseMs).name("redetectMs").value(t.redetectMs)
         w.name("decoderName"); if (t.decoderName == null) w.nullValue() else w.value(t.decoderName)
-        w.name("decoderHardware"); if (t.decoderHardware == null) w.nullValue() else w.value(t.decoderHardware)
+        w.name("decoderHardware"); if (t.decoderHardware == null) w.nullValue() else w.value(t.decoderHardware!!)
         w.name("softwareFallback").value(t.softwareFallback).name("delegate").value(t.delegate)
         w.name("torsoMedianPx").value(t.torsoMedianPx).name("torsoMinPx").value(t.torsoMinPx).name("cropMedianPx").value(t.cropMedianPx).name("cropMinPx").value(t.cropMinPx).endObject()
         w.name("gps").beginArray()

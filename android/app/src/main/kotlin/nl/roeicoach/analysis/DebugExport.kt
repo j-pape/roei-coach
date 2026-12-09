@@ -78,7 +78,7 @@ object DebugExport {
             for ((i, f) in res.frames.withIndex()) {
                 val p = f.persons.firstOrNull()?.smoothed
                 val dl = if (p == null) null else nl.roeicoach.core.displayLeg(
-                    lm, i, nl.roeicoach.core.Pt(p[idx.hip].x * res.video.width, p[idx.hip].y * res.video.height), res.track.direction, f.timeSec,
+                    lm, i, nl.roeicoach.core.Pt(p[idx.hip].x * res.video.width, p[idx.hip].y * res.video.height), res.track!!.direction, f.timeSec,
                 )
                 drawn.put(if (dl == null) JSONObject.NULL else JSONArray(listOf(r(dl.knee.x, 2), r(dl.knee.y, 2), r(dl.foot.x, 2), r(dl.foot.y, 2))))
             }

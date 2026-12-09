@@ -126,7 +126,7 @@ object SessionAnalytics {
         val good = selection.indices
         val spms = strokes.map { it.spm }
         val mean = if (spms.isEmpty()) null else spms.average()
-        val std = if (spms.size < 2) null else Math.sqrt(spms.sumOf { (it - mean!!) * (it - mean) } / (spms.size - 1))
+        val std = if (spms.size < 2) null else kotlin.math.sqrt(spms.sumOf { (it - mean!!) * (it - mean) } / (spms.size - 1))
         val kpiMean = if (good.isEmpty()) null else meanKpis(good.map { strokes[it].kpi!!.kpis })
         val torsoPx = r.raw.timing.torsoMedianPx.takeIf { it > 0 } ?: assessed?.series?.firstOrNull()?.torsoPx
         return SessionDerived(

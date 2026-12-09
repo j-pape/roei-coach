@@ -69,7 +69,7 @@ class HullStep(private val vw: Int, private val vh: Int, private val rotation: I
     private var frameNo = 0
     private var prevSkipped = false
     private var lastHull: BoatSample? = null
-    private val tapOk = java.util.ArrayDeque<Boolean>()
+    private val tapOk = ArrayDeque<Boolean>()
     var skippedFrames = 0; private set
 
     private fun tapReliable(): Boolean {
@@ -78,16 +78,16 @@ class HullStep(private val vw: Int, private val vh: Int, private val rotation: I
     }
 
     private fun run(tracker: HullTracker, frame: YuvFrame, hint: HullHint, isHull: Boolean): BoatSample? {
-        val t0 = System.nanoTime()
+        val t0 = nl.roeicoach.core.MonoClock.nanoTime()
         val r = tracker.cropRegion(hint.hip, hint.torsoPx, vw, vh) ?: return null
         val w = r.x1 - r.x0
         val h = r.y1 - r.y0
         if (w < 16 || h < 16) return null
         if (buf.size < w * h) buf = ByteArray(w * h)
         LumaCrop.crop(frame, rotation, r.x0, r.y0, r.x1, r.y1, buf)
-        val t1 = System.nanoTime()
+        val t1 = nl.roeicoach.core.MonoClock.nanoTime()
         val s = tracker.update(GrayImage(buf, w, h, r.x0, r.y0), hint)
-        val t2 = System.nanoTime()
+        val t2 = nl.roeicoach.core.MonoClock.nanoTime()
         if (isHull) {
             hullCropNs += t1 - t0; hullNs += t2 - t0; hullFrames++
             pyramidNs += tracker.lastPyramidNs; trackNs += tracker.lastTrackNs; seedNs += tracker.lastSeedNs

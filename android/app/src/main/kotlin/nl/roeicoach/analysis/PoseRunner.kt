@@ -17,8 +17,8 @@ import nl.roeicoach.core.Pose
  */
 class PoseRunner(
     context: Context,
-    /** Welk model: expliciet per gebruik. Opgenomen-video-analyse (galerij) gebruikt [PoseModel.HEAVY], de live-stand en het zoeken van personen [PoseModel.FULL]. */
-    val model: PoseModel = PoseModel.FULL,
+    /** Welk model: expliciet per gebruik. Opgenomen-video-analyse (galerij) gebruikt [PoseUse.RecordedAnalysis] (heavy), de live-stand en het zoeken van personen [PoseUse.Live] en [PoseUse.FindPersons] (full). */
+    val model: PoseModel = PoseModel.forUse(PoseUse.FindPersons),
     /** GPU gewenst: bij een fout (geen ondersteuning, init mislukt) volgt automatisch de CPU-delegate; zie [delegateUsed]. */
     preferGpu: Boolean = false,
     minConfidence: Float = 0.5f,
@@ -79,23 +79,6 @@ class PoseRunner(
 
     companion object {
         /** Naam van het model dat de opgenomen-video-analyse gebruikt ([PoseModel.HEAVY]), voor info- en exportteksten. */
-        val MODEL_NAME: String get() = PoseModel.analysis.modelName
-    }
-}
-
-/**
- * Pose-modellen die als asset in de APK zitten. De Gradle-taken `fetchPoseModelFull` en `fetchPoseModelHeavy` voegen ze toe (niet in git).
- * Heavy is nauwkeuriger (lab-meting: rug-bijdrage ca. 7-9 % in plaats van ca. 15 % fout) maar ca. 3x trager per beeld; daarom
- * gebruikt alleen de analyse van opgenomen video heavy ([analysis]) en blijft de live-stand op full.
- */
-enum class PoseModel(val modelName: String) {
-    FULL("pose_landmarker_full"),
-    HEAVY("pose_landmarker_heavy");
-
-    val asset: String get() = "models/$modelName.task"
-
-    companion object {
-        /** Model voor de analyse van opgenomen video (galerij, ploeg). Alleen DebugAutoRun (debuggable builds, `--es debug_model full`) zet dit om voor tijdsvergelijkingen. */
-        @Volatile var analysis: PoseModel = HEAVY
+        val MODEL_NAME: String get() = PoseModel.forUse(PoseUse.RecordedAnalysis).modelName
     }
 }

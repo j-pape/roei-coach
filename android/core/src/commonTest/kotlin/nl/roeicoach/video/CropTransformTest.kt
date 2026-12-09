@@ -1,9 +1,8 @@
 package nl.roeicoach.video
 
 import nl.roeicoach.core.Roi
-import org.junit.jupiter.api.Assertions.assertArrayEquals
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class CropTransformTest {
     private fun close(a: Pair<Double, Double>, x: Double, y: Double) {
@@ -32,7 +31,7 @@ class CropTransformTest {
     @Test
     fun sourceRectUnrotatedIsPixels() {
         val r = CropTransform.sourceRect(Roi(0.5, 0.25, 0.1, 0.2), 1920, 1080, 0)
-        assertArrayEquals(doubleArrayOf(960.0, 270.0, 1152.0, 486.0), r, 1e-9)
+        assertArrayClose(doubleArrayOf(960.0, 270.0, 1152.0, 486.0), r, 1e-9)
     }
 
     /** Een kader rechtsboven in een portretbeeld (bron 1920x1080 liggend, 90 graden) ligt in de bron linksboven. */
@@ -40,6 +39,11 @@ class CropTransformTest {
     fun sourceRectRotated90() {
         val r = CropTransform.sourceRect(Roi(0.8, 0.0, 0.2, 0.1), 1920, 1080, 90)
         // getoond 1080 x 1920; de bron is (x, y) = (v, 1-u): x 0..0.1, y 0..0.2
-        assertArrayEquals(doubleArrayOf(0.0, 0.0, 0.1 * 1920, 0.2 * 1080), r, 1e-9)
+        assertArrayClose(doubleArrayOf(0.0, 0.0, 0.1 * 1920, 0.2 * 1080), r, 1e-9)
     }
+}
+
+private fun assertArrayClose(expected: DoubleArray, actual: DoubleArray, tol: Double) {
+    assertEquals(expected.size, actual.size)
+    for (i in expected.indices) assertEquals(expected[i], actual[i], tol)
 }

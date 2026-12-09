@@ -19,7 +19,7 @@ object LumaCrop {
         when (rot) {
             0 -> for (dy in 0 until h) {
                 val row = (f.cropTop + y0 + dy) * ys + (f.cropLeft + x0) * yp
-                if (yp == 1) System.arraycopy(src, row, out, dy * w, w) else for (dx in 0 until w) out[dy * w + dx] = src[row + dx * yp]
+                if (yp == 1) src.copyInto(out, dy * w, row, row + w) else for (dx in 0 until w) out[dy * w + dx] = src[row + dx * yp]
             }
             180 -> for (dy in 0 until h) for (dx in 0 until w) {
                 out[dy * w + dx] = src[(f.cropTop + f.height - 1 - (y0 + dy)) * ys + (f.cropLeft + f.width - 1 - (x0 + dx)) * yp]

@@ -32,11 +32,11 @@ class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullS
         if (step.tapActive && !step.tapLost) return
         if (n < MIN_FRAMES || n - lastTryAt < RETRY_FRAMES) return
         lastTryAt = n
-        val t0 = System.nanoTime()
+        val t0 = nl.roeicoach.core.MonoClock.nanoTime()
         val p = estimate(frames, size, params)
         if (p != null) step.seedTap(p)
         tries++
-        tryNs += System.nanoTime() - t0
+        tryNs += nl.roeicoach.core.MonoClock.nanoTime() - t0
     }
 
     /** Plek van de voet in het laatste beeld (pixels van het getoonde beeld), of null als er nog geen betrouwbare schatting is. */

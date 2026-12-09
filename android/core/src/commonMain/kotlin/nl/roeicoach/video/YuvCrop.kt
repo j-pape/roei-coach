@@ -155,8 +155,6 @@ object YuvCrop {
     }
 
 
-    private val scratch = ThreadLocal<IntArray>()
-
     /**
      * Snelle versie voor 90 en 270 graden (geen verkleining): de uitsnede wordt eerst in bronrichting gemaakt met het snelle pad voor rotatie 0
      * (zelfde kolom- en rijtabellen, alleen opeenvolgende geheugentoegang) en daarna getransponeerd naar het getoonde beeld. Nodig omdat een camera die in
@@ -165,8 +163,7 @@ object YuvCrop {
      */
     private fun cropToArgbRotated(f: YuvFrame, roi: Roi, r270: Boolean, outW: Int, outH: Int, out: IntArray, allowAlias: Boolean) {
         val n = outW * outH
-        var s = scratch.get()
-        if (s == null || s.size < n) { s = IntArray(n); scratch.set(s) }
+        val s = scratchInts(n)
         val src = if (r270) Roi(1 - (roi.y + roi.h), roi.x, roi.h, roi.w) else Roi(roi.y, 1 - (roi.x + roi.w), roi.h, roi.w)
         // bronbeeld-uitsnede: breedte outH (loopt mee met de getoonde rij), hoogte outW (loopt mee met de getoonde kolom)
         cropToArgb(f, src, 0, outH, outW, s, allowAlias)

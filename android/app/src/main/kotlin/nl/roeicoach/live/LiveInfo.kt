@@ -57,7 +57,7 @@ object LiveInfo {
             ),
         )
         out.add(s(Res.string.live_info_h_pipeline))
-        out.add(s(Res.string.info_model, nl.roeicoach.analysis.PoseModel.FULL.modelName, e.delegateUsed))
+        out.add(s(Res.string.info_model, nl.roeicoach.analysis.PoseModel.forUse(nl.roeicoach.analysis.PoseUse.Live).modelName, e.delegateUsed))
         out.add(s(Res.string.live_info_frames, st.framesIn, st.framesDone, st.framesDropped, f0(e.governor.fps), st.fpsSwitches, f1(e.governor.avgMs)))
         out.add(s(Res.string.live_info_steps, f1(st.cropMs), f1(st.poseMs), f1(st.poseThreadMs)))
         out.add(s(Res.string.live_info_snap, f1(st.fastMs), f0(st.latencyMs)))
