@@ -192,7 +192,7 @@ class ErgStoreTest {
         // momenten liggen binnen de video (voor stilstaande beelden) en de teksten bestaan
         for (f in comb.findings) for (t in f.videoMoments) assertTrue("moment $t buiten de video", t > 0 && t < o.entity.durationSec + 1)
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        for (f in comb.findings) assertTrue(nl.roeicoach.erg.ErgFindingTexts.text(ctx, f).length > 20)
+        for (f in comb.findings) assertTrue(nl.roeicoach.erg.ErgFindingTexts.text(f).length > 20)
         assertNotNull(comb.meanCurve); assertEquals(10, comb.meanCurve!!.count)
         // zonder late en dubbele pieken in het log: die bevindingen verschijnen niet
         val id2 = savedPm5(lateModulo = 0, doubleEvery = 0)

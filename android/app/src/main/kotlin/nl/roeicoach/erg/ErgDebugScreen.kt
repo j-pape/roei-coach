@@ -78,21 +78,8 @@ import nl.roeicoach.shared.resources.erg_stroke_count
 import nl.roeicoach.shared.resources.erg_title
 import nl.roeicoach.ui.str
 
-/** Melding bij een toestand, in gewoon Nederlands (teksten in strings.xml). */
-fun ergStateText(ctx: android.content.Context, s: ErgConnState): String = when (s) {
-    ErgConnState.Idle -> str(Res.string.erg_state_idle)
-    ErgConnState.BluetoothOff -> str(Res.string.erg_err_bt_off)
-    ErgConnState.NoPermission -> str(if (android.os.Build.VERSION.SDK_INT >= 31) Res.string.erg_err_perm_31 else Res.string.erg_err_perm_29)
-    ErgConnState.Scanning -> str(Res.string.erg_state_scanning)
-    ErgConnState.Connecting -> str(Res.string.erg_state_connecting)
-    is ErgConnState.Connected -> if (s.firmware != null) str(Res.string.erg_state_connected_fw, s.deviceName, s.firmware) else str(Res.string.erg_state_connected, s.deviceName)
-    is ErgConnState.Reconnecting -> str(Res.string.erg_state_reconnecting, s.attempt, s.maxAttempts)
-    is ErgConnState.Lost -> str(Res.string.erg_state_lost, s.reason)
-    is ErgConnState.Failed -> s.reason
-}
-
-/** Pace in s per 500 m als m:ss.t. */
-fun ergPaceText(sec: Double): String { val t = (sec * 10).roundToInt(); return "%d:%02d.%d".format(t / 600, t / 10 % 60, t % 10) }
+/** Melding bij een toestand, in gewoon Nederlands (de tekst zelf staat in :shared; de melding bij ontbrekende toestemming hangt van de Android-versie af). */
+fun ergStateText(ctx: android.content.Context, s: ErgConnState): String = ergStateText(s, ErgPermissions.message(ctx, ErgBlock.NO_PERMISSION))
 
 /**
  * Tijdelijk testscherm (alleen debug-build, via Instellingen of `--es debug_erg ...`): apparaat kiezen, verbinden, status, live getallen en bij de PM5 de laatste krachtcurve.
@@ -162,11 +149,11 @@ fun ErgDebugScreen(vm: ErgViewModel, onBack: () -> Unit) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppButton({ vm.disconnect() }, enabled = state !is ErgConnState.Idle) { Text(stringResource(Res.string.erg_disconnect)) }
                         if (vm.isDemo) AppOutlinedButton({ vm.simulateLoss() }, enabled = state is ErgConnState.Connected) { Text(stringResource(Res.string.erg_simulate_loss)) }
-                        AppOutlinedButton({ vm.shareableLog()?.let { ErgShare.share(ctx, it) } ?: run { message = str(Res.string.erg_no_log) } }) {
+                        AppOutlinedButton({ vm.shareableLog()?.let { ErgShare.share(ctx, java.io.File(it)) } ?: run { message = str(Res.string.erg_no_log) } }) {
                             Text(stringResource(Res.string.erg_share_raw))
                         }
                     }
-                    logFile?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    logFile?.let { Text(it.substringAfterLast('/'), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         }

@@ -7,13 +7,13 @@ import kotlin.math.floor
 import kotlin.time.TimeSource
 
 /** Zoals `java.lang.Math.round(double)` (en JS `Math.round`): half omhoog, NaN -> 0, verzadigend. Exact, ook voor 0.49999999999999994. */
-internal fun roundHalfUp(x: Double): Long {
+fun roundHalfUp(x: Double): Long {
     val f = floor(x)
     return (if (x - f >= 0.5) f + 1.0 else f).toLong()
 }
 
 /** Zoals `String.format(Locale.ROOT, "%.<decimals>f", x)`: afronden half omhoog op de kortste decimale weergave van de Double (zoals java.util.Formatter). */
-internal fun formatFixed(x: Double, decimals: Int): String {
+fun formatFixed(x: Double, decimals: Int): String {
     if (x.isNaN()) return "NaN"
     if (x.isInfinite()) return if (x > 0) "Infinity" else "-Infinity"
     val negative = x < 0 || (x == 0.0 && 1.0 / x < 0)

@@ -6,31 +6,45 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import nl.roeicoach.drone.DroneScreen
+import nl.roeicoach.erg.ErgDebugScreen
+import nl.roeicoach.erg.ErgLiveHooks
+import nl.roeicoach.erg.ErgViewModel
 import nl.roeicoach.gallery.DebugAutoRun
-import nl.roeicoach.gallery.GalleryScreen
+import nl.roeicoach.gallery.ExoVideoPlayer
 import nl.roeicoach.gallery.GalleryViewModel
 import nl.roeicoach.live.LiveScreen
 import nl.roeicoach.live.LiveViewModel
 import nl.roeicoach.sessions.SessionsDebug
-import nl.roeicoach.sessions.SessionsScreen
 import nl.roeicoach.sessions.SessionsViewModel
+import nl.roeicoach.ui.AndroidPlatformActions
+import nl.roeicoach.ui.AppNav
 import nl.roeicoach.ui.AppSettings
-import nl.roeicoach.ui.HelpScreen
-import nl.roeicoach.ui.HomeScreen
-import nl.roeicoach.ui.SettingsScreen
+import nl.roeicoach.ui.LocalPlatformActions
+import nl.roeicoach.ui.LocalVideoSurface
+import nl.roeicoach.ui.NavSlots
+import nl.roeicoach.ui.androidVideoSurface
 import nl.roeicoach.ui.appVersion
+import nl.roeicoach.ui.rememberAndroidBluetoothAccess
 import nl.roeicoach.ui.theme.RoeiCoachTheme
 
+/** ViewModels die een `Application` nodig hebben via een eigen constructorfunctie (de gedeelde ViewModels in :shared zijn gewone `ViewModel`s zonder Android-types). */
+private inline fun <reified T : ViewModel> ComponentActivity.vm(crossinline make: () -> T) = viewModels<T> {
+    object : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <V : ViewModel> create(modelClass: Class<V>): V = make() as V
+    }
+}
+
 class MainActivity : ComponentActivity() {
-    private val gallery: GalleryViewModel by viewModels()
+    private val gallery: GalleryViewModel by vm { GalleryViewModel(application) }
     private val live: LiveViewModel by viewModels()
-    private val sessions: SessionsViewModel by viewModels()
-    private val erg: nl.roeicoach.erg.ErgViewModel by viewModels()
+    private val sessions: SessionsViewModel by vm { SessionsViewModel(application) }
+    private val erg: ErgViewModel by vm { ErgViewModel(application) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,21 +56,25 @@ class MainActivity : ComponentActivity() {
         setContent {
             RoeiCoachTheme {
                 val version = remember { appVersion(this@MainActivity) }
-                var settingsOpen by rememberSaveable { mutableStateOf(false) }
-                var helpOpen by rememberSaveable { mutableStateOf(false) }
                 val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-                if (erg.screenOpen) nl.roeicoach.erg.ErgScreen(erg, live, onBack = { erg.screenOpen = false }, onAnalysis = { id -> erg.screenOpen = false; sessions.open = true; if (id != null) sessions.analyse(id) })
-                else if (erg.open) nl.roeicoach.erg.ErgDebugScreen(erg, onBack = { erg.open = false })
-                else if (live.liveOpen) LiveScreen(live, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; sessions.open = true; sessions.analyse(id) })
-                else if (gallery.galleryOpen) GalleryScreen(gallery, onBack = { gallery.galleryOpen = false })
-                else if (sessions.open) SessionsScreen(sessions, gallery, onBack = { sessions.open = false })
-                else if (settingsOpen) SettingsScreen(AppSettings.get(this), onBack = { settingsOpen = false }, onUseGpuChanged = { gallery.useGpu = it }, onErgDebug = if (debuggable) ({ erg.sessionMode = false; erg.open = true }) else null)
-                else if (helpOpen) HelpScreen(version = version, onBack = { helpOpen = false }, onOpenUrl = ::openUrl)
-                else HomeScreen(
-                    version = version,
-                    onGallery = { gallery.galleryOpen = true }, onLive = { live.liveOpen = true }, onAnalysis = { sessions.open = true },
-                    onSettings = { settingsOpen = true }, onHelp = { helpOpen = true }, onErg = { erg.sessionMode = true; erg.screenOpen = true },
-                )
+                val actions = remember { AndroidPlatformActions(this@MainActivity) }
+                CompositionLocalProvider(LocalPlatformActions provides actions, LocalVideoSurface provides androidVideoSurface) {
+                    AppNav(
+                        version = version, settings = AppSettings.get(this), gallery = gallery, sessions = sessions, erg = erg,
+                        bluetooth = { onResult -> rememberAndroidBluetoothAccess(onResult) },
+                        slots = NavSlots(
+                            liveOpen = live.liveOpen,
+                            live = { onAnalyse -> LiveScreen(live, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; onAnalyse(id) }) },
+                            onLive = { live.liveOpen = true },
+                            drone = { s, player, onClose -> DroneScreen(s, (player as ExoVideoPlayer).exo, onClose = onClose, vm = gallery) },
+                            ergCamera = { onBack, onAnalysis ->
+                                LiveScreen(live, onBack = { live.exit(); onBack() }, erg = ErgLiveHooks(erg, onAnalysis = { id -> live.exit(); onAnalysis(id) }))
+                            },
+                            ergDebug = if (debuggable) ({ onBack -> ErgDebugScreen(erg, onBack = onBack) }) else null,
+                            onOpenUrl = ::openUrl,
+                        ),
+                    )
+                }
             }
         }
     }

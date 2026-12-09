@@ -19,7 +19,7 @@ data class ErgLogHeader(val deviceName: String, val kind: String, val firmware: 
  * Regels: `{"type":"header",...}`, `{"type":"packet","t":<phoneNanos>,"c":<id>,"d":"<hex>"}`, `{"type":"note","t":..,"text":..}`, `{"type":"info","t":..,"key":..,"value":..}`, `{"type":"end","t":..}`.
  * Alle methoden zijn gesynchroniseerd (aanroepen vanaf elke thread). Het pad komt van de aanroeper (opslag in de sessiemap volgt in stap D).
  */
-class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Long = System::currentTimeMillis) : AutoCloseable {
+class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Long = System::currentTimeMillis) : AutoCloseable, ErgLogSink {
     var file: File = file
         private set
     private val fos: FileOutputStream
@@ -30,8 +30,9 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
     private var lastSync = 0L
     private var closed = false
     private var lastPhoneNanos = 0L
-    var packetCount = 0
+    override var packetCount = 0
         private set
+    override val path: String get() = file.path
 
     init {
         file.parentFile?.mkdirs()
@@ -46,7 +47,7 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
     }
 
     @Synchronized
-    fun write(p: RawErgPacket) {
+    override fun write(p: RawErgPacket) {
         packetCount++; lastPhoneNanos = p.phoneNanos
         line("{\"type\":\"packet\",\"t\":${p.phoneNanos},\"c\":${p.characteristic},\"d\":\"${hex(p.bytes)}\"}")
     }
@@ -61,8 +62,8 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
         return ok
     }
 
-    @Synchronized fun note(phoneNanos: Long, text: String) = line("{\"type\":\"note\",\"t\":$phoneNanos,\"text\":${q(text)}}")
-    @Synchronized fun info(phoneNanos: Long, key: String, value: String) = line("{\"type\":\"info\",\"t\":$phoneNanos,\"key\":${q(key)},\"value\":${q(value)}}")
+    @Synchronized override fun note(phoneNanos: Long, text: String) = line("{\"type\":\"note\",\"t\":$phoneNanos,\"text\":${q(text)}}")
+    @Synchronized override fun info(phoneNanos: Long, key: String, value: String) = line("{\"type\":\"info\",\"t\":$phoneNanos,\"key\":${q(key)},\"value\":${q(value)}}")
 
     /** Begint zo nodig een nieuw gzip-lid. */
     private fun ensureMember() {
@@ -103,6 +104,9 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
         sealMember()
         return try { target.parentFile?.mkdirs(); file.copyTo(target, overwrite = true); true } catch (_: IOException) { false }
     }
+
+    override fun renameTo(target: String): Boolean = renameTo(File(target))
+    override fun snapshotTo(target: String): Boolean = snapshotTo(File(target))
 
     @Synchronized
     override fun close() {

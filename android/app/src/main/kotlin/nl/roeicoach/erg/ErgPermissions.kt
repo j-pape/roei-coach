@@ -15,9 +15,6 @@ import nl.roeicoach.shared.resources.erg_err_no_ble
 import nl.roeicoach.shared.resources.erg_err_perm_29
 import nl.roeicoach.shared.resources.erg_err_perm_31
 
-/** Waarom Bluetooth nu niet kan. */
-enum class ErgBlock { NO_BLE, BLUETOOTH_OFF, NO_PERMISSION, LOCATION_OFF }
-
 object ErgPermissions {
     /**
      * Runtime-toestemmingen: Android 12+ BLUETOOTH_SCAN (neverForLocation) en BLUETOOTH_CONNECT; Android 10 en 11 de locatie (alleen om te zoeken; de app vraagt hem ook voor gps).

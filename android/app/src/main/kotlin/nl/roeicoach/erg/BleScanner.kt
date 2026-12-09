@@ -19,24 +19,6 @@ import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.erg_err_scan_failed
 import nl.roeicoach.ui.str
 
-/** Wat er gezocht wordt: PM5 (service CE060000-...) of een FTMS-roeier (service 0x1826). */
-enum class ErgScanTarget { PM5, FTMS }
-
-data class ErgDeviceInfo(val address: String, val name: String, val rssi: Int, val target: ErgScanTarget)
-
-/** Gevonden apparaten: één regel per adres, laatste RSSI en naam, sterkste signaal bovenaan. Puur (testbaar). */
-class ScanList {
-    private val byAddress = LinkedHashMap<String, ErgDeviceInfo>()
-    fun update(address: String, name: String?, rssi: Int, target: ErgScanTarget): List<ErgDeviceInfo> {
-        val old = byAddress[address]
-        // een naam die eenmaal bekend is blijft staan (een volgend advertentiepakket heeft hem soms niet)
-        byAddress[address] = ErgDeviceInfo(address, name?.takeIf { it.isNotBlank() } ?: old?.name ?: address, rssi, target)
-        return snapshot()
-    }
-    fun snapshot(): List<ErgDeviceInfo> = byAddress.values.sortedWith(compareByDescending<ErgDeviceInfo> { it.rssi }.thenBy { it.address })
-    fun clear() = byAddress.clear()
-}
-
 object ErgUuids {
     val PM5_BASE: UUID = UUID.fromString(Pm5.uuid(0x0000))
     val FTMS_SERVICE: UUID = shortToUuid(Ftms.SERVICE)
@@ -51,20 +33,20 @@ object ErgUuids {
 
 /** BLE-scan met een filter op de service-UUID en een time-out. Alleen zoeken; verbinden doet de bron. */
 @SuppressLint("MissingPermission")
-class BleScanner(private val context: Context) {
+class BleScanner(private val context: Context) : ErgScanner {
     private val handler = Handler(Looper.getMainLooper())
     private val list = ScanList()
     private val _devices = MutableStateFlow<List<ErgDeviceInfo>>(emptyList())
-    val devices: StateFlow<List<ErgDeviceInfo>> = _devices
+    override val devices: StateFlow<List<ErgDeviceInfo>> = _devices
     private val _state = MutableStateFlow<ErgConnState>(ErgConnState.Idle)
 
     /** Idle, Scanning, BluetoothOff, NoPermission of Failed(reden). */
-    val state: StateFlow<ErgConnState> = _state
+    override val state: StateFlow<ErgConnState> = _state
     private var callback: ScanCallback? = null
     private var target = ErgScanTarget.PM5
     private val stopRunnable = Runnable { stop() }
 
-    fun start(target: ErgScanTarget, timeoutMs: Long = 15_000) {
+    override fun start(target: ErgScanTarget, timeoutMs: Long) {
         stop()
         this.target = target
         list.clear(); _devices.value = emptyList()
@@ -97,7 +79,7 @@ class BleScanner(private val context: Context) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         handler.removeCallbacks(stopRunnable)
         val cb = callback ?: run { if (_state.value == ErgConnState.Scanning) _state.value = ErgConnState.Idle; return }
         callback = null

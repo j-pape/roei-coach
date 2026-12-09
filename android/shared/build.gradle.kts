@@ -35,11 +35,22 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core")) // TrailMode en EventDefinition staan in de publieke API van AppSettings
+            api(project(":storage")) // sessie-opslag (SessionStore): de ViewModels van Sessies, Galerij en Ergometer hangen ervan af (fase 9b-6)
+            api(libs.kotlinx.coroutines.core)
+            api(libs.androidx.lifecycle.viewmodel) // KMP-ViewModel (viewModelScope) voor de gedeelde ViewModels
+            api(libs.okio)
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)
             api(compose.components.resources) // api: :app gebruikt StringResource en getString (publicResClass)
             implementation(libs.compose.ui.backhandler)
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose) // fotokiezer (PickVisualMedia) in de gedeelde galerij
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }
