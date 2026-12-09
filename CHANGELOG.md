@@ -1,7 +1,16 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.8.0. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.8.1. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 0.8.1
+
+**Testrelease: interne herstructurering voor de aankomende iPhone-versie, geen bedoelde zichtbare wijzigingen.**
+
+- Het thema, het startscherm, de uitleg (Help) en Instellingen staan nu in een gedeelde module (`android/shared`) die Android en iPhone samen gebruiken; 69 teksten zijn daarheen verhuisd. Alles hoort er hetzelfde uit te zien en te werken als in 0.8.0.
+- De instellingen worden nog steeds in hetzelfde bestand ("settings", SharedPreferences) en onder dezelfde sleutels bewaard, dus je bestaande instellingen blijven na de update behouden.
+- Doel van deze versie: op een echte telefoon controleren, als update van 0.8.0, dat de schermen gelijk zijn en de instellingen behouden blijven. Zie je een verschil, meld het dan.
+- Geen nieuwe machtigingen, geen wijziging in database of analyse.
 
 ## 0.8.0
 

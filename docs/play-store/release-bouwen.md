@@ -30,7 +30,7 @@ docker compose --profile build run --rm app-release     # :app:bundleRelease en 
 
 ## versionCode en versionName
 
-`versionName` (in `android/app/build.gradle.kts`, nu 0.7.0) is de bron; `versionCode` wordt eruit afgeleid:
+`versionName` (in `android/app/build.gradle.kts`, nu 0.8.1) is de bron; `versionCode` wordt eruit afgeleid:
 
 `versionCode = major * 1.000.000 + minor * 10.000 + patch * 100 + herbouwnummer`
 
