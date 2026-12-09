@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import nl.roeicoach.core.erg.Ftms
 import nl.roeicoach.core.erg.Pm5
-import nl.roeicoach.R
 import java.util.UUID
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_err_scan_failed
+import nl.roeicoach.ui.str
 
 /** Wat er gezocht wordt: PM5 (service CE060000-...) of een FTMS-roeier (service 0x1826). */
 enum class ErgScanTarget { PM5, FTMS }
@@ -83,7 +85,7 @@ class BleScanner(private val context: Context) {
                 val name = result.scanRecord?.deviceName ?: runCatching { result.device.name }.getOrNull()
                 _devices.value = list.update(result.device.address, name, result.rssi, this@BleScanner.target)
             }
-            override fun onScanFailed(errorCode: Int) { _state.value = ErgConnState.Failed(context.getString(R.string.erg_err_scan_failed, errorCode)); callback = null }
+            override fun onScanFailed(errorCode: Int) { _state.value = ErgConnState.Failed(str(Res.string.erg_err_scan_failed, errorCode)); callback = null }
         }
         callback = cb
         try {

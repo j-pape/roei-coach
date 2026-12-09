@@ -19,13 +19,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import nl.roeicoach.R
 import nl.roeicoach.analysis.AnalysisResult
 import nl.roeicoach.core.BoatKind
 import nl.roeicoach.core.CycleProfile
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.seg_arms
+import nl.roeicoach.shared.resources.seg_boatref
+import nl.roeicoach.shared.resources.seg_legs
+import nl.roeicoach.shared.resources.seg_legs_ext_unsure
+import nl.roeicoach.shared.resources.seg_legs_extended
+import nl.roeicoach.shared.resources.seg_none
+import nl.roeicoach.shared.resources.seg_rest
+import nl.roeicoach.shared.resources.seg_rest_hint
+import nl.roeicoach.shared.resources.seg_title
+import nl.roeicoach.shared.resources.seg_trunk
+import nl.roeicoach.shared.resources.seg_unsure_short
+import nl.roeicoach.shared.resources.stroke_unsure
 
 val SEG_LEGS = Color(0xFF2F80ED)
 val SEG_TRUNK = Color(0xFFF2994A)
@@ -48,31 +60,31 @@ fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, com
     Column(modifier = modifier.background(Color(if (compact) 0x66000000 else 0xAA000000)).padding(if (compact) 3.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         // legenda en voetnoot op één regel
         Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!compact) Text(stringResource(R.string.seg_title), color = Color.White, fontSize = fs)
-            Legend(if (unsure) GREYS[0] else SEG_LEGS, R.string.seg_legs, fs)
-            Legend(if (unsure) GREYS[1] else SEG_TRUNK, R.string.seg_trunk, fs)
-            Legend(if (unsure) GREYS[2] else SEG_ARMS, R.string.seg_arms, fs)
-            if (p != null && p.valid && p.rest.any { it != null && kotlin.math.abs(it) > 1e-9 }) Legend(SEG_REST, R.string.seg_rest, fs)
-            if (p != null && p.valid && p.quality != null) Text(stringResource(R.string.seg_boatref, stringResource(boatSourceName(p.quality!!.source))), color = Color(0xFFCCCCCC), fontSize = fs, maxLines = 1)
+            if (!compact) Text(stringResource(Res.string.seg_title), color = Color.White, fontSize = fs)
+            Legend(if (unsure) GREYS[0] else SEG_LEGS, Res.string.seg_legs, fs)
+            Legend(if (unsure) GREYS[1] else SEG_TRUNK, Res.string.seg_trunk, fs)
+            Legend(if (unsure) GREYS[2] else SEG_ARMS, Res.string.seg_arms, fs)
+            if (p != null && p.valid && p.rest.any { it != null && kotlin.math.abs(it) > 1e-9 }) Legend(SEG_REST, Res.string.seg_rest, fs)
+            if (p != null && p.valid && p.quality != null) Text(stringResource(Res.string.seg_boatref, stringResource(boatSourceName(p.quality!!.source))), color = Color(0xFFCCCCCC), fontSize = fs, maxLines = 1)
         }
         if (!compact && p != null && p.valid) {
             // strekmoment van de benen (gestippeld in de grafiek) en uitleg bij de grijze band
             val caption = when {
-                p.legsExtSec != null -> "┆ " + stringResource(R.string.seg_legs_extended)
-                else -> stringResource(R.string.seg_legs_ext_unsure)
+                p.legsExtSec != null -> "┆ " + stringResource(Res.string.seg_legs_extended)
+                else -> stringResource(Res.string.seg_legs_ext_unsure)
             }
-            val hint = if (p.rest.any { it != null && kotlin.math.abs(it) > 1e-9 }) " · " + stringResource(R.string.seg_rest_hint) else ""
+            val hint = if (p.rest.any { it != null && kotlin.math.abs(it) > 1e-9 }) " · " + stringResource(Res.string.seg_rest_hint) else ""
             Text(caption + hint, color = Color(0xFFCCCCCC), fontSize = 9.sp, maxLines = 2)
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (p == null || !p.valid) {
-                Text(stringResource(R.string.seg_none), color = Color.White, fontSize = fs, modifier = Modifier.align(Alignment.Center))
+                Text(stringResource(Res.string.seg_none), color = Color.White, fontSize = fs, modifier = Modifier.align(Alignment.Center))
             } else {
                 val upTo = ((timeSec - p.catchSec) / (p.nextCatchSec - p.catchSec)).coerceIn(0.0, 1.0)
                 Canvas(modifier = Modifier.fillMaxSize()) { drawChart(p, result.segScale, upTo, unsure) }
                 if (unsure) {
                     Text(
-                        if (compact) stringResource(R.string.seg_unsure_short) else stringResource(R.string.stroke_unsure) + ": " + reasons.joinToString(", "), color = Color.White, fontSize = fs, maxLines = 2,
+                        if (compact) stringResource(Res.string.seg_unsure_short) else stringResource(Res.string.stroke_unsure) + ": " + reasons.joinToString(", "), color = Color.White, fontSize = fs, maxLines = 2,
                         modifier = Modifier.align(Alignment.Center).background(Color(0x99000000)).padding(3.dp),
                     )
                 }
@@ -82,7 +94,7 @@ fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, com
 }
 
 @Composable
-private fun Legend(color: Color, label: Int, fs: androidx.compose.ui.unit.TextUnit) {
+private fun Legend(color: Color, label: org.jetbrains.compose.resources.StringResource, fs: androidx.compose.ui.unit.TextUnit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(modifier = Modifier.size(7.dp).background(color))
         Text(stringResource(label), color = Color.White, fontSize = fs, maxLines = 1)

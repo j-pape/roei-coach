@@ -26,6 +26,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.rp_erg_frames_missing
 
 /**
  * Ergometer-sectie van het rapport (stap F): scherm en rapport zeggen hetzelfde (zelfde bevindingsteksten, zelfde halen), de tabel toont alleen de kolommen die het apparaat levert, de beelden
@@ -92,7 +94,7 @@ class ErgReportTest {
         assertFalse(p.available)
         assertEquals(null, p.frame(1.0, 480))
         p.close()
-        assertEquals("beelden niet beschikbaar: video niet gevonden", Texts(ctx, 1.0, false).s(nl.roeicoach.R.string.rp_erg_frames_missing))
+        assertEquals("beelden niet beschikbaar: video niet gevonden", Texts(ctx, 1.0, false).s(Res.string.rp_erg_frames_missing))
     }
 
     @Test fun waterRowerGeeftGeenCurvesMaarWelVermogenEnTempo() = runBlocking {

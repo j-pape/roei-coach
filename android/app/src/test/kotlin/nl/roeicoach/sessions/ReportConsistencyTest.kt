@@ -17,6 +17,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.rp_c_in_yes
 
 /**
  * Plausibiliteitstoets "één bron" (v0.4.1): alles wat scherm en rapport tonen komt uit dezelfde samenvatting (`SessionDerived`) en hetzelfde rapportmodel. Het aantal
@@ -63,7 +65,7 @@ class ReportConsistencyTest {
             assertEquals(tag, "${d.reliableCount}/${d.strokes.size}", m.figures.first { it.ref == "A.9" }.value)
             assertEquals(tag, "${d.averageIndices.size}", m.figures.first { it.ref == "A.8" }.value)
             // halenlijst in de bijlage: "ja" precies bij de halen van het gemiddelde
-            assertEquals(tag, d.averageIndices.map { it + 1 }, m.strokeRows.filter { it.inMean == texts.s(nl.roeicoach.R.string.rp_c_in_yes) }.map { it.number })
+            assertEquals(tag, d.averageIndices.map { it + 1 }, m.strokeRows.filter { it.inMean == texts.s(Res.string.rp_c_in_yes) }.map { it.number })
             // conclusie B.1 noemt dezelfde halen
             if (d.averageIndices.isNotEmpty()) assertTrue(tag, m.conclusions.first { it.ref == "B.1" }.text.contains(d.averageIndices.joinToString(", ") { "${it + 1}" }))
             // gemiddelde = gemiddelde van de kentallen van precies die halen; tegels tonen dat gemiddelde

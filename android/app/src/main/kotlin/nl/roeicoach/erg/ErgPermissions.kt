@@ -1,5 +1,6 @@
 package nl.roeicoach.erg
 
+import nl.roeicoach.ui.str
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -7,7 +8,12 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import androidx.core.content.ContextCompat
-import nl.roeicoach.R
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_err_bt_off
+import nl.roeicoach.shared.resources.erg_err_location_off
+import nl.roeicoach.shared.resources.erg_err_no_ble
+import nl.roeicoach.shared.resources.erg_err_perm_29
+import nl.roeicoach.shared.resources.erg_err_perm_31
 
 /** Waarom Bluetooth nu niet kan. */
 enum class ErgBlock { NO_BLE, BLUETOOTH_OFF, NO_PERMISSION, LOCATION_OFF }
@@ -35,12 +41,12 @@ object ErgPermissions {
     }
 
     /** Nederlandse melding bij een blokkade (teksten in strings.xml). */
-    fun message(ctx: Context, b: ErgBlock): String = ctx.getString(
+    fun message(ctx: Context, b: ErgBlock): String = str(
         when (b) {
-            ErgBlock.NO_BLE -> R.string.erg_err_no_ble
-            ErgBlock.BLUETOOTH_OFF -> R.string.erg_err_bt_off
-            ErgBlock.NO_PERMISSION -> if (Build.VERSION.SDK_INT >= 31) R.string.erg_err_perm_31 else R.string.erg_err_perm_29
-            ErgBlock.LOCATION_OFF -> R.string.erg_err_location_off
+            ErgBlock.NO_BLE -> Res.string.erg_err_no_ble
+            ErgBlock.BLUETOOTH_OFF -> Res.string.erg_err_bt_off
+            ErgBlock.NO_PERMISSION -> if (Build.VERSION.SDK_INT >= 31) Res.string.erg_err_perm_31 else Res.string.erg_err_perm_29
+            ErgBlock.LOCATION_OFF -> Res.string.erg_err_location_off
         },
     )
 

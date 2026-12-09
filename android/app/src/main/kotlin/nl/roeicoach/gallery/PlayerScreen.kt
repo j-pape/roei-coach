@@ -47,7 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,7 +57,6 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import nl.roeicoach.R
 import nl.roeicoach.analysis.AnalysisInfo
 import nl.roeicoach.analysis.AnalysisResult
 import nl.roeicoach.analysis.refShares
@@ -72,6 +71,71 @@ import nl.roeicoach.ui.AppButton
 import nl.roeicoach.ui.AppCard
 import nl.roeicoach.ui.AppOutlinedButton
 import nl.roeicoach.ui.ScreenHeader
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.analysing_progress
+import nl.roeicoach.shared.resources.boat_src_hipmean
+import nl.roeicoach.shared.resources.boat_src_hull
+import nl.roeicoach.shared.resources.boat_src_tap
+import nl.roeicoach.shared.resources.cancel
+import nl.roeicoach.shared.resources.check_anchorMoves
+import nl.roeicoach.shared.resources.check_catchTooOpen
+import nl.roeicoach.shared.resources.check_fewMeasurements
+import nl.roeicoach.shared.resources.check_hipNotMonotonic
+import nl.roeicoach.shared.resources.check_legsNotExtended
+import nl.roeicoach.shared.resources.check_legsUncertain
+import nl.roeicoach.shared.resources.check_slideLong
+import nl.roeicoach.shared.resources.check_slideShort
+import nl.roeicoach.shared.resources.export_1080
+import nl.roeicoach.shared.resources.export_720
+import nl.roeicoach.shared.resources.export_button
+import nl.roeicoach.shared.resources.export_close
+import nl.roeicoach.shared.resources.export_desc
+import nl.roeicoach.shared.resources.export_done
+import nl.roeicoach.shared.resources.export_done_text
+import nl.roeicoach.shared.resources.export_failed
+import nl.roeicoach.shared.resources.export_running
+import nl.roeicoach.shared.resources.export_share
+import nl.roeicoach.shared.resources.export_share_title
+import nl.roeicoach.shared.resources.export_start
+import nl.roeicoach.shared.resources.export_title
+import nl.roeicoach.shared.resources.flash_catch
+import nl.roeicoach.shared.resources.flash_finish
+import nl.roeicoach.shared.resources.gallery_other
+import nl.roeicoach.shared.resources.gallery_other_rower
+import nl.roeicoach.shared.resources.hud_lost
+import nl.roeicoach.shared.resources.hud_spm
+import nl.roeicoach.shared.resources.hud_spm_unknown
+import nl.roeicoach.shared.resources.info_copied
+import nl.roeicoach.shared.resources.info_copy
+import nl.roeicoach.shared.resources.info_hide
+import nl.roeicoach.shared.resources.info_show
+import nl.roeicoach.shared.resources.info_title
+import nl.roeicoach.shared.resources.player_pause
+import nl.roeicoach.shared.resources.player_play
+import nl.roeicoach.shared.resources.player_speed_short
+import nl.roeicoach.shared.resources.repeat_all
+import nl.roeicoach.shared.resources.repeat_off
+import nl.roeicoach.shared.resources.repeat_stroke
+import nl.roeicoach.shared.resources.result_boat_mix
+import nl.roeicoach.shared.resources.result_lost
+import nl.roeicoach.shared.resources.result_no_strokes
+import nl.roeicoach.shared.resources.result_person_found
+import nl.roeicoach.shared.resources.result_stopped
+import nl.roeicoach.shared.resources.result_summary
+import nl.roeicoach.shared.resources.result_time
+import nl.roeicoach.shared.resources.skeleton_both
+import nl.roeicoach.shared.resources.skeleton_one
+import nl.roeicoach.shared.resources.stroke_handle_timing
+import nl.roeicoach.shared.resources.stroke_ok
+import nl.roeicoach.shared.resources.stroke_row
+import nl.roeicoach.shared.resources.stroke_source
+import nl.roeicoach.shared.resources.stroke_tempo_estimated
+import nl.roeicoach.shared.resources.stroke_unsure
+import nl.roeicoach.shared.resources.stroke_unsure_boat
+import nl.roeicoach.shared.resources.tap_hidden
+import nl.roeicoach.shared.resources.tap_shown
+import nl.roeicoach.shared.resources.trail_prefix
+import nl.roeicoach.ui.str
 
 private val SPEEDS = floatArrayOf(1f, 0.5f, 0.25f)
 
@@ -181,10 +245,10 @@ fun PlayerScreen(uri: Uri, result: AnalysisResult, player: ExoPlayer, inset: Exo
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppOutlinedButton(onClick = onReselect, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_other_rower)) }
-            AppOutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.gallery_other)) }
+            AppOutlinedButton(onClick = onReselect, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.gallery_other_rower)) }
+            AppOutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.gallery_other)) }
         }
-        AppButton(onClick = { showExportOptions = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.export_button)) }
+        AppButton(onClick = { showExportOptions = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.export_button)) }
     }
     if (landscape) {
         Row(modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -225,7 +289,7 @@ private fun VideoWithOverlay(
         SkeletonOverlay(result, position, legsModel, Modifier.fillMaxSize(), window = mainWin, showRoi = true, bothSides = bothSides, showTap = showTap, trail = trail)
         if (position >= result.raw.startSec && !result.hasPersonAt(position)) {
             Text(
-                stringResource(R.string.hud_lost), color = Color(0xFFFFC107), fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                stringResource(Res.string.hud_lost), color = Color(0xFFFFC107), fontWeight = FontWeight.Bold, fontSize = 12.sp,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
@@ -233,7 +297,7 @@ private fun VideoWithOverlay(
             val catchEvent = flash.kind == PlaybackMath.EventKind.Catch
             Box(modifier = Modifier.fillMaxSize().alpha(flash.strength * 0.30f).background(if (catchEvent) Color(0xFF4CAF50) else Color(0xFFFF9800)))
             Text(
-                stringResource(if (catchEvent) R.string.flash_catch else R.string.flash_finish),
+                stringResource(if (catchEvent) Res.string.flash_catch else Res.string.flash_finish),
                 color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).alpha(flash.strength),
             )
@@ -245,7 +309,7 @@ private fun VideoWithOverlay(
         ) {
             Text(formatTime(position), color = Color.White, fontSize = 11.sp)
             Text(
-                if (stroke != null) stringResource(R.string.hud_spm, "%.0f".format(Locale.US, stroke.rollingSpmRobust)) else stringResource(R.string.hud_spm_unknown),
+                if (stroke != null) stringResource(Res.string.hud_spm, "%.0f".format(Locale.US, stroke.rollingSpmRobust)) else stringResource(Res.string.hud_spm_unknown),
                 color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp,
             )
         }
@@ -320,14 +384,14 @@ private fun Controls(
         androidx.compose.material3.FilledIconButton(onClick = { if (player.isPlaying) player.pause() else { if (player.playbackState == Player.STATE_ENDED) player.seekTo(0); player.play() } }) {
             androidx.compose.material3.Icon(
                 if (playing) PlayerIcons.Pause else PlayerIcons.PlayArrow,
-                contentDescription = stringResource(if (playing) R.string.player_pause else R.string.player_play),
+                contentDescription = stringResource(if (playing) Res.string.player_pause else Res.string.player_play),
             )
         }
         androidx.compose.material3.IconToggleButton(checked = repeat != RepeatKind.Off, onCheckedChange = { onRepeat() }) {
             androidx.compose.material3.Icon(
                 if (repeat == RepeatKind.Stroke) PlayerIcons.RepeatOne else PlayerIcons.Repeat,
                 contentDescription = stringResource(
-                    when (repeat) { RepeatKind.Off -> R.string.repeat_off; RepeatKind.All -> R.string.repeat_all; RepeatKind.Stroke -> R.string.repeat_stroke },
+                    when (repeat) { RepeatKind.Off -> Res.string.repeat_off; RepeatKind.All -> Res.string.repeat_all; RepeatKind.Stroke -> Res.string.repeat_stroke },
                 ),
                 tint = if (repeat == RepeatKind.Off) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             )
@@ -337,7 +401,7 @@ private fun Controls(
             onSpeed(n)
             player.setPlaybackSpeed(SPEEDS[n])
         }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-            Text(stringResource(R.string.player_speed_short, "${SPEEDS[speedIndex]}".removeSuffix(".0")), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.player_speed_short, "${SPEEDS[speedIndex]}".removeSuffix(".0")), style = MaterialTheme.typography.labelLarge)
         }
         androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
         Text(formatTime(position) + " / " + formatTime(duration), style = MaterialTheme.typography.labelSmall)
@@ -385,36 +449,36 @@ private fun Summary(r: AnalysisResult, legsModel: LegMode, onLegs: (LegMode) -> 
     val n = r.strokeList.size
     Column {
         r.raw.stoppedAtSec?.let {
-            Text(stringResource(R.string.result_stopped, "%.1f".format(Locale.US, it)), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.result_stopped, "%.1f".format(Locale.US, it)), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         if (n == 0) {
-            Text(stringResource(R.string.result_no_strokes), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(Res.string.result_no_strokes), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         } else {
             val mean = r.strokeList.map { it.spmRobust }.average()
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.result_summary, n, "%.1f".format(Locale.US, mean)), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.result_summary, n, "%.1f".format(Locale.US, mean)), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     androidx.compose.material3.TextButton(onClick = { onTrail(nl.roeicoach.core.TrailMode.entries[(trail.ordinal + 1) % nl.roeicoach.core.TrailMode.entries.size]) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(R.string.trail_prefix, nl.roeicoach.ui.trailLabel(trail)), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        Text(stringResource(Res.string.trail_prefix, nl.roeicoach.ui.trailLabel(trail)), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                     androidx.compose.material3.TextButton(onClick = { onSides(!bothSides) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(if (bothSides) R.string.skeleton_both else R.string.skeleton_one), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        Text(stringResource(if (bothSides) Res.string.skeleton_both else Res.string.skeleton_one), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                     if (r.footTapPx != null) androidx.compose.material3.TextButton(onClick = { onTap(!showTap) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(if (showTap) R.string.tap_shown else R.string.tap_hidden), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        Text(stringResource(if (showTap) Res.string.tap_shown else Res.string.tap_hidden), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                 }
             }
         }
         val sh = r.refShares()
         Text(
-            stringResource(R.string.result_boat_mix, "%.0f".format(Locale.US, 100 * sh.hull), "%.0f".format(Locale.US, 100 * sh.tap), "%.0f".format(Locale.US, 100 * sh.hipMean)),
+            stringResource(Res.string.result_boat_mix, "%.0f".format(Locale.US, 100 * sh.hull), "%.0f".format(Locale.US, 100 * sh.tap), "%.0f".format(Locale.US, 100 * sh.hipMean)),
             style = MaterialTheme.typography.labelSmall,
         )
         Text(
-            stringResource(R.string.result_person_found, r.raw.detectedFrames, r.frames.size) + " " +
-                (if (r.raw.lostEpisodes > 0) stringResource(R.string.result_lost, r.raw.lostEpisodes, r.raw.refound) + " " else "") +
-                stringResource(R.string.result_time, "%.0f s".format(Locale.US, r.raw.elapsedMs / 1000.0)),
+            stringResource(Res.string.result_person_found, r.raw.detectedFrames, r.frames.size) + " " +
+                (if (r.raw.lostEpisodes > 0) stringResource(Res.string.result_lost, r.raw.lostEpisodes, r.raw.refound) + " " else "") +
+                stringResource(Res.string.result_time, "%.0f s".format(Locale.US, r.raw.elapsedMs / 1000.0)),
             style = MaterialTheme.typography.labelSmall,
         )
     }
@@ -425,18 +489,18 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
     val q = r.assessed?.profiles?.getOrNull(i)?.quality
     val reasons = (q?.checks ?: emptyList()).mapNotNull { checkRes(it) }.map { stringResource(it) }
     val note = when {
-        reasons.isNotEmpty() -> stringResource(R.string.stroke_unsure) + ": " + reasons.joinToString(", ")
-        q != null && !q.reliable -> stringResource(R.string.stroke_unsure) + ": " + stringResource(R.string.stroke_unsure_boat)
-        else -> stringResource(R.string.stroke_ok)
-    } + (if (q != null) " · " + stringResource(R.string.stroke_source, stringResource(boatSourceName(q.source))) else "") +
-        (if (s.tempoEstimated) " · " + stringResource(R.string.stroke_tempo_estimated) else "")
+        reasons.isNotEmpty() -> stringResource(Res.string.stroke_unsure) + ": " + reasons.joinToString(", ")
+        q != null && !q.reliable -> stringResource(Res.string.stroke_unsure) + ": " + stringResource(Res.string.stroke_unsure_boat)
+        else -> stringResource(Res.string.stroke_ok)
+    } + (if (q != null) " · " + stringResource(Res.string.stroke_source, stringResource(boatSourceName(q.source))) else "") +
+        (if (s.tempoEstimated) " · " + stringResource(Res.string.stroke_tempo_estimated) else "")
     Column(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
             .background(if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .then(if (looping) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary) else Modifier).padding(horizontal = 6.dp, vertical = 3.dp),
     ) {
         Text(
-            stringResource(R.string.stroke_row, i + 1, "%.1f".format(Locale.US, s.spmRobust), "%.2f".format(Locale.US, s.catchTimeSec), "%.2f".format(Locale.US, s.finishTimeSec)),
+            stringResource(Res.string.stroke_row, i + 1, "%.1f".format(Locale.US, s.spmRobust), "%.2f".format(Locale.US, s.catchTimeSec), "%.2f".format(Locale.US, s.finishTimeSec)),
             style = MaterialTheme.typography.bodyMedium,
         )
         // handvat-timing (geen blad): plaatsingstijd (catch, indicatief) en uitdraaitijd (finish); alleen als het keerpunt van de haal te vinden is
@@ -447,7 +511,7 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
         }
         val pl = ht?.get("placementMs"); val ex = ht?.get("extractionMs")
         if (pl != null || ex != null) Text(
-            stringResource(R.string.stroke_handle_timing, pl?.let { "%.0f".format(Locale.US, it) } ?: "—", ex?.let { "%.0f".format(Locale.US, it) } ?: "—"),
+            stringResource(Res.string.stroke_handle_timing, pl?.let { "%.0f".format(Locale.US, it) } ?: "—", ex?.let { "%.0f".format(Locale.US, it) } ?: "—"),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(note, style = MaterialTheme.typography.bodySmall)
@@ -455,21 +519,21 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
 }
 
 /** Naam van de bootreferentie-bron voor in de lijst ('romp', 'voetenbord', 'heupgem.'). */
-internal fun boatSourceName(k: BoatKind): Int = when (k) {
-    BoatKind.Hull -> R.string.boat_src_hull
-    BoatKind.Tap -> R.string.boat_src_tap
-    BoatKind.HipMean -> R.string.boat_src_hipmean
+internal fun boatSourceName(k: BoatKind): org.jetbrains.compose.resources.StringResource = when (k) {
+    BoatKind.Hull -> Res.string.boat_src_hull
+    BoatKind.Tap -> Res.string.boat_src_tap
+    BoatKind.HipMean -> Res.string.boat_src_hipmean
 }
 
-internal fun checkRes(id: String): Int? = when (id) {
-    "slideShort" -> R.string.check_slideShort
-    "slideLong" -> R.string.check_slideLong
-    "legsNotExtended" -> R.string.check_legsNotExtended
-    "catchTooOpen" -> R.string.check_catchTooOpen
-    "hipNotMonotonic" -> R.string.check_hipNotMonotonic
-    "anchorMoves" -> R.string.check_anchorMoves
-    "fewMeasurements" -> R.string.check_fewMeasurements
-    "legsUncertain" -> R.string.check_legsUncertain
+internal fun checkRes(id: String): org.jetbrains.compose.resources.StringResource? = when (id) {
+    "slideShort" -> Res.string.check_slideShort
+    "slideLong" -> Res.string.check_slideLong
+    "legsNotExtended" -> Res.string.check_legsNotExtended
+    "catchTooOpen" -> Res.string.check_catchTooOpen
+    "hipNotMonotonic" -> Res.string.check_hipNotMonotonic
+    "anchorMoves" -> Res.string.check_anchorMoves
+    "fewMeasurements" -> Res.string.check_fewMeasurements
+    "legsUncertain" -> Res.string.check_legsUncertain
     else -> null
 }
 
@@ -486,15 +550,15 @@ private fun InfoCard(result: AnalysisResult) {
     val text = remember(result) { AnalysisInfo.text(context, result) }
     AppCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.info_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.info_title), style = MaterialTheme.typography.titleMedium)
             Row {
                 androidx.compose.material3.TextButton(onClick = {
                     val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("analyse-info", text))
-                    android.widget.Toast.makeText(context, R.string.info_copied, android.widget.Toast.LENGTH_SHORT).show()
-                }) { Text(stringResource(R.string.info_copy), style = MaterialTheme.typography.labelMedium) }
+                    android.widget.Toast.makeText(context, str(Res.string.info_copied), android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text(stringResource(Res.string.info_copy), style = MaterialTheme.typography.labelMedium) }
                 androidx.compose.material3.TextButton(onClick = { open = !open }) {
-                    Text(stringResource(if (open) R.string.info_hide else R.string.info_show), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(if (open) Res.string.info_hide else Res.string.info_show), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -511,15 +575,15 @@ private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions:
     if (showOptions && state is ExportState.Idle) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = onCloseOptions,
-            title = { Text(stringResource(R.string.export_title)) },
+            title = { Text(stringResource(Res.string.export_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.export_desc), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.export_desc), style = MaterialTheme.typography.bodySmall)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(selected = !hd, onClick = { hd = false }); Text(stringResource(R.string.export_720))
+                        androidx.compose.material3.RadioButton(selected = !hd, onClick = { hd = false }); Text(stringResource(Res.string.export_720))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(selected = hd, onClick = { hd = true }); Text(stringResource(R.string.export_1080))
+                        androidx.compose.material3.RadioButton(selected = hd, onClick = { hd = true }); Text(stringResource(Res.string.export_1080))
                     }
                 }
             },
@@ -527,9 +591,9 @@ private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions:
                 androidx.compose.material3.TextButton(onClick = {
                     onCloseOptions()
                     vm.startExport(if (hd) nl.roeicoach.export.ExportOptions(1920, 1080, 8_000_000, legsModel, bothSides, trail) else nl.roeicoach.export.ExportOptions(1280, 720, 5_000_000, legsModel, bothSides, trail))
-                }) { Text(stringResource(R.string.export_start)) }
+                }) { Text(stringResource(Res.string.export_start)) }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = onCloseOptions) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = onCloseOptions) { Text(stringResource(Res.string.cancel)) } },
         )
     }
     when (val s = state) {
@@ -537,14 +601,14 @@ private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions:
             val frac = if (s.total > 0) s.done.toFloat() / s.total else 0f
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = {},
-                title = { Text(stringResource(R.string.export_running)) },
+                title = { Text(stringResource(Res.string.export_running)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         androidx.compose.material3.LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
-                        Text(stringResource(R.string.analysing_progress, s.done, s.total, (frac * 100).toInt()))
+                        Text(stringResource(Res.string.analysing_progress, s.done, s.total, (frac * 100).toInt()))
                     }
                 },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = vm::cancelExport) { Text(stringResource(R.string.cancel)) } },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = vm::cancelExport) { Text(stringResource(Res.string.cancel)) } },
             )
         }
         is ExportState.Done -> {
@@ -552,17 +616,17 @@ private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions:
             androidx.compose.runtime.LaunchedEffect(s.file) { if (!s.shared) { vm.markShared(); shareVideo(context, s.file) } }
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = vm::dismissExport,
-                title = { Text(stringResource(R.string.export_done)) },
-                text = { Text(stringResource(R.string.export_done_text, "%.1f".format(Locale.US, s.file.length() / 1_048_576.0), "%.0f".format(Locale.US, s.elapsedMs / 1000.0))) },
-                confirmButton = { androidx.compose.material3.TextButton(onClick = { shareVideo(context, s.file) }) { Text(stringResource(R.string.export_share)) } },
-                dismissButton = { androidx.compose.material3.TextButton(onClick = vm::dismissExport) { Text(stringResource(R.string.export_close)) } },
+                title = { Text(stringResource(Res.string.export_done)) },
+                text = { Text(stringResource(Res.string.export_done_text, "%.1f".format(Locale.US, s.file.length() / 1_048_576.0), "%.0f".format(Locale.US, s.elapsedMs / 1000.0))) },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = { shareVideo(context, s.file) }) { Text(stringResource(Res.string.export_share)) } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = vm::dismissExport) { Text(stringResource(Res.string.export_close)) } },
             )
         }
         is ExportState.Failed -> androidx.compose.material3.AlertDialog(
             onDismissRequest = vm::dismissExport,
-            title = { Text(stringResource(R.string.export_failed)) },
+            title = { Text(stringResource(Res.string.export_failed)) },
             text = { Text(s.detail ?: "") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = vm::dismissExport) { Text(stringResource(R.string.export_close)) } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = vm::dismissExport) { Text(stringResource(Res.string.export_close)) } },
         )
         else -> {}
     }
@@ -576,5 +640,5 @@ private fun shareVideo(context: android.content.Context, file: java.io.File) {
         putExtra(android.content.Intent.EXTRA_STREAM, uri)
         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(android.content.Intent.createChooser(send, context.getString(R.string.export_share_title)))
+    context.startActivity(android.content.Intent.createChooser(send, str(Res.string.export_share_title)))
 }

@@ -21,9 +21,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import nl.roeicoach.R
 import nl.roeicoach.core.erg.ErgSyncMode
 import nl.roeicoach.core.erg.SyncQuality
 import nl.roeicoach.erg.ErgPlayerMap
@@ -32,13 +31,33 @@ import nl.roeicoach.erg.ergPaceText
 import nl.roeicoach.ui.AppCard
 import java.util.Locale
 import kotlin.math.roundToInt
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_demo_label
+import nl.roeicoach.shared.resources.erg_manual_label
+import nl.roeicoach.shared.resources.erg_manual_reset
+import nl.roeicoach.shared.resources.erg_panel_none
+import nl.roeicoach.shared.resources.erg_panel_per_stroke
+import nl.roeicoach.shared.resources.erg_panel_title
+import nl.roeicoach.shared.resources.erg_q_fair
+import nl.roeicoach.shared.resources.erg_q_fair_hint
+import nl.roeicoach.shared.resources.erg_q_fair_hint_per_stroke
+import nl.roeicoach.shared.resources.erg_q_good
+import nl.roeicoach.shared.resources.erg_q_good_hint
+import nl.roeicoach.shared.resources.erg_q_good_hint_per_stroke
+import nl.roeicoach.shared.resources.erg_q_poor
+import nl.roeicoach.shared.resources.erg_q_poor_hint
+import nl.roeicoach.shared.resources.erg_q_poor_hint_per_stroke
+import nl.roeicoach.shared.resources.erg_sync_detail
+import nl.roeicoach.shared.resources.erg_sync_detail_stroke
+import nl.roeicoach.shared.resources.erg_sync_quality
+import nl.roeicoach.shared.resources.erg_sync_spread
 
 /** Tekst-id's voor de kwaliteit van de synchronisatie. */
-fun ergQualityLabel(q: SyncQuality): Int = when (q) { SyncQuality.GOOD -> R.string.erg_q_good; SyncQuality.FAIR -> R.string.erg_q_fair; else -> R.string.erg_q_poor }
+fun ergQualityLabel(q: SyncQuality): org.jetbrains.compose.resources.StringResource = when (q) { SyncQuality.GOOD -> Res.string.erg_q_good; SyncQuality.FAIR -> Res.string.erg_q_fair; else -> Res.string.erg_q_poor }
 /** Uitleg bij de kwaliteit, per methode: bij PER_STROKE (geen curve) gaat het alleen om de koppeling van halen. */
-fun ergQualityHint(q: SyncQuality, mode: ErgSyncMode = ErgSyncMode.EXACT): Int =
-    if (mode == ErgSyncMode.PER_STROKE) when (q) { SyncQuality.GOOD -> R.string.erg_q_good_hint_per_stroke; SyncQuality.FAIR -> R.string.erg_q_fair_hint_per_stroke; else -> R.string.erg_q_poor_hint_per_stroke }
-    else when (q) { SyncQuality.GOOD -> R.string.erg_q_good_hint; SyncQuality.FAIR -> R.string.erg_q_fair_hint; else -> R.string.erg_q_poor_hint }
+fun ergQualityHint(q: SyncQuality, mode: ErgSyncMode = ErgSyncMode.EXACT): org.jetbrains.compose.resources.StringResource =
+    if (mode == ErgSyncMode.PER_STROKE) when (q) { SyncQuality.GOOD -> Res.string.erg_q_good_hint_per_stroke; SyncQuality.FAIR -> Res.string.erg_q_fair_hint_per_stroke; else -> Res.string.erg_q_poor_hint_per_stroke }
+    else when (q) { SyncQuality.GOOD -> Res.string.erg_q_good_hint; SyncQuality.FAIR -> Res.string.erg_q_fair_hint; else -> Res.string.erg_q_poor_hint }
 
 /**
  * Ergometer onder de video: bij de PM5 de krachtcurve van de huidige haal met een markering van de positie in de drive (videotijd -> ergtijd via de synchronisatie en de handmatige schuif,
@@ -50,38 +69,38 @@ fun ErgPanel(erg: ErgSessionData, manualMs: Double, position: Double, compact: B
     val pos = ErgPlayerMap.at(erg.rows, erg.sync.mode, position, manualMs)
     val q = erg.sync.quality
     val qColor = when (q) { SyncQuality.GOOD -> Color(0xFF2E7D32); SyncQuality.FAIR -> Color(0xFFEF6C00); else -> MaterialTheme.colorScheme.error }
-    AppCard(title = stringResource(R.string.erg_panel_title) + " · " + erg.deviceName + if (erg.isDemo) " (" + stringResource(R.string.erg_demo_label) + ")" else "") {
+    AppCard(title = stringResource(Res.string.erg_panel_title) + " · " + erg.deviceName + if (erg.isDemo) " (" + stringResource(Res.string.erg_demo_label) + ")" else "") {
         // huidige haal
         val cur = pos?.let { erg.rows[it.row] }
         if (erg.sync.mode == ErgSyncMode.EXACT && erg.hasCurves) {
             val curve = cur?.stroke?.forceCurve
             CurveChart(curve?.forcesN, pos?.driveFraction, Modifier.fillMaxWidth().height(if (compact) 70.dp else 110.dp))
             Text(
-                if (cur == null) stringResource(R.string.erg_panel_none) else strokeLine(cur),
+                if (cur == null) stringResource(Res.string.erg_panel_none) else strokeLine(cur),
                 style = MaterialTheme.typography.bodySmall,
             )
         } else {
             StrokeStrip(erg, pos?.row, Modifier.fillMaxWidth().height(if (compact) 56.dp else 80.dp))
-            Text(if (cur == null) stringResource(R.string.erg_panel_none) else strokeLine(cur), style = MaterialTheme.typography.bodySmall)
+            Text(if (cur == null) stringResource(Res.string.erg_panel_none) else strokeLine(cur), style = MaterialTheme.typography.bodySmall)
             if (erg.sync.mode == ErgSyncMode.PER_STROKE) {
                 val prec = erg.sync.precisionSec?.let { String.format(Locale.US, "%.1f", it).replace('.', ',') } ?: "1"
-                Text(stringResource(R.string.erg_panel_per_stroke, prec), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                Text(stringResource(Res.string.erg_panel_per_stroke, prec), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
             }
         }
         // synchronisatie: kwaliteit en schuif
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.erg_sync_quality, stringResource(ergQualityLabel(q))), color = qColor, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.erg_sync_quality, stringResource(ergQualityLabel(q))), color = qColor, style = MaterialTheme.typography.labelLarge)
             val sp = erg.sync.spreadMs
             Text(
-                if (erg.sync.mode == ErgSyncMode.PER_STROKE) stringResource(R.string.erg_sync_detail_stroke, erg.sync.matched)
-                else stringResource(R.string.erg_sync_detail, erg.sync.matched, Math.round(erg.sync.offsetSec * 1000).toInt()) + (if (sp != null) ", " + stringResource(R.string.erg_sync_spread, Math.round(sp).toInt()) else ""),
+                if (erg.sync.mode == ErgSyncMode.PER_STROKE) stringResource(Res.string.erg_sync_detail_stroke, erg.sync.matched)
+                else stringResource(Res.string.erg_sync_detail, erg.sync.matched, Math.round(erg.sync.offsetSec * 1000).toInt()) + (if (sp != null) ", " + stringResource(Res.string.erg_sync_spread, Math.round(sp).toInt()) else ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (!compact) Text(stringResource(ergQualityHint(q, erg.sync.mode)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.erg_manual_label, (if (manualMs > 0) "+" else "") + manualMs.roundToInt()), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
-            TextButton(onClick = { onManual(0.0); onManualDone() }, enabled = manualMs != 0.0) { Text(stringResource(R.string.erg_manual_reset)) }
+            Text(stringResource(Res.string.erg_manual_label, (if (manualMs > 0) "+" else "") + manualMs.roundToInt()), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
+            TextButton(onClick = { onManual(0.0); onManualDone() }, enabled = manualMs != 0.0) { Text(stringResource(Res.string.erg_manual_reset)) }
         }
         Slider(
             value = manualMs.toFloat(), onValueChange = { onManual((it / 10f).roundToInt() * 10.0) }, onValueChangeFinished = onManualDone,

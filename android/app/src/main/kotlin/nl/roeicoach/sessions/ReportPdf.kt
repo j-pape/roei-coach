@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import nl.roeicoach.BuildConfig
-import nl.roeicoach.R
 import nl.roeicoach.core.Verdict
 import nl.roeicoach.core.SequenceStatement
 import nl.roeicoach.core.WEB_AXES
@@ -24,6 +23,78 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_card_curve_hint
+import nl.roeicoach.shared.resources.erg_card_curve_title
+import nl.roeicoach.shared.resources.erg_card_none
+import nl.roeicoach.shared.resources.erg_card_power_stats
+import nl.roeicoach.shared.resources.erg_card_power_title
+import nl.roeicoach.shared.resources.erg_panel_title
+import nl.roeicoach.shared.resources.ov_indicative_note
+import nl.roeicoach.shared.resources.ov_kpi_diff
+import nl.roeicoach.shared.resources.ov_kpi_note
+import nl.roeicoach.shared.resources.ov_kpi_ref
+import nl.roeicoach.shared.resources.ov_kpi_title
+import nl.roeicoach.shared.resources.ov_kpi_you_mean
+import nl.roeicoach.shared.resources.ov_kpi_you_stroke
+import nl.roeicoach.shared.resources.ov_laps_hint
+import nl.roeicoach.shared.resources.ov_laps_title
+import nl.roeicoach.shared.resources.ov_laps_total
+import nl.roeicoach.shared.resources.ov_o_catch
+import nl.roeicoach.shared.resources.ov_o_drive
+import nl.roeicoach.shared.resources.ov_o_finish
+import nl.roeicoach.shared.resources.ov_o_handle
+import nl.roeicoach.shared.resources.ov_o_hint
+import nl.roeicoach.shared.resources.ov_o_legend_mean
+import nl.roeicoach.shared.resources.ov_o_legend_selected
+import nl.roeicoach.shared.resources.ov_o_phase_note
+import nl.roeicoach.shared.resources.ov_o_recover
+import nl.roeicoach.shared.resources.ov_o_ref_note
+import nl.roeicoach.shared.resources.ov_o_title
+import nl.roeicoach.shared.resources.ov_seq_summary
+import nl.roeicoach.shared.resources.ov_seq_title
+import nl.roeicoach.shared.resources.ov_seq_unsure_note
+import nl.roeicoach.shared.resources.ov_tempo_kmh
+import nl.roeicoach.shared.resources.ov_tempo_spm
+import nl.roeicoach.shared.resources.ov_tempo_title
+import nl.roeicoach.shared.resources.ov_web_hint
+import nl.roeicoach.shared.resources.ov_web_nodata
+import nl.roeicoach.shared.resources.ov_web_ref
+import nl.roeicoach.shared.resources.ov_web_ref_self
+import nl.roeicoach.shared.resources.ov_web_title
+import nl.roeicoach.shared.resources.ov_web_you_mean
+import nl.roeicoach.shared.resources.ov_web_you_stroke
+import nl.roeicoach.shared.resources.rep_generated
+import nl.roeicoach.shared.resources.rep_title
+import nl.roeicoach.shared.resources.rep_video
+import nl.roeicoach.shared.resources.rp_ap_a
+import nl.roeicoach.shared.resources.rp_ap_b
+import nl.roeicoach.shared.resources.rp_ap_c
+import nl.roeicoach.shared.resources.rp_ap_d
+import nl.roeicoach.shared.resources.rp_ap_e
+import nl.roeicoach.shared.resources.rp_ap_intro
+import nl.roeicoach.shared.resources.rp_ap_title
+import nl.roeicoach.shared.resources.rp_c_note
+import nl.roeicoach.shared.resources.rp_conc_title
+import nl.roeicoach.shared.resources.rp_delta_ref
+import nl.roeicoach.shared.resources.rp_erg_curves_title
+import nl.roeicoach.shared.resources.rp_erg_findings_title
+import nl.roeicoach.shared.resources.rp_erg_frame_failed
+import nl.roeicoach.shared.resources.rp_erg_frames_hint
+import nl.roeicoach.shared.resources.rp_erg_frames_missing
+import nl.roeicoach.shared.resources.rp_erg_overlay_hint
+import nl.roeicoach.shared.resources.rp_erg_row_mean
+import nl.roeicoach.shared.resources.rp_erg_row_sd
+import nl.roeicoach.shared.resources.rp_key_title
+import nl.roeicoach.shared.resources.rp_page
+import nl.roeicoach.shared.resources.rp_see
+import nl.roeicoach.shared.resources.rp_stroke_eligible
+import nl.roeicoach.shared.resources.rp_stroke_in
+import nl.roeicoach.shared.resources.rp_strokes_auto
+import nl.roeicoach.shared.resources.rp_strokes_manual
+import nl.roeicoach.shared.resources.rp_strokes_title
+import nl.roeicoach.shared.resources.rp_tempo_pdf_hint
+import nl.roeicoach.shared.resources.seg_rest
 
 /**
  * PDF-rapport van een sessie (A4 staand, meerdere pagina's): kerngetallen en conclusies in gekaderde blokken met afgeronde hoeken, daarna tempo en halenlijst,
@@ -116,10 +187,10 @@ object ReportPdf {
         val pg = ctx.pg
         if (pg.number > 1) {
             pg.c.drawText(ctx.o.entity.displayName(), M, pg.y + 8f, paint(8f, false, GRAY))
-            pg.c.drawText(ctx.texts.s(R.string.rp_page, pg.number), W - M, pg.y + 8f, paint(8f, false, GRAY, Paint.Align.RIGHT))
+            pg.c.drawText(ctx.texts.s(Res.string.rp_page, pg.number), W - M, pg.y + 8f, paint(8f, false, GRAY, Paint.Align.RIGHT))
             pg.y += 22f
         }
-        pg.c.drawText(ctx.texts.s(R.string.rep_generated, BuildConfig.VERSION_NAME), M, H - 20f, paint(7.5f, false, 0xFF9AA1AB.toInt()))
+        pg.c.drawText(ctx.texts.s(Res.string.rep_generated, BuildConfig.VERSION_NAME), M, H - 20f, paint(7.5f, false, 0xFF9AA1AB.toInt()))
     }
 
     private fun verdictInt(v: Verdict?) = when (v) { Verdict.Good -> nl.roeicoach.ui.theme.Semantic.OkText.toArgb(); Verdict.Bad -> nl.roeicoach.ui.theme.Semantic.Warn.toArgb(); else -> 0xFF9AA1AB.toInt() }
@@ -143,12 +214,12 @@ object ReportPdf {
         pageHeader(ctx)
         var pg = ctx.pg
         nl.roeicoach.ui.theme.BrandMark.draw(pg.c, W - M - 26f, pg.y - 2f, 26f)
-        pg.c.drawText(texts.s(R.string.rep_title), M, pg.y + 20f, paint(22f, true, 0xFF0B5CAD.toInt()))
+        pg.c.drawText(texts.s(Res.string.rep_title), M, pg.y + 20f, paint(22f, true, 0xFF0B5CAD.toInt()))
         pg.y += 30f
         pg.c.drawText(e.displayName(), M, pg.y + 13f, paint(13f, true))
         pg.y += 19f
         val date = DateFormat.getDateTimeInstance(DateFormat.LONG, DateFormat.SHORT, Locale("nl", "NL")).format(Date(e.createdAt))
-        pg.c.drawText("$date  ·  " + texts.s(R.string.rep_video, e.videoName), M, pg.y + 9f, paint(9f, false, GRAY))
+        pg.c.drawText("$date  ·  " + texts.s(Res.string.rep_video, e.videoName), M, pg.y + 9f, paint(9f, false, GRAY))
         pg.y += 22f
         run {
             val cols = 3
@@ -158,7 +229,7 @@ object ReportPdf {
             val tileW = (innerW - gap * (cols - 1)) / cols
             val warnH = model.warning?.let { textH(it, innerW - 16f, paint(9f)) + 14f } ?: 0f
             val rows = (model.figures.size + cols - 1) / cols
-            val (x, y0, _) = card(ctx, texts.s(R.string.rp_key_title), warnH + (if (warnH > 0) 8f else 0f) + rows * tileH + (rows - 1) * gap)
+            val (x, y0, _) = card(ctx, texts.s(Res.string.rp_key_title), warnH + (if (warnH > 0) 8f else 0f) + rows * tileH + (rows - 1) * gap)
             pg = ctx.pg
             var y = y0
             if (model.warning != null) {
@@ -184,16 +255,16 @@ object ReportPdf {
                     pg.c.drawText(f.value, tx + 8f, ty + 34f, vp)
                     if (f.unit.isNotEmpty()) pg.c.drawText(f.unit, tx + 8f + vp.measureText(f.value) + 3f, ty + 34f, paint(8f, false, GRAY))
                 }
-                if (f.delta != null && ref != null) pg.c.drawText(f.delta + " " + texts.s(R.string.rp_delta_ref, ref.label), tx + 8f, ty + 47f, paint(7f, false, verdictInt(f.deltaVerdict)))
+                if (f.delta != null && ref != null) pg.c.drawText(f.delta + " " + texts.s(Res.string.rp_delta_ref, ref.label), tx + 8f, ty + 47f, paint(7f, false, verdictInt(f.deltaVerdict)))
                 else pg.c.drawText(f.ref, tx + tileW - 6f, ty + 12f, paint(6.5f, false, 0xFF9AA1AB.toInt(), Paint.Align.RIGHT))
             }
         }
         run {
             val innerW = bodyW - 2 * PAD - 14f
             val pc = paint(9.5f)
-            val texts2 = model.conclusions.map { it.text + " (" + texts.s(R.string.rp_see, it.ref) + ")" }
+            val texts2 = model.conclusions.map { it.text + " (" + texts.s(Res.string.rp_see, it.ref) + ")" }
             val h = texts2.sumOf { (textH(it, innerW, pc) + 5f).toDouble() }.toFloat()
-            val (x, y0, _) = card(ctx, texts.s(R.string.rp_conc_title), if (model.conclusions.isEmpty()) 12f else h)
+            val (x, y0, _) = card(ctx, texts.s(Res.string.rp_conc_title), if (model.conclusions.isEmpty()) 12f else h)
             pg = ctx.pg
             var y = y0
             model.conclusions.forEachIndexed { i, c ->
@@ -202,19 +273,19 @@ object ReportPdf {
                 y = para(pg.c, texts2[i], x + 14f, y, innerW, pc) + 5f
             }
         }
-        pg.c.drawText(texts.s(R.string.ov_indicative_note), M, minOf(pg.y + 8f, BOTTOM + 14f), paint(7.5f, false, GRAY))
+        pg.c.drawText(texts.s(Res.string.ov_indicative_note), M, minOf(pg.y + 8f, BOTTOM + 14f), paint(7.5f, false, GRAY))
 
         // ---- 2: tempo, halen en volgorde
         pg = ctx.next()
         run {
-            val (x, y, w) = card(ctx, texts.s(R.string.ov_tempo_title), 168f + textH(texts.s(R.string.rp_tempo_pdf_hint), bodyW - 2 * PAD, paint(8f)))
+            val (x, y, w) = card(ctx, texts.s(Res.string.ov_tempo_title), 168f + textH(texts.s(Res.string.rp_tempo_pdf_hint), bodyW - 2 * PAD, paint(8f)))
             val points = d.strokes.map { TempoPoint(it.index, it.spm, it.eligible || it.reliable, it.gpsSpeedMps?.let { v -> v * 3.6 }) }
-            chart(ctx.pg.c, x, y, w, 160f) { drawTempo(points, sel, st, texts.s(R.string.ov_tempo_spm), texts.s(R.string.ov_tempo_kmh), SELECT_COLOR) }
-            para(ctx.pg.c, texts.s(R.string.rp_tempo_pdf_hint), x, y + 166f, w, paint(8f, false, GRAY))
+            chart(ctx.pg.c, x, y, w, 160f) { drawTempo(points, sel, st, texts.s(Res.string.ov_tempo_spm), texts.s(Res.string.ov_tempo_kmh), SELECT_COLOR) }
+            para(ctx.pg.c, texts.s(Res.string.rp_tempo_pdf_hint), x, y + 166f, w, paint(8f, false, GRAY))
         }
         run {
             val rowH = 14f
-            val (x, y0, w) = card(ctx, texts.s(R.string.rp_strokes_title), d.strokes.size * rowH + 14f)
+            val (x, y0, w) = card(ctx, texts.s(Res.string.rp_strokes_title), d.strokes.size * rowH + 14f)
             val pc = ctx.pg.c
             d.strokes.forEachIndexed { i, s ->
                 val y = y0 + i * rowH
@@ -222,66 +293,66 @@ object ReportPdf {
                 pc.drawCircle(x + 5f, y + 6f, 3.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (inMean) 0xFFFF8A00.toInt() else if (s.eligible) 0xFFB8BEC8.toInt() else 0xFFE5E7EB.toInt() })
                 pc.drawText("${s.index + 1}", x + 14f, y + 9f, paint(8.5f, true))
                 pc.drawText(texts.num(s.spm, 1) + " spm", x + 34f, y + 9f, paint(8.5f))
-                val note = model.strokeRows[i].let { r -> if (inMean) texts.s(R.string.rp_stroke_in) else if (s.eligible) texts.s(R.string.rp_stroke_eligible) else r.note }
+                val note = model.strokeRows[i].let { r -> if (inMean) texts.s(Res.string.rp_stroke_in) else if (s.eligible) texts.s(Res.string.rp_stroke_eligible) else r.note }
                 val np = paint(8f, false, if (inMean) INK else GRAY)
                 val shown = if (np.measureText(note) > w - 100f) note.substring(0, np.breakText(note, true, w - 110f, null)) + "…" else note
                 pc.drawText(shown, x + 90f, y + 9f, np)
             }
-            pc.drawText((if (d.selection.auto) texts.s(R.string.rp_strokes_auto, nl.roeicoach.core.BEST_STROKE_COUNT) else texts.s(R.string.rp_strokes_manual)), x, y0 + d.strokes.size * rowH + 10f, paint(7.5f, false, GRAY))
+            pc.drawText((if (d.selection.auto) texts.s(Res.string.rp_strokes_auto, nl.roeicoach.core.BEST_STROKE_COUNT) else texts.s(Res.string.rp_strokes_manual)), x, y0 + d.strokes.size * rowH + 10f, paint(7.5f, false, GRAY))
         }
         run {
             val cn = sequenceCounts(d)
             val pc = paint(8.5f)
             val items = d.strokes.mapNotNull { s -> s.timing?.let { t -> Triple(s, t, (if (t.statement == SequenceStatement.Firm) "${s.index + 1}" else "(${s.index + 1})") + "  " + texts.sequenceLines(t).joinToString("  ")) } }
             val w0 = bodyW - 2 * PAD
-            val h = textH(texts.s(R.string.ov_seq_summary, cn.driveOk, cn.driveOk + cn.driveEarly, cn.recoveryOk, cn.recoveryOk + cn.recoveryEarly), w0, paint(9f, true)) + 4f + items.sumOf { (textH(it.third, w0, pc) + 2f).toDouble() }.toFloat() + textH(texts.s(R.string.ov_seq_unsure_note), w0, paint(7.5f)) + 4f
-            val (x, y0, w) = card(ctx, texts.s(R.string.ov_seq_title), h)
-            var y = para(ctx.pg.c, texts.s(R.string.ov_seq_summary, cn.driveOk, cn.driveOk + cn.driveEarly, cn.recoveryOk, cn.recoveryOk + cn.recoveryEarly), x, y0, w, paint(9f, true)) + 4f
+            val h = textH(texts.s(Res.string.ov_seq_summary, cn.driveOk, cn.driveOk + cn.driveEarly, cn.recoveryOk, cn.recoveryOk + cn.recoveryEarly), w0, paint(9f, true)) + 4f + items.sumOf { (textH(it.third, w0, pc) + 2f).toDouble() }.toFloat() + textH(texts.s(Res.string.ov_seq_unsure_note), w0, paint(7.5f)) + 4f
+            val (x, y0, w) = card(ctx, texts.s(Res.string.ov_seq_title), h)
+            var y = para(ctx.pg.c, texts.s(Res.string.ov_seq_summary, cn.driveOk, cn.driveOk + cn.driveEarly, cn.recoveryOk, cn.recoveryOk + cn.recoveryEarly), x, y0, w, paint(9f, true)) + 4f
             for ((s, t, line) in items) y = para(ctx.pg.c, line, x, y, w, paint(8.5f, false, if (t.statement == SequenceStatement.Firm) INK else GRAY)) + 2f
-            para(ctx.pg.c, texts.s(R.string.ov_seq_unsure_note), x, y + 2f, w, paint(7.5f, false, GRAY))
+            para(ctx.pg.c, texts.s(Res.string.ov_seq_unsure_note), x, y + 2f, w, paint(7.5f, false, GRAY))
         }
 
         // ---- 3: O-diagram
         pg = ctx.next()
         run {
-            val labels = OdLabels(texts.s(R.string.ov_o_catch), texts.s(R.string.ov_o_drive), texts.s(R.string.ov_o_finish), texts.s(R.string.ov_o_recover), texts.speedUnit())
+            val labels = OdLabels(texts.s(Res.string.ov_o_catch), texts.s(Res.string.ov_o_drive), texts.s(Res.string.ov_o_finish), texts.s(Res.string.ov_o_recover), texts.speedUnit())
             val series = ArrayList<OdSeries>()
             if (sel == null) d.averageIndices.forEach { i -> d.strokes[i].od?.result?.odiagram?.let { series.add(OdSeries(it, 0.3f, 0.5f)) } }
             d.odiagram?.let { series.add(OdSeries(it, if (sel == null) 1f else 0.35f, if (sel == null) 1.4f else 0.7f, gray = sel != null)) }
             if (sel != null) d.strokes[sel].od?.result?.odiagram?.let { series.add(OdSeries(it, 1f, 1.1f, dashed = !d.strokes[sel].eligible)) }
             ref?.od?.let { series.add(OdSeries(it, 0.9f, 0.8f, dashed = true)) }
             val w0 = bodyW - 2 * PAD
-            val legend = if (sel == null) texts.s(R.string.ov_o_legend_mean, d.averageIndices.size, d.averageIndices.joinToString(", ") { "${it + 1}" }) else texts.s(R.string.ov_o_legend_selected, sel + 1, d.averageIndices.size)
-            val hint = texts.s(R.string.ov_o_hint)
-            val note = texts.s(R.string.ov_o_phase_note) + " (" + texts.s(R.string.rp_see, "B.5") + ")"
+            val legend = if (sel == null) texts.s(Res.string.ov_o_legend_mean, d.averageIndices.size, d.averageIndices.joinToString(", ") { "${it + 1}" }) else texts.s(Res.string.ov_o_legend_selected, sel + 1, d.averageIndices.size)
+            val hint = texts.s(Res.string.ov_o_hint)
+            val note = texts.s(Res.string.ov_o_phase_note) + " (" + texts.s(Res.string.rp_see, "B.5") + ")"
             val hHint = textH(hint, w0, paint(8.5f, false, GRAY))
             val hLegend = textH(legend, w0, paint(9f, true))
             val hNote = textH(note, w0, paint(8f, false, GRAY)) + (if (ref != null) 14f else 0f)
             val chartH = 440f
-            val (x, y0, w) = card(ctx, texts.s(R.string.ov_o_title), hHint + 6f + chartH + 6f + 16f + hLegend + hNote + (if (model.warning != null) 20f else 0f))
+            val (x, y0, w) = card(ctx, texts.s(Res.string.ov_o_title), hHint + 6f + chartH + 6f + 16f + hLegend + hNote + (if (model.warning != null) 20f else 0f))
             var y = para(ctx.pg.c, hint, x, y0, w, paint(8.5f, false, GRAY)) + 6f
-            if (series.isEmpty()) ctx.pg.c.drawText(texts.s(R.string.ov_web_nodata), x, y + 12f, paint(10f))
+            if (series.isEmpty()) ctx.pg.c.drawText(texts.s(Res.string.ov_web_nodata), x, y + 12f, paint(10f))
             else chart(ctx.pg.c, x, y, w, chartH) { drawODiagram(series, if (texts.meters) d.torsoMeters else 1.0, labels, st) }
             y += chartH + 6f
             var lx = x
-            for ((label, col) in listOf(texts.s(R.string.ov_o_handle) to st.handle, texts.groupLabel("legs") to SEG_LEGS, texts.groupLabel("trunk") to SEG_TRUNK, texts.groupLabel("arms") to SEG_ARMS, texts.s(R.string.seg_rest) to SEG_REST)) {
+            for ((label, col) in listOf(texts.s(Res.string.ov_o_handle) to st.handle, texts.groupLabel("legs") to SEG_LEGS, texts.groupLabel("trunk") to SEG_TRUNK, texts.groupLabel("arms") to SEG_ARMS, texts.s(Res.string.seg_rest) to SEG_REST)) {
                 ctx.pg.c.drawRect(lx, y + 2f, lx + 14f, y + 6f, Paint().apply { color = col.toArgb() })
                 ctx.pg.c.drawText(label, lx + 18f, y + 8f, paint(9f)); lx += 90f
             }
             y += 16f
             y = para(ctx.pg.c, legend, x, y, w, paint(9f, true))
             y = para(ctx.pg.c, note, x, y, w, paint(8f, false, GRAY))
-            if (ref != null) para(ctx.pg.c, texts.s(R.string.ov_o_ref_note, ref.label), x, y + 2f, w, paint(9f))
+            if (ref != null) para(ctx.pg.c, texts.s(Res.string.ov_o_ref_note, ref.label), x, y + 2f, w, paint(9f))
         }
 
         // ---- 4: web
         pg = ctx.next()
         run {
-            val web = buildWeb(o, sel, ref, extras, texts, texts.s(R.string.ov_web_ref_self), texts.s(R.string.ov_web_you_stroke, (sel ?: 0) + 1), texts.s(R.string.ov_web_you_mean))
+            val web = buildWeb(o, sel, ref, extras, texts, texts.s(Res.string.ov_web_ref_self), texts.s(Res.string.ov_web_you_stroke, (sel ?: 0) + 1), texts.s(Res.string.ov_web_you_mean))
             val w0 = bodyW - 2 * PAD
-            val hint = texts.s(R.string.ov_web_hint)
+            val hint = texts.s(Res.string.ov_web_hint)
             val hH = textH(hint, w0, paint(8.5f, false, GRAY))
-            val (x, y0, w) = card(ctx, texts.s(R.string.ov_web_title), hH + 8f + 420f + (web?.series?.size ?: 0) * 14f + 20f)
+            val (x, y0, w) = card(ctx, texts.s(Res.string.ov_web_title), hH + 8f + 420f + (web?.series?.size ?: 0) * 14f + 20f)
             var y = para(ctx.pg.c, hint, x, y0, w, paint(8.5f, false, GRAY)) + 8f
             if (web != null) {
                 val axes = WEB_AXES.map { WebAxisLabel(texts.webLabel(it.id), it.better) }
@@ -291,8 +362,8 @@ object ReportPdf {
                     ctx.pg.c.drawCircle(x + 5f, y + 5f, 4f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = s.color.toArgb() })
                     ctx.pg.c.drawText(s.label, x + 14f, y + 8f, paint(9.5f)); y += 14f
                 }
-                ctx.pg.c.drawText(texts.s(R.string.ov_web_ref) + ": " + web.refLabel, x, y + 9f, paint(9.5f, true))
-            } else ctx.pg.c.drawText(texts.s(R.string.ov_web_nodata), x, y + 10f, paint(10f))
+                ctx.pg.c.drawText(texts.s(Res.string.ov_web_ref) + ": " + web.refLabel, x, y + 9f, paint(9.5f, true))
+            } else ctx.pg.c.drawText(texts.s(Res.string.ov_web_nodata), x, y + 10f, paint(10f))
         }
 
         // ---- 5: kentallen
@@ -300,17 +371,17 @@ object ReportPdf {
         run {
             val rows = buildCompare(o, sel, ref)
             val groupsH = KPI_GROUPS.sumOf { (_, ids) -> 14 + ids.size * 11.5 + 3 }.toFloat()
-            val noteH = textH(texts.s(R.string.ov_kpi_note), bodyW - 2 * PAD, paint(7.5f)) + textH(texts.s(R.string.ov_indicative_note), bodyW - 2 * PAD, paint(7.5f)) + 8f
-            val (x, y0, w) = card(ctx, texts.s(R.string.ov_kpi_title), if (rows == null) 14f else 16f + groupsH + noteH)
+            val noteH = textH(texts.s(Res.string.ov_kpi_note), bodyW - 2 * PAD, paint(7.5f)) + textH(texts.s(Res.string.ov_indicative_note), bodyW - 2 * PAD, paint(7.5f)) + 8f
+            val (x, y0, w) = card(ctx, texts.s(Res.string.ov_kpi_title), if (rows == null) 14f else 16f + groupsH + noteH)
             val c = ctx.pg.c
-            if (rows == null) c.drawText(texts.s(R.string.ov_web_nodata), x, y0 + 10f, paint(10f))
+            if (rows == null) c.drawText(texts.s(Res.string.ov_web_nodata), x, y0 + 10f, paint(10f))
             else {
                 var y = y0
                 val byId = rows.associateBy { it.id }
                 val cx = floatArrayOf(x + w - 200f, x + w - 135f, x + w - 70f, x + w - 14f)
-                c.drawText(if (sel != null) texts.s(R.string.ov_kpi_you_stroke, sel + 1) else texts.s(R.string.ov_kpi_you_mean), cx[0] + 56f, y + 9f, paint(8.5f, true, 0xFF4B5563.toInt(), Paint.Align.RIGHT))
-                c.drawText(texts.s(R.string.ov_kpi_ref), cx[1] + 56f, y + 9f, paint(8.5f, true, 0xFF4B5563.toInt(), Paint.Align.RIGHT))
-                c.drawText(texts.s(R.string.ov_kpi_diff), cx[2] + 50f, y + 9f, paint(8.5f, true, 0xFF4B5563.toInt(), Paint.Align.RIGHT))
+                c.drawText(if (sel != null) texts.s(Res.string.ov_kpi_you_stroke, sel + 1) else texts.s(Res.string.ov_kpi_you_mean), cx[0] + 56f, y + 9f, paint(8.5f, true, 0xFF4B5563.toInt(), Paint.Align.RIGHT))
+                c.drawText(texts.s(Res.string.ov_kpi_ref), cx[1] + 56f, y + 9f, paint(8.5f, true, 0xFF4B5563.toInt(), Paint.Align.RIGHT))
+                c.drawText(texts.s(Res.string.ov_kpi_diff), cx[2] + 50f, y + 9f, paint(8.5f, true, 0xFF4B5563.toInt(), Paint.Align.RIGHT))
                 y += 16f
                 for ((g, ids) in KPI_GROUPS) {
                     c.drawText(texts.groupLabel(g), x, y + 9f, paint(9f, true, 0xFF2F80ED.toInt())); y += 14f
@@ -325,8 +396,8 @@ object ReportPdf {
                     }
                     y += 3f
                 }
-                y = para(c, texts.s(R.string.ov_kpi_note), x, y + 2f, w, paint(7.5f, false, GRAY))
-                para(c, texts.s(R.string.ov_indicative_note), x, y, w, paint(7.5f, false, GRAY))
+                y = para(c, texts.s(Res.string.ov_kpi_note), x, y + 2f, w, paint(7.5f, false, GRAY))
+                para(c, texts.s(Res.string.ov_indicative_note), x, y, w, paint(7.5f, false, GRAY))
             }
         }
 
@@ -337,14 +408,14 @@ object ReportPdf {
             val shown = d.strokes.take(maxCols)
             val labelW = 140f
             val groupsH = KPI_GROUPS.sumOf { (_, ids) -> 11 + ids.size * 10.5 }.toFloat()
-            val note = texts.s(R.string.ov_laps_hint) + " " + texts.s(R.string.ov_indicative_note)
-            val (x, y0, w) = card(ctx, texts.s(R.string.ov_laps_title), 14f + groupsH + textH(note, bodyW - 2 * PAD, paint(7.5f)) + 6f)
+            val note = texts.s(Res.string.ov_laps_hint) + " " + texts.s(Res.string.ov_indicative_note)
+            val (x, y0, w) = card(ctx, texts.s(Res.string.ov_laps_title), 14f + groupsH + textH(note, bodyW - 2 * PAD, paint(7.5f)) + 6f)
             val c = ctx.pg.c
             val colW = ((w - labelW) / (shown.size + 1)).coerceAtMost(40f)
             fun colRight(i: Int) = x + labelW + colW * (i + 1)
             var y = y0
             shown.forEachIndexed { i, s -> c.drawText(if (s.index in d.averageIndices) "${s.index + 1}*" else if (s.reliable) "${s.index + 1}" else "(${s.index + 1})", colRight(i), y + 9f, paint(8f, true, 0xFF4B5563.toInt(), Paint.Align.RIGHT)) }
-            c.drawText(texts.s(R.string.ov_laps_total), colRight(shown.size), y + 9f, paint(8f, true, INK, Paint.Align.RIGHT))
+            c.drawText(texts.s(Res.string.ov_laps_total), colRight(shown.size), y + 9f, paint(8f, true, INK, Paint.Align.RIGHT))
             y += 14f
             for ((g, ids) in KPI_GROUPS) {
                 c.drawText(texts.groupLabel(g), x, y + 9f, paint(8.5f, true, 0xFF2F80ED.toInt())); y += 11f
@@ -357,7 +428,7 @@ object ReportPdf {
                     y += 10.5f
                 }
             }
-            para(c, "* " + texts.s(R.string.rp_stroke_in) + ". " + note, x, y + 4f, w, paint(7.5f, false, GRAY))
+            para(c, "* " + texts.s(Res.string.rp_stroke_in) + ". " + note, x, y + 4f, w, paint(7.5f, false, GRAY))
         }
 
         // ---- ploeg (fase 5a): oordeel per plaats, tijdlijn per haal
@@ -368,9 +439,9 @@ object ReportPdf {
 
         // ---- bijlagen
         pg = ctx.next()
-        pg.c.drawText(texts.s(R.string.rp_ap_title), M, pg.y + 16f, paint(16f, true))
+        pg.c.drawText(texts.s(Res.string.rp_ap_title), M, pg.y + 16f, paint(16f, true))
         pg.y += 24f
-        pg.y = para(pg.c, texts.s(R.string.rp_ap_intro), M, pg.y, bodyW, paint(9f, false, GRAY)) + 8f
+        pg.y = para(pg.c, texts.s(Res.string.rp_ap_intro), M, pg.y, bodyW, paint(9f, false, GRAY)) + 8f
         fun notes(title: String, list: List<SourceNote>) {
             ctx.ensure(40f)
             ctx.pg.c.drawText(title, M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
@@ -387,18 +458,18 @@ object ReportPdf {
                 p.y += h + 6f
             }
         }
-        notes(texts.s(R.string.rp_ap_a), model.figureSources)
-        notes(texts.s(R.string.rp_ap_b), model.conclusionSources)
+        notes(texts.s(Res.string.rp_ap_a), model.figureSources)
+        notes(texts.s(Res.string.rp_ap_b), model.conclusionSources)
         // C: halen
         run {
             ctx.ensure(60f)
-            ctx.pg.c.drawText(texts.s(R.string.rp_ap_c), M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
+            ctx.pg.c.drawText(texts.s(Res.string.rp_ap_c), M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
             ctx.pg.y += 18f
             val w0 = bodyW - 2 * PAD
             val cx = floatArrayOf(0f, 26f, 62f, 104f, 196f, 288f)
             val rowH = 10.5f
             val noteH = model.strokeRows.sumOf { if (it.note.isEmpty()) 0.0 else 9.0 }.toFloat()
-            val h = 12f + (model.strokeRows.size + 1) * rowH + noteH + textH(texts.s(R.string.rp_c_note), w0, paint(7.5f)) + PAD
+            val h = 12f + (model.strokeRows.size + 1) * rowH + noteH + textH(texts.s(Res.string.rp_c_note), w0, paint(7.5f)) + PAD
             ctx.ensure(h + 6f)
             val p = ctx.pg
             roundRect(p.c, M, p.y, bodyW, h, CARD_FILL, CARD_LINE)
@@ -413,11 +484,11 @@ object ReportPdf {
                 y += rowH
                 if (r.note.isNotEmpty()) { p.c.drawText(r.note, x + 26f, y + 6f, paint(7f, false, GRAY)); y += 9f }
             }
-            para(p.c, texts.s(R.string.rp_c_note), x, y + 2f, w0, paint(7.5f, false, GRAY))
+            para(p.c, texts.s(Res.string.rp_c_note), x, y + 2f, w0, paint(7.5f, false, GRAY))
             p.y += h + 6f
         }
-        notes(texts.s(R.string.rp_ap_d), model.margins.mapIndexed { i, t -> SourceNote("D.${i + 1}", "", t) })
-        notes(texts.s(R.string.rp_ap_e), model.unitNotes.mapIndexed { i, t -> SourceNote("E.${i + 1}", "", t) })
+        notes(texts.s(Res.string.rp_ap_d), model.margins.mapIndexed { i, t -> SourceNote("D.${i + 1}", "", t) })
+        notes(texts.s(Res.string.rp_ap_e), model.unitNotes.mapIndexed { i, t -> SourceNote("E.${i + 1}", "", t) })
         if (crew != null) notes("Ploeganalyse: methode en grenzen", listOf(
             SourceNote("F.1", "Methode", nl.roeicoach.gallery.CrewTexts.APPENDIX_METHOD),
             SourceNote("F.2", "Waarom geen stellige uitspraak over kleine vaste verschillen", nl.roeicoach.gallery.CrewTexts.APPENDIX_WHY),
@@ -489,7 +560,7 @@ object ReportPdf {
         if (bmp == null) {
             val fh = frameH(null, bw, bh)
             roundRect(c, x, y, bw, fh, 0xFFEEF0F3.toInt(), CARD_LINE, 4f)
-            c.drawText(ctx.texts.s(R.string.rp_erg_frame_failed), x + bw / 2, y + fh / 2 + 3f, paint(7f, false, GRAY, Paint.Align.CENTER))
+            c.drawText(ctx.texts.s(Res.string.rp_erg_frame_failed), x + bw / 2, y + fh / 2 + 3f, paint(7f, false, GRAY, Paint.Align.CENTER))
             return y + fh
         }
         val sc = minOf(bw / bmp.width, bh / bmp.height)
@@ -518,18 +589,18 @@ object ReportPdf {
             val p = paint(8.5f)
             val all = m.headerLines + m.basis
             val h = all.sumOf { (textH(it, bodyW - 2 * PAD, p) + 1f).toDouble() }.toFloat()
-            val (x, y0, w) = card(ctx, texts.s(R.string.erg_panel_title), h)
+            val (x, y0, w) = card(ctx, texts.s(Res.string.erg_panel_title), h)
             var y = y0
             for (l in all) y = para(ctx.pg.c, l, x, y, w, if (l === m.basis) paint(8f, false, GRAY) else p) + 1f
         }
         // krachtcurve: gemiddelde met band en alle curves over elkaar (PM5); anders vermogen en tempo per haal (FTMS)
         val mean = erg.combined?.meanCurve
         if (erg.sync.mode == nl.roeicoach.core.erg.ErgSyncMode.EXACT && mean != null) {
-            val hint = texts.s(R.string.erg_card_curve_hint, mean.count)
-            val ov = texts.s(R.string.rp_erg_overlay_hint, m.curves.size)
+            val hint = texts.s(Res.string.erg_card_curve_hint, mean.count)
+            val ov = texts.s(Res.string.rp_erg_overlay_hint, m.curves.size)
             val hw = bodyW - 2 * PAD
-            val (x, y, w) = card(ctx, texts.s(R.string.rp_erg_curves_title), 150f + 6f + textH(hint, hw, paint(8f)) + 8f + 120f + 4f + textH(ov, hw, paint(8f)))
-            val curveTitle = texts.s(R.string.erg_card_curve_title)
+            val (x, y, w) = card(ctx, texts.s(Res.string.rp_erg_curves_title), 150f + 6f + textH(hint, hw, paint(8f)) + 8f + 120f + 4f + textH(ov, hw, paint(8f)))
+            val curveTitle = texts.s(Res.string.erg_card_curve_title)
             ctx.pg.c.drawText(curveTitle, x, y + 8f, paint(8.5f, true))
             chart(ctx.pg.c, x, y + 14f, w - 12f, 136f, clip = false) { drawAngle(mean.band, null, null, st, "", "", "") }
             var yy = para(ctx.pg.c, hint, x, y + 154f, w, paint(8f, false, GRAY)) + 8f
@@ -537,8 +608,8 @@ object ReportPdf {
             para(ctx.pg.c, ov, x, yy + 124f, w, paint(8f, false, GRAY))
         } else if (erg.rows.isNotEmpty()) {
             val powers = erg.rows.map { it.stroke.powerW?.toDouble() ?: 0.0 }
-            val stats = erg.combined?.power?.let { texts.s(R.string.erg_card_power_stats, String.format(Locale.US, "%.0f", it.mean), String.format(Locale.US, "%.0f", it.sd), it.n) } ?: ""
-            val (x, y, w) = card(ctx, texts.s(R.string.erg_card_power_title), 100f + 6f + textH(stats, bodyW - 2 * PAD, paint(8f)))
+            val stats = erg.combined?.power?.let { texts.s(Res.string.erg_card_power_stats, String.format(Locale.US, "%.0f", it.mean), String.format(Locale.US, "%.0f", it.sd), it.n) } ?: ""
+            val (x, y, w) = card(ctx, texts.s(Res.string.erg_card_power_title), 100f + 6f + textH(stats, bodyW - 2 * PAD, paint(8f)))
             val c = ctx.pg.c
             val mx = maxOf(powers.max(), 1.0).toFloat()
             val bw = w / powers.size
@@ -576,8 +647,8 @@ object ReportPdf {
                         c.drawText(label, x, yb + (k + 1) * rowH - 2f, paint(7.5f, true))
                         cells?.forEachIndexed { j, t -> if (j > 0) c.drawText(t, x + firstW + j * colW - 2f, yb + (k + 1) * rowH - 2f, paint(7.5f, true, INK, Paint.Align.RIGHT)) }
                     }
-                    statRow(0, texts.s(R.string.rp_erg_row_mean), m.meanRow)
-                    statRow(1, texts.s(R.string.rp_erg_row_sd), m.sdRow)
+                    statRow(0, texts.s(Res.string.rp_erg_row_mean), m.meanRow)
+                    statRow(1, texts.s(Res.string.rp_erg_row_sd), m.sdRow)
                     m.tableNote?.let { para(c, it, x, yb + 2 * rowH + 4f, bodyW - 2 * PAD, paint(7.5f, false, GRAY)) }
                 }
                 next += take
@@ -585,16 +656,16 @@ object ReportPdf {
         }
         // bevindingen met stilstaande beelden
         ctx.ensure(40f)
-        ctx.pg.c.drawText(texts.s(R.string.rp_erg_findings_title), M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
+        ctx.pg.c.drawText(texts.s(Res.string.rp_erg_findings_title), M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
         ctx.pg.y += 18f
         if (m.findings.isEmpty()) {
-            ctx.pg.y = para(ctx.pg.c, texts.s(R.string.erg_card_none), M, ctx.pg.y, bodyW, paint(8.5f, false, GRAY)) + 6f
+            ctx.pg.y = para(ctx.pg.c, texts.s(Res.string.erg_card_none), M, ctx.pg.y, bodyW, paint(8.5f, false, GRAY)) + 6f
             return
         }
         val framesOk = frames?.available == true
         val anyMoments = m.findings.any { it.moments.isNotEmpty() }
         if (anyMoments) {
-            val hint = texts.s(if (framesOk) R.string.rp_erg_frames_hint else R.string.rp_erg_frames_missing)
+            val hint = texts.s(if (framesOk) Res.string.rp_erg_frames_hint else Res.string.rp_erg_frames_missing)
             ctx.pg.y = para(ctx.pg.c, hint, M, ctx.pg.y, bodyW, paint(8f, false, GRAY)) + 4f
         }
         val tp = paint(9f)
@@ -727,7 +798,7 @@ object ReportPdf {
         pg.c.drawText("O-diagram per roeier t.o.v. de slag" + if (sweep) " van de groep" else "", M, pg.y + 14f, paint(14f, true))
         pg.y += 20f
         pg.y = para(pg.c, "Het gemiddelde van de gekozen halen van elke plaats (elke plaats kiest zijn eigen beste halen volgens dezelfde regels) in de plaatskleur, over dat van de slag" + (if (sweep) " van de groep" else "") + " (grijs). Handvat, benen, rug en armen apart." + (if (hl != null) " Uitgelicht: plaats ${CT.title(crew, hl)}." else ""), M, pg.y, W - 2 * M, paint(8f, false, GRAY)) + 4f
-        val labels = OdLabels(ctx.texts.s(R.string.ov_o_catch), ctx.texts.s(R.string.ov_o_drive), ctx.texts.s(R.string.ov_o_finish), ctx.texts.s(R.string.ov_o_recover), ctx.texts.speedUnit())
+        val labels = OdLabels(ctx.texts.s(Res.string.ov_o_catch), ctx.texts.s(Res.string.ov_o_drive), ctx.texts.s(Res.string.ov_o_finish), ctx.texts.s(Res.string.ov_o_recover), ctx.texts.speedUnit())
         val names = listOf("Handvat", "Benen", "Rug", "Armen")
         for (g in crew.groups) {
             val others = g.seats.filter { it != g.refSeat }
@@ -788,7 +859,7 @@ object ReportPdf {
                 val (x, y0, w) = card(ctx, "Web" + if (sweep) ": " + CT.groupTitle(g, crew) else "", 20f + 420f + series.size * 14f + 20f)
                 var y = para(ctx.pg.c, if (solo) "Eén roeier aan deze kant: de eigen waarden zijn 100% (de middelste ring); " + CT.NO_COMPARISON + "." else "Elke as is een kental als % van dezelfde waarde bij de slag" + (if (sweep) " van de groep" else "") + " (100% = de middelste ring); gemiddelde van de gekozen halen per plaats." + (if (hl != null) " Uitgelicht: plaats ${CT.title(crew, hl)}." else ""), x, y0, w, paint(8.5f, false, GRAY)) + 8f
                 val ghl = hl?.takeIf { it in g.seats }
-                if (series.isEmpty()) ctx.pg.c.drawText(texts.s(R.string.ov_web_nodata), x, y + 10f, paint(10f))
+                if (series.isEmpty()) ctx.pg.c.drawText(texts.s(Res.string.ov_web_nodata), x, y + 10f, paint(10f))
                 else {
                     val ws = series.sortedBy { if (it.first == ghl) 1 else 0 }.map { (k, v) -> WebSeries(v, nl.roeicoach.gallery.CrewTexts.seatColor(k, ghl), ghl == null || ghl == k, ghl == k) }
                     chart(ctx.pg.c, x, y, w, 410f) { drawWeb(ws, axes, st) }

@@ -38,7 +38,7 @@ kotlin {
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)
-            implementation(compose.components.resources)
+            api(compose.components.resources) // api: :app gebruikt StringResource en getString (publicResClass)
             implementation(libs.compose.ui.backhandler)
         }
     }
@@ -47,4 +47,5 @@ kotlin {
 compose.resources {
     packageOfResClass = "nl.roeicoach.shared.resources"
     generateResClass = always
+    publicResClass = true // :app (Android-schil) gebruikt Res.string.* voor teksten buiten composables (fase 9b-3)
 }
