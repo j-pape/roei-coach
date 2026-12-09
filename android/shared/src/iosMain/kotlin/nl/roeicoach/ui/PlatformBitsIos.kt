@@ -9,6 +9,7 @@ import platform.Foundation.NSDateFormatterMediumStyle
 import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSLocale
 import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIApplication
 
 private val clockOrigin = kotlin.time.TimeSource.Monotonic.markNow()

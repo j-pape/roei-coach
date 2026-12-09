@@ -55,7 +55,7 @@ class DemoPm5Generator(
         fun add(t: Double, delay: Double, ch: Int, b: ByteArray) { out += TimedPacket(ns(t + delay), ch, b) }
         fun bleDelay() = 0.010 + 0.070 * rnd.nextDouble()
 
-        add(0.0, 0.05, Pm5.FIRMWARE_REVISION, "8200-000468-459.037".toByteArray().copyOf(20))
+        add(0.0, 0.05, Pm5.FIRMWARE_REVISION, "8200-000468-459.037".encodeToByteArray().copyOf(20))
         add(0.0, 0.10, Pm5.SAMPLE_RATE, byteArrayOf(2))
 
         var distDm = 0
