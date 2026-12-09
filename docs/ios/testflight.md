@@ -45,7 +45,8 @@ De sleutel moet de rol **Admin** hebben (nodig voor automatisch ondertekenen in 
 
 ## Bekende waarschuwingen (niet fataal)
 
-- "SDK version issue": vanaf april 2027 eist Apple de iOS 27-SDK (Xcode 27); de macOS-runner krijgt die vanzelf.
+- ITMS-90725 ("SDK version issue", ook per e-mail): de build is met de iOS 26.5-SDK gemaakt; vanaf **april 2027** eist Apple de iOS 27-SDK (Xcode 27) voor uploads. Beide iOS-workflows kiezen Xcode nu expliciet met `maxim-lobanov/setup-xcode` (`xcode-version: latest-stable`), zodat we meeschuiven zodra de runners Xcode 27 hebben. Controleer vóór april 2027 in een run (stap "Run maxim-lobanov/setup-xcode") dat Xcode 27 gekozen is; vastzetten kan met bijvoorbeeld `xcode-version: "26.6"`.
+- Verder kwamen er bij de eerste upload (versie 0.8.0, build 3) geen andere ITMS-meldingen, ook niet over het privacy-manifest of "required reason"-API's.
 - "Upload Symbols Failed" voor de MediaPipe-frameworks: de binaire pakketten bevatten geen dSYM. Alleen de symbolen van die frameworks ontbreken in crashrapporten.
 - Apple kan na de verwerking per e-mail nog ITMS-91053 melden (ontbrekende reden voor een privacy-gevoelige API in de app of een framework); voeg die dan toe aan `iosApp/PrivacyInfo.xcprivacy`.
 

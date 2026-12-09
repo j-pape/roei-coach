@@ -134,7 +134,8 @@ Beide proeven draaien in CI op de iOS-simulator (iPhone 17 Pro, iOS 26.5, Apple 
 - Gevonden onderweg (alle opgelost): (1) `archive` met automatisch ondertekenen eist een geregistreerd toestel, dus archive zonder ondertekening en ondertekenen bij het exporteren; (2) de MediaPipe-frameworks uit Swift Package Manager bleven ongetekend (Apple 90035), opgelost met een ad-hoc-handtekening vóór het exporteren.
 - Toegevoegd voor de App Store: app-icoon (1024 px, zonder alfa, uit `docs/play-store/assets/icon-512-bron.svg`), privacy-manifest (`iosApp/PrivacyInfo.xcprivacy`; UserDefaults CA92.1, SystemBootTime 35F9.1, FileTimestamp C617.1). `UILaunchScreen`, `ITSAppUsesNonExemptEncryption = NO` en de staande oriëntatie stonden al in de Info.plist.
 - De TestFlight-build bevat de proefbestanden (testfoto, -video, posemodel) niet: die worden alleen in de simulator-CI opgehaald.
-- Open: de privacy-manifesten van Compose, Skiko en MediaPipe zijn niet nagelopen; Apple meldt eventuele ontbrekende redenen per e-mail (ITMS-91053).
+- **TODO vóór april 2027:** Apple eist dan de iOS 27-SDK (Xcode 27) voor uploads (ITMS-90725, nu alleen een waarschuwing). Beide iOS-workflows kiezen Xcode met `setup-xcode` (`latest-stable`); controleer dat Xcode 27 gekozen wordt zodra de runners hem hebben, en bouw dan opnieuw.
+- Open: de privacy-manifesten van Compose, Skiko en MediaPipe zijn niet nagelopen; bij de eerste upload (build 3) kwam er geen ITMS-91053-melding; Apple mailt eventuele ontbrekende redenen alsnog.
 
 ## 5. Risico's en open vragen
 

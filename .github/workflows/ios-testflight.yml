@@ -26,6 +26,11 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          # Apple eist vanaf april 2027 de iOS 27-SDK (Xcode 27) voor uploads (ITMS-90725). `latest-stable` pakt de nieuwste stabiele Xcode op de runner,
+          # dus we schuiven vanzelf mee zodra de runners Xcode 27 hebben. Vastzetten kan met een versie, bijvoorbeeld `xcode-version: "26.6"`.
+          xcode-version: latest-stable
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
