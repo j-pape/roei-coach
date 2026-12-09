@@ -99,7 +99,7 @@ jobs:
             sleep 2
             xcrun simctl launch --console "$UDID" nl.roeicoach "$@" > "app-console-$name.log" 2>&1 &
             for i in $(seq 1 90); do running && break; sleep 1; done
-            sleep 10
+            sleep 20 # de simulator op de runner is soms traag: bij 10 s was een schermafdruk eenmaal nog leeg
             xcrun simctl io "$UDID" screenshot "../screenshots/$name.png" || true
             cp "app-console-$name.log" "../screenshots/app-console-$name.log" || true
             if ! running; then
