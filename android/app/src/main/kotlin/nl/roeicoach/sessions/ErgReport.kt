@@ -3,7 +3,6 @@ package nl.roeicoach.sessions
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import nl.roeicoach.R
 import nl.roeicoach.core.erg.ErgSeverity
 import nl.roeicoach.core.erg.ErgSyncMode
 import nl.roeicoach.core.erg.SyncQuality
@@ -11,6 +10,40 @@ import nl.roeicoach.erg.ErgFindingTexts
 import nl.roeicoach.erg.ErgSessionData
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_card_title
+import nl.roeicoach.shared.resources.erg_demo_label
+import nl.roeicoach.shared.resources.erg_q_fair
+import nl.roeicoach.shared.resources.erg_q_good
+import nl.roeicoach.shared.resources.erg_q_poor
+import nl.roeicoach.shared.resources.erg_sync_detail
+import nl.roeicoach.shared.resources.erg_sync_detail_stroke
+import nl.roeicoach.shared.resources.erg_sync_spread
+import nl.roeicoach.shared.resources.rp_erg_basis
+import nl.roeicoach.shared.resources.rp_erg_cap_curve
+import nl.roeicoach.shared.resources.rp_erg_cap_curve_tag
+import nl.roeicoach.shared.resources.rp_erg_cap_power
+import nl.roeicoach.shared.resources.rp_erg_cap_typical
+import nl.roeicoach.shared.resources.rp_erg_cap_worst
+import nl.roeicoach.shared.resources.rp_erg_col_avg
+import nl.roeicoach.shared.resources.rp_erg_col_drag
+import nl.roeicoach.shared.resources.rp_erg_col_drive
+import nl.roeicoach.shared.resources.rp_erg_col_hr
+import nl.roeicoach.shared.resources.rp_erg_col_len
+import nl.roeicoach.shared.resources.rp_erg_col_n
+import nl.roeicoach.shared.resources.rp_erg_col_peak
+import nl.roeicoach.shared.resources.rp_erg_col_rec
+import nl.roeicoach.shared.resources.rp_erg_col_split
+import nl.roeicoach.shared.resources.rp_erg_col_spm
+import nl.roeicoach.shared.resources.rp_erg_col_w
+import nl.roeicoach.shared.resources.rp_erg_col_work
+import nl.roeicoach.shared.resources.rp_erg_firmware
+import nl.roeicoach.shared.resources.rp_erg_manual
+import nl.roeicoach.shared.resources.rp_erg_quality
+import nl.roeicoach.shared.resources.rp_erg_sync_exact
+import nl.roeicoach.shared.resources.rp_erg_sync_stroke
+import nl.roeicoach.shared.resources.rp_erg_table_cap
+import nl.roeicoach.shared.resources.rp_erg_table_title
 
 /**
  * Levert stilstaande beelden uit de video voor het rapport. `ReportPdf` kent geen Context; de tests gebruiken een nep-aanbieder.
@@ -106,30 +139,30 @@ object ErgReport {
 
     fun build(erg: ErgSessionData, texts: Texts): ErgReportModel {
         val exact = erg.sync.mode == ErgSyncMode.EXACT
-        val title = texts.s(R.string.erg_card_title) + " · " + erg.deviceName + if (erg.isDemo) " (" + texts.s(R.string.erg_demo_label) + ")" else ""
+        val title = texts.s(Res.string.erg_card_title) + " · " + erg.deviceName + if (erg.isDemo) " (" + texts.s(Res.string.erg_demo_label) + ")" else ""
         val head = ArrayList<String>()
-        erg.firmware?.takeIf { it.isNotBlank() }?.let { head += texts.s(R.string.rp_erg_firmware, it) }
-        head += if (exact) texts.s(R.string.rp_erg_sync_exact) else texts.s(R.string.rp_erg_sync_stroke, fmt(erg.sync.precisionSec ?: 0.0, 1))
+        erg.firmware?.takeIf { it.isNotBlank() }?.let { head += texts.s(Res.string.rp_erg_firmware, it) }
+        head += if (exact) texts.s(Res.string.rp_erg_sync_exact) else texts.s(Res.string.rp_erg_sync_stroke, fmt(erg.sync.precisionSec ?: 0.0, 1))
         val q = erg.sync.quality
-        head += texts.s(R.string.rp_erg_quality, texts.s(when (q) { SyncQuality.GOOD -> R.string.erg_q_good; SyncQuality.FAIR -> R.string.erg_q_fair; else -> R.string.erg_q_poor }))
-        head += if (exact) texts.s(R.string.erg_sync_detail, erg.sync.matched, Math.round(erg.sync.offsetSec * 1000).toInt()) + (erg.sync.spreadMs?.let { ", " + texts.s(R.string.erg_sync_spread, Math.round(it).toInt()) } ?: "")
-        else texts.s(R.string.erg_sync_detail_stroke, erg.sync.matched)
+        head += texts.s(Res.string.rp_erg_quality, texts.s(when (q) { SyncQuality.GOOD -> Res.string.erg_q_good; SyncQuality.FAIR -> Res.string.erg_q_fair; else -> Res.string.erg_q_poor }))
+        head += if (exact) texts.s(Res.string.erg_sync_detail, erg.sync.matched, Math.round(erg.sync.offsetSec * 1000).toInt()) + (erg.sync.spreadMs?.let { ", " + texts.s(Res.string.erg_sync_spread, Math.round(it).toInt()) } ?: "")
+        else texts.s(Res.string.erg_sync_detail_stroke, erg.sync.matched)
         val manual = erg.manualOffsetMs.roundToInt()
-        head += texts.s(R.string.rp_erg_manual, (if (manual > 0) "+" else "") + manual)
+        head += texts.s(Res.string.rp_erg_manual, (if (manual > 0) "+" else "") + manual)
 
         // kolommen: alleen wat het apparaat levert
         val all = listOf(
-            Col(texts.s(R.string.rp_erg_col_split), 0, true, { it.splitSec500?.takeIf { v -> v > 0 } }),
-            Col(texts.s(R.string.rp_erg_col_w), 0, false, { it.powerW?.toDouble() }),
-            Col(texts.s(R.string.rp_erg_col_spm), 0, false, { it.spm?.takeIf { v -> v > 0 } }),
-            Col(texts.s(R.string.rp_erg_col_peak), 0, false, { it.peakForceN }),
-            Col(texts.s(R.string.rp_erg_col_avg), 0, false, { it.avgForceN }),
-            Col(texts.s(R.string.rp_erg_col_drive), 2, false, { it.driveTimeSec }),
-            Col(texts.s(R.string.rp_erg_col_rec), 2, false, { it.recoveryTimeSec }),
-            Col(texts.s(R.string.rp_erg_col_len), 2, false, { it.driveLengthM }),
-            Col(texts.s(R.string.rp_erg_col_work), 0, false, { it.workJ }),
-            Col(texts.s(R.string.rp_erg_col_drag), 0, false, { it.dragFactor?.toDouble() }),
-            Col(texts.s(R.string.rp_erg_col_hr), 0, false, { it.heartRate?.toDouble()?.takeIf { v -> v > 0 } }),
+            Col(texts.s(Res.string.rp_erg_col_split), 0, true, { it.splitSec500?.takeIf { v -> v > 0 } }),
+            Col(texts.s(Res.string.rp_erg_col_w), 0, false, { it.powerW?.toDouble() }),
+            Col(texts.s(Res.string.rp_erg_col_spm), 0, false, { it.spm?.takeIf { v -> v > 0 } }),
+            Col(texts.s(Res.string.rp_erg_col_peak), 0, false, { it.peakForceN }),
+            Col(texts.s(Res.string.rp_erg_col_avg), 0, false, { it.avgForceN }),
+            Col(texts.s(Res.string.rp_erg_col_drive), 2, false, { it.driveTimeSec }),
+            Col(texts.s(Res.string.rp_erg_col_rec), 2, false, { it.recoveryTimeSec }),
+            Col(texts.s(Res.string.rp_erg_col_len), 2, false, { it.driveLengthM }),
+            Col(texts.s(Res.string.rp_erg_col_work), 0, false, { it.workJ }),
+            Col(texts.s(Res.string.rp_erg_col_drag), 0, false, { it.dragFactor?.toDouble() }),
+            Col(texts.s(Res.string.rp_erg_col_hr), 0, false, { it.heartRate?.toDouble()?.takeIf { v -> v > 0 } }),
         )
         val strokes = erg.rows.map { it.stroke }
         val cols = all.filter { c -> strokes.any { c.get(it) != null } }
@@ -149,22 +182,22 @@ object ErgReport {
                 val idx = starts.lastOrNull { it.second <= t + 0.05 }?.first
                 val st = idx?.let { erg.rows[it] }
                 val frameSec = t + if (exact) erg.manualOffsetMs / 1000.0 else 0.0
-                val tag = if (f.labels["moments"] == "worst,typical") texts.s(if (mi == 0) R.string.rp_erg_cap_worst else R.string.rp_erg_cap_typical) else null
+                val tag = if (f.labels["moments"] == "worst,typical") texts.s(if (mi == 0) Res.string.rp_erg_cap_worst else Res.string.rp_erg_cap_typical) else null
                 val cap = if (st == null) "" else if (exact && st.stroke.forceCurve != null && st.stroke.driveTimeSec != null && st.stroke.driveTimeSec!! > 0) {
                     val pct = ((t - st.videoStartSec!!) / st.stroke.driveTimeSec!! * 100).coerceIn(0.0, 100.0)
-                    if (tag != null) texts.s(R.string.rp_erg_cap_curve_tag, idx + 1, fmt(pct, 0) + "%", fmt(forceAt(st.stroke.forceCurve!!.forcesN, pct), 0), tag)
-                    else texts.s(R.string.rp_erg_cap_curve, idx + 1, fmt(pct, 0) + "%", fmt(forceAt(st.stroke.forceCurve!!.forcesN, pct), 0))
-                } else texts.s(R.string.rp_erg_cap_power, idx + 1, st.stroke.powerW?.toString() ?: "-")
+                    if (tag != null) texts.s(Res.string.rp_erg_cap_curve_tag, idx + 1, fmt(pct, 0) + "%", fmt(forceAt(st.stroke.forceCurve!!.forcesN, pct), 0), tag)
+                    else texts.s(Res.string.rp_erg_cap_curve, idx + 1, fmt(pct, 0) + "%", fmt(forceAt(st.stroke.forceCurve!!.forcesN, pct), 0))
+                } else texts.s(Res.string.rp_erg_cap_power, idx + 1, st.stroke.powerW?.toString() ?: "-")
                 ErgReportMoment(frameSec, cap, idx)
             }
             ErgReportFinding(ErgFindingTexts.text(texts.ctx, f), f.severity, moments)
         }
         val curves = comb?.shapes.orEmpty().map { it.normalized.values }.let { l -> if (l.size <= MAX_OVERLAY) l else List(MAX_OVERLAY) { l[it * l.size / MAX_OVERLAY] } }
         return ErgReportModel(
-            title, head, texts.s(R.string.rp_erg_basis, erg.rows.size, erg.rows.count { it.videoIndex != null }),
-            texts.s(R.string.rp_erg_table_title), if (hasRows) listOf(texts.s(R.string.rp_erg_col_n)) + cols.map { it.label } else emptyList(), if (hasRows) rows else emptyList(),
+            title, head, texts.s(Res.string.rp_erg_basis, erg.rows.size, erg.rows.count { it.videoIndex != null }),
+            texts.s(Res.string.rp_erg_table_title), if (hasRows) listOf(texts.s(Res.string.rp_erg_col_n)) + cols.map { it.label } else emptyList(), if (hasRows) rows else emptyList(),
             if (hasRows) mean else null, if (hasRows) sd else null,
-            if (erg.rows.size > MAX_ROWS) texts.s(R.string.rp_erg_table_cap, MAX_ROWS, erg.rows.size) else null,
+            if (erg.rows.size > MAX_ROWS) texts.s(Res.string.rp_erg_table_cap, MAX_ROWS, erg.rows.size) else null,
             findings, curves, comb?.meanCurve != null,
         )
     }

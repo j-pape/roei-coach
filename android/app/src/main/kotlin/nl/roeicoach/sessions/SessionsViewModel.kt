@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import nl.roeicoach.R
 import nl.roeicoach.data.OpenedSession
 import nl.roeicoach.data.SessionReanalysis
 import nl.roeicoach.data.SessionAnalytics
@@ -27,6 +26,10 @@ import nl.roeicoach.data.SessionEntity
 import nl.roeicoach.data.SessionStore
 import nl.roeicoach.gallery.GalleryViewModel
 import java.io.File
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.ov_share_chooser
+import nl.roeicoach.shared.resources.session_analyse_failed
+import nl.roeicoach.shared.resources.session_analyse_novideo
 
 enum class OdMode { Mean, Selected, All }
 
@@ -47,7 +50,7 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
     var reanalysis by mutableStateOf<Reanalysis?>(null)
         private set
     /** Melding na een mislukte of onmogelijke analyse (tekst-id), of null. */
-    var analyseMessage by mutableStateOf<Int?>(null)
+    var analyseMessage by mutableStateOf<org.jetbrains.compose.resources.StringResource?>(null)
     /** De geopende sessie die nog niet geanalyseerd is (scherm met de knop "Analyseer"), of null. */
     var pendingOpen by mutableStateOf<SessionEntity?>(null)
     private var analyseJob: Job? = null
@@ -62,8 +65,8 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
         analyseJob = viewModelScope.launch {
             val app = getApplication<Application>()
             val e = store.session(id)
-            if (e == null) { analyseMessage = R.string.session_analyse_failed; return@launch }
-            if (!SessionReanalysis.videoAvailable(app, e)) { analyseMessage = R.string.session_analyse_novideo; pendingOpen = null; return@launch }
+            if (e == null) { analyseMessage = Res.string.session_analyse_failed; return@launch }
+            if (!SessionReanalysis.videoAvailable(app, e)) { analyseMessage = Res.string.session_analyse_novideo; pendingOpen = null; return@launch }
             val startMs = SystemClock.elapsedRealtime()
             reanalysis = Reanalysis(id, 0, 1, startMs)
             try {
@@ -82,7 +85,7 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
                 throw c
             } catch (t: Throwable) {
                 Log.e(TAG, "analyse achteraf mislukt", t)
-                analyseMessage = R.string.session_analyse_failed
+                analyseMessage = Res.string.session_analyse_failed
             } finally {
                 reanalysis = null
             }
@@ -255,7 +258,7 @@ class SessionsViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
                 val send = Intent(Intent.ACTION_SEND).apply { type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); clipData = android.content.ClipData.newRawUri("", uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                val chooser = Intent.createChooser(send, texts.s(nl.roeicoach.R.string.ov_share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val chooser = Intent.createChooser(send, texts.s(Res.string.ov_share_chooser)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 app.startActivity(chooser)
             } catch (e: CancellationException) {
                 throw e

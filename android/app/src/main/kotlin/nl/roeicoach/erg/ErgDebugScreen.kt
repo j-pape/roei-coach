@@ -33,9 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import nl.roeicoach.R
 import nl.roeicoach.core.erg.ErgCapabilities
 import nl.roeicoach.core.erg.ForceCurve
 import nl.roeicoach.ui.AppButton
@@ -44,17 +43,51 @@ import nl.roeicoach.ui.AppChip
 import nl.roeicoach.ui.AppOutlinedButton
 import nl.roeicoach.ui.ScreenHeader
 import kotlin.math.roundToInt
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_actions
+import nl.roeicoach.shared.resources.erg_connect_demo
+import nl.roeicoach.shared.resources.erg_counts
+import nl.roeicoach.shared.resources.erg_curve
+import nl.roeicoach.shared.resources.erg_curve_hint
+import nl.roeicoach.shared.resources.erg_device
+import nl.roeicoach.shared.resources.erg_disconnect
+import nl.roeicoach.shared.resources.erg_drag
+import nl.roeicoach.shared.resources.erg_err_bt_off
+import nl.roeicoach.shared.resources.erg_err_perm_29
+import nl.roeicoach.shared.resources.erg_err_perm_31
+import nl.roeicoach.shared.resources.erg_hr
+import nl.roeicoach.shared.resources.erg_intro
+import nl.roeicoach.shared.resources.erg_no_curve
+import nl.roeicoach.shared.resources.erg_no_log
+import nl.roeicoach.shared.resources.erg_numbers
+import nl.roeicoach.shared.resources.erg_power
+import nl.roeicoach.shared.resources.erg_scan
+import nl.roeicoach.shared.resources.erg_share_raw
+import nl.roeicoach.shared.resources.erg_simulate_loss
+import nl.roeicoach.shared.resources.erg_split
+import nl.roeicoach.shared.resources.erg_spm
+import nl.roeicoach.shared.resources.erg_state_connected
+import nl.roeicoach.shared.resources.erg_state_connected_fw
+import nl.roeicoach.shared.resources.erg_state_connecting
+import nl.roeicoach.shared.resources.erg_state_idle
+import nl.roeicoach.shared.resources.erg_state_lost
+import nl.roeicoach.shared.resources.erg_state_reconnecting
+import nl.roeicoach.shared.resources.erg_state_scanning
+import nl.roeicoach.shared.resources.erg_status
+import nl.roeicoach.shared.resources.erg_stroke_count
+import nl.roeicoach.shared.resources.erg_title
+import nl.roeicoach.ui.str
 
 /** Melding bij een toestand, in gewoon Nederlands (teksten in strings.xml). */
 fun ergStateText(ctx: android.content.Context, s: ErgConnState): String = when (s) {
-    ErgConnState.Idle -> ctx.getString(R.string.erg_state_idle)
-    ErgConnState.BluetoothOff -> ctx.getString(R.string.erg_err_bt_off)
-    ErgConnState.NoPermission -> ctx.getString(if (android.os.Build.VERSION.SDK_INT >= 31) R.string.erg_err_perm_31 else R.string.erg_err_perm_29)
-    ErgConnState.Scanning -> ctx.getString(R.string.erg_state_scanning)
-    ErgConnState.Connecting -> ctx.getString(R.string.erg_state_connecting)
-    is ErgConnState.Connected -> if (s.firmware != null) ctx.getString(R.string.erg_state_connected_fw, s.deviceName, s.firmware) else ctx.getString(R.string.erg_state_connected, s.deviceName)
-    is ErgConnState.Reconnecting -> ctx.getString(R.string.erg_state_reconnecting, s.attempt, s.maxAttempts)
-    is ErgConnState.Lost -> ctx.getString(R.string.erg_state_lost, s.reason)
+    ErgConnState.Idle -> str(Res.string.erg_state_idle)
+    ErgConnState.BluetoothOff -> str(Res.string.erg_err_bt_off)
+    ErgConnState.NoPermission -> str(if (android.os.Build.VERSION.SDK_INT >= 31) Res.string.erg_err_perm_31 else Res.string.erg_err_perm_29)
+    ErgConnState.Scanning -> str(Res.string.erg_state_scanning)
+    ErgConnState.Connecting -> str(Res.string.erg_state_connecting)
+    is ErgConnState.Connected -> if (s.firmware != null) str(Res.string.erg_state_connected_fw, s.deviceName, s.firmware) else str(Res.string.erg_state_connected, s.deviceName)
+    is ErgConnState.Reconnecting -> str(Res.string.erg_state_reconnecting, s.attempt, s.maxAttempts)
+    is ErgConnState.Lost -> str(Res.string.erg_state_lost, s.reason)
     is ErgConnState.Failed -> s.reason
 }
 
@@ -92,45 +125,45 @@ fun ErgDebugScreen(vm: ErgViewModel, onBack: () -> Unit) {
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            ScreenHeader(stringResource(R.string.erg_title), { vm.disconnect(); onBack() })
+            ScreenHeader(stringResource(Res.string.erg_title), { vm.disconnect(); onBack() })
             Column(modifier = Modifier.widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.erg_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AppCard(stringResource(R.string.erg_device)) {
+                Text(stringResource(Res.string.erg_intro), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AppCard(stringResource(Res.string.erg_device)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (c in ErgChoice.entries) AppChip(vm.choice == c, { vm.disconnect(); vm.choice = c }, c.label)
                     }
                     if (vm.isDemo) {
-                        AppButton({ vm.connect(null) }) { Text(stringResource(R.string.erg_connect_demo)) }
+                        AppButton({ vm.connect(null) }) { Text(stringResource(Res.string.erg_connect_demo)) }
                     } else {
-                        AppButton({ startScan() }) { Text(stringResource(R.string.erg_scan)) }
+                        AppButton({ startScan() }) { Text(stringResource(Res.string.erg_scan)) }
                         if (scanState != ErgConnState.Idle) Text(ergStateText(ctx, scanState), style = MaterialTheme.typography.bodySmall)
                         for (d in devices) AppOutlinedButton({ vm.connect(d) }, Modifier.fillMaxWidth()) { Text("${d.name}  (${d.rssi} dBm)") }
                     }
                     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                 }
-                AppCard(stringResource(R.string.erg_status)) {
+                AppCard(stringResource(Res.string.erg_status)) {
                     Text(ergStateText(ctx, state), style = MaterialTheme.typography.bodyLarge)
-                    Text(stringResource(R.string.erg_counts, live.rawPackets, live.strokes, live.curvesDropped, live.gaps, live.anomalies), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.erg_counts, live.rawPackets, live.strokes, live.curvesDropped, live.gaps, live.anomalies), style = MaterialTheme.typography.bodySmall)
                     live.lastNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     caps?.let { Text(capsText(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 caps?.let { c ->
-                    AppCard(stringResource(R.string.erg_numbers)) {
-                        if (c.splitPace) NumberRow(stringResource(R.string.erg_split), live.paceSec500?.let { ergPaceText(it) + " /500 m" })
-                        if (c.power) NumberRow(stringResource(R.string.erg_power), live.powerW?.let { "$it W" })
-                        if (c.strokeRate) NumberRow(stringResource(R.string.erg_spm), live.spm?.let { "%.1f".format(it) })
-                        if (c.heartRate) NumberRow(stringResource(R.string.erg_hr), live.heartRate?.let { "$it" })
-                        if (c.dragFactor) NumberRow(stringResource(R.string.erg_drag), live.dragFactor?.let { "$it" })
-                        if (c.strokeEvents) NumberRow(stringResource(R.string.erg_stroke_count), live.strokeCount?.let { "$it" })
+                    AppCard(stringResource(Res.string.erg_numbers)) {
+                        if (c.splitPace) NumberRow(stringResource(Res.string.erg_split), live.paceSec500?.let { ergPaceText(it) + " /500 m" })
+                        if (c.power) NumberRow(stringResource(Res.string.erg_power), live.powerW?.let { "$it W" })
+                        if (c.strokeRate) NumberRow(stringResource(Res.string.erg_spm), live.spm?.let { "%.1f".format(it) })
+                        if (c.heartRate) NumberRow(stringResource(Res.string.erg_hr), live.heartRate?.let { "$it" })
+                        if (c.dragFactor) NumberRow(stringResource(Res.string.erg_drag), live.dragFactor?.let { "$it" })
+                        if (c.strokeEvents) NumberRow(stringResource(Res.string.erg_stroke_count), live.strokeCount?.let { "$it" })
                     }
-                    if (c.forceCurve) AppCard(stringResource(R.string.erg_curve), hint = stringResource(R.string.erg_curve_hint)) { ForceCurveLine(live.curve) }
+                    if (c.forceCurve) AppCard(stringResource(Res.string.erg_curve), hint = stringResource(Res.string.erg_curve_hint)) { ForceCurveLine(live.curve) }
                 }
-                AppCard(stringResource(R.string.erg_actions)) {
+                AppCard(stringResource(Res.string.erg_actions)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppButton({ vm.disconnect() }, enabled = state !is ErgConnState.Idle) { Text(stringResource(R.string.erg_disconnect)) }
-                        if (vm.isDemo) AppOutlinedButton({ vm.simulateLoss() }, enabled = state is ErgConnState.Connected) { Text(stringResource(R.string.erg_simulate_loss)) }
-                        AppOutlinedButton({ vm.shareableLog()?.let { ErgShare.share(ctx, it) } ?: run { message = ctx.getString(R.string.erg_no_log) } }) {
-                            Text(stringResource(R.string.erg_share_raw))
+                        AppButton({ vm.disconnect() }, enabled = state !is ErgConnState.Idle) { Text(stringResource(Res.string.erg_disconnect)) }
+                        if (vm.isDemo) AppOutlinedButton({ vm.simulateLoss() }, enabled = state is ErgConnState.Connected) { Text(stringResource(Res.string.erg_simulate_loss)) }
+                        AppOutlinedButton({ vm.shareableLog()?.let { ErgShare.share(ctx, it) } ?: run { message = str(Res.string.erg_no_log) } }) {
+                            Text(stringResource(Res.string.erg_share_raw))
                         }
                     }
                     logFile?.let { Text(it.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -157,7 +190,7 @@ private fun NumberRow(label: String, value: String?) {
 private fun ForceCurveLine(curve: ForceCurve?) {
     val line = MaterialTheme.colorScheme.primary
     val grid = MaterialTheme.colorScheme.outlineVariant
-    if (curve == null || curve.size < 2) { Text(stringResource(R.string.erg_no_curve), style = MaterialTheme.typography.bodySmall); return }
+    if (curve == null || curve.size < 2) { Text(stringResource(Res.string.erg_no_curve), style = MaterialTheme.typography.bodySmall); return }
     Canvas(modifier = Modifier.fillMaxWidth().height(150.dp)) {
         val maxN = maxOf(curve.peakN ?: 1.0, 1.0).toFloat()
         val w = size.width

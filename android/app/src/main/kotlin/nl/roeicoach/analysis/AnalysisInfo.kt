@@ -1,15 +1,45 @@
 package nl.roeicoach.analysis
 
+import nl.roeicoach.ui.str
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import nl.roeicoach.BuildConfig
-import nl.roeicoach.R
 import nl.roeicoach.core.BoatKind
 import nl.roeicoach.core.Pt
 import nl.roeicoach.core.displayLeg
 import nl.roeicoach.core.sideIndices
 import java.util.Locale
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.event_def_blade
+import nl.roeicoach.shared.resources.event_def_hand
+import nl.roeicoach.shared.resources.info_app
+import nl.roeicoach.shared.resources.info_boat_measured
+import nl.roeicoach.shared.resources.info_boat_note
+import nl.roeicoach.shared.resources.info_boat_sources
+import nl.roeicoach.shared.resources.info_boat_strokes
+import nl.roeicoach.shared.resources.info_decoder
+import nl.roeicoach.shared.resources.info_device
+import nl.roeicoach.shared.resources.info_fallback
+import nl.roeicoach.shared.resources.info_frames
+import nl.roeicoach.shared.resources.info_h_app
+import nl.roeicoach.shared.resources.info_h_boat
+import nl.roeicoach.shared.resources.info_h_pipeline
+import nl.roeicoach.shared.resources.info_h_result
+import nl.roeicoach.shared.resources.info_h_video
+import nl.roeicoach.shared.resources.info_hardware
+import nl.roeicoach.shared.resources.info_hull_time
+import nl.roeicoach.shared.resources.info_legs
+import nl.roeicoach.shared.resources.info_model
+import nl.roeicoach.shared.resources.info_reliable
+import nl.roeicoach.shared.resources.info_result
+import nl.roeicoach.shared.resources.info_size
+import nl.roeicoach.shared.resources.info_software
+import nl.roeicoach.shared.resources.info_tap
+import nl.roeicoach.shared.resources.info_tap_none
+import nl.roeicoach.shared.resources.info_time
+import nl.roeicoach.shared.resources.info_time_split
+import nl.roeicoach.shared.resources.info_video
 
 /** Tellingen van het getekende been: uit het beenmodel of terugval op de gemeten knie en enkel (frames met roeier). */
 class LegCounts(val model: Int, val fallback: Int)
@@ -59,7 +89,7 @@ object AnalysisInfo {
     fun isDebuggable(context: Context): Boolean = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     fun text(context: Context, r: AnalysisResult): String {
-        fun s(id: Int, vararg a: Any) = context.getString(id, *a)
+        fun s(id: org.jetbrains.compose.resources.StringResource, vararg a: Any) = str(id, *a)
         fun f1(x: Double) = "%.1f".format(Locale.US, x)
         fun f0(x: Double) = "%.0f".format(Locale.US, x)
         val t = r.raw.timing
@@ -71,35 +101,35 @@ object AnalysisInfo {
         val unsure = strokes.size - reliable
         val legs = r.legCounts()
         val out = ArrayList<String>()
-        out.add(s(R.string.info_h_app))
-        out.add(s(R.string.info_app, BuildConfig.VERSION_NAME, BuildConfig.BUILD_TIME))
-        out.add(s(R.string.info_device, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
-        out.add(s(R.string.info_h_video))
-        out.add(s(R.string.info_video, r.fileName, "${r.video.width}x${r.video.height}", f1(r.video.durationSec), r.video.rotation, r.video.mime, f1(r.video.frameRateHint)))
-        out.add(s(R.string.info_h_pipeline))
-        out.add(s(R.string.info_decoder, t.decoderName ?: "?", s(if (t.decoderHardware == true) R.string.info_hardware else R.string.info_software), if (t.softwareFallback) s(R.string.info_fallback) else ""))
-        out.add(s(R.string.info_model, PoseRunner.MODEL_NAME, t.delegate))
-        out.add(s(R.string.info_frames, r.frames.size, r.raw.detectedFrames, f1(100.0 * r.raw.detectedFrames / n), r.raw.lostEpisodes, r.raw.refound, r.raw.stoppedAtSec?.let { f1(it) } ?: "-"))
-        out.add(s(R.string.info_time, f1(total / 1000.0), f1(total.toDouble() / n)))
-        out.add(s(R.string.info_time_split, f1(t.decodeMs.toDouble() / n), f1(t.cropMs.toDouble() / n), f1(t.poseMs.toDouble() / n), f1(t.redetectMs.toDouble() / n), f1(r.coreMs.toDouble() / n)))
+        out.add(s(Res.string.info_h_app))
+        out.add(s(Res.string.info_app, BuildConfig.VERSION_NAME, BuildConfig.BUILD_TIME))
+        out.add(s(Res.string.info_device, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+        out.add(s(Res.string.info_h_video))
+        out.add(s(Res.string.info_video, r.fileName, "${r.video.width}x${r.video.height}", f1(r.video.durationSec), r.video.rotation, r.video.mime, f1(r.video.frameRateHint)))
+        out.add(s(Res.string.info_h_pipeline))
+        out.add(s(Res.string.info_decoder, t.decoderName ?: "?", s(if (t.decoderHardware == true) Res.string.info_hardware else Res.string.info_software), if (t.softwareFallback) s(Res.string.info_fallback) else ""))
+        out.add(s(Res.string.info_model, PoseRunner.MODEL_NAME, t.delegate))
+        out.add(s(Res.string.info_frames, r.frames.size, r.raw.detectedFrames, f1(100.0 * r.raw.detectedFrames / n), r.raw.lostEpisodes, r.raw.refound, r.raw.stoppedAtSec?.let { f1(it) } ?: "-"))
+        out.add(s(Res.string.info_time, f1(total / 1000.0), f1(total.toDouble() / n)))
+        out.add(s(Res.string.info_time_split, f1(t.decodeMs.toDouble() / n), f1(t.cropMs.toDouble() / n), f1(t.poseMs.toDouble() / n), f1(t.redetectMs.toDouble() / n), f1(r.coreMs.toDouble() / n)))
         t.hull?.let { h ->
             fun ms(ns: Long, frames: Int) = if (frames > 0) f1(ns / 1e6 / frames) else "-"
-            out.add(s(R.string.info_hull_time, ms(h.hullNs, h.hullFrames), ms(h.hullCropNs, h.hullFrames), ms(h.pyramidNs, h.hullFrames), ms(h.trackNs, h.hullFrames), ms(h.seedNs, h.hullFrames), if (h.tapFrames > 0) ms(h.tapNs, h.tapFrames) else "-"))
+            out.add(s(Res.string.info_hull_time, ms(h.hullNs, h.hullFrames), ms(h.hullCropNs, h.hullFrames), ms(h.pyramidNs, h.hullFrames), ms(h.trackNs, h.hullFrames), ms(h.seedNs, h.hullFrames), if (h.tapFrames > 0) ms(h.tapNs, h.tapFrames) else "-"))
         }
-        out.add(s(R.string.info_size, f0(t.torsoMedianPx), f0(t.torsoMinPx), f0(t.cropMedianPx), f0(t.cropMinPx)))
-        out.add(s(R.string.info_h_result))
-        out.add(s(R.string.info_result, strokes.size, f1(if (strokes.isEmpty()) 0.0 else strokes.map { it.spmRobust }.average()), r.params.strokes.method.id + "/" + r.mode.name.lowercase(), r.boatSource?.id ?: "-", s(if (r.params.strokes.eventDefinition == nl.roeicoach.core.EventDefinition.BLADE) R.string.event_def_blade else R.string.event_def_hand)))
-        out.add(s(R.string.info_reliable, reliable, unsure, strokes.count { it.tempoEstimated }))
-        out.add(s(R.string.info_legs, legs.model, legs.fallback))
-        out.add(s(R.string.info_h_boat))
+        out.add(s(Res.string.info_size, f0(t.torsoMedianPx), f0(t.torsoMinPx), f0(t.cropMedianPx), f0(t.cropMinPx)))
+        out.add(s(Res.string.info_h_result))
+        out.add(s(Res.string.info_result, strokes.size, f1(if (strokes.isEmpty()) 0.0 else strokes.map { it.spmRobust }.average()), r.params.strokes.method.id + "/" + r.mode.name.lowercase(), r.boatSource?.id ?: "-", s(if (r.params.strokes.eventDefinition == nl.roeicoach.core.EventDefinition.BLADE) Res.string.event_def_blade else Res.string.event_def_hand)))
+        out.add(s(Res.string.info_reliable, reliable, unsure, strokes.count { it.tempoEstimated }))
+        out.add(s(Res.string.info_legs, legs.model, legs.fallback))
+        out.add(s(Res.string.info_h_boat))
         val sh = r.refShares()
         val ss = r.strokeSources()
         val (mh, mt) = r.measuredShare()
-        out.add(s(R.string.info_boat_sources, f0(100 * sh.hull), f0(100 * sh.tap), f0(100 * sh.hipMean)))
-        out.add(s(R.string.info_boat_strokes, ss.hull, ss.tap, ss.hipMean, ss.unsure))
-        out.add(s(R.string.info_boat_measured, f0(100 * mh), if (r.footTapPx != null) f0(100 * mt) + "%" else "-"))
-        r.footTapPx?.let { out.add(s(R.string.info_tap, f0(it.x), f0(it.y))) } ?: out.add(s(R.string.info_tap_none))
-        if (r.boatSource == BoatKind.HipMean) out.add(s(R.string.info_boat_note))
+        out.add(s(Res.string.info_boat_sources, f0(100 * sh.hull), f0(100 * sh.tap), f0(100 * sh.hipMean)))
+        out.add(s(Res.string.info_boat_strokes, ss.hull, ss.tap, ss.hipMean, ss.unsure))
+        out.add(s(Res.string.info_boat_measured, f0(100 * mh), if (r.footTapPx != null) f0(100 * mt) + "%" else "-"))
+        r.footTapPx?.let { out.add(s(Res.string.info_tap, f0(it.x), f0(it.y))) } ?: out.add(s(Res.string.info_tap_none))
+        if (r.boatSource == BoatKind.HipMean) out.add(s(Res.string.info_boat_note))
         return out.joinToString("\n")
     }
 }

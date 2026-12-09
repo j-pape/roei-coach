@@ -14,12 +14,25 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import nl.roeicoach.R
 import nl.roeicoach.core.erg.ErgDeviceKind
 import nl.roeicoach.core.erg.Ftms
 import nl.roeicoach.core.erg.Pm5
 import nl.roeicoach.core.erg.RawErgPacket
 import java.util.UUID
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_err_bad_address
+import nl.roeicoach.shared.resources.erg_err_bt_error
+import nl.roeicoach.shared.resources.erg_err_cannot_connect
+import nl.roeicoach.shared.resources.erg_err_connect_start
+import nl.roeicoach.shared.resources.erg_err_discovery
+import nl.roeicoach.shared.resources.erg_err_link_lost
+import nl.roeicoach.shared.resources.erg_err_no_connect_perm
+import nl.roeicoach.shared.resources.erg_err_no_rower_data
+import nl.roeicoach.shared.resources.erg_err_not_pm5
+import nl.roeicoach.shared.resources.erg_err_pm5_notify
+import nl.roeicoach.shared.resources.erg_err_rower_notify
+import nl.roeicoach.shared.resources.erg_note_no_curve
+import nl.roeicoach.ui.str
 
 /** Hoe vaak en hoe snel opnieuw verbonden wordt na een verbroken verbinding (de WaterRower slaapt in, een PM5 raakt buiten bereik). */
 data class ReconnectPolicy(val maxAttempts: Int, val baseDelayMs: Long, val maxDelayMs: Long) {
@@ -93,11 +106,11 @@ abstract class BleGattSource(
 
     private fun open() {
         val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
-        val device: BluetoothDevice = try { adapter.getRemoteDevice(address) } catch (e: IllegalArgumentException) { fail(context.getString(R.string.erg_err_bad_address)); return }
+        val device: BluetoothDevice = try { adapter.getRemoteDevice(address) } catch (e: IllegalArgumentException) { fail(str(Res.string.erg_err_bad_address)); return }
         gatt = try {
             if (Build.VERSION.SDK_INT >= 26) device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE) else device.connectGatt(context, false, callback)
-        } catch (e: SecurityException) { fail(context.getString(R.string.erg_err_no_connect_perm)); return }
-        if (gatt == null) onLinkDown(nanos(), context.getString(R.string.erg_err_connect_start))
+        } catch (e: SecurityException) { fail(str(Res.string.erg_err_no_connect_perm)); return }
+        if (gatt == null) onLinkDown(nanos(), str(Res.string.erg_err_connect_start))
     }
 
     private fun teardown() {
@@ -114,7 +127,7 @@ abstract class BleGattSource(
         teardown()
         if (attempt >= policy.maxAttempts) {
             wanted = false
-            hub.setState(if (everConnected) ErgConnState.Lost(why) else ErgConnState.Failed(context.getString(R.string.erg_err_cannot_connect, deviceName, why)))
+            hub.setState(if (everConnected) ErgConnState.Lost(why) else ErgConnState.Failed(str(Res.string.erg_err_cannot_connect, deviceName, why)))
             return
         }
         attempt++
@@ -164,7 +177,7 @@ abstract class BleGattSource(
                     g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
                     g.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
-                    onLinkDown(t, if (status == 0) context.getString(R.string.erg_err_link_lost) else context.getString(R.string.erg_err_bt_error, status))
+                    onLinkDown(t, if (status == 0) str(Res.string.erg_err_link_lost) else str(Res.string.erg_err_bt_error, status))
                 }
             }
         }
@@ -172,7 +185,7 @@ abstract class BleGattSource(
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
             handler.post {
                 if (g !== gatt) return@post
-                if (status != BluetoothGatt.GATT_SUCCESS) { onLinkDown(nanos(), context.getString(R.string.erg_err_discovery, status)); return@post }
+                if (status != BluetoothGatt.GATT_SUCCESS) { onLinkDown(nanos(), str(Res.string.erg_err_discovery, status)); return@post }
                 val ops = setup { u -> findChar(g, u) != null }
                 if (!wanted) return@post
                 if (ops.isEmpty()) onSetupDone() else queue.enqueueAll(ops, SystemClock.uptimeMillis())
@@ -235,13 +248,13 @@ class Pm5Source(context: Context, address: String, name: String) :
     override fun setup(has: (UUID) -> Boolean): List<GattOp> {
         val plan = ErgSetup.pm5(has)
         hub.updateCapabilityBase { it.copy(forceCurve = plan.forceCurve) }
-        plan.error?.let { fail(context.getString(it.res)); return emptyList() }
-        if (plan.noCurve) note(context.getString(R.string.erg_note_no_curve))
+        plan.error?.let { fail(str(it.res)); return emptyList() }
+        if (plan.noCurve) note(str(Res.string.erg_note_no_curve))
         return plan.ops
     }
 
     override fun onOpFailed(op: GattOp) {
-        if (op is GattOp.Notify && op.uuid == mux) fail(context.getString(R.string.erg_err_pm5_notify))
+        if (op is GattOp.Notify && op.uuid == mux) fail(str(Res.string.erg_err_pm5_notify))
     }
 
     override fun onValue(uuid: UUID, value: ByteArray, isRead: Boolean) {
@@ -258,15 +271,15 @@ class FtmsRowerSource(context: Context, address: String, name: String) :
     BleGattSource(context, address, name, ErgDeviceKind.FTMS_ROWER, ReconnectPolicy(maxAttempts = 12, baseDelayMs = 2000, maxDelayMs = 10_000)) {
     override fun setup(has: (UUID) -> Boolean): List<GattOp> {
         val plan = ErgSetup.ftms(has)
-        plan.error?.let { fail(context.getString(it.res)); return emptyList() }
+        plan.error?.let { fail(str(it.res)); return emptyList() }
         return plan.ops
     }
 
-    override fun onOpFailed(op: GattOp) { if (op is GattOp.Notify) fail(context.getString(R.string.erg_err_rower_notify)) }
+    override fun onOpFailed(op: GattOp) { if (op is GattOp.Notify) fail(str(Res.string.erg_err_rower_notify)) }
 }
 
 /** Wat er na het ontdekken van de services gebeurt, als lijst handelingen (puur, testbaar). */
-enum class SetupError(val res: Int) { NOT_PM5(R.string.erg_err_not_pm5), NO_ROWER_DATA(R.string.erg_err_no_rower_data) }
+enum class SetupError(val res: org.jetbrains.compose.resources.StringResource) { NOT_PM5(Res.string.erg_err_not_pm5), NO_ROWER_DATA(Res.string.erg_err_no_rower_data) }
 
 class SetupPlan(val ops: List<GattOp>, val forceCurve: Boolean = false, val error: SetupError? = null, val noCurve: Boolean = false)
 

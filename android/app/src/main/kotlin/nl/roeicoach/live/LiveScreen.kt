@@ -1,5 +1,6 @@
 package nl.roeicoach.live
 
+import nl.roeicoach.ui.str
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -65,7 +66,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
@@ -80,10 +81,63 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
-import nl.roeicoach.R
 import nl.roeicoach.ui.drawTarget
 import nl.roeicoach.erg.ErgLiveHooks
 import nl.roeicoach.erg.ErgOverlay
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.analysing_continue
+import nl.roeicoach.shared.resources.back
+import nl.roeicoach.shared.resources.info_copied
+import nl.roeicoach.shared.resources.info_copy
+import nl.roeicoach.shared.resources.live_camera_error
+import nl.roeicoach.shared.resources.live_cd_back
+import nl.roeicoach.shared.resources.live_cd_clear_rower
+import nl.roeicoach.shared.resources.live_cd_rec_start
+import nl.roeicoach.shared.resources.live_cd_rec_stop
+import nl.roeicoach.shared.resources.live_cd_settings
+import nl.roeicoach.shared.resources.live_cd_zoom
+import nl.roeicoach.shared.resources.live_close
+import nl.roeicoach.shared.resources.live_exit_msg
+import nl.roeicoach.shared.resources.live_exit_stop
+import nl.roeicoach.shared.resources.live_exit_title
+import nl.roeicoach.shared.resources.live_gps_denied
+import nl.roeicoach.shared.resources.live_gps_none
+import nl.roeicoach.shared.resources.live_gps_weak
+import nl.roeicoach.shared.resources.live_info_title
+import nl.roeicoach.shared.resources.live_lost
+import nl.roeicoach.shared.resources.live_perm_camera
+import nl.roeicoach.shared.resources.live_perm_camera_denied
+import nl.roeicoach.shared.resources.live_perm_grant
+import nl.roeicoach.shared.resources.live_perm_intro
+import nl.roeicoach.shared.resources.live_perm_location
+import nl.roeicoach.shared.resources.live_perm_mic
+import nl.roeicoach.shared.resources.live_perm_settings
+import nl.roeicoach.shared.resources.live_perm_title
+import nl.roeicoach.shared.resources.live_ratio_label
+import nl.roeicoach.shared.resources.live_rec_failed
+import nl.roeicoach.shared.resources.live_rec_no_audio
+import nl.roeicoach.shared.resources.live_rec_saved
+import nl.roeicoach.shared.resources.live_rec_saving
+import nl.roeicoach.shared.resources.live_saved_later
+import nl.roeicoach.shared.resources.live_saved_msg
+import nl.roeicoach.shared.resources.live_saved_nosession
+import nl.roeicoach.shared.resources.live_saved_now
+import nl.roeicoach.shared.resources.live_saved_title
+import nl.roeicoach.shared.resources.live_set_4k
+import nl.roeicoach.shared.resources.live_set_applied
+import nl.roeicoach.shared.resources.live_set_autozoom
+import nl.roeicoach.shared.resources.live_set_debug
+import nl.roeicoach.shared.resources.live_set_lens
+import nl.roeicoach.shared.resources.live_set_stab
+import nl.roeicoach.shared.resources.live_settings
+import nl.roeicoach.shared.resources.live_split
+import nl.roeicoach.shared.resources.live_spm
+import nl.roeicoach.shared.resources.live_stopped
+import nl.roeicoach.shared.resources.live_tap_hint
+import nl.roeicoach.shared.resources.live_too_small_hard
+import nl.roeicoach.shared.resources.live_too_small_soft
+import nl.roeicoach.shared.resources.live_warming
+import nl.roeicoach.shared.resources.ok
 
 private val WARN = Color(0xFFFFB300)
 private val BAD = Color(0xFFE53935)
@@ -150,16 +204,16 @@ private fun PermissionScreen(asked: Boolean, onGrant: () -> Unit, onBack: () -> 
     val ctx = LocalContext.current
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(24.dp)) {
         Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.live_perm_title), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.live_perm_intro))
-            Text("• " + stringResource(R.string.live_perm_camera))
-            Text("• " + stringResource(R.string.live_perm_mic))
-            Text("• " + stringResource(R.string.live_perm_location))
-            if (asked) Text(stringResource(R.string.live_perm_camera_denied), color = BAD)
+            Text(stringResource(Res.string.live_perm_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(Res.string.live_perm_intro))
+            Text("• " + stringResource(Res.string.live_perm_camera))
+            Text("• " + stringResource(Res.string.live_perm_mic))
+            Text("• " + stringResource(Res.string.live_perm_location))
+            if (asked) Text(stringResource(Res.string.live_perm_camera_denied), color = BAD)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onGrant) { Text(stringResource(R.string.live_perm_grant)) }
-                if (asked) OutlinedButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }) { Text(stringResource(R.string.live_perm_settings)) }
-                OutlinedButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+                Button(onClick = onGrant) { Text(stringResource(Res.string.live_perm_grant)) }
+                if (asked) OutlinedButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }) { Text(stringResource(Res.string.live_perm_settings)) }
+                OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
             }
         }
     }
@@ -248,12 +302,12 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
         Hud(vm, tick, showGps = erg == null, autoMode = erg != null, showVideoSpm = !(erg != null && ergCaps?.strokeRate == true))
         if (erg != null) ErgOverlay(erg, vm, camera)
         Controls(vm, camera, previewView, tryBack, onSettings = { showSettings = true }, Modifier.align(Alignment.CenterEnd), onRecordTap = erg?.let { h -> { h.vm.onRecordButton() } })
-        vm.cameraError?.let { Text(stringResource(R.string.live_camera_error, it), color = BAD, modifier = Modifier.align(Alignment.Center).background(PANEL).padding(8.dp)) }
+        vm.cameraError?.let { Text(stringResource(Res.string.live_camera_error, it), color = BAD, modifier = Modifier.align(Alignment.Center).background(PANEL).padding(8.dp)) }
     }
     if (confirmExit) AlertDialog(
-        onDismissRequest = { confirmExit = false }, title = { Text(stringResource(R.string.live_exit_title)) }, text = { Text(stringResource(R.string.live_exit_msg)) },
-        confirmButton = { TextButton(onClick = { confirmExit = false; exitAfterSave = true; vm.stopRecording(camera) }) { Text(stringResource(R.string.live_exit_stop)) } },
-        dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(stringResource(R.string.analysing_continue)) } },
+        onDismissRequest = { confirmExit = false }, title = { Text(stringResource(Res.string.live_exit_title)) }, text = { Text(stringResource(Res.string.live_exit_msg)) },
+        confirmButton = { TextButton(onClick = { confirmExit = false; exitAfterSave = true; vm.stopRecording(camera) }) { Text(stringResource(Res.string.live_exit_stop)) } },
+        dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(stringResource(Res.string.analysing_continue)) } },
     )
     if (showSettings) SettingsDialog(vm, recording) { showSettings = false; vm.saveSettings() }
     // na het stoppen: nu analyseren (zwaar model, duurt even) of later vanuit de lijst "Analyse"; de Ergometer-stand heeft hiervoor een eigen venster
@@ -270,13 +324,13 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
 fun SavedDialog(sessionId: Long?, onNow: (Long) -> Unit, onLater: () -> Unit) {
     AlertDialog(
         onDismissRequest = { },
-        title = { Text(stringResource(R.string.live_saved_title)) },
-        text = { Text(stringResource(if (sessionId != null) R.string.live_saved_msg else R.string.live_saved_nosession)) },
+        title = { Text(stringResource(Res.string.live_saved_title)) },
+        text = { Text(stringResource(if (sessionId != null) Res.string.live_saved_msg else Res.string.live_saved_nosession)) },
         confirmButton = {
-            if (sessionId != null) TextButton(onClick = { onNow(sessionId) }) { Text(stringResource(R.string.live_saved_now)) }
-            else TextButton(onClick = onLater) { Text(stringResource(R.string.ok)) }
+            if (sessionId != null) TextButton(onClick = { onNow(sessionId) }) { Text(stringResource(Res.string.live_saved_now)) }
+            else TextButton(onClick = onLater) { Text(stringResource(Res.string.ok)) }
         },
-        dismissButton = { if (sessionId != null) TextButton(onClick = onLater) { Text(stringResource(R.string.live_saved_later)) } },
+        dismissButton = { if (sessionId != null) TextButton(onClick = onLater) { Text(stringResource(Res.string.live_saved_later)) } },
     )
 }
 
@@ -293,9 +347,9 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
         // rechts boven: split (gps), groot
         if (showGps) HudSplit(g.splitSec?.let { GpsMath.formatSplit(it) } ?: "—", warn = g.weak) {
             when {
-                vm.gpsDenied -> Text(stringResource(R.string.live_gps_denied), color = WARN, fontSize = 12.sp)
-                !g.hasFix -> Text(stringResource(R.string.live_gps_none), color = WARN, fontSize = 13.sp)
-                g.weak -> Text(stringResource(R.string.live_gps_weak), color = WARN, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                vm.gpsDenied -> Text(stringResource(Res.string.live_gps_denied), color = WARN, fontSize = 12.sp)
+                !g.hasFix -> Text(stringResource(Res.string.live_gps_none), color = WARN, fontSize = 13.sp)
+                g.weak -> Text(stringResource(Res.string.live_gps_weak), color = WARN, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
         // midden boven: meldingen
@@ -309,19 +363,19 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
                 }
             }
             when {
-                vm.rowerTap == null && !vm.lostNotice -> if (!autoMode) Banner(stringResource(R.string.live_tap_hint), Color.White)
-                vm.lostNotice -> Banner(stringResource(R.string.live_stopped), WARN)
-                v != null && v.lost -> Banner(stringResource(R.string.live_lost), WARN)
-                v != null && v.sizeLevel == SizeLevel.Hard -> Banner(stringResource(R.string.live_too_small_hard), BAD)
-                v != null && v.sizeLevel == SizeLevel.Soft -> Banner(stringResource(R.string.live_too_small_soft), WARN)
-                v == null || v.spm == null -> if (vm.rowerTap != null) Banner(stringResource(R.string.live_warming), Color.White)
+                vm.rowerTap == null && !vm.lostNotice -> if (!autoMode) Banner(stringResource(Res.string.live_tap_hint), Color.White)
+                vm.lostNotice -> Banner(stringResource(Res.string.live_stopped), WARN)
+                v != null && v.lost -> Banner(stringResource(Res.string.live_lost), WARN)
+                v != null && v.sizeLevel == SizeLevel.Hard -> Banner(stringResource(Res.string.live_too_small_hard), BAD)
+                v != null && v.sizeLevel == SizeLevel.Soft -> Banner(stringResource(Res.string.live_too_small_soft), WARN)
+                v == null || v.spm == null -> if (vm.rowerTap != null) Banner(stringResource(Res.string.live_warming), Color.White)
             }
             when (val r = rec) {
                 RecState.Starting -> Banner("…", Color.White)
-                RecState.Saving -> Banner(stringResource(R.string.live_rec_saving), Color.White)
-                is RecState.Saved -> Banner(stringResource(R.string.live_rec_saved), Color(0xFF81C784))
-                is RecState.Failed -> Banner(stringResource(R.string.live_rec_failed, r.reason), BAD)
-                else -> if (rec is RecState.Recording && vm.recNoAudio) Banner(stringResource(R.string.live_rec_no_audio), WARN)
+                RecState.Saving -> Banner(stringResource(Res.string.live_rec_saving), Color.White)
+                is RecState.Saved -> Banner(stringResource(Res.string.live_rec_saved), Color(0xFF81C784))
+                is RecState.Failed -> Banner(stringResource(Res.string.live_rec_failed, r.reason), BAD)
+                else -> if (rec is RecState.Recording && vm.recNoAudio) Banner(stringResource(Res.string.live_rec_no_audio), WARN)
             }
         }
         // rechts onder (naast de knoppen): debug
@@ -342,7 +396,7 @@ fun BoxScope.HudSpm(spm: String, ratio: (@Composable () -> Unit)? = null) {
     Column(Modifier.align(Alignment.TopStart).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(spm, color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Bold)
-            Text(" " + stringResource(R.string.live_spm), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
+            Text(" " + stringResource(Res.string.live_spm), color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(bottom = 10.dp))
         }
         ratio?.invoke()
     }
@@ -354,7 +408,7 @@ fun BoxScope.HudSplit(split: String, warn: Boolean = false, extra: @Composable C
     Column(Modifier.align(Alignment.TopEnd).padding(end = 76.dp).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.End) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text(split, color = if (warn) WARN else Color.White, fontSize = 56.sp, fontWeight = FontWeight.Bold)
-            Text(" " + stringResource(R.string.live_split), color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp))
+            Text(" " + stringResource(Res.string.live_split), color = Color.White, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp))
         }
         extra()
     }
@@ -364,7 +418,7 @@ fun BoxScope.HudSplit(split: String, warn: Boolean = false, extra: @Composable C
 @Composable
 fun RatioLine(text: String, source: String?) {
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(stringResource(R.string.live_ratio_label) + " ", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
+        Text(stringResource(Res.string.live_ratio_label) + " ", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(bottom = 4.dp))
         Text(text, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         if (source != null) Text(" " + source, color = Color(0xFFCCCCCC), fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
     }
@@ -380,26 +434,26 @@ private fun Controls(vm: LiveViewModel, camera: LiveCamera, previewView: Preview
     val rec = vm.rec
     val recording = rec is RecState.Recording
     Column(modifier.safeDrawingPadding().padding(end = 6.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
-        SmallBtn("‹", stringResource(R.string.live_cd_back), onBack)
+        SmallBtn("‹", stringResource(Res.string.live_cd_back), onBack)
         // zoom
         val caps = vm.caps
         if (caps != null) {
             val presets = listOf(0.5f, 1f, 2f, 3f, 5f, 10f).filter { it >= caps.minZoom - 0.01f && it <= caps.maxZoom + 0.01f }
             for (z in presets.take(4)) {
                 val sel = kotlin.math.abs(vm.zoom - z) < 0.15f
-                SmallBtn((if (z < 1f) "0,5" else "%.0f".format(z)) + "×", stringResource(R.string.live_cd_zoom, if (z < 1f) "0,5" else "%.0f".format(z)), { camera.setZoom(z) }, sel)
+                SmallBtn((if (z < 1f) "0,5" else "%.0f".format(z)) + "×", stringResource(Res.string.live_cd_zoom, if (z < 1f) "0,5" else "%.0f".format(z)), { camera.setZoom(z) }, sel)
             }
         }
         // opnameknop
-        val recDesc = stringResource(if (recording) R.string.live_cd_rec_stop else R.string.live_cd_rec_start)
+        val recDesc = stringResource(if (recording) Res.string.live_cd_rec_stop else Res.string.live_cd_rec_start)
         Box(
             Modifier.size(56.dp).clip(CircleShape).background(Color.White).padding(5.dp).clip(CircleShape).background(if (recording) Color(0xFF424242) else BAD)
                 .semantics { contentDescription = recDesc; role = androidx.compose.ui.semantics.Role.Button }
                 .pointerInput(recording, rec, onRecordTap) { detectTapGestures { if (onRecordTap != null) onRecordTap() else if (recording) vm.stopRecording(camera) else if (rec !is RecState.Saving && rec !is RecState.Starting) { vm.dismissRec(); vm.startRecording(camera) } } },
             contentAlignment = Alignment.Center,
         ) { if (recording) Box(Modifier.size(20.dp).background(Color.White)) }
-        if (vm.rowerTap != null) SmallBtn("↺", stringResource(R.string.live_cd_clear_rower), { vm.clearRower() })
-        SmallBtn("⚙", stringResource(R.string.live_cd_settings), onSettings)
+        if (vm.rowerTap != null) SmallBtn("↺", stringResource(Res.string.live_cd_clear_rower), { vm.clearRower() })
+        SmallBtn("⚙", stringResource(Res.string.live_cd_settings), onSettings)
     }
 }
 
@@ -417,30 +471,30 @@ private fun SettingsDialog(vm: LiveViewModel, recording: Boolean, onClose: () ->
     val info = remember { LiveInfo.text(ctx, vm) }
     AlertDialog(
         onDismissRequest = onClose,
-        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.live_close)) } },
-        title = { Text(stringResource(R.string.live_settings)) },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.live_close)) } },
+        title = { Text(stringResource(Res.string.live_settings)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val caps = vm.caps
                 if (caps != null && caps.lenses.size > 1) {
-                    Text(stringResource(R.string.live_set_lens))
+                    Text(stringResource(Res.string.live_set_lens))
                     for (l in caps.lenses) Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected = (vm.lensId ?: caps.lenses.first { it.label == "hoofd" || it === caps.lenses.first() }.id) == l.id, enabled = !recording, onClick = { vm.lensId = l.id })
                         Text(l.label)
                     }
                 }
-                Toggle(stringResource(R.string.live_set_4k), vm.record4k, enabled = !recording && (caps?.supports4k ?: false)) { vm.record4k = it }
-                Toggle(stringResource(R.string.live_set_stab), vm.stabilization, enabled = !recording) { vm.stabilization = it }
-                Toggle(stringResource(R.string.live_set_autozoom), vm.autoZoom) { vm.autoZoom = it }
-                Toggle(stringResource(R.string.live_set_debug), vm.showDebug) { vm.showDebug = it }
-                Text(stringResource(R.string.live_set_applied), style = MaterialTheme.typography.bodySmall)
+                Toggle(stringResource(Res.string.live_set_4k), vm.record4k, enabled = !recording && (caps?.supports4k ?: false)) { vm.record4k = it }
+                Toggle(stringResource(Res.string.live_set_stab), vm.stabilization, enabled = !recording) { vm.stabilization = it }
+                Toggle(stringResource(Res.string.live_set_autozoom), vm.autoZoom) { vm.autoZoom = it }
+                Toggle(stringResource(Res.string.live_set_debug), vm.showDebug) { vm.showDebug = it }
+                Text(stringResource(Res.string.live_set_applied), style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.live_info_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.live_info_title), style = MaterialTheme.typography.titleSmall)
                     TextButton(onClick = {
                         val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("analyse-info", info))
-                        android.widget.Toast.makeText(ctx, R.string.info_copied, android.widget.Toast.LENGTH_SHORT).show()
-                    }) { Text(stringResource(R.string.info_copy)) }
+                        android.widget.Toast.makeText(ctx, str(Res.string.info_copied), android.widget.Toast.LENGTH_SHORT).show()
+                    }) { Text(stringResource(Res.string.info_copy)) }
                 }
                 Text(info, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace)
             }

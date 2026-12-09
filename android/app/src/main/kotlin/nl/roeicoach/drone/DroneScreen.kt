@@ -52,17 +52,45 @@ import nl.roeicoach.core.drone.Vec2
 import nl.roeicoach.gallery.GalleryState
 import nl.roeicoach.gallery.GalleryViewModel
 import nl.roeicoach.gallery.PlayerIcons
-import nl.roeicoach.R
 import nl.roeicoach.ui.AppButton
 import nl.roeicoach.ui.AppCard
 import nl.roeicoach.ui.AppIconButton
 import nl.roeicoach.ui.AppOutlinedButton
 import nl.roeicoach.ui.ScreenHeader
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.close
+import nl.roeicoach.shared.resources.drone_angle_note
+import nl.roeicoach.shared.resources.drone_both_oars
+import nl.roeicoach.shared.resources.drone_catch_finish
+import nl.roeicoach.shared.resources.drone_chart_title
+import nl.roeicoach.shared.resources.drone_col_arc
+import nl.roeicoach.shared.resources.drone_col_oar
+import nl.roeicoach.shared.resources.drone_col_strokes
+import nl.roeicoach.shared.resources.drone_crew_title
+import nl.roeicoach.shared.resources.drone_guide_title
+import nl.roeicoach.shared.resources.drone_heading_title
+import nl.roeicoach.shared.resources.drone_heading_value
+import nl.roeicoach.shared.resources.drone_report
+import nl.roeicoach.shared.resources.drone_run_info
+import nl.roeicoach.shared.resources.drone_spm_detail
+import nl.roeicoach.shared.resources.drone_spm_title
+import nl.roeicoach.shared.resources.drone_spm_value
+import nl.roeicoach.shared.resources.drone_table_title
+import nl.roeicoach.shared.resources.drone_title
+import nl.roeicoach.shared.resources.drone_uncertain_intro
+import nl.roeicoach.shared.resources.drone_uncertain_title
+import nl.roeicoach.shared.resources.player_pause
+import nl.roeicoach.shared.resources.player_play
+import nl.roeicoach.shared.resources.side_port
+import nl.roeicoach.shared.resources.side_port_lc
+import nl.roeicoach.shared.resources.side_starboard
+import nl.roeicoach.shared.resources.side_starboard_lc
+import nl.roeicoach.shared.resources.unknown
 
 private val PORT_COLOR = Color(0xFFE03131)
 private val STARBOARD_COLOR = Color(0xFF1C7ED6)
@@ -92,18 +120,18 @@ fun DroneScreen(s: GalleryState.DroneDone, player: ExoPlayer, onClose: () -> Uni
     val o = s.outcome
     val res = o.result
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenHeader(stringResource(R.string.drone_title), onBack = onClose)
+        ScreenHeader(stringResource(Res.string.drone_title), onBack = onClose)
         Text(o.fileName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when (res.precheck.level) {
             PrecheckLevel.OK -> OkContent(s, player)
             PrecheckLevel.ONZEKER -> UncertainContent(res.precheck.reasons)
-            PrecheckLevel.PLOEG -> DroneCard(stringResource(R.string.drone_crew_title)) { Text(DronePrecheck.CREW_TEXT, style = MaterialTheme.typography.bodyMedium) }
+            PrecheckLevel.PLOEG -> DroneCard(stringResource(Res.string.drone_crew_title)) { Text(DronePrecheck.CREW_TEXT, style = MaterialTheme.typography.bodyMedium) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            AppButton(onClick = { vm.shareDroneReport(s) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.drone_report)) }
-            AppOutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.close)) }
+            AppButton(onClick = { vm.shareDroneReport(s) }, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.drone_report)) }
+            AppOutlinedButton(onClick = onClose, modifier = Modifier.weight(1f)) { Text(stringResource(Res.string.close)) }
         }
-        Text(stringResource(R.string.drone_run_info, (o.elapsedMs / 1000).toInt(), res.times.size, nl1(res.fps)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.drone_run_info, (o.elapsedMs / 1000).toInt(), res.times.size, nl1(res.fps)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -112,11 +140,11 @@ private fun DroneCard(title: String, accent: Color? = null, content: @Composable
 
 @Composable
 private fun UncertainContent(reasons: List<String>) {
-    DroneCard(stringResource(R.string.drone_uncertain_title), MaterialTheme.colorScheme.error) {
-        Text(stringResource(R.string.drone_uncertain_intro), style = MaterialTheme.typography.bodyMedium)
+    DroneCard(stringResource(Res.string.drone_uncertain_title), MaterialTheme.colorScheme.error) {
+        Text(stringResource(Res.string.drone_uncertain_intro), style = MaterialTheme.typography.bodyMedium)
         for (r in reasons) Text("• $r", style = MaterialTheme.typography.bodyMedium)
     }
-    DroneCard(stringResource(R.string.drone_guide_title)) { for (h in DronePrecheck.HELP_NL) Text("• $h", style = MaterialTheme.typography.bodyMedium) }
+    DroneCard(stringResource(Res.string.drone_guide_title)) { for (h in DronePrecheck.HELP_NL) Text("• $h", style = MaterialTheme.typography.bodyMedium) }
 }
 
 @Composable
@@ -142,43 +170,43 @@ private fun OkContent(s: GalleryState.DroneDone, player: ExoPlayer) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AppIconButton(
-            if (playing) PlayerIcons.Pause else PlayerIcons.PlayArrow, stringResource(if (playing) R.string.player_pause else R.string.player_play),
+            if (playing) PlayerIcons.Pause else PlayerIcons.PlayArrow, stringResource(if (playing) Res.string.player_pause else Res.string.player_play),
             { if (player.isPlaying) player.pause() else { if (player.playbackState == Player.STATE_ENDED) player.seekTo((o.startSec * 1000).toLong()); player.play() } },
         )
         Slider(value = position.toFloat().coerceIn(0f, duration.toFloat()), onValueChange = { player.seekTo((it * 1000).toLong()); position = it.toDouble() }, valueRange = 0f..duration.toFloat(), modifier = Modifier.weight(1f))
         Text(String.format(Locale.US, "%.1f s", position), style = MaterialTheme.typography.bodySmall)
     }
-    DroneCard(stringResource(R.string.drone_spm_title)) {
-        Text(res.spm?.let { stringResource(R.string.drone_spm_value, nl1(it)) } ?: stringResource(R.string.unknown), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    DroneCard(stringResource(Res.string.drone_spm_title)) {
+        Text(res.spm?.let { stringResource(Res.string.drone_spm_value, nl1(it)) } ?: stringResource(Res.string.unknown), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
         val st = res.seats.firstOrNull()
-        Text(stringResource(R.string.drone_spm_detail, st?.strokes ?: 0, res.spmAuto?.let { nl1(it) } ?: "-"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.drone_spm_detail, st?.strokes ?: 0, res.spmAuto?.let { nl1(it) } ?: "-"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    DroneCard(stringResource(R.string.drone_chart_title)) {
+    DroneCard(stringResource(Res.string.drone_chart_title)) {
         AngleChart(o, position) { t -> player.seekTo((t * 1000).toLong()); position = t }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("— " + stringResource(R.string.side_port_lc), color = PORT_COLOR, style = MaterialTheme.typography.labelMedium)
-            Text("— " + stringResource(R.string.side_starboard_lc), color = STARBOARD_COLOR, style = MaterialTheme.typography.labelMedium)
-            Text("● " + stringResource(R.string.drone_catch_finish), style = MaterialTheme.typography.labelMedium)
+            Text("— " + stringResource(Res.string.side_port_lc), color = PORT_COLOR, style = MaterialTheme.typography.labelMedium)
+            Text("— " + stringResource(Res.string.side_starboard_lc), color = STARBOARD_COLOR, style = MaterialTheme.typography.labelMedium)
+            Text("● " + stringResource(Res.string.drone_catch_finish), style = MaterialTheme.typography.labelMedium)
         }
     }
-    DroneCard(stringResource(R.string.drone_table_title)) {
-        TableRow(stringResource(R.string.drone_col_oar), stringResource(R.string.drone_col_strokes), "Catch", "Finish", stringResource(R.string.drone_col_arc), header = true)
+    DroneCard(stringResource(Res.string.drone_table_title)) {
+        TableRow(stringResource(Res.string.drone_col_oar), stringResource(Res.string.drone_col_strokes), "Catch", "Finish", stringResource(Res.string.drone_col_arc), header = true)
         for (r in oarRows(o)) TableRow(localOarLabel(r.label), r.strokes.toString(), angleText(r.catchDeg), angleText(r.finishDeg), angleText(r.arcDeg))
-        Text(stringResource(R.string.drone_angle_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.drone_angle_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    DroneCard(stringResource(R.string.drone_heading_title)) {
+    DroneCard(stringResource(Res.string.drone_heading_title)) {
         val h = res.heading
         Text(DronePrecheck.HEADING_LABEL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(if (h == null) stringResource(R.string.unknown) else stringResource(R.string.drone_heading_value, nl1(h.sdDeg), nl1(h.p2pDeg), nl1(h.maxRateDegS)), style = MaterialTheme.typography.bodyMedium)
+        Text(if (h == null) stringResource(Res.string.unknown) else stringResource(Res.string.drone_heading_value, nl1(h.sdDeg), nl1(h.p2pDeg), nl1(h.maxRateDegS)), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 /** De labels uit [oarRows] (gedeeld met het pdf-rapport) in de taal van de app-resources. */
 @Composable
 private fun localOarLabel(label: String): String = when (label) {
-    sideLabel(OarSide.PORT) -> stringResource(R.string.side_port)
-    sideLabel(OarSide.STARBOARD) -> stringResource(R.string.side_starboard)
-    else -> stringResource(R.string.drone_both_oars)
+    sideLabel(OarSide.PORT) -> stringResource(Res.string.side_port)
+    sideLabel(OarSide.STARBOARD) -> stringResource(Res.string.side_starboard)
+    else -> stringResource(Res.string.drone_both_oars)
 }
 
 @Composable

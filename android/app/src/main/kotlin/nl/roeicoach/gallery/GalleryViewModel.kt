@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import nl.roeicoach.R
 import nl.roeicoach.analysis.AnalysisResult
 import nl.roeicoach.analysis.DebugExport
 import nl.roeicoach.analysis.PoseModel
@@ -42,6 +41,9 @@ import nl.roeicoach.video.RoiSelection
 import nl.roeicoach.video.VideoDecoder
 import nl.roeicoach.video.VideoInfo
 import java.io.File
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.gallery_analysis_failed
+import nl.roeicoach.shared.resources.gallery_open_failed
 
 /** Stand van de MP4-export (leeft in de ViewModel, dus ook na draaien van het scherm). */
 sealed interface ExportState {
@@ -83,7 +85,7 @@ sealed interface GalleryState {
     class DroneDone(val uri: Uri, val outcome: nl.roeicoach.drone.DroneOutcome, val sessionId: Long? = null) : GalleryState
 
     /** `messageRes` is een tekst uit strings.xml; `detail` de technische reden. */
-    class Failed(val messageRes: Int, val detail: String?) : GalleryState
+    class Failed(val messageRes: org.jetbrains.compose.resources.StringResource, val detail: String?) : GalleryState
 }
 
 /** Kijkhoek van de opname: zijaanzicht (standaard) of bovenaanzicht (drone, experimenteel; alleen skiff). */
@@ -257,7 +259,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "video openen mislukt", e)
-                _state.value = GalleryState.Failed(R.string.gallery_open_failed, e.message)
+                _state.value = GalleryState.Failed(Res.string.gallery_open_failed, e.message)
             }
         }
     }
@@ -278,7 +280,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
     fun reselect(uri: Uri, video: VideoInfo) {
         releasePlayer()
         job?.cancel()
-        job = viewModelScope.launch { try { showFrame(uri, video, minOf(1.0, video.durationSec / 2), null) } catch (e: CancellationException) { throw e } catch (e: Exception) { _state.value = GalleryState.Failed(R.string.gallery_open_failed, e.message) } }
+        job = viewModelScope.launch { try { showFrame(uri, video, minOf(1.0, video.durationSec / 2), null) } catch (e: CancellationException) { throw e } catch (e: Exception) { _state.value = GalleryState.Failed(Res.string.gallery_open_failed, e.message) } }
     }
 
     private suspend fun showFrame(uri: Uri, info: VideoInfo, timeSec: Double, tapped: Roi?) {
@@ -486,7 +488,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "ploeganalyse mislukt", e)
-                _state.value = GalleryState.Failed(R.string.gallery_analysis_failed, e.message)
+                _state.value = GalleryState.Failed(Res.string.gallery_analysis_failed, e.message)
             }
         }
     }
@@ -576,7 +578,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "drone-analyse mislukt", e)
-                _state.value = GalleryState.Failed(R.string.gallery_analysis_failed, e.message)
+                _state.value = GalleryState.Failed(Res.string.gallery_analysis_failed, e.message)
             }
         }
     }
@@ -668,7 +670,7 @@ class GalleryViewModel(app: Application) : AndroidViewModel(app) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "analyse mislukt", e)
-                _state.value = GalleryState.Failed(R.string.gallery_analysis_failed, e.message)
+                _state.value = GalleryState.Failed(Res.string.gallery_analysis_failed, e.message)
             }
         }
     }

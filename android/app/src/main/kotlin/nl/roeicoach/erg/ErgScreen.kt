@@ -47,12 +47,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import nl.roeicoach.R
 import nl.roeicoach.core.erg.ForceCurve
 import nl.roeicoach.live.LiveScreen
 import nl.roeicoach.live.HudSplit
@@ -64,6 +63,53 @@ import nl.roeicoach.ui.AppCard
 import nl.roeicoach.ui.AppChip
 import nl.roeicoach.ui.AppOutlinedButton
 import nl.roeicoach.ui.ScreenHeader
+import nl.roeicoach.shared.resources.Res
+import nl.roeicoach.shared.resources.erg_after_share
+import nl.roeicoach.shared.resources.erg_btn_countdown
+import nl.roeicoach.shared.resources.erg_btn_start
+import nl.roeicoach.shared.resources.erg_connect_demo
+import nl.roeicoach.shared.resources.erg_continue
+import nl.roeicoach.shared.resources.erg_demo_badge
+import nl.roeicoach.shared.resources.erg_demo_hint
+import nl.roeicoach.shared.resources.erg_demo_label
+import nl.roeicoach.shared.resources.erg_device
+import nl.roeicoach.shared.resources.erg_disclaimer
+import nl.roeicoach.shared.resources.erg_hud_connected
+import nl.roeicoach.shared.resources.erg_hud_failed
+import nl.roeicoach.shared.resources.erg_hud_lost
+import nl.roeicoach.shared.resources.erg_hud_reconnecting
+import nl.roeicoach.shared.resources.erg_name_hint
+import nl.roeicoach.shared.resources.erg_no_log
+import nl.roeicoach.shared.resources.erg_phase_active
+import nl.roeicoach.shared.resources.erg_phase_countdown
+import nl.roeicoach.shared.resources.erg_phase_idle
+import nl.roeicoach.shared.resources.erg_phase_recording_hint
+import nl.roeicoach.shared.resources.erg_phase_saving
+import nl.roeicoach.shared.resources.erg_phase_waiting
+import nl.roeicoach.shared.resources.erg_pick_ambiguous
+import nl.roeicoach.shared.resources.erg_pick_chosen
+import nl.roeicoach.shared.resources.erg_pick_intro
+import nl.roeicoach.shared.resources.erg_pick_searching
+import nl.roeicoach.shared.resources.erg_pick_stabilizing
+import nl.roeicoach.shared.resources.erg_ratio_source_pm5
+import nl.roeicoach.shared.resources.erg_scan
+import nl.roeicoach.shared.resources.erg_screen_title
+import nl.roeicoach.shared.resources.erg_sounds
+import nl.roeicoach.shared.resources.erg_sounds_hint
+import nl.roeicoach.shared.resources.erg_status
+import nl.roeicoach.shared.resources.erg_stop_idle
+import nl.roeicoach.shared.resources.erg_stop_manual
+import nl.roeicoach.shared.resources.erg_stop_nostrokes
+import nl.roeicoach.shared.resources.erg_stop_workout
+import nl.roeicoach.shared.resources.erg_sum_duration
+import nl.roeicoach.shared.resources.erg_sum_power
+import nl.roeicoach.shared.resources.erg_sum_split
+import nl.roeicoach.shared.resources.erg_sum_strokes
+import nl.roeicoach.shared.resources.live_saved_later
+import nl.roeicoach.shared.resources.live_saved_msg
+import nl.roeicoach.shared.resources.live_saved_now
+import nl.roeicoach.shared.resources.live_saved_title
+import nl.roeicoach.ui.str
 
 /** Wat de Live-camera nodig heeft om als Ergometer-stand te werken (zie `LiveScreen(erg = ...)`): de erg-toestand en wat er na de opname gebeurt. */
 class ErgLiveHooks(val vm: ErgViewModel, val onAnalysis: (Long?) -> Unit)
@@ -107,40 +153,40 @@ private fun ErgConnectStage(vm: ErgViewModel, onBack: () -> Unit, onContinue: ()
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            ScreenHeader(stringResource(R.string.erg_screen_title), onBack)
+            ScreenHeader(stringResource(Res.string.erg_screen_title), onBack)
             Column(modifier = Modifier.widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.erg_pick_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.erg_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AppCard(stringResource(R.string.erg_device)) {
+                Text(stringResource(Res.string.erg_pick_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.erg_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                AppCard(stringResource(Res.string.erg_device)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (c in ErgChoice.entries) AppChip(vm.choice == c, { vm.disconnect(); vm.choice = c }, if (c.demo) c.label + " (" + stringResource(R.string.erg_demo_label) + ")" else c.label)
+                        for (c in ErgChoice.entries) AppChip(vm.choice == c, { vm.disconnect(); vm.choice = c }, if (c.demo) c.label + " (" + stringResource(Res.string.erg_demo_label) + ")" else c.label)
                     }
                     if (vm.isDemo) {
-                        Text(stringResource(R.string.erg_demo_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        AppButton({ vm.connect(null) }) { Text(stringResource(R.string.erg_connect_demo)) }
+                        Text(stringResource(Res.string.erg_demo_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        AppButton({ vm.connect(null) }) { Text(stringResource(Res.string.erg_connect_demo)) }
                     } else {
-                        AppButton({ startScan() }) { Text(stringResource(R.string.erg_scan)) }
+                        AppButton({ startScan() }) { Text(stringResource(Res.string.erg_scan)) }
                         if (scanState != ErgConnState.Idle) Text(ergStateText(ctx, scanState), style = MaterialTheme.typography.bodySmall)
                         for (d in devices) AppOutlinedButton({ vm.connect(d) }, Modifier.fillMaxWidth()) { Text("${d.name}  (${d.rssi} dBm)") }
                     }
                     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                 }
-                AppCard(stringResource(R.string.erg_status)) {
+                AppCard(stringResource(Res.string.erg_status)) {
                     Text(ergStateText(ctx, state), style = MaterialTheme.typography.bodyLarge)
                     if (state is ErgConnState.Failed || state is ErgConnState.Lost || state is ErgConnState.BluetoothOff || state is ErgConnState.NoPermission) {
                         Text(ergStateText(ctx, state), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     val settings = nl.roeicoach.ui.AppSettings.get(ctx)
                     androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.erg_sounds), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text(stringResource(Res.string.erg_sounds), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         androidx.compose.material3.Switch(checked = settings.ergSounds, onCheckedChange = { settings.updateErgSounds(it) })
                     }
-                    Text(stringResource(R.string.erg_sounds_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.erg_sounds_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(
-                        vm.rowerName, { vm.rowerName = it.take(60) }, singleLine = true, label = { Text(stringResource(R.string.erg_name_hint)) }, modifier = Modifier.fillMaxWidth(),
+                        vm.rowerName, { vm.rowerName = it.take(60) }, singleLine = true, label = { Text(stringResource(Res.string.erg_name_hint)) }, modifier = Modifier.fillMaxWidth(),
                     )
-                    AppButton(onContinue, enabled = state is ErgConnState.Connected) { Text(stringResource(R.string.erg_continue)) }
-                    AppOutlinedButton({ vm.shareableLog()?.let { ErgShare.share(ctx, it) } ?: run { message = ctx.getString(R.string.erg_no_log) } }, enabled = state is ErgConnState.Connected) { Text(stringResource(R.string.erg_after_share)) }
+                    AppButton(onContinue, enabled = state is ErgConnState.Connected) { Text(stringResource(Res.string.erg_continue)) }
+                    AppOutlinedButton({ vm.shareableLog()?.let { ErgShare.share(ctx, it) } ?: run { message = str(Res.string.erg_no_log) } }, enabled = state is ErgConnState.Connected) { Text(stringResource(Res.string.erg_after_share)) }
                 }
             }
         }
@@ -204,24 +250,24 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
         // zelfde panelen als Live: links boven SPM (met de verhouding van de PM5 eronder), rechts boven de split; beide van het apparaat
         if (c == null || c.strokeRate) HudSpm(data.spm?.takeIf { it > 0 }?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
-            if (ergProvidesRatio(vm.choice, data)) nl.roeicoach.live.RatioLine(nl.roeicoach.core.LiveRatio.format(data.ratio), stringResource(R.string.erg_ratio_source_pm5))
+            if (ergProvidesRatio(vm.choice, data)) nl.roeicoach.live.RatioLine(nl.roeicoach.core.LiveRatio.format(data.ratio), stringResource(Res.string.erg_ratio_source_pm5))
         }
         if (c == null || c.splitPace) HudSplit(data.paceSec500?.let { ergPaceText(it).substringBeforeLast('.') } ?: "—")
         // links in het midden: de grote status en de knoppen voor hands-free opnemen
         if (phase != ErgRecordFlow.Phase.ACTIVE) Column(Modifier.align(Alignment.CenterStart).widthIn(max = 260.dp).background(PANEL, RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val statusText = when (phase) {
-                ErgRecordFlow.Phase.IDLE -> if (rec is RecState.Saving) stringResource(R.string.erg_phase_saving) else stringResource(R.string.erg_phase_idle)
-                ErgRecordFlow.Phase.COUNTDOWN -> stringResource(R.string.erg_phase_countdown, vm.flow.countdownLeft(now))
-                ErgRecordFlow.Phase.WAITING -> stringResource(R.string.erg_phase_waiting)
-                ErgRecordFlow.Phase.ACTIVE -> stringResource(R.string.erg_phase_active, mmss(((now - ((rec as? RecState.Recording)?.startMs ?: now)) / 1000).coerceAtLeast(0)))
-                ErgRecordFlow.Phase.STOPPING -> stringResource(R.string.erg_phase_saving)
+                ErgRecordFlow.Phase.IDLE -> if (rec is RecState.Saving) stringResource(Res.string.erg_phase_saving) else stringResource(Res.string.erg_phase_idle)
+                ErgRecordFlow.Phase.COUNTDOWN -> stringResource(Res.string.erg_phase_countdown, vm.flow.countdownLeft(now))
+                ErgRecordFlow.Phase.WAITING -> stringResource(Res.string.erg_phase_waiting)
+                ErgRecordFlow.Phase.ACTIVE -> stringResource(Res.string.erg_phase_active, mmss(((now - ((rec as? RecState.Recording)?.startMs ?: now)) / 1000).coerceAtLeast(0)))
+                ErgRecordFlow.Phase.STOPPING -> stringResource(Res.string.erg_phase_saving)
             }
             Text(statusText, color = if (phase == ErgRecordFlow.Phase.ACTIVE) Color(0xFFFF8A80) else Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            if (phase == ErgRecordFlow.Phase.WAITING && rec is RecState.Recording) Text(stringResource(R.string.erg_phase_recording_hint, mmss(((now - rec.startMs) / 1000).coerceAtLeast(0))), color = Color(0xFFCCCCCC), fontSize = 13.sp)
+            if (phase == ErgRecordFlow.Phase.WAITING && rec is RecState.Recording) Text(stringResource(Res.string.erg_phase_recording_hint, mmss(((now - rec.startMs) / 1000).coerceAtLeast(0))), color = Color(0xFFCCCCCC), fontSize = 13.sp)
             when (phase) {
                 ErgRecordFlow.Phase.IDLE -> if (rec !is RecState.Saving) {
-                    AppButton({ vm.startHandsFree() }, Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(stringResource(R.string.erg_btn_start), fontSize = 24.sp) }
-                    AppOutlinedButton({ vm.startCountdown() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.erg_btn_countdown, 10), fontSize = 16.sp, color = Color.White) }
+                    AppButton({ vm.startHandsFree() }, Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(stringResource(Res.string.erg_btn_start), fontSize = 24.sp) }
+                    AppOutlinedButton({ vm.startCountdown() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(Res.string.erg_btn_countdown, 10), fontSize = 16.sp, color = Color.White) }
                 }
                 // stoppen (of het aftellen afbreken) gaat met de ronde knop rechts, zoals in Live; hier geen tweede stopknop
                 ErgRecordFlow.Phase.COUNTDOWN, ErgRecordFlow.Phase.WAITING, ErgRecordFlow.Phase.ACTIVE, ErgRecordFlow.Phase.STOPPING -> {}
@@ -232,26 +278,26 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
         Column(Modifier.align(Alignment.BottomCenter).padding(end = if (c != null && c.forceCurve) 330.dp else 90.dp, start = 280.dp).widthIn(max = 520.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val recActive = rec is RecState.Recording || rec is RecState.Saving || rec is RecState.Starting
             val pickText = when {
-                live.rowerTap != null -> stringResource(R.string.erg_pick_chosen)
+                live.rowerTap != null -> stringResource(Res.string.erg_pick_chosen)
                 else -> when (val st = live.engine.autoStatus) {
-                    is nl.roeicoach.video.AutoSelector.Status.Ambiguous -> stringResource(R.string.erg_pick_ambiguous, st.count)
-                    is nl.roeicoach.video.AutoSelector.Status.Stabilizing -> stringResource(R.string.erg_pick_stabilizing)
-                    else -> stringResource(R.string.erg_pick_searching)
+                    is nl.roeicoach.video.AutoSelector.Status.Ambiguous -> stringResource(Res.string.erg_pick_ambiguous, st.count)
+                    is nl.roeicoach.video.AutoSelector.Status.Stabilizing -> stringResource(Res.string.erg_pick_stabilizing)
+                    else -> stringResource(Res.string.erg_pick_searching)
                 }
             }
             Text(pickText, color = if (live.rowerTap != null) Color(0xFF81C784) else Color.White, fontSize = 15.sp, maxLines = 2, fontWeight = FontWeight.SemiBold, modifier = Modifier.background(PANEL, RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
             if (!recActive) NameField(vm)
             val (text, color) = when (val s = state) {
-                is ErgConnState.Connected -> stringResource(R.string.erg_hud_connected) to Color.White
-                is ErgConnState.Reconnecting -> stringResource(R.string.erg_hud_reconnecting) to WARN
-                is ErgConnState.Lost -> stringResource(R.string.erg_hud_lost) to WARN
-                is ErgConnState.Failed -> stringResource(R.string.erg_hud_failed) to WARN
+                is ErgConnState.Connected -> stringResource(Res.string.erg_hud_connected) to Color.White
+                is ErgConnState.Reconnecting -> stringResource(Res.string.erg_hud_reconnecting) to WARN
+                is ErgConnState.Lost -> stringResource(Res.string.erg_hud_lost) to WARN
+                is ErgConnState.Failed -> stringResource(Res.string.erg_hud_failed) to WARN
                 else -> ergStateText(ctx, s) to WARN
             }
             Row(Modifier.background(PANEL, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (state is ErgConnState.Connected) "●" else "⚠", color = if (state is ErgConnState.Connected) Color(0xFF66BB6A) else WARN, fontSize = 14.sp)
                 Text(text, color = color, fontSize = 14.sp, fontWeight = if (state is ErgConnState.Connected) FontWeight.Normal else FontWeight.Bold)
-                if (vm.isDemo) Text(stringResource(R.string.erg_demo_badge), color = Color(0xFF81D4FA), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                if (vm.isDemo) Text(stringResource(Res.string.erg_demo_badge), color = Color(0xFF81D4FA), fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -261,24 +307,24 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
         val sum by vm.summary.collectAsState()
         AlertDialog(
             onDismissRequest = { live.dismissRec() },
-            title = { Text(stringResource(R.string.live_saved_title)) },
+            title = { Text(stringResource(Res.string.live_saved_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.live_saved_msg))
+                    Text(stringResource(Res.string.live_saved_msg))
                     sum?.let { sm ->
                         val parts = ArrayList<String>()
-                        parts += stringResource(R.string.erg_sum_strokes, sm.strokes)
-                        parts += stringResource(R.string.erg_sum_duration, mmss(sm.durationSec.toLong()))
-                        sm.avgPowerW?.let { parts += stringResource(R.string.erg_sum_power, it) }
-                        sm.avgSplitSec?.let { parts += stringResource(R.string.erg_sum_split, ergPaceText(it).substringBeforeLast('.')) }
+                        parts += stringResource(Res.string.erg_sum_strokes, sm.strokes)
+                        parts += stringResource(Res.string.erg_sum_duration, mmss(sm.durationSec.toLong()))
+                        sm.avgPowerW?.let { parts += stringResource(Res.string.erg_sum_power, it) }
+                        sm.avgSplitSec?.let { parts += stringResource(Res.string.erg_sum_split, ergPaceText(it).substringBeforeLast('.')) }
                         Text(parts.joinToString(" · "), fontWeight = FontWeight.SemiBold)
                         Text(
                             stringResource(
                                 when (sm.reason) {
-                                    ErgRecordFlow.StopReason.IDLE -> R.string.erg_stop_idle
-                                    ErgRecordFlow.StopReason.WORKOUT_END -> R.string.erg_stop_workout
-                                    ErgRecordFlow.StopReason.NO_STROKES -> R.string.erg_stop_nostrokes
-                                    else -> R.string.erg_stop_manual
+                                    ErgRecordFlow.StopReason.IDLE -> Res.string.erg_stop_idle
+                                    ErgRecordFlow.StopReason.WORKOUT_END -> Res.string.erg_stop_workout
+                                    ErgRecordFlow.StopReason.NO_STROKES -> Res.string.erg_stop_nostrokes
+                                    else -> Res.string.erg_stop_manual
                                 },
                             ),
                             style = MaterialTheme.typography.bodySmall,
@@ -286,11 +332,11 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { val id = (rec as? RecState.Saved)?.sessionId; live.dismissRec(); hooks.onAnalysis(id) }) { Text(stringResource(R.string.live_saved_now)) } },
+            confirmButton = { TextButton(onClick = { val id = (rec as? RecState.Saved)?.sessionId; live.dismissRec(); hooks.onAnalysis(id) }) { Text(stringResource(Res.string.live_saved_now)) } },
             dismissButton = {
                 Row {
-                    TextButton(enabled = log != null, onClick = { log?.let { ErgShare.share(ctx, it) } }) { Text(stringResource(R.string.erg_after_share)) }
-                    TextButton(onClick = { live.dismissRec() }) { Text(stringResource(R.string.live_saved_later)) }
+                    TextButton(enabled = log != null, onClick = { log?.let { ErgShare.share(ctx, it) } }) { Text(stringResource(Res.string.erg_after_share)) }
+                    TextButton(onClick = { live.dismissRec() }) { Text(stringResource(Res.string.live_saved_later)) }
                 }
             },
         )
@@ -302,7 +348,7 @@ private fun NameField(vm: ErgViewModel) {
     Box(Modifier.widthIn(min = 160.dp, max = 240.dp).background(PANEL, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) {
         BasicTextField(
             vm.rowerName, { vm.rowerName = it.take(60) }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 13.sp), cursorBrush = SolidColor(Color.White),
-            decorationBox = { inner -> if (vm.rowerName.isEmpty()) Text(stringResource(R.string.erg_name_hint), color = Color(0xFFAAAAAA), fontSize = 13.sp); inner() },
+            decorationBox = { inner -> if (vm.rowerName.isEmpty()) Text(stringResource(Res.string.erg_name_hint), color = Color(0xFFAAAAAA), fontSize = 13.sp); inner() },
         )
     }
 }
