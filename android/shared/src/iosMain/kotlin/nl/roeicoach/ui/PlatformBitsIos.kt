@@ -8,6 +8,7 @@ import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterMediumStyle
 import platform.Foundation.NSDateFormatterShortStyle
 import platform.Foundation.NSLocale
+import platform.Foundation.NSLog
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
 import platform.UIKit.UIApplication
@@ -17,9 +18,9 @@ actual fun elapsedMs(): Long = clockOrigin.elapsedNow().inWholeMilliseconds
 actual fun phoneNanos(): Long = elapsedMs() * 1_000_000L
 actual fun epochMs(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
-actual fun logInfo(tag: String, msg: String) { println("I/$tag: $msg") }
-actual fun logWarn(tag: String, msg: String, t: Throwable?) { println("W/$tag: $msg" + (t?.let { " ($it)" } ?: "")) }
-actual fun logError(tag: String, msg: String, t: Throwable?) { println("E/$tag: $msg" + (t?.let { " ($it)" } ?: "")) }
+actual fun logInfo(tag: String, msg: String) { NSLog("%@", "I/$tag: $msg") }
+actual fun logWarn(tag: String, msg: String, t: Throwable?) { NSLog("%@", "W/$tag: $msg" + (t?.let { " ($it)" } ?: "")) }
+actual fun logError(tag: String, msg: String, t: Throwable?) { NSLog("%@", "E/$tag: $msg" + (t?.let { " ($it)" } ?: "")) }
 
 actual fun formatDateTimeNl(epochMs: Long): String {
     val f = NSDateFormatter()

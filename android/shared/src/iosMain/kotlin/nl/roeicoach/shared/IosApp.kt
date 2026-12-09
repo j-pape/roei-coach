@@ -1,6 +1,8 @@
 package nl.roeicoach.shared
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +23,7 @@ import nl.roeicoach.ui.IosPlatformContext
 import nl.roeicoach.ui.NavSlots
 import nl.roeicoach.ui.StartScreen
 import nl.roeicoach.ui.logError
+import nl.roeicoach.ui.logInfo
 import nl.roeicoach.ui.theme.RoeiCoachTheme
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
@@ -45,7 +48,9 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
     LaunchedEffect(Unit) {
         try {
             if (demo) {
+                val t0 = nl.roeicoach.ui.elapsedMs()
                 val ids = DemoData.seed(store)
+                logInfo("RoeiCoach", "DEMO_SEEDED ms=${nl.roeicoach.ui.elapsedMs() - t0}")
                 when (name) {
                     "sessions" -> sessions.open = true
                     "report" -> { sessions.open = true; sessions.openSession(ids[0]) }
@@ -64,9 +69,11 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
             logError("RoeiCoach", "start van het scherm '$name' mislukt", t)
         }
         ready = true
+        logInfo("RoeiCoach", "DEMO_READY screen=$name")
     }
     RoeiCoachTheme {
-        if (ready) AppNav(
+        if (!ready) androidx.compose.material3.Text("Nepdata laden…", modifier = androidx.compose.ui.Modifier.padding(64.dp))
+        else AppNav(
             version = version, settings = settings, gallery = gallery, sessions = sessions, erg = erg,
             bluetooth = { IosBluetoothAccess },
             slots = NavSlots(onOpenUrl = { url, _ -> NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any?>(), completionHandler = null) } }),
