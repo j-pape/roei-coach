@@ -83,7 +83,7 @@ Inspanning: S = dagdeel, M = 1 tot 2 dagen, L = meer dan 2 dagen (inclusief CI-r
 | 9c-4 Live camera | AVCaptureSession, preview, live-analyse, opnemen | Live-analyse op de iPhone met stabiele framerate en opname | L | **ja** |
 | 9c-5 Ergometer (BLE) | Kable of eigen CoreBluetooth; permissieteksten | Verbinden met PM5 en WaterRower, krachtcurve en opname | M | **ja** (en een echte erg) |
 | 9c-6 GPS | CoreLocation achter de interface | Snelheid en splittijd lopen | S | ja |
-| 9d Ondertekenen en TestFlight | Apple-account, certificaten, App Store Connect API-sleutel als secrets, `xcodebuild archive` en upload | Build op de iPhone via TestFlight | M | ja |
+| 9d Ondertekenen en TestFlight **(klaar, zie "Uitkomst 9d")** | Apple-account, certificaten, App Store Connect API-sleutel als secrets, `xcodebuild archive` en upload | Build op de iPhone via TestFlight | M | ja |
 | 9e App Store-vermelding | Privacy manifest, `Info.plist`-teksten, privacylabels, schermafbeeldingen, review-notities | Ingediend | M | ja |
 
 Volgorde-opmerking: 9b-6 en 9c-1 kunnen pas echt getest worden als het Apple-account er is voor TestFlight (9d); tot dan test je op de simulator in CI (alleen screenshots en tests). Wil je eerder op de iPhone, dan is 9d (alleen signing met een bijna lege app) een goede tussenstap na 9b-1; de coach heeft dan al de pijplijn.
@@ -126,6 +126,16 @@ Beide proeven draaien in CI op de iOS-simulator (iPhone 17 Pro, iOS 26.5, Apple 
 - **Navigatie:** `HomeScreen` krijgt de acties als parameters; `null` betekent "niet beschikbaar op dit platform" (knop uitgeschakeld met de tekst "Nog niet beschikbaar op iPhone"). `HelpScreen(version, onBack, onOpenUrl)` en `SettingsScreen(settings, onBack, onUseGpuChanged, onErgDebug)` hebben geen Android-afhankelijkheden meer (versie, link openen en de GPU-schakelaar naar `GalleryViewModel` lopen via parameters). `BackHandler` komt uit `org.jetbrains.compose.ui:ui-backhandler` (experimenteel, opt-in).
 - **iOS:** zonder argumenten toont de app Home (met Help en Instellingen). `-screen home|help|settings` opent een scherm direct (voor de CI); `-spike pose|overlay` werkt zoals voorheen. `ios-app.yml` maakt schermafdrukken van de drie schermen en faalt als de app crasht.
 - **Afwijking van het plan:** `trailLabelRes` (gaf een `R.string`-id) is vervangen door de composable `trailLabel(m)` in `:shared`; de twee aanroepen in `PlayerScreen` en `CrewScreen` zijn daarop aangepast.
+
+## Uitkomst stap 9d (ondertekenen en TestFlight, 9 december 2026)
+
+- Workflow `.github/workflows/ios-testflight.yml` (alleen handmatig starten): bouwt voor het toestel, ondertekent in de cloud met de App Store Connect API-sleutel (secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`), uploadt naar TestFlight en controleert via de API dat de build er is. Gebruik en sleutelrotatie: [`docs/ios/testflight.md`](ios/testflight.md).
+- Versie = `versionName` van de Android-app (0.8.0), buildnummer = `github.run_number`. Eerste geslaagde upload: versie 0.8.0, build 3 (nog met het 9b-1-skeletscherm, de tak was ouder dan 9b-2; geïnstalleerd en geopend op de iPhone 13 Pro). Daarna build 4 vanaf de tak na 9b-2: echte Home, Help en Instellingen, door Apple verwerkt tot VALID.
+- Gevonden onderweg (alle opgelost): (1) `archive` met automatisch ondertekenen eist een geregistreerd toestel, dus archive zonder ondertekening en ondertekenen bij het exporteren; (2) de MediaPipe-frameworks uit Swift Package Manager bleven ongetekend (Apple 90035), opgelost met een ad-hoc-handtekening vóór het exporteren.
+- Toegevoegd voor de App Store: app-icoon (1024 px, zonder alfa, uit `docs/play-store/assets/icon-512-bron.svg`), privacy-manifest (`iosApp/PrivacyInfo.xcprivacy`; UserDefaults CA92.1, SystemBootTime 35F9.1, FileTimestamp C617.1). `UILaunchScreen`, `ITSAppUsesNonExemptEncryption = NO` en de staande oriëntatie stonden al in de Info.plist.
+- De TestFlight-build bevat de proefbestanden (testfoto, -video, posemodel) niet: die worden alleen in de simulator-CI opgehaald.
+- **TODO vóór april 2027:** Apple eist dan de iOS 27-SDK (Xcode 27) voor uploads (ITMS-90725, nu alleen een waarschuwing). Beide iOS-workflows kiezen Xcode met `setup-xcode` (`latest-stable`); controleer dat Xcode 27 gekozen wordt zodra de runners hem hebben, en bouw dan opnieuw.
+- Open: de privacy-manifesten van Compose, Skiko en MediaPipe zijn niet nagelopen; bij de eerste upload (build 3) kwam er geen ITMS-91053-melding; Apple mailt eventuele ontbrekende redenen alsnog.
 
 ## 5. Risico's en open vragen
 

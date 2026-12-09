@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Privacy-manifest van de app (verplicht voor de App Store): geen tracking, geen verzamelde gegevens, wel de "required reason"-API's die de app gebruikt.
+     - UserDefaults CA92.1: AppSettings bewaart de instellingen in NSUserDefaults, alleen voor de app zelf.
+     - SystemBootTime 35F9.1: Kotlin/Native en Compose meten verstreken tijd (monotone klok) binnen de app.
+     - FileTimestamp C617.1: bestandsdatums van bestanden in de eigen app-container (later: sessies en opnames).
+     Frameworks van derden (MediaPipe) leveren hun eigen manifest mee, voor zover ze iets gebruiken. Meldt Apple na een upload (ITMS-91053) nog een
+     ontbrekende reden, voeg die dan hier toe; zie docs/ios/testflight.md. -->
+<plist version="1.0">
+<dict>
+    <key>NSPrivacyTracking</key><false/>
+    <key>NSPrivacyTrackingDomains</key>
+    <array/>
+    <key>NSPrivacyCollectedDataTypes</key>
+    <array/>
+    <key>NSPrivacyAccessedAPITypes</key>
+    <array>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array><string>CA92.1</string></array>
+        </dict>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array><string>35F9.1</string></array>
+        </dict>
+        <dict>
+            <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+            <key>NSPrivacyAccessedAPITypeReasons</key>
+            <array><string>C617.1</string></array>
+        </dict>
+    </array>
+</dict>
+</plist>
