@@ -5,8 +5,6 @@ name: ios-testflight
 
 on:
   workflow_dispatch: # bewust alleen handmatig: elke upload is een nieuw buildnummer bij Apple
-  push:
-    branches: [ios/9d-testflight] # TIJDELIJK: workflow_dispatch werkt pas vanaf de hoofdtak; wordt in de laatste commit weer verwijderd
 
 # Nooit pull_request_target: de secrets horen niet bij code uit forks.
 permissions:
