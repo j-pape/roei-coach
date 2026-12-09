@@ -23,6 +23,8 @@ targets:
     platform: iOS
     sources:
       - Sources
+      - Assets.xcassets # app-icoon (1024 px, zonder alfa; gegenereerd uit docs/play-store/assets/icon-512-bron.svg)
+      - PrivacyInfo.xcprivacy # privacy-manifest (verplicht voor de App Store)
       - path: Resources # testbestanden van de spikes, in CI opgehaald (iosApp/scripts/fetch-spike-assets.sh); niet in git
         optional: true
     dependencies:
@@ -34,6 +36,10 @@ targets:
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1" # alleen iPhone
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Ondertekenen: lokaal/simulator-CI niet (CODE_SIGNING_ALLOWED=NO op de opdrachtregel); .github/workflows/ios-testflight.yml geeft
+        # DEVELOPMENT_TEAM, MARKETING_VERSION en CURRENT_PROJECT_VERSION mee en laat Xcode automatisch ondertekenen met de App Store Connect-sleutel.
+        CODE_SIGN_STYLE: Automatic
         # het Kotlin-framework (:shared, statisch) komt uit de Gradle-build, zie de buildfase hieronder
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../android/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework Shared"
