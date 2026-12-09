@@ -1,5 +1,5 @@
 // :shared = de gedeelde app-laag (Compose Multiplatform): schermen, thema en teksten voor Android en iOS.
-// Fase 9b-1 (walking skeleton): één scherm om de toolchain te bewijzen; de rest van :app verhuist hierheen in latere stappen (docs/fase-9b-plan.md).
+// Fase 9b-1: walking skeleton. Fase 9b-2: thema, componenten, Home, Help en Instellingen wonen hier; de rest van :app verhuist hierheen in latere stappen (docs/fase-9b-plan.md).
 //
 // Android-target: de AGP 9-plug-in `com.android.kotlin.multiplatform.library`. Met AGP 9 combineert `com.android.library` niet meer met de
 // Kotlin Multiplatform-plug-in (Kotlin zit ingebouwd in AGP); dit is de aangewezen vorm voor een KMP-bibliotheek.
@@ -30,12 +30,16 @@ kotlin {
         }
     }
 
+    compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") } // PlatformContext is een expect-klasse met een typealias op Android
+
     sourceSets {
         commonMain.dependencies {
+            api(project(":core")) // TrailMode en EventDefinition staan in de publieke API van AppSettings
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.components.resources)
+            implementation(libs.compose.ui.backhandler)
         }
     }
 }

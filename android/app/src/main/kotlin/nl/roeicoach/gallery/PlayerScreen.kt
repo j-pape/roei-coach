@@ -395,7 +395,7 @@ private fun Summary(r: AnalysisResult, legsModel: LegMode, onLegs: (LegMode) -> 
                 Text(stringResource(R.string.result_summary, n, "%.1f".format(Locale.US, mean)), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                     androidx.compose.material3.TextButton(onClick = { onTrail(nl.roeicoach.core.TrailMode.entries[(trail.ordinal + 1) % nl.roeicoach.core.TrailMode.entries.size]) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-                        Text(stringResource(R.string.trail_prefix, stringResource(nl.roeicoach.ui.trailLabelRes(trail))), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.trail_prefix, nl.roeicoach.ui.trailLabel(trail)), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     }
                     androidx.compose.material3.TextButton(onClick = { onSides(!bothSides) }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
                         Text(stringResource(if (bothSides) R.string.skeleton_both else R.string.skeleton_one), style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)

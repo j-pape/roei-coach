@@ -6,7 +6,7 @@ import android.graphics.RectF
 
 /**
  * Het merkteken (roeier bij de vangst, huisstijl variatie A) getekend op een [Canvas], voor PDF-rapporten.
- * Zelfde geometrie als res/drawable/logo_merk.xml en docs/huisstijl/roeier-merk.svg (viewBox 18..90 = de tegel).
+ * Zelfde geometrie als shared/src/commonMain/composeResources/drawable/logo_merk.xml en docs/huisstijl/roeier-merk.svg (viewBox 18..90 = de tegel).
  */
 object BrandMark {
     private const val NAVY = 0xFF0B2A4A.toInt()

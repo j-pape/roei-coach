@@ -7,12 +7,15 @@ import platform.UIKit.UIViewController
 
 /**
  * Ingang voor de iOS-app: SwiftUI hangt deze UIViewController in zijn hiërarchie (iosApp/Sources/App.swift).
- * `spike` komt uit het startargument `-spike <naam>` (alleen haalbaarheidsproeven, fase 9b-1a); zonder zie je het gewone scherm.
+ * - `spike` komt uit het startargument `-spike <naam>` (alleen haalbaarheidsproeven, fase 9b-1a).
+ * - `screen` komt uit `-screen home|help|settings` (alleen voor de CI-schermafdrukken: opent dat scherm direct).
+ * - `version` is de app-versie uit de Info.plist.
+ * Zonder argumenten zie je het gewone startscherm.
  */
-fun MainViewController(spike: String?): UIViewController = ComposeUIViewController {
+fun MainViewController(spike: String?, screen: String?, version: String): UIViewController = ComposeUIViewController {
     when (spike) {
         "pose" -> PoseSpikeScreen()
         "overlay" -> OverlaySpikeScreen()
-        else -> SkeletonScreen()
+        else -> IosApp(startScreen = screen, version = version)
     }
 }

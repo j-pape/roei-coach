@@ -134,7 +134,7 @@ fun CrewScreen(s: GalleryState.CrewDone, player: ExoPlayer, onClose: () -> Unit,
                         contentDescription = stringResource(if (playing) R.string.player_pause else R.string.player_play),
                     )
                 }
-                for (m in TrailMode.entries) AppChip(trail == m, { trail = m }, stringResource(nl.roeicoach.ui.trailLabelRes(m)))
+                for (m in TrailMode.entries) AppChip(trail == m, { trail = m }, nl.roeicoach.ui.trailLabel(m))
             }
         }
     }
