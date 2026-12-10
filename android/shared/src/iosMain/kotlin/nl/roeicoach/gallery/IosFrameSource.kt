@@ -46,6 +46,7 @@ import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
 import platform.Foundation.NSError
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
+import platform.Foundation.numberWithUnsignedInt
 import platform.posix.memcpy
 
 /**

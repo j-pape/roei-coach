@@ -56,6 +56,7 @@ import nl.roeicoach.gallery.RiderRequest
 import nl.roeicoach.gallery.VideoPlayer
 import nl.roeicoach.gallery.iosVideoExists
 import nl.roeicoach.gallery.iosVideoUrl
+import nl.roeicoach.gallery.resolveIosVideoPath
 import nl.roeicoach.gallery.probeIosVideo
 import nl.roeicoach.sessions.Reference
 import nl.roeicoach.sessions.SessionsHost
