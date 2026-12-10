@@ -36,7 +36,7 @@ class DroneOutcome(
     val rasterW: Int,
     val rasterH: Int,
     val elapsedMs: Long,
-)
+) : nl.roeicoach.gallery.DroneHandle
 
 /**
  * Drone-analyse in twee passes over de gedecodeerde video: grijswaarden op het analyseraster -> [DroneAnalyzer] (:core). Het analyseraster heeft de

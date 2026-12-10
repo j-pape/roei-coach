@@ -62,7 +62,7 @@ class ErgReportTest {
         return id
     }
 
-    private fun texts(o: nl.roeicoach.data.OpenedSession) = Texts(ctx, o.derived.torsoMeters, o.derived.torsoFromHeight)
+    private fun texts(o: nl.roeicoach.data.OpenedSession) = Texts(o.derived.torsoMeters, o.derived.torsoFromHeight)
 
     @Test fun pm5RapportZegtHetzelfdeAlsHetScherm() = runBlocking {
         val o = store.open(saved(ErgDeviceKind.DEMO_PM5, late = 3, dbl = 3))!!
@@ -70,7 +70,7 @@ class ErgReportTest {
         val t = texts(o)
         val m = ErgReport.build(erg, t)
         // dezelfde bevindingen, dezelfde teksten, dezelfde volgorde
-        assertEquals(erg.combined!!.findings.map { ErgFindingTexts.text(ctx, it) }, m.findings.map { it.text })
+        assertEquals(erg.combined!!.findings.map { ErgFindingTexts.text(it) }, m.findings.map { it.text })
         assertTrue(m.findings.isNotEmpty())
         // de late-piektekst noemt beide mediane waarden
         val late = m.findings.first { it.text.contains("piekkracht komt laat") }.text
@@ -96,7 +96,7 @@ class ErgReportTest {
         assertFalse(p.available)
         assertEquals(null, p.frame(1.0, 480))
         p.close()
-        assertEquals("beelden niet beschikbaar: video niet gevonden", Texts(ctx, 1.0, false).s(Res.string.rp_erg_frames_missing))
+        assertEquals("beelden niet beschikbaar: video niet gevonden", Texts(1.0, false).s(Res.string.rp_erg_frames_missing))
     }
 
     @Test fun waterRowerGeeftGeenCurvesMaarWelVermogenEnTempo() = runBlocking {

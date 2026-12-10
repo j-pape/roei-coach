@@ -117,7 +117,7 @@ internal fun oarRows(o: DroneOutcome): List<OarRow> {
 /** Resultaatscherm van de drone-analyse (bovenaanzicht, experimenteel): bij "onzeker" alleen de redenen en de opnamehandleiding, anders video met overlay, grafiek en tabel. */
 @Composable
 fun DroneScreen(s: GalleryState.DroneDone, player: ExoPlayer, onClose: () -> Unit, vm: GalleryViewModel) {
-    val o = s.outcome
+    val o = s.outcome as nl.roeicoach.drone.DroneOutcome
     val res = o.result
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ScreenHeader(stringResource(Res.string.drone_title), onBack = onClose)
@@ -149,7 +149,7 @@ private fun UncertainContent(reasons: List<String>) {
 
 @Composable
 private fun OkContent(s: GalleryState.DroneDone, player: ExoPlayer) {
-    val o = s.outcome
+    val o = s.outcome as nl.roeicoach.drone.DroneOutcome
     val res = o.result
     var position by remember { mutableDoubleStateOf(player.currentPosition / 1000.0) }
     var playing by remember { mutableStateOf(player.isPlaying) }

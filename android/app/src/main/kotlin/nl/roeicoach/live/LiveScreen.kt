@@ -83,6 +83,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import nl.roeicoach.ui.drawTarget
 import nl.roeicoach.erg.ErgLiveHooks
+import nl.roeicoach.erg.recordHooks
 import nl.roeicoach.erg.ErgOverlay
 import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.analysing_continue

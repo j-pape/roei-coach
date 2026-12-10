@@ -45,7 +45,7 @@ class ReportConsistencyTest {
         for (clip in listOf("J06", "J07", "J03")) {
             val o = opened(clip)
             val d = o.derived
-            val texts = Texts(ctx, d.torsoMeters, d.torsoFromHeight)
+            val texts = Texts(d.torsoMeters, d.torsoFromHeight)
             val m = buildReport(o, null, null, texts)
             val tag = "clip $clip"
             // volgorde-uitspraken: alleen bij betrouwbare halen, dus nooit meer beoordeelde halen dan betrouwbare

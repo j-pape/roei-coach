@@ -37,7 +37,7 @@ class ErgViewModelFlowTest {
         assertNotNull(vm.capabilities.value)
         assertTrue(vm.capabilities.value!!.forceCurve)
         assertNotNull(vm.live.value.paceSec500)
-        val pending = vm.logFile.value!!
+        val pending = File(vm.logFile.value!!)
         assertTrue(pending.name.startsWith("pending-erg-"))
         assertEquals("sidecars", pending.parentFile!!.name)
 
@@ -45,7 +45,7 @@ class ErgViewModelFlowTest {
         val dir = pending.parentFile!!
         vm.recordHooks.onStarted("Roei-coach-20261202-120000", dir)
         val named = File(dir, "Roei-coach-20261202-120000.erg-raw.jsonl.gz")
-        assertEquals(named, vm.logFile.value)
+        assertEquals(named.path, vm.logFile.value)
         assertTrue(named.exists())
         assertFalse(pending.exists())
         advance(6)
@@ -61,12 +61,12 @@ class ErgViewModelFlowTest {
         assertTrue(log.notes.any { it.second.startsWith("opname gestart: Roei-coach-20261202-120000 (rower: Test Roeier)") })
         assertTrue(log.notes.any { it.second.startsWith("opname gestopt") })
         assertTrue(log.infos.any { it.second == "recording" && it.third == "Roei-coach-20261202-120000" })
-        assertEquals(named, vm.lastRecordingLog.value)
+        assertEquals(named.path, vm.lastRecordingLog.value)
         // alle pakketten staan op oplopende telefoontijd
         assertTrue(log.packets.zipWithNext().all { (a, b) -> b.phoneNanos >= a.phoneNanos })
 
         // een nieuwe tijdelijke log voor de volgende opname, en die verdwijnt als er niets mee gebeurt
-        val next = vm.logFile.value!!
+        val next = File(vm.logFile.value!!)
         assertTrue(next.name.startsWith("pending-erg-"))
         advance(2)
         vm.disconnect()
@@ -83,7 +83,7 @@ class ErgViewModelFlowTest {
         vm.choice = ErgChoice.DEMO_WATERROWER
         vm.connect(null)
         advance(4)
-        val dir = vm.logFile.value!!.parentFile!!
+        val dir = File(vm.logFile.value!!).parentFile!!
         vm.recordHooks.onStarted("Roei-coach-x", dir)
         vm.recordHooks.onFinished("Roei-coach-x", false, null)
         assertFalse(File(dir, "Roei-coach-x.erg-raw.jsonl.gz").exists())
@@ -100,7 +100,7 @@ class ErgViewModelFlowTest {
         vm.choice = ErgChoice.DEMO_PM5
         vm.connect(null)
         advance(5)
-        val dir = vm.logFile.value!!.parentFile!!
+        val dir = File(vm.logFile.value!!).parentFile!!
         vm.recordHooks.onStarted("Roei-coach-gap", dir)
         (vm.source as DemoErgSource).simulateConnectionLoss(android.os.SystemClock.elapsedRealtimeNanos(), 3_000_000_000L)
         advance(8)
@@ -140,7 +140,7 @@ class ErgViewModelFlowTest {
         val stop = vm.actions.tryReceive().getOrNull() as ErgRecordFlow.Action.StopRecording
         assertEquals(ErgRecordFlow.StopReason.IDLE, stop.reason)
         // de camera meldt: bewaard. Samenvatting en terug naar IDLE
-        vm.recordHooks.onStarted("Roei-coach-hf", vm.logFile.value!!.parentFile!!)
+        vm.recordHooks.onStarted("Roei-coach-hf", File(vm.logFile.value!!).parentFile!!)
         vm.recordHooks.onFinished("Roei-coach-hf", true, null)
         val sum = vm.summary.value!!
         assertTrue(sum.strokes >= 5)

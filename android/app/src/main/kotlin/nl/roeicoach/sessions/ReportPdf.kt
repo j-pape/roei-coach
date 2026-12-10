@@ -232,9 +232,10 @@ object ReportPdf {
             val (x, y0, _) = card(ctx, texts.s(Res.string.rp_key_title), warnH + (if (warnH > 0) 8f else 0f) + rows * tileH + (rows - 1) * gap)
             pg = ctx.pg
             var y = y0
-            if (model.warning != null) {
+            val warning = model.warning
+            if (warning != null) {
                 roundRect(pg.c, x, y, innerW, warnH, 0xFFFDECEC.toInt(), nl.roeicoach.ui.theme.Semantic.Warn.toArgb(), 6f)
-                para(pg.c, model.warning, x + 8f, y + 7f, innerW - 16f, paint(9f, false, 0xFF8A1C1C.toInt()))
+                para(pg.c, warning, x + 8f, y + 7f, innerW - 16f, paint(9f, false, 0xFF8A1C1C.toInt()))
                 y += warnH + 8f
             }
             model.figures.forEachIndexed { i, f ->

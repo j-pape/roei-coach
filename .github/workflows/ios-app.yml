@@ -1,4 +1,4 @@
-# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen).
+# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen en, met nepdata, Sessies, Rapport, Ergometer, Galerij, Speler en Ploeg).
 # Geen codesigning (CODE_SIGNING_ALLOWED=NO); ondertekenen en TestFlight komen in stap 9d.
 name: ios-app
 
@@ -8,6 +8,7 @@ on:
     paths:
       - "android/shared/**"
       - "android/core/**"
+      - "android/storage/**"
       - "iosApp/**"
       - "android/build.gradle.kts"
       - "android/settings.gradle.kts"
@@ -18,6 +19,7 @@ on:
     paths:
       - "android/shared/**"
       - "android/core/**"
+      - "android/storage/**"
       - "iosApp/**"
       - "android/build.gradle.kts"
       - "android/settings.gradle.kts"
@@ -84,7 +86,7 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-      - name: Schermen starten en schermafdrukken maken (Home, Help, Instellingen)
+      - name: Schermen starten en schermafdrukken maken (Home, Help, Instellingen, Sessies, Rapport, Ergometer, Galerij, Speler, Ploeg)
         working-directory: iosApp
         run: |
           UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
@@ -99,6 +101,8 @@ jobs:
             sleep 2
             xcrun simctl launch --console "$UDID" nl.roeicoach "$@" > "app-console-$name.log" 2>&1 &
             for i in $(seq 1 90); do running && break; sleep 1; done
+            # met nepdata: wachten tot de app meldt dat de schermen klaar staan (het zaaien rekent vier analyses; op de simulator kan dat even duren)
+            case "$*" in *-demo*) for i in $(seq 1 300); do grep -q DEMO_READY "app-console-$name.log" && break; sleep 1; done;; esac
             sleep 20 # de simulator op de runner is soms traag: bij 10 s was een schermafdruk eenmaal nog leeg
             xcrun simctl io "$UDID" screenshot "../screenshots/$name.png" || true
             cp "app-console-$name.log" "../screenshots/app-console-$name.log" || true
@@ -117,6 +121,14 @@ jobs:
           shot home
           shot help -screen help
           shot settings -screen settings
+          # met nepdata (`-demo YES`: de app wist zijn opslag en zet er vier sessies in die in code zijn gemaakt, een stokfiguur; geen echte beelden of video's)
+          shot sessions -screen sessions -demo YES
+          shot report -screen report -demo YES
+          shot report-erg -screen report-erg -demo YES
+          shot erg -screen erg -demo YES
+          shot gallery -screen gallery -demo YES
+          shot player -screen player -demo YES
+          shot crew -screen crew -demo YES
       - name: "Spike A: MediaPipe-pose op iOS (-spike pose)"
         working-directory: iosApp
         run: |
