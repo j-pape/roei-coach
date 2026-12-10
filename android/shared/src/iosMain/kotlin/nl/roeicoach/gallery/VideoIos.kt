@@ -19,6 +19,10 @@ import platform.AVFoundation.AVPlayerLayer
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.currentItem
 import platform.AVFoundation.currentTime
+import platform.AVFoundation.naturalSize
+import platform.AVFoundation.nominalFrameRate
+import platform.AVFoundation.preferredTransform
+import platform.AVFoundation.tracksWithMediaType
 import platform.AVFoundation.duration
 import platform.AVFoundation.pause
 import platform.AVFoundation.rate
@@ -154,6 +158,7 @@ private class PlayerContainerView(player: AVPlayer) : UIView(frame = CGRectMake(
 }
 
 /** De videolaag voor `LocalVideoSurface`: een AVPlayerLayer in een `UIKitView` (Compose tekent de overlay erboven). Een speler zonder beeld (de klok van de nepdata) krijgt een egale achtergrond. */
+@OptIn(ExperimentalForeignApi::class)
 val iosVideoSurface: @Composable (VideoPlayer, Modifier) -> Unit = { player, modifier ->
     val ios = player as? IosVideoPlayer
     if (ios != null) {
