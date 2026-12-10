@@ -1,4 +1,4 @@
-# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen en, met nepdata, Sessies, Rapport, Ergometer, Galerij, Speler en Ploeg).
+# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen en, met nepdata, Sessies, Rapport, Ergometer, Galerij, Speler en Ploeg; daarna de speler op een gegenereerde testvideo).
 # Geen codesigning (CODE_SIGNING_ALLOWED=NO); ondertekenen en TestFlight komen in stap 9d.
 name: ios-app
 
@@ -59,7 +59,7 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
-      - name: Testbestanden voor de haalbaarheidsproeven ophalen (model, testbeeld, testvideo)
+      - name: Testbestanden ophalen (posemodel en testbeeld voor de pose-proef, demovideo met ffmpeg)
         working-directory: iosApp
         run: |
           brew install ffmpeg
@@ -86,7 +86,7 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-      - name: Schermen starten en schermafdrukken maken (Home, Help, Instellingen, Sessies, Rapport, Ergometer, Galerij, Speler, Ploeg)
+      - name: Schermen starten en schermafdrukken maken (Home, Help, Instellingen, Sessies, Rapport, Ergometer, Galerij, Speler, Ploeg, en de speler op een echte video)
         working-directory: iosApp
         run: |
           UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
@@ -102,7 +102,7 @@ jobs:
             xcrun simctl launch --console "$UDID" nl.roeicoach "$@" > "app-console-$name.log" 2>&1 &
             for i in $(seq 1 90); do running && break; sleep 1; done
             # met nepdata: wachten tot de app meldt dat de schermen klaar staan (het zaaien rekent vier analyses; op de simulator kan dat even duren)
-            case "$*" in *-demo*) for i in $(seq 1 300); do grep -q DEMO_READY "app-console-$name.log" && break; sleep 1; done;; esac
+            case "$*" in *-demo*|*-demovideo*) for i in $(seq 1 300); do grep -q DEMO_READY "app-console-$name.log" && break; sleep 1; done;; esac
             sleep 20 # de simulator op de runner is soms traag: bij 10 s was een schermafdruk eenmaal nog leeg
             xcrun simctl io "$UDID" screenshot "../screenshots/$name.png" || true
             cp "app-console-$name.log" "../screenshots/app-console-$name.log" || true
@@ -129,6 +129,30 @@ jobs:
           shot gallery -screen gallery -demo YES
           shot player -screen player -demo YES
           shot crew -screen crew -demo YES
+          # de speler op een echte video (fase 9c-1): `demo-video.mp4` (ffmpeg testsrc, 20 s, met ingebrande tijd) in de bundle, de nepanalyse (stokfiguur) erover.
+          # `-demoseek` pauzeert en zoekt exact (nultolerantie), `-demoplay` laat 3 s afspelen, `-demospeed` zet het tempo; de app schrijft DEMO_SEEK/DEMO_PLAY in de console.
+          shot video-player-seek5 -screen player -demovideo YES -demoseek 5
+          grep -q "DEMO_SEEK want_ms=5000 pos_ms=5000 " app-console-video-player-seek5.log
+          shot video-player-seek12 -screen player -demovideo YES -demoseek 12.5
+          grep -q "DEMO_SEEK want_ms=12500 pos_ms=12500 " app-console-video-player-seek12.log
+          shot video-player-playing -screen player -demovideo YES -demoplay YES -demospeed 0.25
+          grep "DEMO_PLAY" app-console-video-player-playing.log
+          # 3 s afspelen op 0,25x is ca. 750 ms vooruit: ruim meer dan 400 en minder dan 1500
+          python3 - <<'PY'
+          import re
+          m = re.search(r"DEMO_PLAY from_ms=(\d+) to_ms=(\d+) playing=true speed=0.25", open("app-console-video-player-playing.log").read())
+          assert m, "geen DEMO_PLAY-regel"
+          d = int(m.group(2)) - int(m.group(1))
+          print("vooruit in 3 s op 0,25x:", d, "ms")
+          assert 400 < d < 1500, d
+          PY
+          # na het kiezen (zonder analyse): de gekozen video wordt naar de app-opslag gekopieerd en in de speler getoond
+          shot pick-viewer -screen pick -demovideo YES -demoseek 8
+          grep -q "VIDEO_PICKED .*/Application Support/videos/" app-console-pick-viewer.log
+          grep -q "DEMO_SEEK want_ms=8000 pos_ms=8000 " app-console-pick-viewer.log
+          # de videokiezer zelf (PHPicker): een video in de bibliotheek van de simulator zetten en de kiezer tonen (kiezen kan hier niet, geen aanraking)
+          xcrun simctl addmedia "$UDID" Resources/demo-video.mp4 || true
+          shot picker -screen gallery -demovideo YES -demopicker YES
       - name: "Spike A: MediaPipe-pose op iOS (-spike pose)"
         working-directory: iosApp
         run: |
@@ -143,33 +167,6 @@ jobs:
           cp spike-pose.log ../screenshots/spike-pose.log
           cat spike-pose.log
           grep -E "POSE_OK n=33 ms=" spike-pose.log
-      - name: "Spike B: skelet-overlay op AVPlayer (-spike overlay)"
-        working-directory: iosApp
-        run: |
-          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
-          xcrun simctl terminate "$UDID" nl.roeicoach || true
-          sleep 2
-          xcrun simctl launch --console "$UDID" nl.roeicoach -spike overlay > spike-overlay.log 2>&1 &
-          mkdir -p ../screenshots
-          rm -f /tmp/spike_ack_*
-          seen=""
-          for i in $(seq 1 400); do
-            pending=0
-            for m in $(grep -o 'SHOT_[A-Z_0-9]*' spike-overlay.log | sort -u); do
-              case " $seen " in
-                *" $m "*) ;;
-                *) seen="$seen $m"; pending=1
-                   xcrun simctl io "$UDID" screenshot "../screenshots/overlay-$m.png" || true
-                   touch "/tmp/spike_ack_${m#SHOT_}";;
-              esac
-            done
-            [ "$pending" = 0 ] && grep -q OVERLAY_DONE spike-overlay.log && break
-            sleep 1
-          done
-          cp spike-overlay.log ../screenshots/spike-overlay.log
-          cat spike-overlay.log
-          grep -q OVERLAY_DONE spike-overlay.log
-          grep -c "^SYNC" spike-overlay.log
       - name: Schermafdruk bewaren
         if: always()
         uses: actions/upload-artifact@v4

@@ -209,6 +209,8 @@
     <string name="gallery_foot_done">Klaar</string>
     <string name="gallery_foot_clear">Voetenbord wissen</string>
     <string name="gallery_start">Analyse starten</string>
+    <string name="viewer_title">Video bekijken</string>
+    <string name="viewer_note">De analyse komt nog op de iPhone. Je kunt de video hier wel afspelen, scrubben, herhalen en vertragen.</string>
     <string name="gallery_open_failed">Deze video kon niet worden geopend.</string>
     <string name="gallery_analysis_failed">De analyse is mislukt.</string>
     <string name="gallery_retry">Opnieuw proberen</string>

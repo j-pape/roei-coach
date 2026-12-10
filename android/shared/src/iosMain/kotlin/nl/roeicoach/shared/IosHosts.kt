@@ -33,8 +33,12 @@ import nl.roeicoach.gallery.ClockVideoPlayer
 import nl.roeicoach.gallery.DroneHandle
 import nl.roeicoach.gallery.ExportedVideo
 import nl.roeicoach.gallery.GalleryHost
+import nl.roeicoach.gallery.IosVideoPlayer
 import nl.roeicoach.gallery.RiderRequest
 import nl.roeicoach.gallery.VideoPlayer
+import nl.roeicoach.gallery.iosVideoExists
+import nl.roeicoach.gallery.iosVideoUrl
+import nl.roeicoach.gallery.probeIosVideo
 import nl.roeicoach.sessions.Reference
 import nl.roeicoach.sessions.SessionsHost
 import nl.roeicoach.sessions.Texts
@@ -45,13 +49,13 @@ import nl.roeicoach.ui.str
 import nl.roeicoach.video.AutoPick
 import nl.roeicoach.video.VideoInfo
 
-// De iOS-invulling van de platforminterfaces van fase 9b-6. Wat nog geen iOS-code heeft (video kiezen en afspelen 9c-1, analyseren 9c-2, pdf en delen 9c-3, camera 9c-4,
+// De iOS-invulling van de platforminterfaces van fase 9b-6. Wat nog geen iOS-code heeft (analyseren 9c-2, pdf en delen 9c-3, camera 9c-4,
 // Bluetooth 9c-5) meldt "niet beschikbaar"; de schermen laten die knoppen dan uit. Opslag, ViewModels, schermen en rekenwerk zijn wel gedeeld en werken met de nepdata.
 
 private fun notYet(what: String): Nothing = throw UnsupportedOperationException("$what is op iOS nog niet beschikbaar (volgt in 9c)")
 
 class IosSessionsHost : SessionsHost {
-    override fun videoAvailable(videoUri: String): Boolean = false
+    override fun videoAvailable(videoUri: String): Boolean = iosVideoExists(videoUri)
     override val canReanalyse: Boolean = false
     override suspend fun reanalyse(store: SessionStore, e: SessionEntity, onProgress: (done: Int, total: Int) -> Unit): Pair<AnalysisResult, SessionSettings> = notYet("Opnieuw analyseren")
     override val canShareReport: Boolean = false
@@ -67,10 +71,11 @@ class IosGalleryHost : GalleryHost {
     override val supportsDrone: Boolean = false
     override val canExport: Boolean = false
 
-    /** Zonder AVPlayer (9c-1): een speler met een eigen klok, zodat de overlay loopt op een egale achtergrond. */
-    override fun createPlayer(uri: String, durationSec: Double, muted: Boolean): VideoPlayer = ClockVideoPlayer((durationSec * 1000).toLong())
+    /** AVPlayer (9c-1). Bestaat het videobestand niet (de nepdata van `-demo` heeft er geen), dan loopt een speler met een eigen klok, zodat de overlay loopt op een egale achtergrond. */
+    override fun createPlayer(uri: String, durationSec: Double, muted: Boolean): VideoPlayer =
+        if (iosVideoExists(uri)) IosVideoPlayer(iosVideoUrl(uri), muted) else ClockVideoPlayer((durationSec * 1000).toLong())
 
-    override suspend fun probe(uri: String): VideoInfo = notYet("Video openen")
+    override suspend fun probe(uri: String): VideoInfo = probeIosVideo(uri)
     override suspend fun previewFrame(uri: String, timeSec: Double): ImageBitmap = notYet("Een beeld uit de video")
     override suspend fun autoDecide(preview: ImageBitmap, info: VideoInfo): AutoPick.Decision = notYet("Automatisch een roeier kiezen")
     override suspend fun findPoses(preview: ImageBitmap, max: Int): List<Pose> = notYet("Personen zoeken")

@@ -48,7 +48,7 @@ import nl.roeicoach.video.VideoInfo
 interface DroneHandle
 
 /**
- * De speler van een video, losgemaakt van Media3. Android: `ExoVideoPlayer` (ExoPlayer, in :app). Zonder echte speler (iOS tot 9c-1, en de nepdata) draait [ClockVideoPlayer]
+ * De speler van een video, losgemaakt van Media3. Android: `ExoVideoPlayer` (ExoPlayer, in :app). iOS: `IosVideoPlayer` (AVPlayer). Zonder echte speler (de nepdata zonder videobestand) draait [ClockVideoPlayer]
  * een eigen klok, zodat de overlay, het scrubben en het herhalen werken op een egale achtergrond.
  */
 interface VideoPlayer {
@@ -190,6 +190,9 @@ sealed interface GalleryState {
         /** Een tik wijst nu het voetenbord aan in plaats van de roeier. */
         val footMode: Boolean = false,
     ) : GalleryState
+
+    /** Alleen op platforms die (nog) niet kunnen analyseren (iOS tot 9c-2): de gekozen video wordt zonder analyse getoond, met een melding. */
+    class Viewing(val uri: String, val video: VideoInfo) : GalleryState
 
     class Analysing(val uri: String, val done: Int, val total: Int, val startMs: Long = 0L) : GalleryState
 
@@ -357,6 +360,11 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         job = viewModelScope.launch {
             try {
                 val info = withContext(Dispatchers.IO) { host.probe(uri) }
+                if (!host.canAnalyse) {
+                    // geen analyse op dit platform (iOS tot 9c-2): de video is wel te bekijken
+                    _state.value = GalleryState.Viewing(uri, info)
+                    return@launch
+                }
                 showFrame(uri, info, minOf(1.0, info.durationSec / 2), null)
             } catch (e: CancellationException) {
                 throw e
