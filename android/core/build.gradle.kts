@@ -21,8 +21,13 @@ kotlin {
     linuxX64()
 
     sourceSets {
+        // coroutines: alleen voor `suspend` en annulering in de beeldverwerking (analysis/RiderExtractor, FrameSource); het rekenwerk zelf blijft zonder afhankelijkheden
+        commonMain.dependencies {
+            api(libs.kotlinx.coroutines.core)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
             // alleen voor de tests: de golden-bestanden van schijf lezen en parsen (productiecode blijft zonder afhankelijkheden)
             implementation(libs.kotlinx.io.core)
             implementation(libs.kotlinx.serialization.json)

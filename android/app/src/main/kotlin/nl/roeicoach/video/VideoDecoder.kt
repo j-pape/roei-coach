@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.net.Uri
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import nl.roeicoach.analysis.FrameSource
 
 /**
  * Decodeert een video frame voor frame met MediaExtractor + MediaCodec (naar buffers, niet naar een scherm) en levert het
@@ -17,17 +18,17 @@ import kotlinx.coroutines.ensureActive
  * volgende in plaats van het vorige frame en decodeert voor elk verzoek opnieuw vanaf het vorige sleutelframe. Sequentieel decoderen
  * geeft bij elk frame de exacte pts, leest elk bronframe één keer en laat het knippen op volle resolutie (alleen het kader) zelf doen.
  */
-class VideoDecoder(private val context: Context, private val uri: Uri) {
+class VideoDecoder(private val context: Context, private val uri: Uri) : FrameSource {
     /** Naam van de gebruikte decoder, of hij hardware-versneld is, en of de terugval op de software-decoder nodig was (na `decodeRaster`). */
-    var decoderName: String? = null
+    override var decoderName: String? = null
         private set
-    var decoderHardware: Boolean? = null
+    override var decoderHardware: Boolean? = null
         private set
-    var softwareFallback: Boolean = false
+    override var softwareFallback: Boolean = false
         private set
 
 
-    fun probe(): VideoInfo {
+    override fun probe(): VideoInfo {
         val ex = MediaExtractor()
         try {
             ex.setDataSource(context, uri, null)
@@ -58,7 +59,7 @@ class VideoDecoder(private val context: Context, private val uri: Uri) {
      * Decodeert de hele video en roept `onFrame(rasterIndex, ptsSec, frame)` aan voor elk rasterframe 0 until `frameCount(duur, fps)`,
      * (vanaf `startSec`) in oplopende volgorde. `frame` is alleen geldig tijdens de aanroep. Annuleerbaar via de coroutine.
      */
-    suspend fun decodeRaster(fps: Double, startSec: Double = 0.0, onFrame: suspend (index: Int, ptsSec: Double, frame: YuvFrame) -> Unit) {
+    override suspend fun decodeRaster(fps: Double, startSec: Double, onFrame: suspend (index: Int, ptsSec: Double, frame: YuvFrame) -> Unit) {
         var delivered = false
         val counting: suspend (Int, Double, YuvFrame) -> Unit = { i, p, f -> delivered = true; onFrame(i, p, f) }
         try {
