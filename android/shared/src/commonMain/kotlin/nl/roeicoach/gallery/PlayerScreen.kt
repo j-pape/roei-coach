@@ -129,7 +129,7 @@ import nl.roeicoach.shared.resources.tap_shown
 import nl.roeicoach.shared.resources.trail_prefix
 import nl.roeicoach.ui.str
 
-private val SPEEDS = floatArrayOf(1f, 0.5f, 0.25f)
+internal val SPEEDS = floatArrayOf(1f, 0.5f, 0.25f)
 
 private val FOLLOW_TICK = Color(0xFFFFEB3B)
 
@@ -370,7 +370,7 @@ private fun VideoLayer(player: VideoPlayer, win: nl.roeicoach.core.Roi?, result:
 }
 
 @Composable
-private fun Controls(
+internal fun Controls(
     player: VideoPlayer, playing: Boolean, position: Double, duration: Double, speedIndex: Int, onSpeed: (Int) -> Unit, repeat: RepeatKind, onRepeat: () -> Unit,
 ) {
     // compacte rij: afspelen/pauze (icoon), herhalen (icoon, drie standen), snelheid (tekst) en de tijd
@@ -407,7 +407,7 @@ private fun Controls(
  * Eigen tekenwerk (Canvas + tik/sleep) zodat de balk zo dun kan zijn als gewenst.
  */
 @Composable
-private fun SeekBar(player: VideoPlayer, position: Double, duration: Double, catches: List<Double>, onSeek: (Double) -> Unit) {
+internal fun SeekBar(player: VideoPlayer, position: Double, duration: Double, catches: List<Double>, onSeek: (Double) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     val max = duration.coerceAtLeast(0.1)
     val primary = MaterialTheme.colorScheme.primary

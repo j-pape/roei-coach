@@ -151,6 +151,7 @@ fun GalleryScreen(
             when (val s = state) {
                 is GalleryState.Idle -> IdleContent(onPick = pick, canPick = picker.available, onBack = onBack)
                 is GalleryState.Selecting -> SelectContent(s, vm, onOther = pick)
+                is GalleryState.Viewing -> ViewerScreen(s, vm.playerFor(s.uri, s.video.durationSec), onClose = vm::reset, onOther = pick)
                 is GalleryState.Analysing -> AnalysingContent(s, onCancel = { confirmCancel = true })
                 is GalleryState.Done -> PlayerScreen(s.uri, s.result, vm.playerFor(s.uri, s.result.video.durationSec), vm.insetPlayerFor(s.uri, s.result.video.durationSec), onClose = vm::reset, onReselect = { vm.reselect(s.uri, s.result.video) }, vm = vm)
                 is GalleryState.DroneDone -> drone?.invoke(s, vm.playerFor(s.uri), vm::reset) ?: FailedContent(GalleryState.Failed(nl.roeicoach.shared.resources.Res.string.home_unavailable, null), onRetry = vm::reset)
