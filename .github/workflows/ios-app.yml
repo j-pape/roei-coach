@@ -1,4 +1,4 @@
-# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen en, met nepdata, Sessies, Rapport, Ergometer, Galerij, Speler en Ploeg; daarna de speler op een gegenereerde testvideo).
+# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen en, met nepdata, Sessies, Rapport, Ergometer, Galerij, Speler en Ploeg; daarna de speler op een gegenereerde testvideo en de volledige analyse van een publiekdomein-testvideo: voortgang, speler met skelet en de sessie in het overzicht).
 # Geen codesigning (CODE_SIGNING_ALLOWED=NO); ondertekenen en TestFlight komen in stap 9d.
 name: ios-app
 
@@ -59,11 +59,12 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
-      - name: Testbestanden ophalen (posemodel en testbeeld voor de pose-proef, demovideo met ffmpeg)
+      - name: Testbestanden ophalen (de twee posemodellen met SHA-256-controle; demovideo en analysevideo's met ffmpeg)
         working-directory: iosApp
         run: |
           brew install ffmpeg
-          ./scripts/fetch-spike-assets.sh
+          ./scripts/fetch-models.sh
+          ./scripts/fetch-test-assets.sh
       - name: XcodeGen installeren en het Xcode-project genereren
         working-directory: iosApp
         run: |
@@ -146,30 +147,119 @@ jobs:
           print("vooruit in 3 s op 0,25x:", d, "ms")
           assert 400 < d < 1500, d
           PY
-          # na het kiezen (zonder analyse): de gekozen video wordt naar de app-opslag gekopieerd en in de speler getoond
-          shot pick-viewer -screen pick -demovideo YES -demoseek 8
-          grep -q "VIDEO_PICKED .*/Application Support/videos/" app-console-pick-viewer.log
-          grep -q "DEMO_SEEK want_ms=8000 pos_ms=8000 " app-console-pick-viewer.log
-          # afspelen in de speler zonder analyse (een gewone, niet-vergrote videolaag)
-          shot pick-playing -screen pick -demovideo YES -demoplay YES -demospeed 0.25
-          grep "DEMO_PLAY" app-console-pick-playing.log
+          # na het kiezen: de gekozen video wordt naar de app-opslag gekopieerd, de app zoekt personen op het voorbeeldbeeld (MediaPipe, model full). De demovideo (testsrc) heeft
+          # geen persoon: de app moet dat netjes melden (needsTap=NoPerson) en de coach laten tikken
+          shot pick-select -screen pick -demovideo YES
+          grep -q "VIDEO_PICKED .*/Application Support/videos/" app-console-pick-select.log
+          grep "PICK_SELECTED" app-console-pick-select.log
+          grep -q "PICK_SELECTED .*needsTap=NoPerson" app-console-pick-select.log
           # de videokiezer zelf (PHPicker): een video in de bibliotheek van de simulator zetten en de kiezer tonen (kiezen kan hier niet, geen aanraking)
           xcrun simctl addmedia "$UDID" Resources/demo-video.mp4 || true
           shot picker -screen gallery -demovideo YES -demopicker YES
-      - name: "Spike A: MediaPipe-pose op iOS (-spike pose)"
+      - name: "Analyse van een opname (9c-2): voortgang, speler met skelet, sessie in het overzicht, rotatie, tijden en geheugen"
         working-directory: iosApp
         run: |
           UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+          mkdir -p ../screenshots
+          # schone start: de app opnieuw installeren wist zijn opslag (de nepsessies van de vorige stappen en de eerder gekopieerde video's)
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          xcrun simctl uninstall "$UDID" nl.roeicoach
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
+          # De testvideo is een publiekdomeinfoto (Library of Congress, via Wikimedia Commons) als video, zie iosApp/scripts/fetch-test-assets.sh: geen echte opname van een roeier.
+          # De app draait de volledige stroom zelf (`-screen analyse`): kopie van de video, personen zoeken, roeier kiezen, analyseren met voortgang, de speler, opslaan als sessie.
+          start() { # naam, argumenten
+            name="$1"; shift
+            xcrun simctl terminate "$UDID" nl.roeicoach || true
+            sleep 2
+            xcrun simctl launch --console "$UDID" nl.roeicoach -screen analyse "$@" > "app-console-$name.log" 2>&1 &
+          }
+          waitfor() { # naam, patroon, seconden
+            for i in $(seq 1 "$3"); do
+              grep -qE "$2" "app-console-$1.log" && return 0
+              grep -qE "ANALYSE_FAILED|Uncaught Kotlin exception|Fatal error" "app-console-$1.log" && { cat "app-console-$1.log"; return 1; }
+              sleep 1
+            done
+            echo "Time-out op '$2' bij $1"; cat "app-console-$1.log"; return 1
+          }
+          # 1. een lange video: schermafdruk midden in de analyse (voortgang). De app wordt daarna afgebroken: de gekozen kopie hoort bij geen sessie en moet bij de volgende start worden opgeruimd.
+          start analyse-progress -analysevideo analyse-long -analysestop YES
+          waitfor analyse-progress "ANALYSE_PROGRESS done=([4-9][0-9]|[0-9]{3})" 900
+          sleep 3
+          xcrun simctl io "$UDID" screenshot ../screenshots/analyse-progress.png || true
+          cp app-console-analyse-progress.log ../screenshots/
+          grep -E "PICK_SELECTED|ANALYSE_PROGRESS|ANALYSE_MEM" app-console-analyse-progress.log | tail -n 12
+          # 2. de rechtopstaande testvideo helemaal doorlopen; de speler staat daarna op 1,5 s (skelet over het beeld)
+          start analyse-test -analysevideo analyse-test -demoseek 1.5
+          waitfor analyse-test "DEMO_SEEK want_ms=1500" 1500
+          sleep 5
+          xcrun simctl io "$UDID" screenshot ../screenshots/analyse-player.png || true
+          cp app-console-analyse-test.log ../screenshots/
+          grep -E "VIDEO_CLEANUP|POSE_INIT|PICK_SELECTED|ANALYSE_DONE|ANALYSE_TIMING|ANALYSE_MEM|SESSION_SAVED|DEMO_SEEK" app-console-analyse-test.log
+          # 3. dezelfde beelden zijwaarts opgeslagen met een weergaverotatie (zoals een staande iPhone-opname): moet dezelfde uitkomst geven
+          start analyse-test-rot -analysevideo analyse-test-rot -demoseek 1.5
+          waitfor analyse-test-rot "DEMO_SEEK want_ms=1500" 1500
+          sleep 5
+          xcrun simctl io "$UDID" screenshot ../screenshots/analyse-player-rot.png || true
+          cp app-console-analyse-test-rot.log ../screenshots/
+          grep -E "VIDEO_CLEANUP|PICK_SELECTED|ANALYSE_DONE|ANALYSE_TIMING|ANALYSE_MEM|SESSION_SAVED|DEMO_SEEK" app-console-analyse-test-rot.log
+          # 4. de sessies in het overzicht (de opslag is van de vorige runs; zonder -demo wordt niets gewist). Het opruimen houdt de kopieën van de twee sessies en laat niets anders staan.
           xcrun simctl terminate "$UDID" nl.roeicoach || true
           sleep 2
-          xcrun simctl launch --console "$UDID" nl.roeicoach -spike pose > spike-pose.log 2>&1 &
-          for i in $(seq 1 180); do grep -qE "POSE_OK|POSE_FAIL" spike-pose.log && break; sleep 1; done
-          sleep 3
-          mkdir -p ../screenshots
-          xcrun simctl io "$UDID" screenshot ../screenshots/spike-pose.png || true
-          cp spike-pose.log ../screenshots/spike-pose.log
-          cat spike-pose.log
-          grep -E "POSE_OK n=33 ms=" spike-pose.log
+          xcrun simctl launch --console "$UDID" nl.roeicoach -screen sessions > app-console-analyse-sessions.log 2>&1 &
+          waitfor analyse-sessions "DEMO_READY" 300
+          sleep 15
+          xcrun simctl io "$UDID" screenshot ../screenshots/analyse-sessions.png || true
+          cp app-console-analyse-sessions.log ../screenshots/
+          grep -E "VIDEO_CLEANUP" app-console-analyse-sessions.log
+          # controles
+          grep -q "VIDEO_CLEANUP removed=1 " app-console-analyse-test.log   # de afgebroken analyse van stap 1 liet één kopie zonder sessie achter
+          grep -q "VIDEO_CLEANUP removed=0 kept=1" app-console-analyse-test-rot.log
+          grep -q "VIDEO_CLEANUP removed=0 kept=2" app-console-analyse-sessions.log
+          python3 - <<'PY'
+          import math, re, sys
+          def load(n):
+              t = open(f"app-console-{n}.log").read()
+              d = re.search(r"ANALYSE_DONE frames=(\d+) detected=(\d+) strokes=(\d+) lost=(\d+) stopped=(\S+) ms=(\d+) peakMb=(-?\d+)", t)
+              assert d, f"{n}: geen ANALYSE_DONE"
+              tim = re.search(r"ANALYSE_TIMING frames=(\d+) detected=(\d+) totalMs=(\d+) perFrameMs=(\d+) poseMs=(\d+) cropMs=(\d+) decodeMs=(\d+) copyMs=(\d+) delegate=(\S+) peakMemMb=(-?\d+)", t)
+              assert tim, f"{n}: geen ANALYSE_TIMING"
+              poses = {}
+              for m in re.finditer(r"ANALYSE_POSE frame=(\d+) (.*)", t):
+                  poses[int(m.group(1))] = [tuple(map(float, p.split(","))) for p in m.group(2).split()]
+              sel = re.search(r"PICK_SELECTED video=(\d+)x(\d+) rot=(\d+) dur=(\S+) roi=(\S+) needsTap=(\S+)", t)
+              assert sel, f"{n}: geen PICK_SELECTED"
+              return d, tim, poses, sel
+          res = {}
+          for n in ("analyse-test", "analyse-test-rot"):
+              d, tim, poses, sel = load(n)
+              frames, detected, strokes, lost, stopped, ms, peak = d.groups()
+              print(f"{n}: video={sel.group(1)}x{sel.group(2)} rot={sel.group(3)} roi={sel.group(5)} needsTap={sel.group(6)} frames={frames} gedetecteerd={detected} halen={strokes} kwijt={lost} gestopt={stopped}")
+              print(f"{n}: tijd {tim.group(3)} ms voor {tim.group(1)} beelden = {int(tim.group(3)) / max(1, int(tim.group(1))):.0f} ms per beeld (pose {tim.group(5)} ms, crop {tim.group(6)} ms, decoderen {tim.group(7)} ms, plaan-kopie {tim.group(8)} ms), delegate {tim.group(9)}, piekgeheugen {tim.group(10)} MB")
+              # de testvideo is 3 s op 30 fps: 90 rasterbeelden, met de roeier (de man) op bijna elk beeld
+              assert sel.group(1) == "720" and sel.group(2) == "900", "afmetingen na rotatie moeten 720x900 zijn"
+              assert int(frames) == 90, frames
+              assert int(detected) >= 85, f"te weinig beelden met een pose: {detected}"
+              assert stopped == "null", stopped
+              assert sel.group(6) == "null" and sel.group(5) != "null", "de app moest de roeier zelf kiezen"
+              for f, p in poses.items():
+                  assert len(p) == 33
+                  ys = lambda i: p[i][1]
+                  # plausibiliteit: neus boven schouders boven heupen boven knieen boven enkels, alles ongeveer in beeld
+                  assert ys(0) < min(ys(11), ys(12)) < min(ys(23), ys(24)) < min(ys(25), ys(26)) < min(ys(27), ys(28)), f"{n} frame {f}: lichaamsvolgorde klopt niet"
+                  assert all(-0.1 <= x <= 1.1 and -0.1 <= y <= 1.1 for x, y in p), f"{n} frame {f}: punt buiten beeld"
+              res[n] = poses
+          # vergelijking tussen de twee opslagvormen (zelfde beelden): de rotatie via preferredTransform moet hetzelfde skelet geven. De twee bestanden zijn los gecodeerd (de
+          # zijwaartse versie is her-encodeerd), dus een kleine afwijking is normaal; de grens is geen golden-tolerantie (die geldt voor de rekenkern, niet voor MediaPipe op andere pixels).
+          worst_mean = 0.0
+          for f in sorted(set(res["analyse-test"]) & set(res["analyse-test-rot"])):
+              a, b = res["analyse-test"][f], res["analyse-test-rot"][f]
+              dist = [math.hypot(x1 - x2, y1 - y2) for (x1, y1), (x2, y2) in zip(a, b)]
+              mean, mx = sum(dist) / 33, max(dist)
+              print(f"vergelijking frame {f}: gemiddelde afwijking {mean:.4f}, grootste {mx:.4f} (genormaliseerd; 0,01 = {0.01 * 720:.0f} px breed)")
+              assert mean < 0.03 and mx < 0.12, f"te grote afwijking tussen rechtop en gedraaid op frame {f}"
+              worst_mean = max(worst_mean, mean)
+          print(f"ANALYSE_VERGELIJKING ok, ergste gemiddelde afwijking {worst_mean:.4f}")
+          PY
       - name: Schermafdruk bewaren
         if: always()
         uses: actions/upload-artifact@v4
