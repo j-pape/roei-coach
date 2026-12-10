@@ -20,8 +20,8 @@ import platform.UIKit.UIImageJPEGRepresentation
 import platform.UIKit.UIImagePNGRepresentation
 import platform.posix.memcpy
 
-// Losse beelden uit een video op iOS (fase 9c-2): het voorbeeldbeeld voor het kiezen van de roeier en de miniatuur van een sessie. Het beeld komt al gedraaid
-// zoals getoond (`appliesPreferredTrackTransform`), net als `getScaledFrameAtTime` op Android.
+// Single images from a video on iOS (phase 9c-2): the preview image for choosing the rider and the thumbnail of a session. The image is already rotated
+// as displayed (`appliesPreferredTrackTransform`), like `getScaledFrameAtTime` on Android.
 
 @OptIn(ExperimentalForeignApi::class)
 private fun frameAt(uri: String, timeSec: Double, maxPx: Double): UIImage? {
@@ -29,7 +29,7 @@ private fun frameAt(uri: String, timeSec: Double, maxPx: Double): UIImage? {
     val gen = AVAssetImageGenerator.assetImageGeneratorWithAsset(asset)
     gen.appliesPreferredTrackTransform = true
     gen.maximumSize = CGSizeMake(maxPx, maxPx)
-    // het dichtstbijzijnde frame (zoals OPTION_CLOSEST op Android)
+    // the closest frame (like OPTION_CLOSEST on Android)
     val zero = CMTimeMake(0, 1000)
     gen.requestedTimeToleranceBefore = zero
     gen.requestedTimeToleranceAfter = zero
@@ -46,21 +46,21 @@ private fun NSData.toByteArray(): ByteArray {
     return bytes
 }
 
-/** Voorbeeldbeeld (alleen voor het aanwijzen; de analyse knipt zelf op volle resolutie uit de gedecodeerde frames). Lossless (PNG), zodat de herkenning dezelfde pixels ziet als op het scherm. */
+/** Preview image (only for pointing; the analysis crops from the decoded frames at full resolution itself). Lossless (PNG), so detection sees the same pixels as the screen. */
 fun iosPreviewFrame(uri: String, timeSec: Double): ImageBitmap {
-    val ui = frameAt(uri, timeSec, 2000.0) ?: error("Geen beeld op $timeSec s")
-    val png = UIImagePNGRepresentation(ui) ?: error("Beeld niet te coderen")
+    val ui = frameAt(uri, timeSec, 2000.0) ?: error("No image at $timeSec s")
+    val png = UIImagePNGRepresentation(ui) ?: error("Image cannot be encoded")
     return SkiaImage.makeFromEncoded(png.toByteArray()).toComposeImageBitmap()
 }
 
-/** JPEG-miniatuur (maximaal 320 px) van het beeld op `timeSec`, of null. */
+/** JPEG thumbnail (at most 320 px) of the image at `timeSec`, or null. */
 fun iosThumbnailJpeg(uri: String, timeSec: Double): ByteArray? = try {
     frameAt(uri, timeSec, 320.0)?.let { UIImageJPEGRepresentation(it, 0.8)?.toByteArray() }
 } catch (_: Throwable) {
     null
 }
 
-/** De pixels van een ImageBitmap als [ArgbImage] (voor de pose-herkenner). */
+/** The pixels of an ImageBitmap as [ArgbImage] (for the pose detector). */
 fun ImageBitmap.toArgbImage(): ArgbImage {
     val px = IntArray(width * height)
     readPixels(px)

@@ -40,7 +40,7 @@ object CrewExtractor {
         preferGpu: Boolean = false,
         autoFoot: Boolean = true,
         hullStride: HullStep.Stride = HullStep.Stride.Every,
-        /** Voortgangsregel voor het logboek (Android: logcat); null = niets loggen. */
+        /** Progress line for the log (Android: logcat); null = log nothing. */
         log: ((String) -> Unit)? = null,
         onProgress: (done: Int, total: Int) -> Unit,
     ): CrewRaw {

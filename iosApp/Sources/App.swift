@@ -3,14 +3,14 @@ import Shared
 
 @main
 struct RoeiCoachApp: App {
-    // Alleen voor de CI-schermafdrukken: `-screen home|help|settings|sessions|report|report-erg|gallery|player|crew|erg|pick|analyse` opent dat scherm direct (zonder argument: het gewone startscherm).
+    // CI screenshots only: `-screen home|help|settings|sessions|report|report-erg|gallery|player|crew|erg|pick|analyse` opens that screen directly (without argument: the normal start screen).
     private let screen: String? = UserDefaults.standard.string(forKey: "screen")
-    // Alleen voor de CI-schermafdrukken: `-demo YES` zet nepsessies (in code gemaakt, geen echte beelden) in de opslag.
+    // CI screenshots only: `-demo YES` puts fake sessions (made in code, no real footage) in storage.
     private let demo: Bool = UserDefaults.standard.bool(forKey: "demo")
     private let version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
     init() {
-        // de brug: de Swift-implementatie van de pose-herkenner (MediaPipe) aan Kotlin overhandigen
+        // the bridge: hand the Swift implementation of the pose detector (MediaPipe) to Kotlin
         PoseBridge.shared.factory = SwiftPoseBackendFactory()
     }
 
@@ -21,7 +21,7 @@ struct RoeiCoachApp: App {
     }
 }
 
-/// Hangt de Compose-UIViewController uit :shared in de SwiftUI-hiërarchie.
+/// Hangs the Compose UIViewController from :shared in the SwiftUI hierarchy.
 struct ComposeView: UIViewControllerRepresentable {
     let screen: String?
     let version: String

@@ -17,16 +17,16 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * De orkestratie van :core (volgkader, identiteitspoort, herdetectie, frame-stappen, resultaat) met een nep-[FrameSource] en een nep-[PoseDetector]:
- * draait op JVM en Native (linuxX64, iOS-simulator), zonder MediaPipe of een decoder. De nep-persoon is een heldere balk in het beeld; de nep-herkenner
- * zoekt hem in de uitsnede terug, dus de hele keten (crop, herkennen, terugzetten naar beeldcoördinaten) wordt doorlopen.
+ * The orchestration in :core (follow window, identity gate, re-detection, frame steps, result) with a fake [FrameSource] and a fake [PoseDetector]:
+ * runs on JVM and Native (linuxX64, iOS simulator), without MediaPipe or a decoder. The fake person is a bright bar in the image; the fake detector
+ * finds it again in the crop, so the whole chain (crop, detect, map back to image coordinates) is exercised.
  */
 class ExtractorFakeTest {
     private val w = 320
     private val h = 240
     private val fps = 30.0
 
-    /** Eén of meer "personen": middelpunt (genormaliseerd) per beeldindex, of null = niet in beeld. */
+    /** One or more "persons": centre (normalised) per frame index, or null = not in view. */
     private class Scene(val persons: List<(Int) -> Double?>)
 
     private class FakeSource(private val scene: Scene, private val w: Int, private val h: Int, private val seconds: Double) : FrameSource {
@@ -51,12 +51,12 @@ class ExtractorFakeTest {
         }
     }
 
-    /** Zoekt de heldere balk in de uitsnede en geeft er een pose bij (schouders, heupen); meerdere balken geven meerdere personen (links naar rechts). */
+    /** Finds the bright bar in the crop and gives a pose for it (shoulders, hips); several bars give several persons (left to right). */
     private class FakeDetector(val mode: DetectMode, val numPoses: Int, val log: MutableList<String>) : PoseDetector {
         var last = -1L
         override val delegateUsed = "CPU"
         override fun detect(image: ArgbImage, timestampMs: Long): List<Pose> {
-            if (mode == DetectMode.VIDEO) { assertTrue(timestampMs > last, "tijdstempels moeten strikt oplopen ($last, $timestampMs)"); last = timestampMs }
+            if (mode == DetectMode.VIDEO) { assertTrue(timestampMs > last, "timestamps must be strictly increasing ($last, $timestampMs)"); last = timestampMs }
             val w = image.width
             val h = image.height
             val cols = IntArray(w)
@@ -94,7 +94,7 @@ class ExtractorFakeTest {
     private fun centreX(p: Pose) = (p[LM.leftShoulder].x + p[LM.rightShoulder].x) / 2
 
     @Test
-    fun roeierWordtPerBeeldGevolgdEnHetResultaatWordtOpgebouwd() = runTest {
+    fun riderIsFollowedPerFrameAndResultIsBuilt() = runTest {
         val path = { i: Int -> 0.35 + 0.1 * kotlin.math.sin(i / 15.0) }
         val src = FakeSource(Scene(listOf(path)), w, h, 3.0)
         val seed = RoiSelection.initialRoiAt(0.35, 0.55, w, h)
@@ -106,20 +106,20 @@ class ExtractorFakeTest {
         assertNull(raw.stoppedAtSec)
         assertEquals("fake", raw.timing.decoderName)
         for (f in raw.frames) {
-            val p = assertNotNull(f.persons.singleOrNull(), "beeld ${f.index} zonder persoon")
-            assertTrue(abs(centreX(p) - path(f.index)) < 0.01, "beeld ${f.index}: ${centreX(p)} tegenover ${path(f.index)}")
+            val p = assertNotNull(f.persons.singleOrNull(), "frame ${f.index} without person")
+            assertTrue(abs(centreX(p) - path(f.index)) < 0.01, "frame ${f.index}: ${centreX(p)} versus ${path(f.index)}")
             assertEquals(f.index / fps, f.timeSec, 1e-9)
         }
-        // het hoofdmodel van de opgenomen-video-analyse is heavy, één persoon, VIDEO-modus
+        // the main model for recorded-video analysis is heavy, one person, VIDEO mode
         assertTrue(log.contains("create:pose_landmarker_heavy:VIDEO:1"), log.toString())
         assertTrue(log.contains("close"))
-        // het resultaat is op te bouwen uit wat de orkestratie leverde
+        // the result can be built from what the orchestration produced
         val res = AnalysisResult.compute("fake.mp4", raw, RiderExtractor.PARAMS, AnalysisMode.Offline)
         assertEquals(90, res.frames.size)
     }
 
     @Test
-    fun startSecSlaatBeeldenOver() = runTest {
+    fun startSecSkipsFrames() = runTest {
         val src = FakeSource(Scene(listOf { 0.4 }), w, h, 3.0)
         val raw = RiderExtractor.extract(src, factory, RoiSelection.initialRoiAt(0.4, 0.55, w, h), startSec = 1.0, hullTracking = false) { _, _ -> }
         assertEquals(60, raw.frames.size)
@@ -127,8 +127,8 @@ class ExtractorFakeTest {
     }
 
     @Test
-    fun teLangKwijtStoptDeAnalyseNaHerdetectie() = runTest {
-        // weg vanaf beeld 20: 10 beelden kwijt -> herdetectie (niets te vinden), na 60 beelden stoppen
+    fun losingTheRiderTooLongStopsTheAnalysisAfterRedetection() = runTest {
+        // gone from frame 20: 10 frames lost -> re-detection (nothing to find), stop after 60 frames
         val src = FakeSource(Scene(listOf { i -> if (i < 20) 0.4 else null }), w, h, 6.0)
         val raw = RiderExtractor.extract(src, factory, RoiSelection.initialRoiAt(0.4, 0.55, w, h), hullTracking = false) { _, _ -> }
         assertNotNull(raw.stoppedAtSec)
@@ -136,11 +136,11 @@ class ExtractorFakeTest {
         assertEquals(1, raw.lostEpisodes)
         assertEquals(0, raw.refound)
         assertTrue(raw.frames.size < 90)
-        assertTrue(log.any { it.startsWith("create:pose_landmarker_heavy:IMAGE:5") }, "herdetectie hoort een IMAGE-herkenner met 5 personen te maken")
+        assertTrue(log.any { it.startsWith("create:pose_landmarker_heavy:IMAGE:5") }, "re-detection should create an IMAGE detector with 5 persons")
     }
 
     @Test
-    fun roeierDieTerugkomtWordtHergevonden() = runTest {
+    fun riderWhoReturnsIsFoundAgain() = runTest {
         val src = FakeSource(Scene(listOf { i -> if (i in 20 until 35) null else 0.4 }), w, h, 3.0)
         val raw = RiderExtractor.extract(src, factory, RoiSelection.initialRoiAt(0.4, 0.55, w, h), hullTracking = false) { _, _ -> }
         assertNull(raw.stoppedAtSec)
@@ -150,7 +150,7 @@ class ExtractorFakeTest {
     }
 
     @Test
-    fun ploegMetTweePlaatsenVolgtBeidenApart() = runTest {
+    fun crewWithTwoSeatsFollowsBothSeparately() = runTest {
         val a = { _: Int -> 0.3 }
         val b = { i: Int -> 0.6 + 0.02 * kotlin.math.sin(i / 10.0) }
         val src = FakeSource(Scene(listOf(a, b)), w, h, 2.0)
@@ -160,9 +160,9 @@ class ExtractorFakeTest {
         assertEquals(2, crew.seats.size)
         for ((k, centre) in listOf(0.6, 0.3).withIndex()) {
             val seat = crew.seats[k]
-            assertTrue(seat.detectedFrames >= 55, "plaats $k: ${seat.detectedFrames} van ${seat.frames.size} beelden")
+            assertTrue(seat.detectedFrames >= 55, "seat $k: ${seat.detectedFrames} of ${seat.frames.size} frames")
             val p = seat.frames.last { it.persons.isNotEmpty() }.persons.single()
-            assertTrue(abs(centreX(p) - centre) < 0.05, "plaats $k op ${centreX(p)}")
+            assertTrue(abs(centreX(p) - centre) < 0.05, "seat $k at ${centreX(p)}")
         }
         assertTrue(lines.isNotEmpty())
     }

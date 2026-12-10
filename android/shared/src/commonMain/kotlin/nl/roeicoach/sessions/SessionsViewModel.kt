@@ -55,7 +55,7 @@ interface SessionsHost {
     /** Opent een drone-sessie (bovenaanzicht); false als dat op dit platform niet kan. */
     suspend fun openDrone(store: SessionStore, gallery: GalleryViewModel, id: Long): Boolean
 
-    /** Na het verwijderen van een of alle sessies: het platform kan eigen bestanden opruimen (iOS: de videokopie van de sessie). Android: niets. */
+    /** After deleting one or all sessions: the platform can clean up its own files (iOS: the session's video copy). Android: nothing. */
     suspend fun afterDelete(store: SessionStore) {}
 }
 

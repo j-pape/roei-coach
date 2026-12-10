@@ -14,7 +14,7 @@ import nl.roeicoach.video.FrameRaster
 import kotlin.math.roundToLong
 
 /**
- * Beeldverwerking per video (gedeeld door Android en iOS; de platformkant levert [FrameSource] en [PoseDetectorFactory]): decoderen op het analyseraster, per frame de uitsnede van de volgcamera (Roi uit :core) op volle
+ * Image processing per video (shared by Android and iOS; the platform side supplies [FrameSource] and [PoseDetectorFactory]): decoderen op het analyseraster, per frame de uitsnede van de volgcamera (Roi uit :core) op volle
  * resolutie knippen, door MediaPipe halen en de landmarks terugzetten naar beeldcoördinaten. Zelfde keten als
  * lab/src/pose/videoAnalysis.ts (zonder romp-volgen), met twee uitbreidingen voor identiteit:
  *  - ziet MediaPipe in de uitsnede meerdere personen (ploeg), dan telt de persoon het dichtst bij de vorige positie, niet de grootste;
@@ -29,9 +29,9 @@ object RiderExtractor {
     private class LostTooLong : RuntimeException()
 
     suspend fun extract(
-        /** Frames op het analyseraster (Android: MediaCodec, iOS: AVAssetReader). */
+        /** Frames on the analysis grid (Android: MediaCodec, iOS: AVAssetReader). */
         source: FrameSource,
-        /** Maakt de pose-herkenners (Android: MediaPipe, iOS: Swift-brug). */
+        /** Creates the pose detectors (Android: MediaPipe, iOS: Swift bridge). */
         detectors: PoseDetectorFactory,
         initialRoi: Roi,
         startSec: Double = 0.0,

@@ -156,53 +156,57 @@ jobs:
           # de videokiezer zelf (PHPicker): een video in de bibliotheek van de simulator zetten en de kiezer tonen (kiezen kan hier niet, geen aanraking)
           xcrun simctl addmedia "$UDID" Resources/demo-video.mp4 || true
           shot picker -screen gallery -demovideo YES -demopicker YES
-      - name: "Analyse van een opname (9c-2): voortgang, speler met skelet, sessie in het overzicht, rotatie, tijden en geheugen"
+      - name: "Analysis of a recording (9c-2): progress, player with skeleton, session in the overview, rotation, timings and memory"
         working-directory: iosApp
         run: |
           UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
           mkdir -p ../screenshots
-          # schone start: de app opnieuw installeren wist zijn opslag (de nepsessies van de vorige stappen en de eerder gekopieerde video's)
+          # clean start: reinstalling the app wipes its storage (the fake sessions of the earlier steps and the previously copied videos)
           xcrun simctl terminate "$UDID" nl.roeicoach || true
           xcrun simctl uninstall "$UDID" nl.roeicoach
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-          # De testvideo is een publiekdomeinfoto (Library of Congress, via Wikimedia Commons) als video, zie iosApp/scripts/fetch-test-assets.sh: geen echte opname van een roeier.
-          # De app draait de volledige stroom zelf (`-screen analyse`): kopie van de video, personen zoeken, roeier kiezen, analyseren met voortgang, de speler, opslaan als sessie.
-          start() { # naam, argumenten
+          # The test video is a public-domain photo (Library of Congress, via Wikimedia Commons) shown small on a grey canvas, see iosApp/scripts/fetch-test-assets.sh: not a real rower recording.
+          # The app runs the whole flow itself (`-screen analyse`): copy the video, find persons, choose the rider, analyse with progress, the player, save as a session.
+          start() { # name, arguments
             name="$1"; shift
             xcrun simctl terminate "$UDID" nl.roeicoach || true
             sleep 2
             xcrun simctl launch --console "$UDID" nl.roeicoach -screen analyse "$@" > "app-console-$name.log" 2>&1 &
           }
-          waitfor() { # naam, patroon, seconden
+          waitfor() { # name, pattern, seconds
             for i in $(seq 1 "$3"); do
               grep -qE "$2" "app-console-$1.log" && return 0
               grep -qE "ANALYSE_FAILED|Uncaught Kotlin exception|Fatal error" "app-console-$1.log" && { cat "app-console-$1.log"; return 1; }
               sleep 1
             done
-            echo "Time-out op '$2' bij $1"; cat "app-console-$1.log"; return 1
+            echo "Timeout waiting for '$2' in $1"; cat "app-console-$1.log"; return 1
           }
-          # 1. een lange video: schermafdruk midden in de analyse (voortgang). De app wordt daarna afgebroken: de gekozen kopie hoort bij geen sessie en moet bij de volgende start worden opgeruimd.
+          # 1. a long video: screenshot in the middle of the analysis (progress). The app is then stopped: the chosen copy belongs to no session and must be cleaned up at the next start.
           start analyse-progress -analysevideo analyse-long -analysestop YES
           waitfor analyse-progress "ANALYSE_PROGRESS done=([4-9][0-9]|[0-9]{3})" 900
           sleep 3
           xcrun simctl io "$UDID" screenshot ../screenshots/analyse-progress.png || true
           cp app-console-analyse-progress.log ../screenshots/
           grep -E "PICK_SELECTED|ANALYSE_PROGRESS|ANALYSE_MEM" app-console-analyse-progress.log | tail -n 12
-          # 2. de rechtopstaande testvideo helemaal doorlopen; de speler staat daarna op 1,5 s (skelet over het beeld)
-          start analyse-test -analysevideo analyse-test -demoseek 1.5
+          # 2. the upright test video run to the end; the player then stands at 1.5 s (skeleton over the image)
+          start analyse-test -analysevideo analyse-test -demoseek 1.5 -dumpcrops YES
           waitfor analyse-test "DEMO_SEEK want_ms=1500" 1500
           sleep 5
           xcrun simctl io "$UDID" screenshot ../screenshots/analyse-player.png || true
           cp app-console-analyse-test.log ../screenshots/
+          # diagnostics: the first crops that went to MediaPipe (to check crop, colours and orientation by eye)
+          mkdir -p ../screenshots/crops
+          cp "$(xcrun simctl get_app_container "$UDID" nl.roeicoach data)"/tmp/crop-*.png ../screenshots/crops/ || true
+          grep -E "POSE_DETECT" app-console-analyse-test.log | head -n 12 || true
           grep -E "VIDEO_CLEANUP|POSE_INIT|PICK_SELECTED|ANALYSE_DONE|ANALYSE_TIMING|ANALYSE_MEM|SESSION_SAVED|DEMO_SEEK" app-console-analyse-test.log
-          # 3. dezelfde beelden zijwaarts opgeslagen met een weergaverotatie (zoals een staande iPhone-opname): moet dezelfde uitkomst geven
+          # 3. the same frames stored sideways with a display rotation (like a portrait iPhone recording): must give the same result
           start analyse-test-rot -analysevideo analyse-test-rot -demoseek 1.5
           waitfor analyse-test-rot "DEMO_SEEK want_ms=1500" 1500
           sleep 5
           xcrun simctl io "$UDID" screenshot ../screenshots/analyse-player-rot.png || true
           cp app-console-analyse-test-rot.log ../screenshots/
           grep -E "VIDEO_CLEANUP|PICK_SELECTED|ANALYSE_DONE|ANALYSE_TIMING|ANALYSE_MEM|SESSION_SAVED|DEMO_SEEK" app-console-analyse-test-rot.log
-          # 4. de sessies in het overzicht (de opslag is van de vorige runs; zonder -demo wordt niets gewist). Het opruimen houdt de kopieën van de twee sessies en laat niets anders staan.
+          # 4. the sessions in the overview (storage is from the previous runs; nothing is wiped without -demo). The cleanup keeps the copies of the two sessions and leaves nothing else.
           xcrun simctl terminate "$UDID" nl.roeicoach || true
           sleep 2
           xcrun simctl launch --console "$UDID" nl.roeicoach -screen sessions > app-console-analyse-sessions.log 2>&1 &
@@ -211,54 +215,55 @@ jobs:
           xcrun simctl io "$UDID" screenshot ../screenshots/analyse-sessions.png || true
           cp app-console-analyse-sessions.log ../screenshots/
           grep -E "VIDEO_CLEANUP" app-console-analyse-sessions.log
-          # controles
-          grep -q "VIDEO_CLEANUP removed=1 " app-console-analyse-test.log   # de afgebroken analyse van stap 1 liet één kopie zonder sessie achter
+          # checks
+          grep -q "VIDEO_CLEANUP removed=1 " app-console-analyse-test.log   # the aborted analysis of step 1 left one copy without a session
           grep -q "VIDEO_CLEANUP removed=0 kept=1" app-console-analyse-test-rot.log
           grep -q "VIDEO_CLEANUP removed=0 kept=2" app-console-analyse-sessions.log
           python3 - <<'PY'
-          import math, re, sys
+          import math, re
           def load(n):
               t = open(f"app-console-{n}.log").read()
               d = re.search(r"ANALYSE_DONE frames=(\d+) detected=(\d+) strokes=(\d+) lost=(\d+) stopped=(\S+) ms=(\d+) peakMb=(-?\d+)", t)
-              assert d, f"{n}: geen ANALYSE_DONE"
+              assert d, f"{n}: no ANALYSE_DONE"
               tim = re.search(r"ANALYSE_TIMING frames=(\d+) detected=(\d+) totalMs=(\d+) perFrameMs=(\d+) poseMs=(\d+) cropMs=(\d+) decodeMs=(\d+) copyMs=(\d+) delegate=(\S+) peakMemMb=(-?\d+)", t)
-              assert tim, f"{n}: geen ANALYSE_TIMING"
+              assert tim, f"{n}: no ANALYSE_TIMING"
               poses = {}
               for m in re.finditer(r"ANALYSE_POSE frame=(\d+) (.*)", t):
                   poses[int(m.group(1))] = [tuple(map(float, p.split(","))) for p in m.group(2).split()]
               sel = re.search(r"PICK_SELECTED video=(\d+)x(\d+) rot=(\d+) dur=(\S+) roi=(\S+) needsTap=(\S+)", t)
-              assert sel, f"{n}: geen PICK_SELECTED"
+              assert sel, f"{n}: no PICK_SELECTED"
               return d, tim, poses, sel
           res = {}
           for n in ("analyse-test", "analyse-test-rot"):
               d, tim, poses, sel = load(n)
               frames, detected, strokes, lost, stopped, ms, peak = d.groups()
-              print(f"{n}: video={sel.group(1)}x{sel.group(2)} rot={sel.group(3)} roi={sel.group(5)} needsTap={sel.group(6)} frames={frames} gedetecteerd={detected} halen={strokes} kwijt={lost} gestopt={stopped}")
-              print(f"{n}: tijd {tim.group(3)} ms voor {tim.group(1)} beelden = {int(tim.group(3)) / max(1, int(tim.group(1))):.0f} ms per beeld (pose {tim.group(5)} ms, crop {tim.group(6)} ms, decoderen {tim.group(7)} ms, plaan-kopie {tim.group(8)} ms), delegate {tim.group(9)}, piekgeheugen {tim.group(10)} MB")
-              # de testvideo is 3 s op 30 fps: 90 rasterbeelden, met de roeier (de man) op bijna elk beeld
-              assert sel.group(1) == "720" and sel.group(2) == "900", "afmetingen na rotatie moeten 720x900 zijn"
-              assert int(frames) == 90, frames
-              assert int(detected) >= 85, f"te weinig beelden met een pose: {detected}"
+              print(f"{n}: video={sel.group(1)}x{sel.group(2)} rot={sel.group(3)} roi={sel.group(5)} needsTap={sel.group(6)} frames={frames} detected={detected} strokes={strokes} lost={lost} stopped={stopped}")
+              print(f"{n}: time {tim.group(3)} ms for {tim.group(1)} frames = {int(tim.group(3)) / max(1, int(tim.group(1))):.0f} ms per frame (pose {tim.group(5)} ms, crop {tim.group(6)} ms, decoding {tim.group(7)} ms, plane copy {tim.group(8)} ms), delegate {tim.group(9)}, peak memory {tim.group(10)} MB")
+              # the test video is 3 s at 30 fps; the analysis starts at the preview frame (1.0 s): 60 grid frames, with the person in nearly all of them
+              assert sel.group(1) == "1280" and sel.group(2) == "720", "dimensions after rotation must be 1280x720"
+              assert int(frames) == 60, frames
+              assert int(detected) >= 55, f"too few frames with a pose: {detected}"
               assert stopped == "null", stopped
-              assert sel.group(6) == "null" and sel.group(5) != "null", "de app moest de roeier zelf kiezen"
+              assert sel.group(6) == "null" and sel.group(5) != "null", "the app had to choose the rider itself"
+              assert len(poses) >= 2, "no ANALYSE_POSE lines"
               for f, p in poses.items():
                   assert len(p) == 33
                   ys = lambda i: p[i][1]
-                  # plausibiliteit: neus boven schouders boven heupen boven knieen boven enkels, alles ongeveer in beeld
-                  assert ys(0) < min(ys(11), ys(12)) < min(ys(23), ys(24)) < min(ys(25), ys(26)) < min(ys(27), ys(28)), f"{n} frame {f}: lichaamsvolgorde klopt niet"
-                  assert all(-0.1 <= x <= 1.1 and -0.1 <= y <= 1.1 for x, y in p), f"{n} frame {f}: punt buiten beeld"
+                  # plausibility: nose above shoulders above hips above knees above ankles, everything roughly in view
+                  assert ys(0) < min(ys(11), ys(12)) < min(ys(23), ys(24)) < min(ys(25), ys(26)) < min(ys(27), ys(28)), f"{n} frame {f}: body order is wrong"
+                  assert all(-0.1 <= x <= 1.1 and -0.1 <= y <= 1.1 for x, y in p), f"{n} frame {f}: point outside the image"
               res[n] = poses
-          # vergelijking tussen de twee opslagvormen (zelfde beelden): de rotatie via preferredTransform moet hetzelfde skelet geven. De twee bestanden zijn los gecodeerd (de
-          # zijwaartse versie is her-encodeerd), dus een kleine afwijking is normaal; de grens is geen golden-tolerantie (die geldt voor de rekenkern, niet voor MediaPipe op andere pixels).
+          # comparison between the two storage forms (same frames): rotation via preferredTransform must give the same skeleton. The two files are encoded separately (the
+          # sideways one is re-encoded), so a small difference is normal; the limit is not a golden tolerance (that applies to the calculation core, not to MediaPipe on other pixels).
           worst_mean = 0.0
           for f in sorted(set(res["analyse-test"]) & set(res["analyse-test-rot"])):
               a, b = res["analyse-test"][f], res["analyse-test-rot"][f]
               dist = [math.hypot(x1 - x2, y1 - y2) for (x1, y1), (x2, y2) in zip(a, b)]
               mean, mx = sum(dist) / 33, max(dist)
-              print(f"vergelijking frame {f}: gemiddelde afwijking {mean:.4f}, grootste {mx:.4f} (genormaliseerd; 0,01 = {0.01 * 720:.0f} px breed)")
-              assert mean < 0.03 and mx < 0.12, f"te grote afwijking tussen rechtop en gedraaid op frame {f}"
+              print(f"comparison frame {f}: mean deviation {mean:.4f}, largest {mx:.4f} (normalised; 0.01 = {0.01 * 1280:.0f} px wide)")
+              assert mean < 0.03 and mx < 0.12, f"deviation between upright and rotated too large at frame {f}"
               worst_mean = max(worst_mean, mean)
-          print(f"ANALYSE_VERGELIJKING ok, ergste gemiddelde afwijking {worst_mean:.4f}")
+          print(f"ANALYSE_COMPARISON ok, worst mean deviation {worst_mean:.4f}")
           PY
       - name: Schermafdruk bewaren
         if: always()

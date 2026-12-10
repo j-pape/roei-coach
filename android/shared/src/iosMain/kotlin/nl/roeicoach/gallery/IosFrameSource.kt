@@ -50,14 +50,14 @@ import platform.Foundation.numberWithUnsignedInt
 import platform.posix.memcpy
 
 /**
- * Frames van een video op iOS met `AVAssetReader` + `AVAssetReaderTrackOutput` (fase 9c-2), achter dezelfde [FrameSource] als `VideoDecoder` op Android.
+ * Frames of a video on iOS with `AVAssetReader` + `AVAssetReaderTrackOutput` (phase 9c-2), behind the same [FrameSource] as `VideoDecoder` on Android.
  *
- * - Pixelformaat: bi-planair 4:2:0 met vol bereik (`420f`, NV12): een Y-plaan en één plaan met afwisselend Cb en Cr. Dat past op [YuvFrame] (u en v met pixelstap 2, v een byte verschoven),
- *   dus de crop-code uit :core ([nl.roeicoach.video.YuvCrop]) is dezelfde als op Android. AVFoundation zet bronvideo met beperkt bereik zelf om naar vol bereik.
- * - Rotatie: de reader levert de frames zoals opgeslagen (vóór `preferredTransform`); [VideoInfo.rotation] (uit [probeIosVideo]) vertelt de crop hoeveel er gedraaid moet worden, net als op Android.
- * - Raster en tijdstempels: dezelfde afspraak als `VideoDecoder`: het laatste frame met pts <= `i / fps + marge` hoort bij rasterframe `i` ([RasterMapper]); de werkelijke pts gaat mee als `timeSec`.
- * - Geheugen: per frame een `autoreleasepool`; het `CMSampleBuffer` wordt direct losgelaten nadat de planen naar Kotlin-arrays zijn gekopieerd (twee hergebruikte buffers, geen pixelbuffers vastgehouden).
- * - Kleurmatrix: BT.709 vanaf 720 regels hoogte, anders BT.601 (zoals de standaard van `VideoDecoder`); de bijlage van de pixelbuffer wordt niet gelezen.
+ * - Pixel format: bi-planar 4:2:0 with full range (`420f`, NV12): a Y plane and one plane with alternating Cb and Cr. That fits [YuvFrame] (u and v with pixel stride 2, v shifted by a byte),
+ *   so the crop code from :core ([nl.roeicoach.video.YuvCrop]) is the same as on Android. AVFoundation converts limited-range source video to full range itself.
+ * - Rotation: the reader delivers the frames as stored (before `preferredTransform`); [VideoInfo.rotation] (from [probeIosVideo]) tells the crop how much to rotate, as on Android.
+ * - Grid and timestamps: the same convention as `VideoDecoder`: the last frame with pts <= `i / fps + margin` belongs to grid frame `i` ([RasterMapper]); the real pts is passed on as `timeSec`.
+ * - Memory: an `autoreleasepool` per frame; the `CMSampleBuffer` is released right after the planes are copied to Kotlin arrays (two reused buffers, no pixel buffers held on to).
+ * - Colour matrix: BT.709 from 720 lines of height, otherwise BT.601 (like the default of `VideoDecoder`); the pixel buffer attachment is not read.
  */
 @OptIn(ExperimentalForeignApi::class)
 class IosFrameSource(private val uri: String) : FrameSource {
@@ -65,7 +65,7 @@ class IosFrameSource(private val uri: String) : FrameSource {
 
     override val decoderName: String get() = "AVAssetReader"
 
-    /** Gemeten per frame in de simulator-CI: kopieertijd van de planen (ms, gemiddeld) voor de tijdsindicatie. */
+    /** Measured in the simulator CI: total copy time of the planes (ms) for the timing indication. */
     var copyMsTotal = 0.0; private set
     var framesRead = 0; private set
 
@@ -73,7 +73,7 @@ class IosFrameSource(private val uri: String) : FrameSource {
         val info = probe()
         val path = resolveIosVideoPath(uri)
         val asset = AVURLAsset.URLAssetWithURL(NSURL.fileURLWithPath(path), null)
-        val track = asset.tracksWithMediaType(AVMediaTypeVideo).firstOrNull() as? AVAssetTrack ?: error("geen videospoor in $path")
+        val track = asset.tracksWithMediaType(AVMediaTypeVideo).firstOrNull() as? AVAssetTrack ?: error("no video track in $path")
         val first = FrameRaster.firstIndexAtOrAfter(startSec, fps)
         val mapper = RasterMapper(fps, FrameRaster.frameCount(info.durationSec, fps), first)
 
@@ -81,13 +81,13 @@ class IosFrameSource(private val uri: String) : FrameSource {
             val err = alloc<ObjCObjectVar<NSError?>>()
             AVAssetReader.assetReaderWithAsset(asset, err.ptr) ?: error("AVAssetReader: ${err.value?.localizedDescription}")
         }
-        // 420f = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange; de sleutel is de waarde van kCVPixelBufferPixelFormatTypeKey
+        // 420f = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange; the key is the value of kCVPixelBufferPixelFormatTypeKey
         val settings = mapOf<Any?, Any?>("PixelFormatType" to NSNumber.numberWithUnsignedInt(0x34323066u))
         val output = AVAssetReaderTrackOutput.assetReaderTrackOutputWithTrack(track, outputSettings = settings)
         output.alwaysCopiesSampleData = false
         reader.addOutput(output)
         if (first > 0) {
-            // begin een tel eerder: het frame dat bij rasterframe `first` hoort heeft een pts vóór `first / fps`
+            // start a second earlier: the frame belonging to grid frame `first` has a pts before `first / fps`
             val from = maxOf(0.0, first / fps - 1.0)
             reader.timeRange = CMTimeRangeMake(CMTimeMakeWithSeconds(from, 600), CMTimeMakeWithSeconds(info.durationSec + 1.0, 600))
         }
@@ -120,20 +120,20 @@ class IosFrameSource(private val uri: String) : FrameSource {
                 }
                 if (!gotSample) break
                 if (pts.isNaN()) continue
-                // het VORIGE frame hoort bij de rasterframes vóór deze pts; pas daarna wordt het overschreven
+                // the PREVIOUS frame belongs to the grid frames before this pts; only then is it overwritten
                 if (cur.has) for (i in mapper.indicesBefore(pts)) onFrame(i, cur.pts, cur.frame())
                 nxt.pts = pts
                 nxt.has = true
                 val t = cur; cur = nxt; nxt = t
             }
-            check(reader.status != AVAssetReaderStatusFailed) { "AVAssetReader mislukt: ${reader.error?.localizedDescription}" }
+            check(reader.status != AVAssetReaderStatusFailed) { "AVAssetReader failed: ${reader.error?.localizedDescription}" }
             if (cur.has) for (i in mapper.remaining()) onFrame(i, cur.pts, cur.frame())
         } finally {
             if (reader.status != AVAssetReaderStatusCompleted) reader.cancelReading()
         }
     }
 
-    /** Kopie van het laatste frame in Kotlin-arrays (hergebruikt zolang de afmetingen gelijk blijven). */
+    /** Copy of the last frame in Kotlin arrays (reused as long as the dimensions stay the same). */
     private class FrameBuffer {
         var has = false
         var pts = 0.0
@@ -146,9 +146,9 @@ class IosFrameSource(private val uri: String) : FrameSource {
         private var cStride = 0
 
         fun copyFrom(pb: CVPixelBufferRef) {
-            CVPixelBufferLockBaseAddress(pb, 1uL) // alleen lezen
+            CVPixelBufferLockBaseAddress(pb, 1uL) // read-only
             try {
-                require(CVPixelBufferGetPlaneCount(pb) >= 2uL) { "pixelbuffer is niet bi-planair" }
+                require(CVPixelBufferGetPlaneCount(pb) >= 2uL) { "pixel buffer is not bi-planar" }
                 w = CVPixelBufferGetWidth(pb).toInt()
                 h = CVPixelBufferGetHeight(pb).toInt()
                 yStride = CVPixelBufferGetBytesPerRowOfPlane(pb, 0uL).toInt()
@@ -157,11 +157,11 @@ class IosFrameSource(private val uri: String) : FrameSource {
                 val cBytes = cStride * CVPixelBufferGetHeightOfPlane(pb, 1uL).toInt()
                 if (y.size != yBytes) y = ByteArray(yBytes)
                 if (cbcr.size != cBytes) { cbcr = ByteArray(cBytes); cr = ByteArray(cBytes) }
-                val yBase = CVPixelBufferGetBaseAddressOfPlane(pb, 0uL) ?: error("geen Y-plaan")
-                val cBase = CVPixelBufferGetBaseAddressOfPlane(pb, 1uL) ?: error("geen CbCr-plaan")
+                val yBase = CVPixelBufferGetBaseAddressOfPlane(pb, 0uL) ?: error("no Y plane")
+                val cBase = CVPixelBufferGetBaseAddressOfPlane(pb, 1uL) ?: error("no CbCr plane")
                 y.usePinned { memcpy(it.addressOf(0), yBase, yBytes.convert()) }
                 cbcr.usePinned { memcpy(it.addressOf(0), cBase, cBytes.convert()) }
-                // Cr is de tweede byte van elk paar: dezelfde plaan, een byte verschoven
+                // Cr is the second byte of each pair: the same plane, shifted by a byte
                 cr.usePinned { memcpy(it.addressOf(0), cBase.reinterpret<ByteVar>() + 1, (cBytes - 1).convert()) }
             } finally {
                 CVPixelBufferUnlockBaseAddress(pb, 1uL)

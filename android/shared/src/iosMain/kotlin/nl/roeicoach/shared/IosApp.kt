@@ -67,23 +67,23 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
     LaunchedEffect(Unit) {
         var playUri = ""
         try {
-            // gekozen-videokopieën zonder sessie opruimen (die van opgeslagen sessies blijven staan)
+            // remove copies of chosen videos without a session (those of saved sessions stay)
             val (removed, kept) = IosVideoStore.cleanup(store)
             logInfo("RoeiCoach", "VIDEO_CLEANUP removed=$removed kept=$kept")
             if (demoVideo != null && !demo && name == "player") {
                 gallery.showResult(demoVideo, DemoData.analyse("Demo 20 spm", 20.0))
                 gallery.galleryOpen = true
             } else if (demoVideo != null && name == "pick") {
-                // dezelfde kopieerstap als de videokiezer (naar Application Support/videos), daarna de gewone stroom na het kiezen: personen zoeken, roeier kiezen
-                val copied = copyPickedVideo(NSURL.fileURLWithPath(demoVideo)) ?: error("kopiëren van de demo-video mislukt")
+                // the same copy step as the video picker (to Application Support/videos), then the normal flow after picking: find persons, choose rider
+                val copied = copyPickedVideo(NSURL.fileURLWithPath(demoVideo)) ?: error("copying the demo video failed")
                 gallery.galleryOpen = true
                 gallery.onVideoPicked(copied)
                 repeat(600) { if (!gallery.selectionReady()) delay(100) }
                 logInfo("RoeiCoach", "PICK_SELECTED ${gallery.selectionSummary()}")
             } else if (name == "analyse") {
-                // de volledige stroom op een testvideo uit de bundle (fase 9c-2): kiezen, roeier zoeken, analyseren met voortgang, de speler, bewaren als sessie
+                // the full flow on a test video from the bundle (phase 9c-2): pick, find rider, analyse with progress, the player, save as a session
                 gallery.galleryOpen = true
-                ready = true // het scherm meteen tonen: de schermafdrukken zijn juist van wat er tijdens de analyse te zien is
+                ready = true // show the screen right away: the screenshots are exactly of what is visible during the analysis
                 runAnalyseDemo(gallery, store, defaults)
             } else if (demo) {
                 val t0 = nl.roeicoach.ui.elapsedMs()
@@ -156,20 +156,20 @@ private fun GalleryViewModel.selectionSummary(): String {
 }
 
 /**
- * Alleen voor de CI (`-screen analyse -analysevideo <naam>`): de volledige stroom van 9c-2 op een testvideo uit de bundle, met meldingen in de console:
- * `PICK_SELECTED` (de gekozen roeier), `ANALYSE_PROGRESS`/`ANALYSE_MEM` (voortgang en geheugen), `ANALYSE_DONE`, `ANALYSE_POSE` (landmarks voor de vergelijking) en `SESSION_SAVED`.
- * Met `-analysestop YES` wacht hij niet op het einde (voor de schermafdruk midden in de analyse); `-demoseek <s>` zoekt daarna in de speler.
+ * CI only (`-screen analyse -analysevideo <name>`): the full 9c-2 flow on a test video from the bundle, with messages in the console:
+ * `PICK_SELECTED` (the chosen rider), `ANALYSE_PROGRESS`/`ANALYSE_MEM` (progress and memory), `ANALYSE_DONE`, `ANALYSE_POSE` (landmarks for the comparison) and `SESSION_SAVED`.
+ * With `-analysestop YES` it does not wait for the end (for the screenshot in the middle of the analysis); `-demoseek <s>` then seeks in the player.
  */
 private suspend fun runAnalyseDemo(gallery: GalleryViewModel, store: SessionStore, defaults: NSUserDefaults) {
     val name = defaults.stringForKey("analysevideo") ?: "analyse-test"
-    val path = NSBundle.mainBundle.pathForResource(name, "mp4") ?: error("$name.mp4 ontbreekt in de bundle")
-    val copied = copyPickedVideo(NSURL.fileURLWithPath(path)) ?: error("kopiëren van de testvideo mislukt")
+    val path = NSBundle.mainBundle.pathForResource(name, "mp4") ?: error("$name.mp4 is missing from the bundle")
+    val copied = copyPickedVideo(NSURL.fileURLWithPath(path)) ?: error("copying the test video failed")
     val t0 = nl.roeicoach.ui.elapsedMs()
     gallery.onVideoPicked(copied)
     repeat(1200) { if (!gallery.selectionReady()) delay(100) }
     logInfo("RoeiCoach", "PICK_SELECTED ${gallery.selectionSummary()} ms=${nl.roeicoach.ui.elapsedMs() - t0}")
-    val sel = gallery.state.value as? GalleryState.Selecting ?: error("geen selectie bereikt: ${gallery.state.value::class.simpleName}")
-    if (sel.roi == null) gallery.onTap(0.5, 0.5) // de app durfde niet te kiezen: tik midden in het beeld (de testvideo heeft één persoon)
+    val sel = gallery.state.value as? GalleryState.Selecting ?: error("no selection reached: ${gallery.state.value::class.simpleName}")
+    if (sel.roi == null) gallery.onTap(0.5, 0.5) // the app did not dare to choose: tap in the middle of the image (the test video has one person)
     val t1 = nl.roeicoach.ui.elapsedMs()
     gallery.startAnalysis()
     var lastLogged = -1
@@ -182,7 +182,7 @@ private suspend fun runAnalyseDemo(gallery: GalleryViewModel, store: SessionStor
         }
         if (st is GalleryState.Done || st is GalleryState.Failed) break
         if (defaults.boolForKey("analysestop") && st is GalleryState.Analysing && st.done >= 25) {
-            delay(60_000) // de CI maakt nu de schermafdruk en stopt de app
+            delay(60_000) // the CI now takes the screenshot and stops the app
         }
         delay(200)
     }
@@ -191,8 +191,8 @@ private suspend fun runAnalyseDemo(gallery: GalleryViewModel, store: SessionStor
     val result = (st as GalleryState.Done).result
     val raw = result.raw
     logInfo("RoeiCoach", "ANALYSE_DONE frames=${result.frames.size} detected=${raw.detectedFrames} strokes=${result.strokeList.size} lost=${raw.lostEpisodes} stopped=${raw.stoppedAtSec} ms=${nl.roeicoach.ui.elapsedMs() - t1} peakMb=${peakMemoryMb()}")
-    // landmarks van een paar beelden, voor de vergelijking tussen testvideo's (genormaliseerd in het getoonde beeld)
-    for (f in listOf(15, 45, 75)) {
+    // landmarks of a few frames, for the comparison between test videos (normalised in the displayed image)
+    for (f in listOf(10, 30, 50)) {
         val p = raw.frames.getOrNull(f)?.persons?.firstOrNull() ?: continue
         logInfo("RoeiCoach", "ANALYSE_POSE frame=$f " + (0 until 33).joinToString(" ") { "${fmt(p[it].x, 4)},${fmt(p[it].y, 4)}" })
     }

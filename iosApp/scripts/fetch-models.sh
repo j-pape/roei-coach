@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# De MediaPipe-posemodellen voor de iOS-app (niet in git): `pose_landmarker_full.task` (live en personen zoeken) en `pose_landmarker_heavy.task` (analyse van opgenomen video),
-# via `PoseModel` in :core. Zelfde bestanden en SHA-256 als de Android-downloadtaken (`fetchPoseModelFull` / `fetchPoseModelHeavy` in android/app/build.gradle.kts) en
-# lab/scripts/fetch-models.mjs; Apache 2.0. Komen in iosApp/Resources/ (niet in git, zie .gitignore), waar project.yml ze als app-resource oppakt.
-# Draait in CI vóór `xcodegen generate` (ios-app.yml en ios-testflight.yml); werkt ook op een Mac. Vereist curl en shasum.
+# The MediaPipe pose models for the iOS app (not in git): `pose_landmarker_full.task` (live and finding persons) and `pose_landmarker_heavy.task` (analysis of recorded video),
+# chosen via `PoseModel` in :core. Same files and SHA-256 as the Android download tasks (`fetchPoseModelFull` / `fetchPoseModelHeavy` in android/app/build.gradle.kts) and
+# lab/scripts/fetch-models.mjs; Apache 2.0. They go in iosApp/Resources/ (not in git, see .gitignore), where project.yml picks them up as app resources.
+# Runs in CI before `xcodegen generate` (ios-app.yml and ios-testflight.yml); also works on a Mac. Requires curl and shasum.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p Resources
 
-fetch() { # url, bestand, sha256
+fetch() { # url, file, sha256
   local url="$1" file="Resources/$2" sha="$3"
-  if [ -f "$file" ] && [ "$(shasum -a 256 "$file" | cut -d' ' -f1)" = "$sha" ]; then echo "$2: al aanwezig"; return; fi
+  if [ -f "$file" ] && [ "$(shasum -a 256 "$file" | cut -d' ' -f1)" = "$sha" ]; then echo "$2: already present"; return; fi
   curl -fsSL -A "roei-coach-ci/1.0" -o "$file" "$url"
   local actual; actual="$(shasum -a 256 "$file" | cut -d' ' -f1)"
-  if [ "$actual" != "$sha" ]; then echo "SHA-256 van $2 klopt niet: verwacht $sha, kreeg $actual" >&2; rm -f "$file"; exit 1; fi
-  echo "$2: opgehaald en gecontroleerd"
+  if [ "$actual" != "$sha" ]; then echo "SHA-256 of $2 does not match: expected $sha, got $actual" >&2; rm -f "$file"; exit 1; fi
+  echo "$2: fetched and verified"
 }
 
 fetch "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task" \

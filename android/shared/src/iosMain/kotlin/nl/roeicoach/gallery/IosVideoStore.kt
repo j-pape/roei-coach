@@ -6,15 +6,15 @@ import nl.roeicoach.data.appSupportDir
 import platform.Foundation.NSFileManager
 
 /**
- * Opruimen van de gekozen-videokopieën (`<Application Support>/videos`, zie [copyPickedVideo]). Een kopie blijft staan zolang een sessie ernaar verwijst
- * (de sessie speelt de video af); een kopie waar geen sessie bij hoort (niet geanalyseerd, analyse afgebroken, sessie verwijderd) wordt weggehaald.
- * De video waarmee de coach nu bezig is ([active]) blijft altijd staan.
+ * Cleaning up the copies of chosen videos (`<Application Support>/videos`, see [copyPickedVideo]). A copy stays as long as a session refers to it
+ * (the session plays the video); a copy that belongs to no session (not analysed, analysis aborted, session deleted) is removed.
+ * The video the coach is working with right now ([active]) always stays.
  */
 object IosVideoStore {
-    /** Pad van de video waarmee de galerij nu bezig is (gekozen, nog niet per se bewaard). */
+    /** Path of the video the gallery is working with now (chosen, not necessarily saved yet). */
     var active: String? = null
 
-    /** Verwijdert de kopieën zonder sessie. Geeft (verwijderd, bewaard). */
+    /** Removes the copies without a session. Returns (removed, kept). */
     @OptIn(ExperimentalForeignApi::class)
     suspend fun cleanup(store: SessionStore): Pair<Int, Int> {
         val dir = appSupportDir().toString() + "/videos"

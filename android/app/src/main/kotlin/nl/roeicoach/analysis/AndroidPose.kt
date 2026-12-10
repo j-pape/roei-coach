@@ -7,8 +7,8 @@ import nl.roeicoach.core.Pose
 import nl.roeicoach.core.Roi
 
 /**
- * De Android-invulling van [PoseDetector]: [PoseRunner] (MediaPipe) met een hergebruikte Bitmap (alleen opnieuw bij een andere uitsnedegrootte), zodat
- * dezelfde pixels dezelfde route volgen als vóór de splitsing van de orkestratie naar :core (ARGB-pixels -> `Bitmap.setPixels` -> `BitmapImageBuilder`).
+ * The Android implementation of [PoseDetector]: [PoseRunner] (MediaPipe) with a reused Bitmap (recreated only when the crop size changes), so that
+ * the same pixels follow the same route as before the orchestration was split off to :core (ARGB pixels -> `Bitmap.setPixels` -> `BitmapImageBuilder`).
  */
 class AndroidPoseDetector(
     context: Context,
@@ -45,13 +45,13 @@ class AndroidPoseDetector(
     }
 }
 
-/** Maakt [AndroidPoseDetector]s. */
+/** Creates [AndroidPoseDetector]s. */
 class AndroidPoseDetectorFactory(private val context: Context) : PoseDetectorFactory {
     override fun create(model: PoseModel, mode: DetectMode, numPoses: Int, preferGpu: Boolean): PoseDetector =
         AndroidPoseDetector(context, model, mode, numPoses, preferGpu)
 }
 
-/** Dezelfde aanroep als vóór de splitsing: de volgcamera met MediaPipe op Android (galerij, ploeg en live). */
+/** The same call as before the split: the follow camera with MediaPipe on Android (gallery, crew and live). */
 fun PersonFollower(
     context: Context,
     vw: Double,
@@ -68,7 +68,7 @@ fun PersonFollower(
     abortAfter: Int = PersonFollower.ABORT_AFTER,
 ): PersonFollower = PersonFollower(AndroidPoseDetectorFactory(context), vw, vh, rotation, fps, initialRoi, preferGpu, model, fastDownscale, crewGateTorsos, accept, deferCommit, abortAfter)
 
-/** Uitsnede naar een Bitmap, alleen voor de automatische roeierkeuze van de live-stand (de volger in :core gebruikt [FrameCropper]). */
+/** Crop to a Bitmap, only for the automatic rider choice of the live mode (the follower in :core uses [FrameCropper]). */
 internal class Cropper {
     private var bitmap: Bitmap? = null
     private var pixels = IntArray(0)

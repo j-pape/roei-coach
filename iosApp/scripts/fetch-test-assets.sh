@@ -1,52 +1,51 @@
 #!/usr/bin/env bash
-# Testbestanden voor de simulator-CI (niet in git, niet in de TestFlight-build): de demovideo van 9c-1 en de analysevideo's van 9c-2. Komen in iosApp/Resources/ (zie .gitignore).
-# De posemodellen halen `fetch-models.sh` op. Draait in CI vóór `xcodegen generate`; werkt ook op een Mac. Vereist curl, shasum en ffmpeg.
+# Test files for the simulator CI (not in git, not in the TestFlight build): the 9c-1 demo video and the 9c-2 analysis videos. They go in iosApp/Resources/ (see .gitignore).
+# The pose models are fetched by `fetch-models.sh`. Runs in CI before `xcodegen generate`; also works on a Mac. Requires curl, shasum and ffmpeg.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p Resources build
 
-fetch() { # url, pad, sha256
+fetch() { # url, path, sha256
   local url="$1" file="$2" sha="$3"
-  if [ -f "$file" ] && [ "$(shasum -a 256 "$file" | cut -d' ' -f1)" = "$sha" ]; then echo "$file: al aanwezig"; return; fi
+  if [ -f "$file" ] && [ "$(shasum -a 256 "$file" | cut -d' ' -f1)" = "$sha" ]; then echo "$file: already present"; return; fi
   curl -fsSL -A "roei-coach-ci/1.0 (test assets)" -o "$file" "$url"
   local actual; actual="$(shasum -a 256 "$file" | cut -d' ' -f1)"
-  if [ "$actual" != "$sha" ]; then echo "SHA-256 van $file klopt niet: verwacht $sha, kreeg $actual" >&2; exit 1; fi
-  echo "$file: opgehaald en gecontroleerd"
+  if [ "$actual" != "$sha" ]; then echo "SHA-256 of $file does not match: expected $sha, got $actual" >&2; exit 1; fi
+  echo "$file: fetched and verified"
 }
 
-# Het testbeeld voor de analyse: een staand portret van een man (negentiende-eeuwse foto uit de Library of Congress, LCCN2005692477), publiek domein
-# (PD-old-100 / CC-PD-Mark) via Wikimedia Commons, 960 px breed (en niet in git):
+# The test image for the analysis: a standing portrait of a man (nineteenth-century photo from the Library of Congress, LCCN2005692477), public domain
+# (PD-old-100 / CC-PD-Mark) via Wikimedia Commons, 960 px wide (and not in git):
 # https://commons.wikimedia.org/wiki/File:Full-length_portrait_of_a_man,_standing,_facing_front_LCCN2005692477.jpg
 fetch "https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Full-length_portrait_of_a_man%2C_standing%2C_facing_front_LCCN2005692477.jpg/960px-Full-length_portrait_of_a_man%2C_standing%2C_facing_front_LCCN2005692477.jpg" \
   build/analyse-person.jpg e25d9a451e68a60bd3d3591a22cfc7c71acfcf041f6ded6e600acb980336df45
 
-# Demovideo voor de CI-schermafdrukken van de speler (fase 9c-1): 20 s, 30 fps, 1280x720 (16:9, zoals de nepanalyse in `DemoData`), H.264 in MP4, met de ingebrande tijd
-# van ffmpeg's testsrc (geen lettertypen nodig, geen echte mensen). Veel sleutelbeelden, zodat zoeken met nultolerantie snel en exact is.
+# Demo video for the CI screenshots of the player (phase 9c-1): 20 s, 30 fps, 1280x720 (16:9, like the fake analysis in `DemoData`), H.264 in MP4, with the burned-in time
+# of ffmpeg's testsrc (no fonts needed, no real people). Many key frames, so seeking with zero tolerance is fast and exact.
 if [ ! -f Resources/demo-video.mp4 ]; then
   ffmpeg -y -loglevel error -f lavfi -i "testsrc=size=1280x720:rate=30:duration=20" \
     -c:v libx264 -profile:v main -pix_fmt yuv420p -g 15 -movflags +faststart Resources/demo-video.mp4
 fi
 echo "demo-video.mp4: $(ls -l Resources/demo-video.mp4 | awk '{print $5}') bytes"
 
-# Analysevideo's (fase 9c-2): het portret als video (30 fps, een zachte zijwaartse beweging, zodat de frames verschillen), 720x900, H.264, MP4. Een echte opname van een roeier mag niet in
-# de publieke repo; dit is een publiekdomeinbeeld met één persoon, genoeg om te bewijzen dat de keten loopt (frames decoderen, MediaPipe, volgkader, AnalysisResult, speler met skelet).
-#  - analyse-test.mp4: 3 s, rechtop opgeslagen.
-#  - analyse-test-rot.mp4: dezelfde beelden, zijwaarts opgeslagen (900x720) met een weergaverotatie van 90 graden (zoals een staande iPhone-opname): test de rotatie via preferredTransform.
-#  - analyse-long.mp4: 40 s, voor de schermafdruk midden in een lopende analyse.
+# Analysis videos (phase 9c-2): the portrait shown small (like a rower in a boat: the torso is about 13% of the frame height) on a grey 1280x720 canvas that
+# sways gently sideways, 30 fps, H.264, MP4. A real recording of a rower must not go in the public repo; this is a public-domain image with one person, enough to prove
+# the chain runs (decode frames, MediaPipe, follow window, AnalysisResult, player with skeleton). (Shown large, the follow window only sees a torso and MediaPipe finds no person.)
+#  - analyse-test.mp4: 3 s, stored upright.
+#  - analyse-test-rot.mp4: the same frames, stored sideways (720x1280) with a display rotation of 90 degrees (like a portrait iPhone recording): tests rotation via preferredTransform.
+#  - analyse-long.mp4: 40 s, for the screenshot in the middle of a running analysis.
 tmp="$(mktemp -d)"
-sway="scale=840:1048,crop=720:900:'60+40*sin(2*PI*t/3)':80,format=yuv420p"
-if [ ! -f Resources/analyse-test.mp4 ]; then
-  ffmpeg -y -loglevel error -loop 1 -framerate 30 -i build/analyse-person.jpg -t 3 -vf "$sway" \
-    -c:v libx264 -profile:v main -g 15 -movflags +faststart Resources/analyse-test.mp4
-fi
+make_video() { # seconds, output
+  ffmpeg -y -loglevel error -f lavfi -i "color=c=0x909090:s=1280x720:r=30" -loop 1 -framerate 30 -i build/analyse-person.jpg \
+    -filter_complex "[1:v]scale=336:420[p];[0:v][p]overlay=x='460+120*sin(2*PI*t/3)':y=150:shortest=1,format=yuv420p" \
+    -t "$1" -c:v libx264 -profile:v main -g 15 -movflags +faststart "$2"
+}
+if [ ! -f Resources/analyse-test.mp4 ]; then make_video 3 Resources/analyse-test.mp4; fi
 if [ ! -f Resources/analyse-test-rot.mp4 ]; then
   ffmpeg -y -loglevel error -i Resources/analyse-test.mp4 -vf "transpose=2" -c:v libx264 -profile:v main -g 15 -pix_fmt yuv420p "$tmp/side.mp4"
-  # -display_rotation (invoeroptie) zet de weergavematrix: 270 graden tegen de klok in = 90 graden met de klok mee
+  # -display_rotation (input option) sets the display matrix: 270 degrees counter-clockwise = 90 degrees clockwise
   ffmpeg -y -loglevel error -display_rotation:v:0 270 -i "$tmp/side.mp4" -c copy -movflags +faststart Resources/analyse-test-rot.mp4
 fi
-if [ ! -f Resources/analyse-long.mp4 ]; then
-  ffmpeg -y -loglevel error -loop 1 -framerate 30 -i build/analyse-person.jpg -t 40 -vf "$sway" \
-    -c:v libx264 -profile:v main -g 15 -movflags +faststart Resources/analyse-long.mp4
-fi
+if [ ! -f Resources/analyse-long.mp4 ]; then make_video 40 Resources/analyse-long.mp4; fi
 rm -rf "$tmp"
 ls -l Resources/analyse-*.mp4

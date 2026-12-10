@@ -8,8 +8,8 @@ import nl.roeicoach.core.Roi
 import nl.roeicoach.video.VideoDecoder
 
 /**
- * Android-ingang van de beeldverwerking per video: de orkestratie (frame-keuze, volgkader, identiteitspoort, herdetectie, resultaat) staat sinds 9c-2
- * in :core ([RiderExtractor], gedeeld met iOS); hier komen alleen MediaCodec ([VideoDecoder]) en MediaPipe ([AndroidPoseDetectorFactory]) bij.
+ * Android entry point for per-video image processing: the orchestration (frame choice, follow window, identity gate, re-detection, result) lives since 9c-2
+ * in :core ([RiderExtractor], shared with iOS); only MediaCodec ([VideoDecoder]) and MediaPipe ([AndroidPoseDetectorFactory]) are added here.
  */
 object VideoAnalyzer {
     const val FPS = RiderExtractor.FPS
@@ -32,8 +32,8 @@ object VideoAnalyzer {
     )
 
     /**
-     * Parameters van de app: de standaardwaarden uit :core (handmethode, zoals de lab-UI). De cyclusmethode (heup- en kniehoek) is
-     * per clip wisselend beter of slechter (J07 beter, J06 veel slechter, zie README), dus geen standaard.
+     * App parameters: the defaults from :core (hand method, like the lab UI). The cycle method (hip and knee angle) is
+     * better or worse per clip (J07 better, J06 much worse, see README), so not the default.
      */
     val PARAMS = DEFAULT_PARAMS
 }

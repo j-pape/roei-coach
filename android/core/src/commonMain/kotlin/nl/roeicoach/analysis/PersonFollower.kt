@@ -16,11 +16,11 @@ import nl.roeicoach.video.YuvCrop
 import nl.roeicoach.video.YuvFrame
 import kotlin.math.hypot
 
-/** De pixelbuffer die hergebruikt wordt zolang de uitsnede even groot blijft (het platform zet de pixels om naar zijn eigen beeldtype, zie [PoseDetector]). */
+/** The pixel buffer that is reused as long as the crop keeps the same size (the platform converts the pixels to its own image type, see [PoseDetector]). */
 class FrameCropper {
     private var image: ArgbImage? = null
 
-    /** Tijd (ns) van de laatste aanroep: YUV -> ARGB (de crop zelf) en het klaarzetten van de buffer; en of het trage algemene pad is gebruikt. */
+    /** Time (ns) of the last call: YUV -> ARGB (the crop itself) and preparing the buffer; and whether the slow general path was used. */
     var lastYuvNs = 0L; private set
     var lastBitmapNs = 0L; private set
     var lastGeneral = false; private set
@@ -52,7 +52,7 @@ class FrameCropper {
  * Zie de uitleg bij [VideoAnalyzer] voor de identiteitsregels.
  */
 class PersonFollower(
-    /** Maakt de herkenners (Android: MediaPipe, iOS: Swift-brug); `preferGpu` hoort bij de hoofdherkenner. */
+    /** Creates the detectors (Android: MediaPipe, iOS: Swift bridge); `preferGpu` applies to the main detector. */
     private val detectors: PoseDetectorFactory,
     private val vw: Double,
     private val vh: Double,
@@ -146,7 +146,7 @@ class PersonFollower(
         cropMin = minOf(cropMin, srcPx); cropMax = maxOf(cropMax, srcPx); crops.add(srcPx.toDouble())
         val tp0 = MonoClock.nanoTime()
         val persons = pose.detect(img, timestampMs).map { mapPoseFromRoi(it, roi) }.let { l -> accept?.let { f -> l.filter(f) } ?: l }
-        // het klaarzetten van het beeld voor het model (op Android: de Bitmap vullen) hoort bij de crop, zoals voordat de crop en de herkenner gesplitst waren
+        // preparing the image for the model (on Android: filling the Bitmap) counts as crop time, as it did before the crop and the detector were split
         val prepNs = pose.lastPrepareNs
         val cropDt = cropDt0 + prepNs
         val poseDt = MonoClock.nanoTime() - tp0 - prepNs

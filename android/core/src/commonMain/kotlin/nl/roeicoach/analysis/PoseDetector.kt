@@ -3,33 +3,33 @@ package nl.roeicoach.analysis
 import nl.roeicoach.core.Pose
 
 /**
- * Een bijgesneden beeld als ARGB-pixels (`0xAARRGGBB` per Int, rij na rij), het formaat dat [nl.roeicoach.video.YuvCrop] schrijft.
- * Eén instantie wordt hergebruikt zolang de uitsnede even groot blijft: de inhoud is alleen geldig tot de volgende crop.
+ * A cropped image as ARGB pixels (`0xAARRGGBB` per Int, row by row), the format written by [nl.roeicoach.video.YuvCrop].
+ * One instance is reused as long as the crop keeps the same size: the contents are only valid until the next crop.
  */
 class ArgbImage(val width: Int, val height: Int, val pixels: IntArray)
 
-/** VIDEO: oplopende tijdstempels, MediaPipe volgt tussen beelden (de analyse van de roeier). IMAGE: losse beelden (zoeken van personen, herdetectie). */
+/** VIDEO: increasing timestamps, MediaPipe tracks between frames (the rider analysis). IMAGE: single images (finding persons, re-detection). */
 enum class DetectMode { VIDEO, IMAGE }
 
 /**
- * Pose-herkenner (op Android MediaPipe via `PoseRunner`, op iOS MediaPipeTasksVision via een Swift-brug). Een instantie hoort bij één model, modus
- * en aantal personen. VIDEO-modus eist strikt oplopende `timestampMs` per instantie. De aanroeper sluit hem met [close].
+ * Pose detector (on Android MediaPipe via `PoseRunner`, on iOS MediaPipeTasksVision via a Swift bridge). An instance belongs to one model, mode
+ * and number of persons. VIDEO mode requires strictly increasing `timestampMs` per instance. The caller closes it with [close].
  */
 interface PoseDetector : AutoCloseable {
-    /** "CPU", "GPU" of "CPU (GPU-terugval)". */
+    /** "CPU", "GPU" or "CPU (GPU fallback)". */
     val delegateUsed: String
 
-    /** Landmarks (genormaliseerd in het aangeboden beeld) per gevonden persoon. */
+    /** Landmarks (normalised within the given image) per detected person. */
     fun detect(image: ArgbImage, timestampMs: Long): List<Pose>
 
-    /** Tijd (ns) van de laatste aanroep, verdeeld in: het beeld voor het model klaarzetten (bitmap vullen), de MPImage bouwen, het model, het resultaat omzetten (alleen voor de tijdsinfo). */
+    /** Time (ns) of the last call, split into: preparing the image for the model (filling the bitmap), building the MPImage, the model, converting the result (timing info only). */
     val lastPrepareNs: Long get() = 0L
     val lastBuildNs: Long get() = 0L
     val lastDetectNs: Long get() = 0L
     val lastConvertNs: Long get() = 0L
 }
 
-/** Maakt herkenners; het model volgt uit het doel via [PoseModel.forUse]. `preferGpu`: bij een fout volgt automatisch de CPU-delegate. */
+/** Creates detectors; the model follows from the use via [PoseModel.forUse]. `preferGpu`: on failure the CPU delegate is used automatically. */
 fun interface PoseDetectorFactory {
     fun create(model: PoseModel, mode: DetectMode, numPoses: Int, preferGpu: Boolean): PoseDetector
 }

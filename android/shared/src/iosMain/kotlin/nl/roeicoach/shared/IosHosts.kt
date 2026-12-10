@@ -68,7 +68,7 @@ import nl.roeicoach.ui.str
 import nl.roeicoach.video.AutoPick
 import nl.roeicoach.video.VideoInfo
 
-// De iOS-invulling van de platforminterfaces van fase 9b-6 (analyseren sinds 9c-2). Wat nog geen iOS-code heeft (pdf en delen 9c-3, camera 9c-4,
+// The iOS implementation of the platform interfaces of phase 9b-6 (analysing since 9c-2). What has no iOS code yet (pdf and sharing 9c-3, camera 9c-4,
 // Bluetooth 9c-5) meldt "niet beschikbaar"; de schermen laten die knoppen dan uit. Opslag, ViewModels, schermen en rekenwerk zijn wel gedeeld en werken met de nepdata.
 
 private fun notYet(what: String): Nothing = throw UnsupportedOperationException("$what is op iOS nog niet beschikbaar (volgt in 9c)")
@@ -81,7 +81,7 @@ class IosSessionsHost : SessionsHost {
     override suspend fun shareReport(o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts) = notYet("Het pdf-rapport")
     override suspend fun openDrone(store: SessionStore, gallery: nl.roeicoach.gallery.GalleryViewModel, id: Long): Boolean = false
 
-    /** Een videokopie blijft staan zolang een sessie ernaar verwijst; na het verwijderen van een sessie verdwijnt de kopie die nergens meer bij hoort. */
+    /** A video copy stays as long as a session refers to it; after a session is deleted the copy that no longer belongs to anything is removed. */
     override suspend fun afterDelete(store: SessionStore) {
         val (removed, kept) = IosVideoStore.cleanup(store)
         logInfo("RoeiCoach", "VIDEO_CLEANUP removed=$removed kept=$kept")
@@ -91,15 +91,15 @@ class IosSessionsHost : SessionsHost {
 class IosGalleryHost : GalleryHost {
     override val isDebuggable: Boolean = false
     override fun analysisInfo(result: AnalysisResult): String =
-        "bestand: ${result.fileName}\nbeelden: ${result.frames.size}\nhalen: ${result.strokeList.size}\nduur: ${fmt(result.video.durationSec, 1)} s\nrekenkern: ${result.coreMs} ms" +
-            "\nbeeldverwerking: ${result.raw.elapsedMs} ms (${result.raw.timing.decoderName}, ${result.raw.timing.delegate})"
+        "file: ${result.fileName}\nframes: ${result.frames.size}\nstrokes: ${result.strokeList.size}\nduration: ${fmt(result.video.durationSec, 1)} s\ncore: ${result.coreMs} ms" +
+            "\nimage processing: ${result.raw.elapsedMs} ms (${result.raw.timing.decoderName}, ${result.raw.timing.delegate})"
 
-    // Analyseren op iOS (fase 9c-2): dezelfde orkestratie als Android (`RiderExtractor`, `CrewExtractor` in :core), met AVAssetReader als FrameSource en MediaPipe via de Swift-brug.
+    // Analysing on iOS (phase 9c-2): the same orchestration as Android (`RiderExtractor`, `CrewExtractor` in :core), with AVAssetReader as FrameSource and MediaPipe via the Swift bridge.
     override val canAnalyse: Boolean = true
     override val supportsDrone: Boolean = false
     override val canExport: Boolean = false
 
-    /** AVPlayer (9c-1). Bestaat het videobestand niet (de nepdata van `-demo` heeft er geen), dan loopt een speler met een eigen klok, zodat de overlay loopt op een egale achtergrond. */
+    /** AVPlayer (9c-1). If the video file does not exist (the fake data of `-demo` has none), a player with its own clock runs, so the overlay runs on a plain background. */
     override fun createPlayer(uri: String, durationSec: Double, muted: Boolean): VideoPlayer =
         if (iosVideoExists(uri)) IosVideoPlayer(iosVideoUrl(uri), muted) else ClockVideoPlayer((durationSec * 1000).toLong())
 
@@ -110,7 +110,7 @@ class IosGalleryHost : GalleryHost {
 
     override suspend fun previewFrame(uri: String, timeSec: Double): ImageBitmap = iosPreviewFrame(uri, timeSec)
 
-    /** Zoek personen op het volledige voorbeeldbeeld (model full, IMAGE-modus, tot 5 personen) en laat [AutoPick] beslissen of de app zelf mag kiezen; zelfde stappen als Android. */
+    /** Find persons on the full preview image (model full, IMAGE mode, up to 5 persons) and let [AutoPick] decide whether the app may choose itself; same steps as Android. */
     override suspend fun autoDecide(preview: ImageBitmap, info: VideoInfo): AutoPick.Decision = try {
         val persons = detectPersons(preview, 5)
         val cands = persons.mapNotNull { p ->
@@ -119,7 +119,7 @@ class IosGalleryHost : GalleryHost {
         }
         AutoPick.decide(cands)
     } catch (e: Exception) {
-        logWarn("RoeiCoach", "automatische roeierkeuze mislukt", e)
+        logWarn("RoeiCoach", "automatic rider choice failed", e)
         AutoPick.Decision.NeedsTap(AutoPick.NeedsTapReason.NoPerson)
     }
 
@@ -155,11 +155,11 @@ class IosGalleryHost : GalleryHost {
     private fun displayName(uri: String): String = resolveIosVideoPath(uri).substringAfterLast('/')
 }
 
-/** Piek van het resident geheugen van het proces in MB (voor de tijdsindicatie in de log); -1 als het niet te lezen is. */
+/** Peak resident memory of the process in MB (for the timing indication in the log); -1 if it cannot be read. */
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 fun peakMemoryMb(): Long = kotlinx.cinterop.memScoped {
     val ru = alloc<platform.posix.rusage>()
-    if (platform.posix.getrusage(platform.posix.RUSAGE_SELF, ru.ptr) == 0) ru.ru_maxrss / (1024 * 1024) else -1L // op Darwin in bytes
+    if (platform.posix.getrusage(platform.posix.RUSAGE_SELF, ru.ptr) == 0) ru.ru_maxrss / (1024 * 1024) else -1L // in bytes on Darwin
 }
 
 /** Zoekt niets: Bluetooth op de iPhone komt in 9c-5. */

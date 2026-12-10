@@ -6,12 +6,12 @@ import android.util.Log
 import nl.roeicoach.core.Roi
 import nl.roeicoach.video.VideoDecoder
 
-/** Android-ingang van de ploeganalyse; de orkestratie staat in :core ([CrewExtractor]), zie [VideoAnalyzer]. */
+/** Android entry point for the crew analysis; the orchestration lives in :core ([CrewExtractor]), see [VideoAnalyzer]. */
 object CrewAnalyzer {
     suspend fun extract(
         context: Context,
         uri: Uri,
-        /** Startkaders per plaats; plaats 0 = de slag, daarna richting de boeg. */
+        /** Start windows per seat; seat 0 = stroke, then towards the bow. */
         seeds: List<Roi>,
         startSec: Double = 0.0,
         fps: Double = VideoAnalyzer.FPS,
