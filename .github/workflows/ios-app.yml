@@ -150,6 +150,9 @@ jobs:
           shot pick-viewer -screen pick -demovideo YES -demoseek 8
           grep -q "VIDEO_PICKED .*/Application Support/videos/" app-console-pick-viewer.log
           grep -q "DEMO_SEEK want_ms=8000 pos_ms=8000 " app-console-pick-viewer.log
+          # afspelen in de speler zonder analyse (een gewone, niet-vergrote videolaag)
+          shot pick-playing -screen pick -demovideo YES -demoplay YES -demospeed 0.25
+          grep "DEMO_PLAY" app-console-pick-playing.log
           # de videokiezer zelf (PHPicker): een video in de bibliotheek van de simulator zetten en de kiezer tonen (kiezen kan hier niet, geen aanraking)
           xcrun simctl addmedia "$UDID" Resources/demo-video.mp4 || true
           shot picker -screen gallery -demovideo YES -demopicker YES
