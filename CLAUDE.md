@@ -24,6 +24,7 @@ Roei-Coach is a rowing-technique coaching app. The Android app (Kotlin/Compose) 
 - `docker compose --profile test run --rm core-test` (JVM and linuxX64 tests of the KMP modules)
 - `docker compose --profile tools run --rm gradle <tasks>`, e.g. `:app:testDebugUnitTest :app:minifyReleaseWithR8`
 - `docker compose --profile build run --rm app-release` (signed release; needs the local keystore)
+- Several sessions share the Docker daemon and the Gradle cache volume. **Never `docker kill`, `stop` or `rm` containers you did not start yourself**, and run your own Docker builds one after another. On "Timeout waiting to lock journal cache", wait and retry.
 - iOS cannot be built locally (no Mac): iOS compilation, simulator tests and screenshots run in GitHub Actions (`core-ios.yml`, `ios-app.yml`). Download screenshots with `gh run download` and look at them.
 
 ## Architecture
