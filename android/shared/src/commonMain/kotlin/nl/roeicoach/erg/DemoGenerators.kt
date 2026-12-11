@@ -14,14 +14,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Een bericht dat `atNanos` na de start van de demo bij de telefoon aankomt (inclusief Bluetooth-vertraging; alleen positief). */
+/** A message that reaches the phone `atNanos` after the start of the demo (including Bluetooth delay; positive only). */
 class TimedPacket(val atNanos: Long, val characteristic: Int, val bytes: ByteArray)
 
 private fun ns(sec: Double) = (sec * 1e9).toLong()
 
 /**
- * Krachtcurve (N) over `n` punten: snelle stijging, piek op `peakAt` (standaard 40% van de drive), daarna uitlopen; `doublePeak` geeft een dal op 52% met een tweede piek op 70%
- * (een echte dubbele piek, geen schouder); `peakAt` ca. 0,62 geeft een late piek.
+ * Force curve (N) over `n` points: fast rise, peak at `peakAt` (default 40% of the drive), then tapering off; `doublePeak` gives a dip at 52% with a second peak at 70%
+ * (a real double peak, not a shoulder); `peakAt` about 0.62 gives a late peak.
  */
 fun demoForceCurveN(n: Int, peakN: Double, doublePeak: Boolean, peakAt: Double = 0.4): List<Double> {
     val shape = List(n) { i ->
@@ -30,27 +30,27 @@ fun demoForceCurveN(n: Int, peakN: Double, doublePeak: Boolean, peakAt: Double =
         if (doublePeak) f = f * (1.0 - 0.30 * exp(-((x - 0.52) / 0.06).pow(2))) + 0.18 * exp(-((x - 0.70) / 0.07).pow(2))
         max(0.0, f)
     }
-    // het maximum van de curve is precies de piekkracht uit de stroke data (de eenheidscontrole van de assembler vergelijkt die twee)
+    // the maximum of the curve is exactly the peak force from the stroke data (the assembler's unit check compares those two)
     val top = shape.max()
     return shape.map { it / top * peakN }
 }
 
 /**
- * Een PM5 op een ergometer, ca. 26-30 slagen per minuut, als echte bytes zoals de app ze via 0x0080 (statussen en stroke data gemultiplexed) en 0x003D (krachtcurve) krijgt, plus de
- * firmware (0x0014) en het terugleze van de uitleesfrequentie (0x0034). Per haal: stroke data aan het einde van de drive (dan 0x0036 en de curve) en nogmaals aan het einde van de
- * recovery. Deterministisch per `seed`. `curveUnit` bepaalt of de curvepunten in lbf of in 0,1 lbf staan (de echte eenheid is onzeker).
+ * A PM5 on an ergometer, about 26-30 strokes per minute, as real bytes the way the app receives them via 0x0080 (statuses and stroke data multiplexed) and 0x003D (force curve), plus the
+ * firmware (0x0014) and the read-back of the sample rate (0x0034). Per stroke: stroke data at the end of the drive (then 0x0036 and the curve) and again at the end of the
+ * recovery. Deterministic per `seed`. `curveUnit` decides whether the curve points are in lbf or in 0.1 lbf (the real unit is uncertain).
  */
 class DemoPm5Generator(
     val seed: Int = 1, val durationSec: Double = 3600.0, val baseSpm: Double = 28.0, val curveUnit: ForceUnit = ForceUnit.LBF, val doublePeakEvery: Int = 7,
-    /** Elke `lateModulo`-e haal (k % lateModulo == 1) krijgt een late piek (op 62% van de drive); 0 = nooit. Voor de bevindingen van de gecombineerde analyse in de demo. */
+    /** Every `lateModulo`-th stroke (k % lateModulo == 1) gets a late peak (at 62% of the drive); 0 = never. For the findings of the combined analysis in the demo. */
     val lateModulo: Int = 5,
-    /** Vaste begintijden van de halen (s, op de demo-klok): voor een demo-log dat op de inpikken van een echte video-analyse past (debug en end-to-end tests); null = eigen ritme. */
+    /** Fixed start times of the strokes (s, on the demo clock): for a demo log that fits the catches of a real video analysis (debug and end-to-end tests); null = own rhythm. */
     val strokeStarts: List<Double>? = null,
 ) {
     fun generate(): List<TimedPacket> {
         val rnd = Random(seed)
         val out = ArrayList<TimedPacket>()
-        val pm0 = 12.34 // PM5-tijd bij de start van de demo (s)
+        val pm0 = 12.34 // PM5 time at the start of the demo (s)
         fun cs(t: Double) = (((pm0 + t) * 100).roundToInt()) and 0xFFFFFF
         fun add(t: Double, delay: Double, ch: Int, b: ByteArray) { out += TimedPacket(ns(t + delay), ch, b) }
         fun bleDelay() = 0.010 + 0.070 * rnd.nextDouble()
@@ -67,7 +67,7 @@ class DemoPm5Generator(
         var speed = 4.0
         var statusT = 0.0
         val strokeTimes = ArrayList<Triple<Double, Double, Int>>() // (catch, T, stroke)
-        // eerst de halen plannen (de statusberichten gebruiken de snelheid en het vermogen van de lopende haal)
+        // plan the strokes first (the status messages use the speed and power of the current stroke)
         data class S(val k: Int, val start: Double, val period: Double, val drive: Double, val peakN: Double, val power: Int, val speed: Double, val late: Boolean)
         val strokes = ArrayList<S>()
         fun plan(k: Int, start: Double, period: Double) {
@@ -105,7 +105,7 @@ class DemoPm5Generator(
             val strokeDistCm = (s.speed * s.period * 100).roundToInt()
             distDm += (s.speed * s.period * 10).roundToInt()
             val d = bleDelay()
-            // einde drive: de vorige recovery en haalafstand staan er nog in
+            // end of drive: the previous recovery and stroke distance are still in there
             add(driveEnd, d, Pm5.MULTIPLEXED, ErgEncode.pm5Muxed(0x35, ErgEncode.pm5Stroke(cs(driveEnd), distDm, driveLen, (s.drive * 100).roundToInt(), prevRecovery, prevStrokeDistCm, peakRaw, avgRaw, work, count, true)))
             add(driveEnd, d + 0.04, Pm5.MULTIPLEXED, ErgEncode.pm5Muxed(0x36, ErgEncode.pm5AddStroke(cs(driveEnd), s.power, s.power * 4 + 300, count, work, true)))
             val curveN = demoForceCurveN(36, s.peakN, doublePeakEvery > 0 && s.k % doublePeakEvery == 0, if (s.late) 0.62 else 0.4)
@@ -113,12 +113,12 @@ class DemoPm5Generator(
             val pts = curveN.map { (it * unit).roundToInt() }
             val cd = bleDelay()
             ErgEncode.pm5CurvePackets(pts).forEachIndexed { i, b -> add(driveEnd + 0.12, cd + i * 0.03, Pm5.FORCE_CURVE, b) }
-            // einde recovery: dezelfde haalteller, nu met recovery en haalafstand
+            // end of recovery: the same stroke counter, now with recovery and stroke distance
             prevRecovery = (recovery * 100).roundToInt()
             prevStrokeDistCm = strokeDistCm
             add(s.start + s.period - 0.05, bleDelay(), Pm5.MULTIPLEXED, ErgEncode.pm5Muxed(0x35, ErgEncode.pm5Stroke(cs(s.start + s.period - 0.05), distDm, driveLen, (s.drive * 100).roundToInt(), prevRecovery, strokeDistCm, peakRaw, avgRaw, work, count, true)))
         }
-        // statusberichten elke 250 ms (0x0031 en 0x0032), elke seconde 0x0033; hartslag is eerst 255 (geen band-signaal) en dan ca. 140
+        // status messages every 250 ms (0x0031 and 0x0032), 0x0033 every second; heart rate is first 255 (no belt signal) and then about 140
         var n = 0
         statusT = 0.2
         val endSec = if (starts != null) (starts.lastOrNull() ?: 0.0) + 4.0 else durationSec
@@ -142,18 +142,18 @@ class DemoPm5Generator(
 }
 
 /**
- * Een WaterRower met ComModule als FTMS Rower Data (flags 0x0B2C): ca. 0,85 berichten per seconde (zoals een echte S4) met de haalteller, tempo, pace en vermogen; de tijd op het apparaat loopt in hele
- * seconden. `withHeartRate` = false geeft hartslag 0 ("geen"). Deterministisch per `seed`.
+ * A WaterRower with ComModule as FTMS Rower Data (flags 0x0B2C): about 0.85 messages per second (like a real S4) with the stroke counter, rate, pace and power; the time on the device runs in whole
+ * seconds. `withHeartRate` = false gives heart rate 0 ("none"). Deterministic per `seed`.
  */
 class DemoWaterRowerGenerator(
     val seed: Int = 2, val durationSec: Double = 3600.0, val baseSpm: Double = 24.0, val withHeartRate: Boolean = false,
-    /** Vaste tijden van de halen (s, op de demo-klok): de teller gaat 0,6 s na zo'n tijd omhoog (zoals de S4 telt na de haal); null = eigen ritme. */
+    /** Fixed times of the strokes (s, on the demo clock): the counter goes up 0.6 s after such a time (like the S4 counts after the stroke); null = own rhythm. */
     val strokeTimes: List<Double>? = null,
 ) {
     fun generate(): List<TimedPacket> {
         val rnd = Random(seed)
         val out = ArrayList<TimedPacket>()
-        // halen: de tijden waarop de teller omhoog gaat
+        // strokes: the times at which the counter goes up
         val catches = ArrayList<Double>()
         var t = 1.3
         var k = 0
@@ -169,13 +169,13 @@ class DemoWaterRowerGenerator(
             val power = if (count == 0) 0 else (130 + 25 * sin(sec / 7.0) + (rnd.nextDouble() - 0.5) * 10).roundToInt()
             val speed = (power / 2.8).pow(1.0 / 3.0)
             dist += speed
-            kcal += power * 4.0 / 1000.0 / 4.184 * 3.6 // grove schatting; alleen een plausibel getal
+            kcal += power * 4.0 / 1000.0 / 4.184 * 3.6 // rough estimate; only a plausible number
             val pace = if (power > 0) min(0xFFFE, (500.0 / speed).roundToInt()) else 0
             val hr = if (withHeartRate) (135 + 5 * sin(sec / 20)).roundToInt() else 0
             val bytes = ErgEncode.ftmsComModule(spm, count, dist.roundToInt(), pace, power, kcal.roundToInt(), (power * 3.4).roundToInt(), (power * 3.4 / 60).roundToInt(), hr, sec.roundToInt())
-            // het apparaat meldt ca. elke seconde; de ontvangst heeft Bluetooth-jitter (alleen positieve vertraging)
+            // the device reports about every second; reception has Bluetooth jitter (positive delay only)
             out += TimedPacket(ns(sec + 0.01 + 0.09 * rnd.nextDouble()), Ftms.ROWER_DATA, bytes)
-            // gemeten op een echte S4 (ComModule): 1,0 tot 2,0 s tussen berichten, gemiddeld 1,16 s
+            // measured on a real S4 (ComModule): 1.0 to 2.0 s between messages, 1.16 s on average
             sec += if (rnd.nextDouble() < 0.75) 1.02 + rnd.nextDouble() * 0.05 else 1.3 + rnd.nextDouble() * 0.7
         }
         out.sortBy { it.atNanos }

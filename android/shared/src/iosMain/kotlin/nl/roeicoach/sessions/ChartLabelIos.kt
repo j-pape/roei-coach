@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.toArgb
 import org.jetbrains.skia.Font
 import org.jetbrains.skia.Paint
 
-/** iOS: dezelfde tekening via Skia (de tekenlaag van Compose op iOS); de maten en uitlijning zijn die van de Android-versie. Vet = dezelfde letter twee keer, een halve pixel verschoven (geen eigen vet lettertype nodig). */
+/** iOS: the same drawing via Skia (Compose's drawing layer on iOS); the sizes and alignment are those of the Android version. Bold = the same letter twice, shifted half a pixel (no separate bold font needed). */
 actual fun DrawScope.label(s: String, x: Float, y: Float, color: Color, sizePx: Float, align: LabelAlign, bold: Boolean, glow: Boolean) {
     drawIntoCanvas { c ->
         val font = Font(null, sizePx)

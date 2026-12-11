@@ -2,7 +2,7 @@ package nl.roeicoach.analysis
 
 import nl.roeicoach.core.BoatKind
 
-/** Aandeel beelden (0..1) waarin het voetpunt van het beenmodel uit de romp, het getikte bootpunt of het heupgemiddelde komt (`LegModel.ref`). */
+/** Share of frames (0..1) in which the foot point of the leg model comes from the hull, the tapped boat point or the hip average (`LegModel.ref`). */
 class RefShares(val hull: Double, val tap: Double, val hipMean: Double)
 
 fun AnalysisResult.refShares(): RefShares {

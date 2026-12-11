@@ -100,7 +100,7 @@ internal fun sideLabel(s: OarSide) = if (s == OarSide.PORT) "Bakboord" else "Stu
 internal fun nl1(x: Double) = String.format(Locale.US, "%.1f", x).replace('.', ',')
 internal fun angleText(x: Double?) = if (x == null) "-" else DronePrecheck.ANGLE_PREFIX + String.format(Locale.US, "%.0f", x) + "°"
 
-/** Gemiddelden per riem voor de tabel en het rapport. */
+/** Averages per oar for the table and the report. */
 internal class OarRow(val label: String, val strokes: Int, val catchDeg: Double?, val finishDeg: Double?, val arcDeg: Double?)
 
 internal fun oarRows(o: DroneOutcome): List<OarRow> {
@@ -114,7 +114,7 @@ internal fun oarRows(o: DroneOutcome): List<OarRow> {
     return rows
 }
 
-/** Resultaatscherm van de drone-analyse (bovenaanzicht, experimenteel): bij "onzeker" alleen de redenen en de opnamehandleiding, anders video met overlay, grafiek en tabel. */
+/** Result screen of the drone analysis (top view, experimental): for "uncertain" only the reasons and the recording guide, otherwise video with overlay, chart and table. */
 @Composable
 fun DroneScreen(s: GalleryState.DroneDone, player: ExoPlayer, onClose: () -> Unit, vm: GalleryViewModel) {
     val o = s.outcome as nl.roeicoach.drone.DroneOutcome
@@ -161,9 +161,9 @@ private fun OkContent(s: GalleryState.DroneDone, player: ExoPlayer) {
         }
     }
     val duration = max(0.1, o.video.durationSec)
-    // begin op het eerste geanalyseerde beeld (de overlay bestaat pas vanaf de starttijd van de analyse)
+    // start at the first analysed frame (the overlay only exists from the start time of the analysis)
     LaunchedEffect(player) { if (player.currentPosition < (o.startSec * 1000).toLong() - 100) player.seekTo((o.startSec * 1000).toLong()) }
-    // video met een dunne overlay: boot-as en riemlijnen
+    // video with a thin overlay: boat axis and oar lines
     Box(modifier = Modifier.fillMaxWidth().aspectRatio(o.video.width.toFloat() / o.video.height).background(Color.Black)) {
         androidx.media3.ui.compose.PlayerSurface(player = player, modifier = Modifier.fillMaxSize(), surfaceType = androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW)
         Canvas(modifier = Modifier.fillMaxSize()) { drawOverlay(o, position) }
@@ -201,7 +201,7 @@ private fun OkContent(s: GalleryState.DroneDone, player: ExoPlayer) {
     }
 }
 
-/** De labels uit [oarRows] (gedeeld met het pdf-rapport) in de taal van de app-resources. */
+/** The labels from [oarRows] (shared with the PDF report) in the language of the app resources. */
 @Composable
 private fun localOarLabel(label: String): String = when (label) {
     sideLabel(OarSide.PORT) -> stringResource(Res.string.side_port)
@@ -218,7 +218,7 @@ private fun TableRow(a: String, b: String, c: String, d: String, e: String, head
     }
 }
 
-/** Dunne overlay (boot-as en riemlijnen) voor het frame op `positionSec` (analyseraster -> getoond beeld). */
+/** Thin overlay (boat axis and oar lines) for the frame at `positionSec` (analysis grid -> displayed image). */
 private fun DrawScope.drawOverlay(o: DroneOutcome, positionSec: Double) {
     val res = o.result
     val n = res.times.size

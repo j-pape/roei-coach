@@ -13,25 +13,25 @@ import nl.roeicoach.core.crewStable
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Teksten en kleuren van de ploeganalyse (fase 5a), op één plek zodat scherm en PDF dezelfde woorden gebruiken. */
+/** Texts and colours of the crew analysis (phase 5a), in one place so screen and PDF use the same words. */
 object CrewTexts {
-    /** Vaste kleur per plaats (slag eerst). */
+    /** Fixed colour per seat (stroke first). */
     val SEAT_COLORS = listOf(Color(0xFFE8590C), Color(0xFF1C7ED6), Color(0xFF2F9E44), Color(0xFF9C36B5), Color(0xFFD6336C), Color(0xFF0CA678), Color(0xFFF59F00), Color(0xFF495057))
     fun color(k: Int) = SEAT_COLORS[k % SEAT_COLORS.size]
     fun argb(k: Int) = color(k).toArgb()
 
-    /** Kleur bij uitlichten (5c): zonder uitlichting de plaatskleur; met uitlichting alleen de uitgelichte plaats in kleur, de andere grijs (en gedimd). */
+    /** Colour when highlighting (5c): without highlighting the seat colour; with highlighting only the highlighted seat in colour, the others grey (and dimmed). */
     val DIM_GRAY = Color(0xFF8E96A0).copy(alpha = 0.55f)
     fun seatColor(k: Int, highlight: Int?): Color = if (highlight == null || highlight == k) color(k) else DIM_GRAY
-    /** Lijndikte-factor bij uitlichten: uitgelicht 2,6x, de rest 0,7x, zonder uitlichting 1x. */
+    /** Line-width factor when highlighting: highlighted 2.6x, the rest 0.7x, without highlighting 1x. */
     fun seatWidth(k: Int, highlight: Int?): Float = if (highlight == null) 1f else if (highlight == k) 2.6f else 0.7f
     fun argbHl(k: Int, highlight: Int?): Int = if (highlight == null || highlight == k) argb(k) else 0xFF9AA1AB.toInt()
 
     const val LABEL = "lichaam/handvat-timing (geen bladmeting)"
 
     /**
-     * Plaatsnummer zoals de coach telt (alleen weergave): de boeg is 1 en de slag is n (8+: slag 8; 4-: slag 4; 2x: slag 2), bij skullen en boordroeien. De index `k` (0 = slag, daarna
-     * richting de boeg) blijft intern ongewijzigd, ook in Room en de golden.
+     * Seat number as the coach counts (display only): the bow is 1 and the stroke seat is n (8+: stroke 8; 4-: stroke 4; 2x: stroke 2), for sculling and sweep rowing. The index `k` (0 = stroke, then
+     * towards the bow) stays unchanged internally, also in Room and the goldens.
      */
     fun seatNo(k: Int, n: Int) = n - k
     fun title(k: Int, n: Int) = when { k == 0 -> "${seatNo(k, n)} (slag)"; k == n - 1 -> "${seatNo(k, n)} (boeg)"; else -> "${seatNo(k, n)}" }
@@ -39,15 +39,15 @@ object CrewTexts {
     fun title(crew: nl.roeicoach.analysis.CrewResult, k: Int) = title(k, crew.seats.size)
     fun short(crew: nl.roeicoach.analysis.CrewResult, k: Int) = short(k, crew.seats.size)
 
-    // ---- groepen per kant van de riem (6.1)
-    /** Het ene label voor alles wat vanaf de van de camera afgekeerde kant niet te zien is (segmenten, O-diagram, web, handvat- en armgetallen, plaatsing/uitdraai). */
+    // ---- groups per side of the oar (6.1)
+    /** The single label for everything that cannot be seen from the side facing away from the camera (segments, O diagram, web, handle and arm figures, placement/extraction). */
     const val NOT_ASSESSABLE = "niet te beoordelen vanaf deze kant"
-    /** Aan de afgekeerde kant is ook "binnen de meetmarge" minder zeker: er zijn maar twee van de drie signalen. */
+    /** On the far side "binnen de meetmarge" is also less certain: there are only two of the three signals. */
     const val FAR_LESS_SURE = "(minder zeker: alleen heup en romp)"
     const val FAR_ONLY_BODY = "alleen heup en romp"
     const val NO_COMPARISON = "geen vergelijking: enige roeier aan deze kant"
     const val MEDIAN_UNAVAILABLE = "Ploeggemiddelde pas vanaf 3 roeiers aan deze kant."
-    /** Kop van een groep: "Bakboord: slag = plaats 8". `refSeat` = index van de referentieplaats van de groep. */
+    /** Header of a group: "Bakboord: slag = plaats 8". `refSeat` = index of the group's reference seat. */
     fun groupTitle(g: nl.roeicoach.analysis.CrewGroupResult, crew: nl.roeicoach.analysis.CrewResult) = oarLabel(g.oar).replaceFirstChar { it.uppercase() } + ": slag = plaats " + seatNo(g.refSeat, crew.seats.size)
     const val GROUP_NOTE = "Boordroeien: de gelijkheid van de timing wordt alleen binnen een groep bepaald (roeiers met de riem aan dezelfde kant), t.o.v. de achterste plaats van die groep. Er is geen vergelijking tussen de groepen."
     const val FAR_NOTE = "Riem aan de van de camera afgekeerde kant: de zichtbare arm reikt over het lichaam naar het handvat, dus de pols en alles op basis van de arm (handvat, armen, segmenten, O-diagram, web, plaatsing en uitdraai) zijn niet te beoordelen vanaf deze kant. De timing gebruikt alleen heup en romp en een uitspraak is hoogstens \"mogelijk\"."
@@ -55,7 +55,7 @@ object CrewTexts {
     private fun side(ms: Double, n: String) = if (ms > 0) "$n ms na de slag" else "$n ms voor de slag"
     private fun late(ms: Double) = if (ms > 0) "achter" else "voor"
 
-    /** Eén regel per gebeurtenis (catch/finish) voor één plaats, bijv. "catch gemiddeld 20 ms na de slag — binnen de meetmarge". */
+    /** One line per event (catch/finish) for one seat, e.g. "catch gemiddeld 20 ms na de slag — binnen de meetmarge". */
     fun eventLine(name: String, s: CrewSessionSummary?, far: Boolean = false): String {
         if (s == null || s.kind == CrewSessionKind.None || s.medianMs == null) return "$name: te weinig betrouwbare halen voor een uitspraak"
         val ms = s.medianMs!!
@@ -63,7 +63,7 @@ object CrewTexts {
         return when (s.kind) {
             CrewSessionKind.Within -> "$name gemiddeld ${side(ms, n)} — binnen de meetmarge" + (if (far) " $FAR_LESS_SURE" else "")
             CrewSessionKind.Possible -> "$name: mogelijk ca. $n ms ${late(ms)} (nog niet zeker)"
-            // een stellige mediaan bij een timing die per haal wisselt (spreiding boven de grens) is het oordeel "onzeker": dan ook in de tekst niet stellig (J03 na het herstel, 5c)
+            // an assertive median for a timing that varies per stroke (spread above the limit) is the verdict "onzeker": so not assertive in the text either (J03 after the recovery, 5c)
             CrewSessionKind.Statement -> if (crewStable(s.sdMs, name == "catch") == false) "$name: mogelijk ca. $n ms ${late(ms)} (de timing wisselt per haal: nog niet zeker)" else "zit gemiddeld ca. $n ms ${late(ms)} ($name)"
             CrewSessionKind.None -> ""
         }
@@ -81,7 +81,7 @@ object CrewTexts {
     }
 
     /**
-     * Consistentie, precies volgens de regel: catch stabiel bij sd <= 40 ms, finish bij sd <= 50 ms. Beide spreidingen worden getoond; "stabiel" alleen als beide aan hun grens voldoen.
+     * Consistency, exactly per the rule: catch stable at sd <= 40 ms, finish at sd <= 50 ms. Both spreads are shown; "stabiel" only if both meet their limit.
      */
     fun consistencyLine(c: CrewSessionSummary?, f: CrewSessionSummary?): String {
         val sdC = c?.sdMs
@@ -96,19 +96,19 @@ object CrewTexts {
     fun coverageLine(label: String, fraction: Double) = "$label: ${(fraction * 100).roundToInt()}% van de video gevolgd"
     fun coverageShort(fraction: Double) = "Gevolgd: ${(fraction * 100).roundToInt()}% van de video"
 
-    /** Plaatsings- en uitdraaitijd van een plaats naast die van de slag, alleen informatief (handvat, geen blad; geen uitspraak). */
-    fun handleTimingLine(pl: Double?, ex: Double?, slagPl: Double?, slagEx: Double?): String? {
+    /** Placement and extraction time of a seat next to that of the stroke seat, informative only (handle, no blade; no verdict). */
+    fun handleTimingLine(pl: Double?, ex: Double?, strokeSeatPl: Double?, strokeSeatEx: Double?): String? {
         if (pl == null && ex == null) return null
         fun f(v: Double?) = if (v == null) "—" else "${v.roundToInt()}"
-        return "Handvat-timing (informatief): plaatsing ≈${f(pl)} ms (slag ≈${f(slagPl)}), uitdraai ${f(ex)} ms (slag ${f(slagEx)})"
+        return "Handvat-timing (informatief): plaatsing ≈${f(pl)} ms (slag ≈${f(strokeSeatPl)}), uitdraai ${f(ex)} ms (slag ${f(strokeSeatEx)})"
     }
 
     const val OUTLIER = "slag wijkt af van de rest"
-    /** Het ploeggemiddelde is de mediaan van alle plaatsen per haal (robuust tegen één uitschieter). */
+    /** The crew average is the median of all seats per stroke (robust against one outlier). */
     const val OUTLIER_MEDIAN = "slag wijkt af van de rest (t.o.v. het ploeggemiddelde)"
 
     fun refLabel(r: CrewReference) = when (r) { CrewReference.Stroke -> "slag"; CrewReference.Crew -> "ploeggemiddelde" }
-    /** `groupRefNo` (boordroeien, 6.1): het plaatsnummer van de referentieplaats van de groep; dan geldt de referentie alleen binnen de groep. */
+    /** `groupRefNo` (sweep rowing, 6.1): the seat number of the group's reference seat; the reference then applies only within the group. */
     fun refExplain(r: CrewReference, groupRefNo: Int? = null) = when {
         groupRefNo != null && r == CrewReference.Stroke -> "Referentie: de slag van deze groep (plaats $groupRefNo, de achterste plaats met de riem aan deze kant): offset van elke plaats van de groep t.o.v. die plaats."
         groupRefNo != null -> "Referentie: het ploeggemiddelde van deze groep = de mediaan van alle plaatsen van de groep per haal (plaats $groupRefNo telt mee). Een plaats die ernaast ligt, wijkt af van de rest van de groep."
@@ -116,7 +116,7 @@ object CrewTexts {
         else -> "Referentie: het ploeggemiddelde = de mediaan van alle plaatsen per haal (de slag telt mee). Een plaats of de slag die ernaast ligt, wijkt af van de rest."
     }
 
-    // ---- lichaam-timing per segment (5c)
+    // ---- body timing per segment (5c)
     const val SEGMENT_LABEL = "lichaam-timing (geen bladmeting)"
     const val SEGMENT_TITLE = "Lichaam-timing per segment t.o.v. de slag (ms)"
     const val SEGMENT_HINT = "Per haal en plaats: start en piek van benen, rug en armen, later (+) of eerder (-) dan bij de slag. Per haal nooit stellig; de tabel is de mediaan over de betrouwbare halen met de marges: binnen 60 ms = binnen de meetmarge, daarboven \"mogelijk\". Benen = heup t.o.v. de eigen bootreferentie van de plaats."
@@ -124,8 +124,8 @@ object CrewTexts {
     fun metricLabel(m: SegMetric) = when (m) { SegMetric.DriveOnset -> "start drive"; SegMetric.DrivePeak -> "piek drive"; SegMetric.RecoveryOnset -> "start recover"; SegMetric.RecoveryPeak -> "piek recover" }
 
     /**
-     * Cel in de segmenttabel: de mediaan in ms met het teken (+ = later dan de slag). Binnen de meetmarge: de waarde; "mogelijk": met een vraagteken; te weinig halen: een streepje.
-     * `approx` = een arm-gebaseerd getal van een plaats met een mogelijk vertekende arm (boordroeien): "≈".
+     * Cell in the segment table: the median in ms with its sign (+ = later than the stroke seat). Within the measurement margin: the value; "mogelijk": with a question mark; too few strokes: a dash.
+     * `approx` = an arm-based figure of a seat with a possibly distorted arm (sweep rowing): "≈".
      */
     fun segCell(s: CrewSessionSummary?, approx: Boolean): String {
         if (s == null || s.kind == CrewSessionKind.None || s.medianMs == null) return "—"
@@ -138,7 +138,7 @@ object CrewTexts {
     }
     const val SEGMENT_LEGEND = "Groen = binnen de meetmarge (< 60 ms), oranje met ? = mogelijk (nog niet zeker), — = te weinig betrouwbare halen (minder dan 5). Stippen per haal: grijs = binnen 50 ms, gekleurd = mogelijk."
 
-    // ---- boordroeien (5c)
+    // ---- sweep rowing (5c)
     fun oarLabel(o: OarSide) = when (o) { OarSide.Port -> "bakboord"; OarSide.Starboard -> "stuurboord"; OarSide.None -> "skullen" }
     const val SWEEP_HINT = "Boordroeien: kies per plaats de kant van de riem (standaard afwisselend, de slag op bakboord). Tik op een plaats om de kant te wisselen."
     const val ARMS_BIAS_NOTE = "Riem aan de van de camera afgekeerde kant: " + NOT_ASSESSABLE + " (alleen heup en romp)."
@@ -153,7 +153,7 @@ object CrewTexts {
             "er is geen opname met bekende bladtiming van een boordboot om het te valideren."
 
 
-    /** Tekst voor de bijlage (gewone taal): waarom een vast verschil onder ca. 0,1 s geen uitspraak krijgt. */
+    /** Text for the appendix (plain language): why a fixed difference below about 0.1 s gets no verdict. */
     const val APPENDIX_WHY =
         "De app ziet het lichaam en de handen, niet de bladen. Een vast verschil kleiner dan ca. 0,1 seconde kan evengoed een verschil zijn in hoe iemand het blad laat vallen " +
             "of ophaalt als een verschil in timing, en met alleen video van opzij is dat niet uit elkaar te halen. Op de testopname (twee roeiers) week de timing van het lichaam " +

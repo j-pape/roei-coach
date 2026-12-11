@@ -1,23 +1,23 @@
-# iOS-app naar TestFlight: bouwt voor het toestel, ondertekent bij het exporteren automatisch (cloud-managed signing met de App Store Connect-sleutel) en uploadt.
-# Starten: Actions -> ios-testflight -> Run workflow. Uitleg, secrets en sleutel vervangen: docs/ios/testflight.md.
-# Geen certificaten of profielen in git: Xcode haalt ze met de API-sleutel op bij Apple (-allowProvisioningUpdates).
+# iOS app to TestFlight: builds for the device, signs automatically on export (cloud-managed signing with the App Store Connect key) and uploads.
+# To start: Actions -> ios-testflight -> Run workflow. Explanation, secrets and replacing the key: docs/ios/testflight.md.
+# No certificates or profiles in git: Xcode fetches them from Apple with the API key (-allowProvisioningUpdates).
 name: ios-testflight
 
 on:
-  workflow_dispatch: # bewust alleen handmatig: elke upload is een nieuw buildnummer bij Apple
+  workflow_dispatch: # deliberately manual only: every upload is a new build number at Apple
 
-# Nooit pull_request_target: de secrets horen niet bij code uit forks.
+# Never pull_request_target: the secrets must not be exposed to code from forks.
 permissions:
   contents: read
 
-# één upload tegelijk (buildnummers moeten oplopen en Apple verwerkt ze op volgorde)
+# one upload at a time (build numbers must increase and Apple processes them in order)
 concurrency:
   group: ios-testflight
   cancel-in-progress: false
 
 jobs:
   upload:
-    name: Bouwen, ondertekenen en uploaden naar TestFlight
+    name: Build, sign and upload to TestFlight
     runs-on: macos-latest
     timeout-minutes: 60
     env:
@@ -28,8 +28,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          # Apple eist vanaf april 2027 de iOS 27-SDK (Xcode 27) voor uploads (ITMS-90725). `latest-stable` pakt de nieuwste stabiele Xcode op de runner,
-          # dus we schuiven vanzelf mee zodra de runners Xcode 27 hebben. Vastzetten kan met een versie, bijvoorbeeld `xcode-version: "26.6"`.
+          # From April 2027 Apple requires the iOS 27 SDK (Xcode 27) for uploads (ITMS-90725). `latest-stable` picks the newest stable Xcode on the runner,
+          # so we move along automatically once the runners have Xcode 27. To pin, use a version, for example `xcode-version: "26.6"`.
           xcode-version: latest-stable
       - uses: actions/setup-java@v4
         with:
@@ -43,21 +43,21 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
-      - name: Secrets controleren en versies bepalen
+      - name: Check secrets and determine versions
         run: |
           for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do
-            [ -n "${!v}" ] || { echo "Secret voor $v ontbreekt"; exit 1; }
+            [ -n "${!v}" ] || { echo "Secret for $v is missing"; exit 1; }
           done
-          [ -n "${ASC_KEY_P8:-}" ] || { echo "Secret ASC_KEY_P8 ontbreekt"; exit 1; }
-          # zelfde versie als de Android-app (versionName in android/app/build.gradle.kts); het buildnummer loopt op met elke run
+          [ -n "${ASC_KEY_P8:-}" ] || { echo "Secret ASC_KEY_P8 is missing"; exit 1; }
+          # same version as the Android app (versionName in android/app/build.gradle.kts); the build number increases with every run
           VERSION=$(sed -n 's/^ *versionName = "\([0-9][0-9.]*\)".*/\1/p' android/app/build.gradle.kts | head -n 1)
-          [ -n "$VERSION" ] || { echo "versionName niet gevonden in build.gradle.kts"; exit 1; }
+          [ -n "$VERSION" ] || { echo "versionName not found in build.gradle.kts"; exit 1; }
           echo "MARKETING_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=${{ github.run_number }}" >> "$GITHUB_ENV"
-          echo "Versie $VERSION, buildnummer ${{ github.run_number }}"
+          echo "Version $VERSION, build number ${{ github.run_number }}"
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-      - name: API-sleutel naar een tijdelijk bestand schrijven
+      - name: Write the API key to a temporary file
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
@@ -65,19 +65,19 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
           chmod 600 "$RUNNER_TEMP/AuthKey.p8"
           echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
-          # alleen controleren dat het een PEM-sleutel is, zonder iets af te drukken
-          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/AuthKey.p8" || { echo "ASC_KEY_P8 lijkt geen .p8-sleutel (BEGIN PRIVATE KEY ontbreekt)"; exit 1; }
+          # only check that it is a PEM key, without printing anything
+          grep -q "BEGIN PRIVATE KEY" "$RUNNER_TEMP/AuthKey.p8" || { echo "ASC_KEY_P8 does not look like a .p8 key (BEGIN PRIVATE KEY is missing)"; exit 1; }
       - name: Fetch the pose models (SHA-256 verified, not in git)
         working-directory: iosApp
         run: ./scripts/fetch-models.sh
-      - name: XcodeGen installeren en het Xcode-project genereren
+      - name: Install XcodeGen and generate the Xcode project
         working-directory: iosApp
         run: |
           brew install xcodegen
           xcodegen generate
-      # Eerst een NIET-ondertekend archive, daarna ondertekenen bij het exporteren. Reden: bij `archive` kiest Xcode een development-profiel en dat eist een
-      # geregistreerd toestel ("Your team has no devices"); bij het exporteren voor App Store Connect is dat een distributieprofiel en is er geen toestel nodig.
-      - name: Archive maken (toestel, arm64, nog niet ondertekend)
+      # First an UNSIGNED archive, then signing on export. Reason: on `archive` Xcode picks a development profile, which requires a
+      # registered device ("Your team has no devices"); on export for App Store Connect it is a distribution profile and no device is needed.
+      - name: Create the archive (device, arm64, not yet signed)
         working-directory: iosApp
         run: |
           set -o pipefail
@@ -87,16 +87,16 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             | tee build/archive.log | tail -n 80
-      # Bij het exporteren ondertekent Xcode de app en het Kotlin-framework, maar de met Swift Package Manager ingebedde MediaPipe-frameworks bleven
-      # ongetekend (Apple: "Invalid Signature", code 90035). Ze krijgen daarom eerst een ad-hoc-handtekening; het exporteren vervangt die door de distributiehandtekening.
-      - name: Ingebedde frameworks in het archive ad-hoc ondertekenen
+      # On export Xcode signs the app and the Kotlin framework, but the MediaPipe frameworks embedded through Swift Package Manager stayed
+      # unsigned (Apple: "Invalid Signature", code 90035). They therefore get an ad-hoc signature first; the export replaces it with the distribution signature.
+      - name: Ad-hoc sign the embedded frameworks in the archive
         working-directory: iosApp
         run: |
           for f in build/RoeiCoach.xcarchive/Products/Applications/*.app/Frameworks/*.framework; do
-            echo "ondertekenen: $f"
+            echo "signing: $f"
             codesign --force --sign - --timestamp=none "$f"
           done
-      - name: Exporteren en uploaden naar App Store Connect
+      - name: Export and upload to App Store Connect
         working-directory: iosApp
         run: |
           set -o pipefail
@@ -119,14 +119,14 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             | tee build/export.log | tail -n 80
           grep -q "EXPORT SUCCEEDED" build/export.log
-          echo "Upload gelukt: versie $MARKETING_VERSION, buildnummer $BUILD_NUMBER"
-      - name: Controleren of de build bij Apple zichtbaar is (App Store Connect API)
-        continue-on-error: true # Apple verwerkt de build daarna nog 5 tot 30 minuten; dit is alleen een extra controle
+          echo "Upload succeeded: version $MARKETING_VERSION, build number $BUILD_NUMBER"
+      - name: Check that the build is visible at Apple (App Store Connect API)
+        continue-on-error: true # Apple keeps processing the build for another 5 to 30 minutes; this is only an extra check
         run: node iosApp/scripts/asc-check-build.mjs nl.roeicoach "$BUILD_NUMBER"
-      - name: Sleutel verwijderen
+      - name: Remove the key
         if: always()
         run: rm -f "$RUNNER_TEMP/AuthKey.p8"
-      - name: Logs bewaren
+      - name: Keep logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:

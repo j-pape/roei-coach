@@ -15,7 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** De Android-invulling van [ErgHost]: BLE (`Pm5Source`, `FtmsRowerSource`, `BleScanner`), logbestanden (`ErgRecorder`) en delen (`ErgShare`). Gedrag gelijk aan vóór fase 9b-6. */
+/** The Android implementation of [ErgHost]: BLE (`Pm5Source`, `FtmsRowerSource`, `BleScanner`), log files (`ErgRecorder`) and sharing (`ErgShare`). Behaviour identical to before phase 9b-6. */
 class AndroidErgHost(private val app: Application) : ErgHost {
     private val store by lazy { SessionStore(app) }
     override val scanner: ErgScanner = BleScanner(app)
@@ -38,7 +38,7 @@ class AndroidErgHost(private val app: Application) : ErgHost {
     override fun deleteFile(path: String) { File(path).delete() }
 
     override suspend fun finishRecording(name: String, sessionId: Long, rowerName: String, finishedLog: String, kind: ErgDeviceKind, deviceName: String, firmware: String?): String? {
-        // sessienaam = naam van de roeier (zelfde veld als elders)
+        // session name = name of the rower (same field as elsewhere)
         if (rowerName.isNotBlank()) runCatching { store.rename(sessionId, rowerName) }
         val finished = File(finishedLog)
         val clock = runCatching { SidecarReader.readGpsOnly(File(finished.parentFile, "$name.roei.json")).clock }.getOrNull()
@@ -58,10 +58,10 @@ class AndroidErgHost(private val app: Application) : ErgHost {
     override fun shareLog(path: String) = ErgShare.share(app, File(path))
 }
 
-/** De ergometer-ViewModel voor Android, zoals voorheen met alleen de `Application` (de invulling zit in [AndroidErgHost]). */
+/** The ergometer ViewModel for Android, as before with only the `Application` (the implementation lives in [AndroidErgHost]). */
 fun ErgViewModel(app: Application): ErgViewModel = ErgViewModel(AndroidErgHost(app))
 
-/** Haken voor de opname van de Live-camera (de erg-log krijgt de naam van de opname en wordt bij het stoppen afgesloten). */
+/** Hooks for the Live camera recording (the erg log gets the name of the recording and is closed when it stops). */
 val ErgViewModel.recordHooks: RecordHooks
     get() = object : RecordHooks {
         override fun onStarted(name: String, sidecarDir: File) = onRecordingStarted(name, sidecarDir.path)

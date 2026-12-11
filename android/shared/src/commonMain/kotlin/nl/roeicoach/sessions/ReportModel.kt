@@ -81,7 +81,7 @@ import nl.roeicoach.shared.resources.rp_strokes_title
 import nl.roeicoach.shared.resources.rp_warn_few
 import nl.roeicoach.shared.resources.rp_warn_none
 
-/** Eén kerngetal: groot getal met label en eenheid, optioneel het verschil met de referentie, en het nummer van de bron in bijlage A. */
+/** One key figure: large number with label and unit, optionally the difference with the reference, and the number of the source in appendix A. */
 class KeyFigure(
     val ref: String,
     val label: String,
@@ -89,13 +89,13 @@ class KeyFigure(
     val unit: String,
     val delta: String? = null,
     val deltaVerdict: Verdict? = null,
-    /** Alleen voor "aandeel": waarde per segment met kleur. */
+    /** Only for "share": value per segment with colour. */
     val parts: List<Pair<String, Color>>? = null,
 )
 
 enum class Tone { Good, Warn, Neutral }
 
-/** Een conclusie in gewone taal met het nummer van de onderbouwing in bijlage B. */
+/** A conclusion in plain language with the number of the supporting evidence in appendix B. */
 class Conclusion(val ref: String, val text: String, val tone: Tone)
 
 class SourceNote(val ref: String, val title: String, val text: String)
@@ -104,11 +104,11 @@ class StrokeSourceRow(
     val number: Int, val inMean: String, val boat: String, val detected: String, val calibrated: String, val turning: String, val note: String,
 )
 
-/** Alles wat scherm en PDF van een sessie tonen aan kerngetallen, conclusies en bronnen; zo zeggen scherm en rapport hetzelfde. */
+/** Everything the screen and PDF of a session show in key figures, conclusions and sources; this way screen and report say the same. */
 class ReportModel(
     val figures: List<KeyFigure>,
     val conclusions: List<Conclusion>,
-    /** Waarschuwing boven de kerngetallen bij weinig of geen goede halen; null als er niets te waarschuwen valt. */
+    /** Warning above the key figures when there are few or no good strokes; null if there is nothing to warn about. */
     val warning: String?,
     val usedLabel: String,
     val figureSources: List<SourceNote>,
@@ -135,7 +135,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     figures.add(fig("A.1", "spm")); figures.add(fig("A.2", "driveSec")); figures.add(fig("A.3", "recoverSec")); figures.add(fig("A.4", "rhythm"))
     figures.add(fig("A.5", "length")); figures.add(fig("A.6", "peakSpeed"))
     figures.add(fig("A.10", "placementMs")); figures.add(fig("A.11", "extractionMs"))
-    // benen gestrekt op X% van de haal (coachgetal); het niet-toegewezen deel staat alleen in de bron (A.12), niet in de kaarten
+    // legs extended at X% of the stroke (coach figure); the unassigned part is only in the source (A.12), not in the cards
     if (you?.get("legsExtPct") != null) figures.add(fig("A.12", "legsExtPct").let { KeyFigure(it.ref, it.label, it.value, texts.s(Res.string.rp_key_legsext_unit), it.delta, it.deltaVerdict) })
     val sh = listOf("shareLegs" to SEG_LEGS, "shareTrunk" to SEG_TRUNK, "shareArms" to SEG_ARMS)
     figures.add(KeyFigure("A.7", texts.s(Res.string.rp_key_share), "", "%", parts = sh.map { (id, c) -> texts.num(you?.get(id), 0) to c }))
@@ -143,7 +143,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     else figures.add(KeyFigure("A.8", texts.s(Res.string.rp_key_used), texts.s(Res.string.rp_key_stroke_hint, sel + 1), ""))
     figures.add(KeyFigure("A.9", texts.s(Res.string.rp_key_reliable), "${d.reliableCount}/${d.strokes.size}", ""))
 
-    // ---- conclusies
+    // ---- conclusions
     val conc = ArrayList<Conclusion>()
     var warning: String? = null
     if (n == 0) { warning = texts.s(Res.string.rp_warn_none) }
@@ -187,7 +187,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
             for (i in pi until l.size) { val v = l[i]; if (v != null && v < 0.15 * l[pi]!!) { legsDonePct = i; break } }
         }
     }
-    // het strekmoment (A.12, % van de drive) is de beste maat voor "uitgewerkt": daarna zijn de benen n.v.t.
+    // the leg extension moment (A.12, % of the drive) is the best measure of "done": after that the legs no longer apply
     d.kpiMean?.get("legsExtPct")?.let { legsDonePct = roundL(it).toInt() }
     if (legShare != null) conc.add(
         if (legsDonePct != null) Conclusion("B.4", texts.s(Res.string.rp_c_legs, texts.num(legShare, 0), "$legsDonePct"), Tone.Neutral)
@@ -203,7 +203,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     val km = d.kpiMean
     if (km?.get("rhythm") != null) conc.add(Conclusion("B.6", texts.s(Res.string.rp_c_rhythm, texts.num(km["rhythm"]!!, 0), texts.num(km["recoverSec"], 2), texts.num(km["driveSec"], 2)), Tone.Neutral))
 
-    // ---- bronnen
+    // ---- sources
     val figSources = listOf(
         SourceNote("A.1", texts.shortLabel("spm"), texts.s(Res.string.rp_a_spm) + " " + texts.s(Res.string.rp_a_events, texts.s(if (o.result.params.strokes.eventDefinition == nl.roeicoach.core.EventDefinition.BLADE) Res.string.event_def_blade else Res.string.event_def_hand))),
         SourceNote("A.2", texts.shortLabel("driveSec"), texts.s(Res.string.rp_a_drive)),
@@ -237,7 +237,7 @@ fun buildReport(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): Rep
     concSources.add(SourceNote("B.5", texts.s(Res.string.ov_o_title), texts.s(Res.string.rp_b_closed, h0t, h1t)))
     concSources.add(SourceNote("B.6", texts.shortLabel("rhythm"), texts.s(Res.string.rp_b_rhythm)))
 
-    // ---- halen: markeringen en bootreferentie
+    // ---- strokes: markers and boat reference
     fun t2(x: Double?) = if (x == null) "—" else fmt(x, 2)
     val strokeRows = d.strokes.map { s ->
         val inMean = if (s.index in idx) texts.s(Res.string.rp_c_in_yes) else if (s.eligible) texts.s(Res.string.rp_c_in_no) else texts.s(Res.string.rp_c_in_na)

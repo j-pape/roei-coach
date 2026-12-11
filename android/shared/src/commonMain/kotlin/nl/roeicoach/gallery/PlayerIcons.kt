@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-/** Material-pictogrammen (Apache 2.0, 24 dp) als vectoren, zodat de zware material-icons-extended niet nodig is. */
+/** Material icons (Apache 2.0, 24 dp) as vectors, so the heavy material-icons-extended is not needed. */
 object PlayerIcons {
     private fun icon(name: String, build: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
@@ -25,7 +25,7 @@ object PlayerIcons {
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
             .addPath(pathData = androidx.compose.ui.graphics.vector.addPathNodes(d), fill = SolidColor(Color.Black)).build()
 
-    // ArrowBack, Info en Settings wonen sinds fase 9b-2 in :shared (nl.roeicoach.ui.UiIcons)
+    // ArrowBack, Info and Settings have lived in :shared since phase 9b-2 (nl.roeicoach.ui.UiIcons)
     val ArrowBack: ImageVector get() = nl.roeicoach.ui.UiIcons.ArrowBack
     val Info: ImageVector get() = nl.roeicoach.ui.UiIcons.Info
     val Settings: ImageVector get() = nl.roeicoach.ui.UiIcons.Settings

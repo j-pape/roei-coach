@@ -43,14 +43,14 @@ import nl.roeicoach.shared.resources.rp_erg_sync_stroke
 import nl.roeicoach.shared.resources.rp_erg_table_cap
 import nl.roeicoach.shared.resources.rp_erg_table_title
 
-/** Een stilstaand beeld bij een bevinding: `videoSec` (met de handmatige schuif verrekend, dus de tijd in de video), het onderschrift en de haal (index in de erg-halen, of null). */
+/** A still image for a finding: `videoSec` (adjusted for the manual slider, so the time in the video), the caption and the stroke (index in the erg strokes, or null). */
 class ErgReportMoment(val videoSec: Double, val caption: String, val ergIndex: Int?)
 
 class ErgReportFinding(val text: String, val severity: ErgSeverity, val moments: List<ErgReportMoment>)
 
 /**
- * Alles wat de erg-sectie van het rapport toont, als platte tekst (zodat een test kan nagaan dat scherm en rapport hetzelfde zeggen). De bevindingen komen uit
- * [ErgFindingTexts] (dezelfde teksten als op het scherm), de kolommen alleen als het apparaat ze levert.
+  * Everything the erg section of the report shows, as plain text (so a test can verify that screen and report say the same). The findings come from
+  * [ErgFindingTexts] (the same texts as on the screen), the columns only if the device supplies them.
  */
 class ErgReportModel(
     val title: String,
@@ -63,13 +63,13 @@ class ErgReportModel(
     val sdRow: List<String>?,
     val tableNote: String?,
     val findings: List<ErgReportFinding>,
-    /** De krachtcurves (genormeerd, 101 punten) voor de overlay; leeg zonder curves. */
+    /** The force curves (normalised, 101 points) for the overlay; empty without curves. */
     val curves: List<List<Double>>,
     val hasCurves: Boolean,
 )
 
 object ErgReport {
-    /** Meer rijen dan dit in de tabel zijn te veel voor het rapport: de rest staat in de ruwe data. */
+    /** More rows than this in the table are too many for the report: the rest is in the raw data. */
     const val MAX_ROWS = 150
     const val MAX_MOMENTS = 3
     const val MAX_OVERLAY = 60
@@ -82,7 +82,7 @@ object ErgReport {
         fun sdText(x: Double) = if (isPace) fmt(x, 1) + " s" else fmt(x, dec)
     }
 
-    /** Uitsnede (pixels op een beeld van `w` x `h`) rond het gevolgde skelet op videotijd `t`: `scale` x de skeletbox, beeldverhouding `aspect` (breed/hoog), binnen het beeld. Zonder skelet: het hele beeld. */
+    /** Crop (pixels on an image of `w` x `h`) around the tracked skeleton at video time `t`: `scale` x the skeleton box, aspect ratio `aspect` (wide/high), within the image. Without a skeleton: the whole image. */
     fun cropRect(res: nl.roeicoach.analysis.AnalysisResult, t: Double, w: Int, h: Int, scale: Double = 1.6, aspect: Double = 4.0 / 3.0): IntArray {
         val full = intArrayOf(0, 0, w, h)
         val i = nl.roeicoach.video.FrameRaster.frameIndexAt(res.times, t)
@@ -100,7 +100,7 @@ object ErgReport {
         return intArrayOf(cx.roundToInt(), cy.roundToInt(), cw.roundToInt().coerceAtLeast(1), ch.roundToInt().coerceAtLeast(1))
     }
 
-    /** Kracht (N) op `pct` % van de drive door lineaire interpolatie op de curve van die haal. */
+    /** Force (N) at `pct` % of the drive by linear interpolation on the curve of that stroke. */
     fun forceAt(forces: List<Double>, pct: Double): Double {
         if (forces.isEmpty()) return 0.0
         val pos = (pct.coerceIn(0.0, 100.0) / 100.0) * (forces.size - 1)
@@ -122,7 +122,7 @@ object ErgReport {
         val manual = erg.manualOffsetMs.roundToInt()
         head += texts.s(Res.string.rp_erg_manual, (if (manual > 0) "+" else "") + manual)
 
-        // kolommen: alleen wat het apparaat levert
+        // columns: only what the device supplies
         val all = listOf(
             Col(texts.s(Res.string.rp_erg_col_split), 0, true, { it.splitSec500?.takeIf { v -> v > 0 } }),
             Col(texts.s(Res.string.rp_erg_col_w), 0, false, { it.powerW?.toDouble() }),

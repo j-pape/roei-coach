@@ -5,8 +5,8 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Debug-export van een analyse naar JSON (alleen aangeroepen vanuit een debug-build, zie [nl.roeicoach.gallery.DebugAutoRun]):
- * ruwe landmarks, haal-uitkomst en kwaliteit, om de Android-uitkomst te vergelijken met het lab.
+ * Debug export of an analysis to JSON (only called from a debug build, see [nl.roeicoach.gallery.DebugAutoRun]):
+ * raw landmarks, stroke result and quality, to compare the Android result with the lab.
  */
 object DebugExport {
     private fun r(x: Double, d: Int = 6): Double = if (x.isNaN() || x.isInfinite()) Double.NaN else Math.round(x * Math.pow(10.0, d.toDouble())) / Math.pow(10.0, d.toDouble())
@@ -57,7 +57,7 @@ object DebugExport {
             )
         }
         o.put("strokes", st)
-        // ruwe landmarks van persoon 0: [x, y, visibility] per punt, plat; leeg = geen persoon
+        // raw landmarks of person 0: [x, y, visibility] per point, flat; empty = no person
         val fr = JSONArray()
         for (f in res.raw.frames) {
             val p = f.persons.firstOrNull()
@@ -72,7 +72,7 @@ object DebugExport {
         }
         res.legs?.let { lm ->
             fun pts(a: Array<nl.roeicoach.core.Pt?>) = JSONArray().also { j -> a.forEach { q -> j.put(if (q == null) JSONObject.NULL else JSONArray(listOf(r(q.x, 2), r(q.y, 2)))) } }
-            // het getekende been (displayLeg uit :core) per frame: [kneeX, kneeY, footX, footY] in beeldpixels, of null (terugval op gemeten)
+            // the drawn leg (displayLeg from :core) per frame: [kneeX, kneeY, footX, footY] in image pixels, or null (fallback to measured)
             val idx = nl.roeicoach.core.sideIndices(res.track!!.side)
             val drawn = JSONArray()
             for ((i, f) in res.frames.withIndex()) {
@@ -83,7 +83,7 @@ object DebugExport {
                 drawn.put(if (dl == null) JSONObject.NULL else JSONArray(listOf(r(dl.knee.x, 2), r(dl.knee.y, 2), r(dl.foot.x, 2), r(dl.foot.y, 2))))
             }
             o.put("legsDrawn", drawn)
-            // gladgestreken heup (pixels) per frame: het been wordt vanaf deze heup getekend (de ruwe landmarks in "frames" zijn niet gladgestreken)
+            // smoothed hip (pixels) per frame: the leg is drawn from this hip (the raw landmarks in "frames" are not smoothed)
             val hips = JSONArray()
             for (f in res.frames) {
                 val p = f.persons.firstOrNull()?.smoothed

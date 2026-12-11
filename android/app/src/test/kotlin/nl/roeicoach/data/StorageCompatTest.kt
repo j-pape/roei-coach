@@ -35,9 +35,9 @@ import java.io.OutputStreamWriter
 import java.util.Random
 
 /**
- * Fase 9b-5: de opslaglaag in :storage schrijft JSON met een eigen kleine schrijver/lezer in common in plaats van `android.util.JsonWriter`/`JsonReader` en `org.json`. Deze tests
- * vergelijken tegen de echte Android-klassen (Robolectric draait de Android-implementatie) en bewijzen dat de uitvoer **byte-gelijk** is, dat bestanden van de oude versie
- * leesbaar blijven en andersom. De `LegacyRawStore` is de oude `RawStore`, letterlijk.
+ * Phase 9b-5: the storage layer in :storage writes JSON with its own small writer/reader in common instead of `android.util.JsonWriter`/`JsonReader` and `org.json`. These tests
+ * compare against the real Android classes (Robolectric runs the Android implementation) and prove that the output is **byte-identical**, that files of the old version
+ * remain readable and vice versa. The `LegacyRawStore` is the old `RawStore`, verbatim.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -109,7 +109,7 @@ class StorageCompatTest {
             else -> r.skipValue()
         }
         r.endObject()
-        assertEquals(ds, gotD) // dezelfde bits (Double.equals)
+        assertEquals(ds, gotD) // the same bits (Double.equals)
         assertEquals(nasty, gotS)
         assertTrue(nullSeen && b); assertEquals(Long.MIN_VALUE, l); assertEquals(7, i); assertEquals("einde", last)
     }
@@ -125,7 +125,7 @@ class StorageCompatTest {
         o.put("s", os); n.put("s", ns)
         o.put("null", JSONObject.NULL); n.put("null", JsonNull)
         o.put("int", 42); n.put("int", 42); o.put("long", Long.MAX_VALUE); n.put("long", Long.MAX_VALUE); o.put("bool", true); n.put("bool", true)
-        o.put("gone", null as Any?); n.put("gone", null as Any?) // put(null) haalt de sleutel weg
+        o.put("gone", null as Any?); n.put("gone", null as Any?) // put(null) removes the key
         o.put("strings", JSONArray(listOf("a", "b/c"))); n.put("strings", JsonArr(listOf("a", "b/c")))
         o.put("sleutel/\"x", "w"); n.put("sleutel/\"x", "w")
         o.put("neg0", -0.0); n.put("neg0", -0.0)
@@ -150,7 +150,7 @@ class StorageCompatTest {
         assertEquals(0, n.getJSONObject("o").getJSONArray("p").length())
     }
 
-    /** De databasekolommen met JSON (kentallen, O-diagram, instellingen, erg-synchronisatie) geven dezelfde tekst als vóór de verhuizing. */
+    /** The database columns with JSON (key figures, O diagram, settings, erg synchronisation) give the same text as before the move. */
     @Test fun sessionSettingsAndKpiTextsAreUnchanged() {
         val s = SessionSettings(VideoAnalyzer.PARAMS.strokes.method, AnalysisMode.Offline, "GPU", true)
         val legacy = JSONObject().put("method", s.method.id).put("mode", s.mode.name.lowercase()).put("delegate", s.delegate).put("hullTracking", s.hullTracking).put("events", s.events.id).toString()
@@ -164,7 +164,7 @@ class StorageCompatTest {
 
     private fun bundle(): RawBundle {
         val base = GoldenInput.raw("J06")
-        // varianten die J06 zelf niet heeft: volgkader, tikmeting, GPS met en zonder waarden, een gestopte analyse, een getikt bootpunt
+        // variants that J06 itself does not have: tracking frame, tap measurement, GPS with and without values, a stopped analysis, a tapped boat point
         val frames = base.frames.mapIndexed { i, f ->
             if (i % 3 == 0) RawFrame(f.index, f.timeSec, f.persons, listOf(PersonRoi(0, Roi(0.1234567891, 0.2, 0.3, 0.4))), f.boat, BoatSample(1.23456, -2.5, i % 2 == 0, i)) else f
         }
@@ -215,9 +215,9 @@ class StorageCompatTest {
             w.begin(header); for (fr in b.frames.take(40)) w.addFrame(fr); w.finish(footer)
             val ow = nl.roeicoach.live.LegacySidecarWriter(g)
             ow.begin(oldHeader); for (fr in b.frames.take(40)) ow.addFrame(fr); ow.finish(oldFooter)
-            assertEquals(g.readText(Charsets.UTF_8), f.readText(Charsets.UTF_8)) // byte-gelijk aan de oude schrijver
+            assertEquals(g.readText(Charsets.UTF_8), f.readText(Charsets.UTF_8)) // byte-identical to the old writer
             assertTrue(f.readText().startsWith("{\"format\":\"roei-coach-live-sidecar\",\"schemaVersion\":2,\"app\":{"))
-            // nieuwe lezer op beide bestanden, en de oude lezer op het nieuwe
+            // new reader on both files, and the old reader on the new one
             for (file in listOf(f, g)) {
                 val d = SidecarReader.read(file)
                 assertEquals(40, d.frames.size); assertEquals(2, d.gps.size); assertEquals(1920, d.width); assertEquals(2, d.schemaVersion)

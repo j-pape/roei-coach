@@ -19,7 +19,7 @@ class ErgRecorderTest {
     private fun pkt(i: Int) = RawErgPacket(listOf(0x80, 0x3D, 0x14, 0x2AD1)[i % 4], ByteArray(i % 20 + 1) { (i * 7 + it).toByte() }, 1_000_000L * i)
 
     @Test
-    fun schrijvenEnTerugleesGeeftAllesTerug() {
+    fun writingAndReadingBackGivesEverythingBack() {
         val f = File(dir, "log.jsonl.gz")
         ErgRecorder(f, header).use { r ->
             r.info(1, "firmware", "8200-000468-459.037")
@@ -38,7 +38,7 @@ class ErgRecorderTest {
         }
         assertEquals("gat \"vanaf\" 1\nnieuwe regel \\ en é", log.notes.single().second)
         assertEquals(Triple(1L, "firmware", "8200-000468-459.037"), log.infos.single())
-        // kopregel: apparaat, firmware, mogelijkheden en begintijden
+        // header line: device, firmware, capabilities and start times
         assertEquals("header", log.header["type"])
         assertEquals("PM5 430000000", log.header["device"])
         assertEquals("8200-000468-459.037", log.header["firmware"])
@@ -50,11 +50,11 @@ class ErgRecorderTest {
     }
 
     @Test
-    fun nietAfgeslotenLogIsLeesbaarEnMarkeertHetAfgebrokenEinde() {
+    fun unclosedLogIsReadableAndMarksTheTruncatedEnd() {
         val f = File(dir, "crash.jsonl.gz")
         val r = ErgRecorder(f, header)
         for (i in 0 until 300) r.write(pkt(i))
-        // GEEN close: het proces "crasht"; elke regel is al sync-geflusht, dus alles is te lezen
+        // NO close: the process "crashes"; every line is already sync-flushed, so everything can be read
         val log = ErgLog.read(f)
         assertEquals(300, log.packets.size)
         assertFalse(log.complete)
@@ -64,7 +64,7 @@ class ErgRecorderTest {
     }
 
     @Test
-    fun afgekaptBestandGeeftDeHeleBerichtenTotHetAfbreken() {
+    fun truncatedFileGivesTheCompleteMessagesUpToTheCut() {
         val f = File(dir, "cut.jsonl.gz")
         ErgRecorder(f, header).use { r -> for (i in 0 until 500) r.write(pkt(i)) }
         val bytes = f.readBytes()
@@ -73,15 +73,15 @@ class ErgRecorderTest {
             g.writeBytes(bytes.copyOf(bytes.size - cut))
             val log = ErgLog.read(g)
             assertTrue(log.truncated)
-            if (cut >= 40) assertFalse(log.complete) // alleen de gzip-staart (8 bytes) kwijt: de data zijn dan nog compleet
+            if (cut >= 40) assertFalse(log.complete) // only the gzip tail (8 bytes) lost: the data are then still complete
             assertTrue(log.packets.size in 1..500, "cut $cut -> ${log.packets.size}")
-            // wat er is, is exact de voorloper van het origineel
+            // what is there is exactly the prefix of the original
             for (i in log.packets.indices) assertArrayEquals(pkt(i).bytes, log.packets[i].bytes)
         }
     }
 
     @Test
-    fun naSluitenGebeurtErNietsMeerEnDubbelSluitenKan() {
+    fun afterClosingNothingHappensAndClosingTwiceIsAllowed() {
         val f = File(dir, "x.jsonl.gz")
         val r = ErgRecorder(f, header)
         r.write(pkt(1))
@@ -93,7 +93,7 @@ class ErgRecorderTest {
     }
 
     @Test
-    fun pakketVanNulBytesEnOnbekendeRegelsWordenVerwerkt() {
+    fun zeroBytePacketAndUnknownLinesAreProcessed() {
         val f = File(dir, "empty.jsonl.gz")
         ErgRecorder(f, header).use { it.write(RawErgPacket(0x35, ByteArray(0), 9L)) }
         assertEquals(0, ErgLog.read(f).packets.single().bytes.size)
@@ -101,24 +101,24 @@ class ErgRecorderTest {
     }
 
     @Test
-    fun logIsAaneengeslotenGzipLedenEnEenKopieVoorHetDelenIsAltijdGeldig() {
+    fun logIsConcatenatedGzipMembersAndACopyForSharingIsAlwaysValid() {
         val f = File(dir, "live.jsonl.gz")
         val r = ErgRecorder(f, header)
-        for (i in 0 until 130) r.write(pkt(i)) // meer dan twee leden van 50 regels
-        // delen terwijl de opname loopt: een kopie met het lopende lid afgesloten, door een strikte gzip-lezer zonder fout te lezen
+        for (i in 0 until 130) r.write(pkt(i)) // more than two members of 50 lines
+        // sharing while the recording runs: a copy with the running member closed, readable without error by a strict gzip reader
         val copy = File(dir, "share/copy.jsonl.gz")
         assertTrue(r.snapshotTo(copy))
-        val raw = java.util.zip.GZIPInputStream(copy.inputStream().buffered()).readBytes() // gooit bij een onaf bestand
+        val raw = java.util.zip.GZIPInputStream(copy.inputStream().buffered()).readBytes() // throws on an unfinished file
         assertTrue(String(raw).lines().count { it.contains("\"type\":\"packet\"") } == 130)
         assertEquals(130, ErgLog.read(copy).packets.size)
         assertFalse(ErgLog.read(copy).truncated)
-        // de opname schrijft door (nieuw lid), het eigen bestand blijft leesbaar en groeit; de kopie is ongewijzigd
+        // the recording keeps writing (new member), the own file stays readable and grows; the copy is unchanged
         for (i in 130 until 200) r.write(pkt(i))
         r.close()
         assertEquals(200, ErgLog.read(f).packets.size)
         assertTrue(ErgLog.read(f).complete)
         assertEquals(130, ErgLog.read(copy).packets.size)
-        // gewoon gzip -t: alle leden van het afgesloten bestand lezen zonder fout
+        // plain gzip -t: read all members of the closed file without error
         java.util.zip.GZIPInputStream(f.inputStream().buffered()).readBytes()
     }
 }

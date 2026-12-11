@@ -12,7 +12,7 @@ import nl.roeicoach.shared.resources.erg_state_reconnecting
 import nl.roeicoach.shared.resources.erg_state_scanning
 import nl.roeicoach.ui.str
 
-/** Melding bij een toestand, in gewoon Nederlands (teksten in strings.xml). `noPermissionText` komt van het platform (de tekst hangt af van de Android-versie). */
+/** Notice for a state, in plain Dutch (texts in strings.xml). `noPermissionText` comes from the platform (the text depends on the Android version). */
 fun ergStateText(s: ErgConnState, noPermissionText: String): String = when (s) {
     ErgConnState.Idle -> str(Res.string.erg_state_idle)
     ErgConnState.BluetoothOff -> str(Res.string.erg_err_bt_off)
@@ -25,7 +25,7 @@ fun ergStateText(s: ErgConnState, noPermissionText: String): String = when (s) {
     is ErgConnState.Failed -> s.reason
 }
 
-/** Pace in s per 500 m als m:ss.t. */
+/** Pace in s per 500 m as m:ss.t. */
 fun ergPaceText(sec: Double): String {
     val t = (sec * 10).roundToInt()
     return (t / 600).toString() + ":" + (t / 10 % 60).toString().padStart(2, '0') + "." + (t % 10)

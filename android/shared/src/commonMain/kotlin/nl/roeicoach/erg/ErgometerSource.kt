@@ -1,5 +1,5 @@
-// Ergometerlaag (stap B, docs/plan-ergometer.md): het gemeenschappelijke contract van alle ergometerbronnen (PM5, WaterRower/FTMS, demo's), de verbindingstoestand en de
-// gebeurtenissen met telefoontijd. Alle bronnen laten hun bytes door dezelfde parsers uit :core (nl.roeicoach.core.erg) lopen. Geen netwerkcode.
+// Ergometer layer (step B, docs/plan-ergometer.md): the common contract of all ergometer sources (PM5, WaterRower/FTMS, demos), the connection state and the
+// events with phone time. All sources run their bytes through the same parsers from :core (nl.roeicoach.core.erg). No network code.
 package nl.roeicoach.erg
 
 import kotlinx.coroutines.flow.Flow
@@ -32,22 +32,22 @@ interface ErgometerSource {
     val kind: ErgDeviceKind
     val state: StateFlow<ErgConnState>
 
-    /** Kan na het ontdekken van de services veranderen (PM5 zonder krachtcurve-karakteristiek) en na de eerste berichten (FTMS: velden die echt binnenkomen). */
+    /** Can change after discovering the services (PM5 without force curve characteristic) and after the first messages (FTMS: fields that really arrive). */
     val capabilities: StateFlow<ErgCapabilities>
 
-    /** Geparste gebeurtenissen. Alleen wat na het verzamelen binnenkomt (geen replay): begin te verzamelen vóór [connect]. */
+    /** Parsed events. Only what arrives after collecting (no replay): start collecting before [connect]. */
     val events: Flow<ErgEvent>
 
-    /** ALLE ruwe berichten (alle karakteristieken, ook de uitgelezen firmware) met telefoontijd: de bron voor opnieuw rekenen. */
+    /** ALL raw messages (all characteristics, including the read-out firmware) with phone time: the source for recalculating. */
     val rawPackets: Flow<RawErgPacket>
     fun connect()
     fun disconnect()
 
-    /** De lopende (nog niet afgegeven) haal, voor een live weergave; null bij FTMS. */
+    /** The current (not yet handed over) stroke, for a live display; null for FTMS. */
     fun currentStroke(): ErgStroke?
 }
 
-/** Gedeelde uitgangen van een bron: toestand, mogelijkheden en de twee stromen. Een bron roept `onPacket` aan voor elk ruw bericht. */
+/** Shared outputs of a source: state, capabilities and the two flows. A source calls `onPacket` for every raw message. */
 open class ErgHub(val kind: ErgDeviceKind) {
     private val _state = MutableStateFlow<ErgConnState>(ErgConnState.Idle)
     val state: StateFlow<ErgConnState> = _state.asStateFlow()
@@ -62,7 +62,7 @@ open class ErgHub(val kind: ErgDeviceKind) {
 
     fun setState(s: ErgConnState) { _state.value = s }
 
-    /** Past de basismogelijkheden aan (bv. na het ontdekken van services). */
+    /** Adjusts the base capabilities (e.g. after discovering services). */
     fun updateCapabilityBase(f: (ErgCapabilities) -> ErgCapabilities) { capBase = f(capBase); refreshCaps() }
 
     fun onPacket(p: RawErgPacket) {
@@ -73,13 +73,13 @@ open class ErgHub(val kind: ErgDeviceKind) {
 
     fun emit(e: ErgEvent) { _events.tryEmit(e) }
 
-    /** Geeft de lopende haal af en meldt onvolledige curves (verbinding weg, einde). */
+    /** Hands over the current stroke and reports incomplete curves (connection lost, end). */
     fun flush(nowNanos: Long) { for (e in processor.flush(nowNanos)) _events.tryEmit(e) }
 
     private fun refreshCaps() { val c = processor.capabilities(capBase); if (c != _caps.value) _caps.value = c }
 }
 
-/** Basis voor bronnen die een [ErgHub] gebruiken. */
+/** Base for sources that use an [ErgHub]. */
 abstract class HubSource(final override val kind: ErgDeviceKind) : ErgometerSource {
     protected val hub = ErgHub(kind)
     override val state get() = hub.state

@@ -6,17 +6,17 @@ import android.net.Uri
 import kotlin.math.roundToInt
 
 /**
- * Levert stilstaande beelden uit de video voor het rapport. `ReportPdf` kent geen Context; de tests gebruiken een nep-aanbieder.
- * `available` = false: de video is niet te openen (het rapport zegt dan "beelden niet beschikbaar: video niet gevonden"). `frame` geeft null als één beeld niet te halen is.
+ * Provides still frames from the video for the report. `ReportPdf` has no Context; the tests use a fake provider.
+ * `available` = false: the video cannot be opened (the report then says "beelden niet beschikbaar: video niet gevonden"). `frame` returns null if a single frame cannot be obtained.
  */
 interface ErgFrameProvider {
     val available: Boolean
-    /** Het beeld op videotijd `videoSec` (dichtstbijzijnd), zo geschaald dat de langste zijde hooguit `maxPx` is; al rechtop gedraaid. */
+    /** The frame at video time `videoSec` (nearest), scaled so the longest side is at most `maxPx`; already rotated upright. */
     fun frame(videoSec: Double, maxPx: Int): Bitmap?
     fun close() {}
 }
 
-/** [ErgFrameProvider] met `MediaMetadataRetriever` (OPTION_CLOSEST). Geen internet, alleen de video van de sessie. */
+/** [ErgFrameProvider] with `MediaMetadataRetriever` (OPTION_CLOSEST). No internet, only the video of the session. */
 class MediaFrameProvider(context: android.content.Context, uri: String) : ErgFrameProvider {
     private val mmr: MediaMetadataRetriever? = try {
         MediaMetadataRetriever().also { r -> try { r.setDataSource(context, Uri.parse(uri)); if (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION) == null) throw IllegalStateException("geen video") } catch (e: Throwable) { r.release(); throw e } }

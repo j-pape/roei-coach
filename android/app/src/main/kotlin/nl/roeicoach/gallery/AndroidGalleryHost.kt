@@ -61,7 +61,7 @@ import nl.roeicoach.video.VideoDecoder
 import nl.roeicoach.video.VideoInfo
 import java.io.File
 
-/** ExoPlayer achter de gedeelde [VideoPlayer]-interface. */
+/** ExoPlayer behind the shared [VideoPlayer] interface. */
 class ExoVideoPlayer(val exo: ExoPlayer) : VideoPlayer {
     override val positionMs: Long get() = exo.currentPosition
     override val isPlaying: Boolean get() = exo.isPlaying
@@ -104,7 +104,7 @@ class ExoVideoPlayer(val exo: ExoPlayer) : VideoPlayer {
     override fun release() { handler.removeCallbacks(seekTimeout); exo.removeListener(seekListener); exo.release() }
 }
 
-/** De Android-invulling van [GalleryHost]: de bestaande code (ExoPlayer, MediaPipe, MediaCodec, MediaStore, FileProvider) onveranderd. */
+/** The Android implementation of [GalleryHost]: the existing code (ExoPlayer, MediaPipe, MediaCodec, MediaStore, FileProvider) unchanged. */
 class AndroidGalleryHost(private val app: Application) : GalleryHost {
     override val isDebuggable: Boolean = AnalysisInfo.isDebuggable(app)
     override fun analysisInfo(result: AnalysisResult): String = AnalysisInfo.text(app, result)
@@ -113,7 +113,7 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
     override val canExport: Boolean = true
 
     override fun createPlayer(uri: String, durationSec: Double, muted: Boolean): VideoPlayer {
-        // de emulator-decoder (goldfish) faalt op 1080p-bufferinvoer; zet die achteraan zodat de software-decoder wordt gebruikt (geen effect op echte toestellen)
+        // the emulator decoder (goldfish) fails on 1080p buffer input; put it last so the software decoder is used (no effect on real devices)
         val selector = MediaCodecSelector { mime, secure, tunneling ->
             MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling).sortedBy { it.name.contains("goldfish") }
         }
@@ -125,19 +125,19 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
 
     override suspend fun probe(uri: String): VideoInfo = VideoDecoder(app, Uri.parse(uri)).probe()
 
-    /** Voorbeeldbeeld (alleen voor het aanwijzen; de analyse knipt zelf op volle resolutie uit de gedecodeerde frames). */
+    /** Preview frame (only for pointing; the analysis crops itself at full resolution from the decoded frames). */
     override suspend fun previewFrame(uri: String, timeSec: Double): ImageBitmap {
         val mmr = MediaMetadataRetriever()
         try {
             mmr.setDataSource(app, Uri.parse(uri))
-            // getScaledFrameAtTime geeft het beeld al gedraaid (zoals getoond); 2000 px zodat een kleine roeier nog te zien is
+            // getScaledFrameAtTime returns the frame already rotated (as displayed); 2000 px so a small rower is still visible
             return (mmr.getScaledFrameAtTime((timeSec * 1e6).toLong(), MediaMetadataRetriever.OPTION_CLOSEST, 2000, 2000) ?: error("Geen beeld")).asImageBitmap()
         } finally {
             mmr.release()
         }
     }
 
-    /** Zoek personen op het volledige voorbeeldbeeld en laat [AutoPick] beslissen of de app zelf mag kiezen. */
+    /** Look for people in the full preview frame and let [AutoPick] decide whether the app may choose by itself. */
     override suspend fun autoDecide(preview: ImageBitmap, info: VideoInfo): AutoPick.Decision = try {
         PoseRunner(app, PoseModel.forUse(PoseUse.FindPersons), mode = RunningMode.IMAGE, numPoses = 5).use { pose ->
             val cands = pose.detect(preview.asAndroidBitmap(), 0).mapNotNull { p ->
@@ -147,7 +147,7 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
             AutoPick.decide(cands)
         }
     } catch (e: Exception) {
-        logWarn(TAG, "automatische roeierkeuze mislukt", e)
+        logWarn(TAG, "automatic rower choice failed", e)
         AutoPick.Decision.NeedsTap(AutoPick.NeedsTapReason.NoPerson)
     }
 
@@ -179,7 +179,7 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
         return outcome
     }
 
-    /** Samenvatting van de drone-analyse in de logcat (voor de vergelijking met het lab: `DRONE_SUMMARY ...`). */
+    /** Summary of the drone analysis in logcat (for the comparison with the lab: `DRONE_SUMMARY ...`). */
     private fun logDroneSummary(o: DroneOutcome) {
         val r = o.result
         val f = { x: Double? -> if (x == null) "-" else "%.2f".format(java.util.Locale.US, x) }
@@ -199,7 +199,7 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
 
     override suspend fun thumbnail(uri: String, startSec: Double): ByteArray? {
         val u = Uri.parse(uri)
-        try { app.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { /* niet elke bron kent persistente rechten */ }
+        try { app.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) { /* not every source supports persistent permissions */ }
         return withContext(Dispatchers.IO) { SessionRecorder.thumbnail(app, u, startSec)?.toJpeg() }
     }
 
@@ -254,7 +254,7 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
         return ExportedVideo(file.path, file.length())
     }
 
-    /** Heeft de opname een zijspoor van de live-stand (`sidecars/<naam>.roei.json`), dan komt de GPS daaruit (de analyse zelf wordt altijd opnieuw berekend, zie README). */
+    /** If the recording has a sidecar from live mode (`sidecars/<name>.roei.json`), the GPS comes from it (the analysis itself is always recomputed, see README). */
     private fun withSidecarGps(r: AnalysisResult, uri: Uri): AnalysisResult {
         return try {
             val base = displayName(uri).substringBeforeLast('.')
@@ -263,7 +263,7 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
             val gps = SidecarReader.readGpsOnly(f).gps
             if (gps.isEmpty()) r else r.withGps(gps)
         } catch (e: Exception) {
-            logWarn(TAG, "zijspoor lezen mislukt", e)
+            logWarn(TAG, "reading sidecar failed", e)
             r
         }
     }
@@ -282,5 +282,5 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
     companion object { const val TAG = "RoeiCoach" }
 }
 
-/** De galerij-ViewModel voor Android, zoals voorheen met alleen de `Application`. */
+/** The gallery ViewModel for Android, as before with only the `Application`. */
 fun GalleryViewModel(app: Application): GalleryViewModel = GalleryViewModel(SessionStore(app), AndroidGalleryHost(app), AppSettings.get(app))

@@ -32,7 +32,7 @@ import nl.roeicoach.ui.appVersion
 import nl.roeicoach.ui.rememberAndroidBluetoothAccess
 import nl.roeicoach.ui.theme.RoeiCoachTheme
 
-/** ViewModels die een `Application` nodig hebben via een eigen constructorfunctie (de gedeelde ViewModels in :shared zijn gewone `ViewModel`s zonder Android-types). */
+/** ViewModels that need an `Application` through their own constructor function (the shared ViewModels in :shared are plain `ViewModel`s without Android types). */
 private inline fun <reified T : ViewModel> ComponentActivity.vm(crossinline make: () -> T) = viewModels<T> {
     object : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** De privacylink in de browser openen; lukt dat niet (geen browser), dan een melding. */
+    /** Open the privacy link in the browser; if that fails (no browser), show a message. */
     private fun openUrl(url: String, failedMessage: String) {
         try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (_: Exception) { android.widget.Toast.makeText(this, failedMessage, android.widget.Toast.LENGTH_LONG).show() }
     }
@@ -92,12 +92,12 @@ class MainActivity : ComponentActivity() {
         debugCrewOpen(intent)
     }
 
-    /** Alleen debuggable builds: `--es debug_crew_open <sessie-id>` opent een bewaarde ploegsessie direct in het ploegscherm. */
+    /** Debuggable builds only: `--es debug_crew_open <session-id>` opens a saved crew session directly in the crew screen. */
     private fun debugCrewOpen(intent: Intent) {
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
-        // `--es debug_erg_attach <sessie-id> [--es debug_erg_kind pm5|ftms] [--es debug_erg_offset 0.25]`: koppelt een demo-erg-log dat op de video-inpikken van die sessie past
+        // `--es debug_erg_attach <session-id> [--es debug_erg_kind pm5|ftms] [--es debug_erg_offset 0.25]`: attaches a demo erg log that fits the video catch of that session
         nl.roeicoach.erg.ErgDebugAttach.handle(this, intent)
-        // `--es debug_erg pm5demo|wrdemo|open`: opent het ergometer-testscherm (bij de demo's meteen verbonden); `flow`: de Ergometer-stand (kies zelf het apparaat)
+        // `--es debug_erg pm5demo|wrdemo|open`: opens the ergometer test screen (connected right away for the demos); `flow`: the Ergometer mode (pick the device yourself)
         intent.getStringExtra("debug_erg")?.let { mode ->
             erg.sessionMode = mode == "flow"
             if (mode == "flow") erg.screenOpen = true else erg.open = true
@@ -107,9 +107,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         intent.getStringExtra("debug_crew_open")?.toLongOrNull()?.let { sessions.openCrew(gallery, it) }
-        // `--es debug_drone_open <sessie-id>`: opent een bewaarde drone-sessie (bovenaanzicht) direct in het droneresultaat
+        // `--es debug_drone_open <session-id>`: opens a saved drone session (top view) directly in the drone result
         intent.getStringExtra("debug_drone_open")?.toLongOrNull()?.let { sessions.openDrone(gallery, it) }
-        // `--es debug_render_pdf <bestand.pdf>`: rendert elke pagina naar export/pdfpage-<n>.png (voor het oog; PdfRenderer)
+        // `--es debug_render_pdf <file.pdf>`: renders every page to export/pdfpage-<n>.png (for visual inspection; PdfRenderer)
         intent.getStringExtra("debug_render_pdf")?.let { path ->
             Thread {
                 try {
@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
                         }
                         android.util.Log.i("RoeiCoach", "PDF_RENDERED pages=${r.pageCount}")
                     }
-                } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "pdf renderen mislukt", e) }
+                } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "PDF rendering failed", e) }
             }.start()
         }
     }

@@ -34,15 +34,15 @@ import nl.roeicoach.shared.resources.erg_err_rower_notify
 import nl.roeicoach.shared.resources.erg_note_no_curve
 import nl.roeicoach.ui.str
 
-/** Hoe vaak en hoe snel opnieuw verbonden wordt na een verbroken verbinding (de WaterRower slaapt in, een PM5 raakt buiten bereik). */
+/** How often and how quickly to reconnect after a lost connection (the WaterRower falls asleep, a PM5 goes out of range). */
 data class ReconnectPolicy(val maxAttempts: Int, val baseDelayMs: Long, val maxDelayMs: Long) {
     fun delayMs(attempt: Int): Long = minOf(maxDelayMs, baseDelayMs * (1L shl minOf(attempt - 1, 10)))
 }
 
 /**
- * Gedeelde GATT-kant: verbinden, services ontdekken, één GATT-handeling tegelijk ([GattQueue]), automatisch opnieuw verbinden (begrensd) en gaten markeren. Alle terugmeldingen van Android
- * worden naar de hoofdthread gezet (één thread voor alle logica); de telefoontijd wordt wél meteen in de callback genomen. De subklasse bepaalt welke handelingen er na het ontdekken
- * komen (`setup`) en wat ze met berichten doet. Geen netwerkcode.
+ * Shared GATT side: connecting, discovering services, one GATT operation at a time ([GattQueue]), automatic reconnecting (bounded) and marking gaps. All callbacks from Android
+ * are moved to the main thread (one thread for all logic); the phone time is taken immediately in the callback, though. The subclass decides which operations follow after
+ * discovery (`setup`) and what it does with messages. No network code.
  */
 @SuppressLint("MissingPermission")
 abstract class BleGattSource(
@@ -69,13 +69,13 @@ abstract class BleGattSource(
 
     protected fun nanos() = SystemClock.elapsedRealtimeNanos()
 
-    /** Handelingen na het ontdekken van de services; `has` zegt of een karakteristiek bestaat. Zet ook de mogelijkheden. */
+    /** Operations after discovering the services; `has` tells whether a characteristic exists. Also sets the capabilities. */
     protected abstract fun setup(has: (UUID) -> Boolean): List<GattOp>
 
-    /** Een handeling is mislukt: kritiek? Dan roept de subklasse [fail] aan. */
+    /** An operation failed: critical? Then the subclass calls [fail]. */
     protected open fun onOpFailed(op: GattOp) {}
 
-    /** Een gelezen of gemelde waarde (al als ruw bericht vastgelegd). */
+    /** A read or notified value (already recorded as a raw message). */
     protected open fun onValue(uuid: UUID, value: ByteArray, isRead: Boolean) {}
 
     protected fun setFirmware(text: String?) { firmware = text; val s = hub.state.value; if (s is ErgConnState.Connected) hub.setState(s.copy(firmware = text)) }
@@ -119,7 +119,7 @@ abstract class BleGattSource(
         gatt = null
     }
 
-    /** Verbinding weg of niet gelukt: afronden wat er ligt, opnieuw proberen (begrensd) of opgeven. */
+    /** Connection lost or failed: finish what is pending, retry (bounded) or give up. */
     private fun onLinkDown(t: Long, why: String) {
         if (!wanted) return
         if (everConnected && lostAtNanos == null) lostAtNanos = t
@@ -140,7 +140,7 @@ abstract class BleGattSource(
         attempt = 0
         everConnected = true
         hub.setState(ErgConnState.Connected(deviceName, firmware))
-        lostAtNanos?.let { hub.emit(ErgEvent.Gap(it, nanos(), "verbinding verbroken en hersteld")); lostAtNanos = null } // Gap-tekst gaat alleen naar de log
+        lostAtNanos?.let { hub.emit(ErgEvent.Gap(it, nanos(), "verbinding verbroken en hersteld")); lostAtNanos = null } // Gap text only goes to the log
     }
 
     private fun startOp(op: GattOp): Boolean {
@@ -173,7 +173,7 @@ abstract class BleGattSource(
             handler.post {
                 if (g !== gatt) return@post
                 if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                    // PM5 en ComModule vragen dit zelf ook; hoge prioriteit = korte verbindingsinterval = minder jitter op de telefoontijd
+                    // PM5 and ComModule request this themselves too; high priority = short connection interval = less jitter on the phone time
                     g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
                     g.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
@@ -236,8 +236,8 @@ abstract class BleGattSource(
 }
 
 /**
- * Concept2 PM5. Na de ontdekking: firmware lezen (0x0014), uitleesfrequentie op 250 ms (0x0034 = 2, terugleze ter controle) en meldingen op 0x0080 (alle statussen en stroke data
- * gemultiplexed) plus de krachtcurve op 0x003D en/of 0x0043 voor zover aanwezig (0x0043 is onzeker, zie docs). Zonder een van die twee: `forceCurve = false`.
+ * Concept2 PM5. After discovery: read firmware (0x0014), set the read-out rate to 250 ms (0x0034 = 2, read back to verify) and notifications on 0x0080 (all statuses and stroke data
+ * multiplexed) plus the force curve on 0x003D and/or 0x0043 where present (0x0043 is uncertain, see docs). Without either of those two: `forceCurve = false`.
  */
 class Pm5Source(context: Context, address: String, name: String) :
     BleGattSource(context, address, name, ErgDeviceKind.PM5, ReconnectPolicy(maxAttempts = 6, baseDelayMs = 1000, maxDelayMs = 8000)) {
@@ -260,13 +260,13 @@ class Pm5Source(context: Context, address: String, name: String) :
     override fun onValue(uuid: UUID, value: ByteArray, isRead: Boolean) {
         when (uuid) {
             fwChar -> setFirmware(hub.processor.firmware ?: String(value, Charsets.US_ASCII).trim { it == '\u0000' || it.isWhitespace() })
-            rateChar -> if (isRead) note("uitleesfrequentie PM5 teruggelezen: ${value.firstOrNull()?.toInt() ?: -1} (gevraagd 2 = 250 ms)") // logtekst
+            rateChar -> if (isRead) note("uitleesfrequentie PM5 teruggelezen: ${value.firstOrNull()?.toInt() ?: -1} (gevraagd 2 = 250 ms)") // log text
         }
     }
 }
 
-/** WaterRower (ComModule) of een andere FTMS-roeier: alleen meldingen op Rower Data (0x2AD1). Er wordt NOOIT iets naar het Control Point (of een andere karakteristiek) geschreven. */
-// TODO(stap C, na test met een echte S4): voor het opnieuw verbinden met een slapende WaterRower kan connectGatt(autoConnect = true) beter werken dan de eigen herhaling met autoConnect = false.
+/** WaterRower (ComModule) or another FTMS rower: notifications on Rower Data (0x2AD1) only. NOTHING is EVER written to the Control Point (or any other characteristic). */
+// TODO(step C, after testing with a real S4): for reconnecting to a sleeping WaterRower, connectGatt(autoConnect = true) may work better than our own retry with autoConnect = false.
 class FtmsRowerSource(context: Context, address: String, name: String) :
     BleGattSource(context, address, name, ErgDeviceKind.FTMS_ROWER, ReconnectPolicy(maxAttempts = 12, baseDelayMs = 2000, maxDelayMs = 10_000)) {
     override fun setup(has: (UUID) -> Boolean): List<GattOp> {
@@ -278,7 +278,7 @@ class FtmsRowerSource(context: Context, address: String, name: String) :
     override fun onOpFailed(op: GattOp) { if (op is GattOp.Notify) fail(str(Res.string.erg_err_rower_notify)) }
 }
 
-/** Wat er na het ontdekken van de services gebeurt, als lijst handelingen (puur, testbaar). */
+/** What happens after discovering the services, as a list of operations (pure, testable). */
 enum class SetupError(val res: org.jetbrains.compose.resources.StringResource) { NOT_PM5(Res.string.erg_err_not_pm5), NO_ROWER_DATA(Res.string.erg_err_no_rower_data) }
 
 class SetupPlan(val ops: List<GattOp>, val forceCurve: Boolean = false, val error: SetupError? = null, val noCurve: Boolean = false)
@@ -289,7 +289,7 @@ object ErgSetup {
     private val mux = ErgUuids.pm5(Pm5.MULTIPLEXED)
     private val rower = ErgUuids.shortToUuid(Ftms.ROWER_DATA)
 
-    /** PM5: firmware lezen, uitleesfrequentie 250 ms (0x0034 = 2) schrijven en terugleze, meldingen op 0x0080 en op de krachtcurve (0x003D en/of 0x0043) voor zover aanwezig. */
+    /** PM5: read firmware, write read-out rate 250 ms (0x0034 = 2) and read it back, notifications on 0x0080 and on the force curve (0x003D and/or 0x0043) where present. */
     fun pm5(has: (UUID) -> Boolean): SetupPlan {
         val c3d = has(ErgUuids.pm5(Pm5.FORCE_CURVE))
         val c43 = has(ErgUuids.pm5(Pm5.FORCE_CURVE_NEW))
@@ -303,7 +303,7 @@ object ErgSetup {
         return SetupPlan(ops, c3d || c43, noCurve = !c3d && !c43)
     }
 
-    /** FTMS: alleen meldingen op Rower Data; nooit een schrijfactie. */
+    /** FTMS: notifications on Rower Data only; never a write. */
     fun ftms(has: (UUID) -> Boolean): SetupPlan =
         if (!has(rower)) SetupPlan(emptyList(), error = SetupError.NO_ROWER_DATA) else SetupPlan(listOf(GattOp.Notify(rower)))
 }

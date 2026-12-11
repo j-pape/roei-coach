@@ -29,37 +29,37 @@ import nl.roeicoach.ui.logInfo
 
 enum class OdMode { Mean, Selected, All }
 
-/** Voortgang van de analyse achteraf van een opgeslagen live-opname (zie [SessionsViewModel.analyse]). */
+/** Progress of the after-the-fact analysis of a saved live recording (see [SessionsViewModel.analyse]). */
 class Reanalysis(val sessionId: Long, val done: Int, val total: Int, val startMs: Long)
 
 /**
- * Wat het platform voor de sessies levert (fase 9b-6). Android: Media3, MediaPipe, PdfDocument en FileProvider zoals voorheen (`AndroidSessionsHost` in :app).
- * iOS: voorlopig niets (video's openen, opnieuw analyseren, pdf en delen komen in 9c-1 tot 9c-3); de schermen blokkeren dan die knoppen.
+ * What the platform supplies for the sessions (phase 9b-6). Android: Media3, MediaPipe, PdfDocument and FileProvider as before (`AndroidSessionsHost` in :app).
+ * iOS: nothing for now (opening videos, re-analysing, pdf and sharing come in 9c-1 to 9c-3); the screens then block those buttons.
  */
 interface SessionsHost {
-    /** Kan de app de video achter deze URI nog openen (de toestemming van de fotokiezer vervalt soms)? */
+    /** Can the app still open the video behind this URI (the photo picker permission sometimes expires)? */
     fun videoAvailable(videoUri: String): Boolean
 
-    /** Kan een sessie opnieuw geanalyseerd worden (video decoderen en MediaPipe)? */
+    /** Can a session be re-analysed (decode the video and MediaPipe)? */
     val canReanalyse: Boolean
 
-    /** Analyseert de opgeslagen video van een sessie met het zware model; geeft het resultaat en de instellingen. */
+    /** Analyses the saved video of a session with the heavy model; returns the result and the settings. */
     suspend fun reanalyse(store: SessionStore, e: SessionEntity, onProgress: (done: Int, total: Int) -> Unit): Pair<AnalysisResult, SessionSettings>
 
-    /** Kan het PDF-rapport gemaakt en gedeeld worden? */
+    /** Can the PDF report be created and shared? */
     val canShareReport: Boolean
 
-    /** Maakt het PDF-rapport en opent het deelmenu; gooit een fout als het niet lukt. */
+    /** Creates the PDF report and opens the share menu; throws an error if it fails. */
     suspend fun shareReport(o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts)
 
-    /** Opent een drone-sessie (bovenaanzicht); false als dat op dit platform niet kan. */
+    /** Opens a drone session (top view); false if that is not possible on this platform. */
     suspend fun openDrone(store: SessionStore, gallery: GalleryViewModel, id: Long): Boolean
 
     /** After deleting one or all sessions: the platform can clean up its own files (iOS: the session's video copy). Android: nothing. */
     suspend fun afterDelete(store: SessionStore) {}
 }
 
-/** Stand van de analyse-stand: sessielijst, het geopende overzicht, de keuzes in de grafieken en het delen van het rapport. */
+/** State of the analysis screen: session list, the opened overview, the choices in the charts and the sharing of the report. */
 class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val appVersion: String = "") : ViewModel() {
     var open by mutableStateOf(false)
     val sessions: StateFlow<List<SessionEntity>> = store.observe().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -67,19 +67,19 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
     var current by mutableStateOf<OpenedSession?>(null)
         private set
 
-    // ---- analyse achteraf van een opgeslagen live-opname ----
-    /** Loopt er een analyse achteraf, dan de voortgang; anders null. */
+    // ---- after-the-fact analysis of a saved live recording ----
+    /** If an after-the-fact analysis is running, its progress; otherwise null. */
     var reanalysis by mutableStateOf<Reanalysis?>(null)
         private set
-    /** Melding na een mislukte of onmogelijke analyse (tekst-id), of null. */
+    /** Message after a failed or impossible analysis (text id), or null. */
     var analyseMessage by mutableStateOf<org.jetbrains.compose.resources.StringResource?>(null)
-    /** De geopende sessie die nog niet geanalyseerd is (scherm met de knop "Analyseer"), of null. */
+    /** The opened session that has not been analysed yet (screen with the "Analyseer" button), or null. */
     var pendingOpen by mutableStateOf<SessionEntity?>(null)
     private var analyseJob: Job? = null
 
     /**
-     * Analyseert de opgeslagen video van een sessie met het zware model en vervangt het live-resultaat. Zonder video (verwijderd of rechten vervallen) volgt een melding en blijft
-     * de sessie ongewijzigd. Daarna opent het overzicht van de sessie.
+     * Analyses the saved video of a session with the heavy model and replaces the live result. Without a video (deleted or permission expired) a message follows and
+     * the session stays unchanged. Afterwards the overview of the session opens.
      */
     fun analyse(id: Long) {
         if (reanalysis != null) return
@@ -105,7 +105,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
-                logError(TAG, "analyse achteraf mislukt", t)
+                logError(TAG, "after-the-fact analysis failed", t)
                 analyseMessage = Res.string.session_analyse_failed
             } finally {
                 reanalysis = null
@@ -113,26 +113,26 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
         }
     }
 
-    /** Breekt de analyse achteraf af; de sessie blijft zoals ze was ("nog niet geanalyseerd"). */
+    /** Aborts the after-the-fact analysis; the session stays as it was ("not analysed yet"). */
     fun cancelAnalysis() { analyseJob?.cancel(); reanalysis = null }
     var loading by mutableStateOf(false)
         private set
     var failed by mutableStateOf(false)
         private set
-    /** Gekozen haal (index) of null = het gemiddelde. */
+    /** Chosen stroke (index) or null = the average. */
     var selectedStroke by mutableStateOf<Int?>(null)
     var odMode by mutableStateOf(OdMode.Mean)
     var odShowRef by mutableStateOf(false)
-    /** Referentie voor web, tabel en O-diagram: een andere sessie (id) of null = het gemiddelde van deze sessie. */
+    /** Reference for web, table and O-diagram: another session (id) or null = the average of this session. */
     var refId by mutableStateOf<Long?>(null)
     var extraIds by mutableStateOf<Set<Long>>(emptySet())
     var playing by mutableStateOf(false)
-    /** Debug: maak na het openen meteen het PDF-rapport (intent `debug_session_report`). */
+    /** Debug: create the PDF report right after opening (intent `debug_session_report`). */
     var debugReport = false
     var reportBusy by mutableStateOf(false)
         private set
     var reportFailed by mutableStateOf(false)
-    /** Laatste meting van het heropenen (ms lezen + rekenkern), voor de log en de tests op het toestel. */
+    /** Last measurement of the reopening (ms reading + calculation core), for the log and the tests on the device. */
     var lastOpenMs = 0L
         private set
 
@@ -149,7 +149,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                logError(TAG, "sessie openen mislukt", e)
+                logError(TAG, "opening session failed", e)
                 failed = true
             } finally {
                 loading = false
@@ -157,28 +157,28 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
         }
     }
 
-    /** Opent een drone-sessie (bovenaanzicht) in het droneresultaat, zonder de video opnieuw te decoderen (`drone.json.gz`). */
+    /** Opens a drone session (top view) in the drone result, without decoding the video again (`drone.json.gz`). */
     fun openDrone(gallery: GalleryViewModel, id: Long) {
         viewModelScope.launch {
             try {
                 val t0 = elapsedMs()
                 if (host.openDrone(store, gallery, id)) logInfo(TAG, "SESSION_OPENED id=$id drone ms=${elapsedMs() - t0}")
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "dronesessie openen mislukt", e); failed = true }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "opening drone session failed", e); failed = true }
         }
     }
 
-    /** Opent de ploeganalyse van een ploegsessie (de sessie van de slag met boatType) in het ploegscherm. */
+    /** Opens the crew analysis of a crew session (the session of the stroke seat with boatType) in the crew screen. */
     fun openCrew(gallery: GalleryViewModel, id: Long) {
         viewModelScope.launch {
             try {
                 val c = store.openCrew(id) ?: return@launch
                 gallery.showCrew(c.entity.videoUri, c.crew, id, c.entity.boatType ?: "")
                 gallery.galleryOpen = true
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "ploegsessie openen mislukt", e) }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "opening crew session failed", e) }
         }
     }
 
-    /** Verwijdert alle bewaarde analyses (de video's blijven staan). */
+    /** Deletes all saved analyses (the videos remain). */
     fun deleteAll() = viewModelScope.launch { store.deleteAll(); host.afterDelete(store); closeSession(); refId = null }
 
     fun closeSession() { current = null; failed = false; playing = false; selectedStroke = null; pendingOpen = null }
@@ -188,7 +188,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
         current?.let { if (it.entity.id == id) current = OpenedSession(it.entity.copy(name = name.trim().ifEmpty { null }), it.result, it.derived) }
     }
 
-    /** Neemt een haal mee in het gemiddelde of sluit hem uit (alleen halen die in aanmerking komen); bewaart de keuze bij de sessie. */
+    /** Includes a stroke in the average or excludes it (only strokes that qualify); saves the choice with the session. */
     fun toggleInMean(index: Int) {
         val o = current ?: return
         val d = o.derived
@@ -197,7 +197,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
         applySelection(o, (if (index in now) now - index else now + index).sorted())
     }
 
-    /** Terug naar de automatische keuze (de 5 meest consistente halen). */
+    /** Back to the automatic choice (the 5 most consistent strokes). */
     fun resetSelection() { current?.let { applySelection(it, null) } }
 
     private fun applySelection(o: OpenedSession, manual: List<Int>?) {
@@ -219,10 +219,10 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
         extraIds = extraIds - id
     }
 
-    /** Kan de app de video van deze sessie nog openen (de toestemming van de photo picker vervalt soms)? */
+    /** Can the app still open the video of this session (the photo picker permission sometimes expires)? */
     fun videoAvailable(e: SessionEntity): Boolean = host.videoAvailable(e.videoUri)
 
-    /** Opent het afspeelscherm op de gekozen haal met "haal herhalen" aan. */
+    /** Opens the playback screen on the chosen stroke with "repeat stroke" on. */
     fun play(gallery: GalleryViewModel, stroke: Int) {
         val o = current ?: return
         gallery.ergManualSaver = { id, ms -> viewModelScope.launch { store.setErgManual(id, ms) } }
@@ -230,7 +230,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
         playing = true
     }
 
-    /** Opent de speler op videotijd `sec` (pauze), voor "toon moment" bij een erg-bevinding. */
+    /** Opens the player at video time `sec` (paused), for "show moment" on an erg finding. */
     fun playAt(gallery: GalleryViewModel, sec: Double) {
         val o = current ?: return
         gallery.ergManualSaver = { id, ms -> viewModelScope.launch { store.setErgManual(id, ms) } }
@@ -239,7 +239,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
         playing = true
     }
 
-    /** Alleen debug (`--es debug_session_play 1`): speelt de net geopende sessie af zodra ze geladen is (voor de tests op de emulator zonder tikken). */
+    /** Debug only (`--es debug_session_play 1`): plays the just-opened session as soon as it is loaded (for the tests on the emulator without taps). */
     fun debugAutoPlay(gallery: GalleryViewModel) {
         viewModelScope.launch {
             var waited = 0
@@ -250,7 +250,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
 
     fun stopPlaying(gallery: GalleryViewModel) { gallery.reset(); playing = false }
 
-    /** Maakt het PDF-rapport van de geopende sessie en opent het deelmenu. */
+    /** Creates the PDF report of the opened session and opens the share menu. */
     fun shareReport(texts: Texts) {
         val o = current ?: return
         if (reportBusy) return
@@ -264,7 +264,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                logError(TAG, "rapport maken mislukt", e)
+                logError(TAG, "creating report failed", e)
                 reportFailed = true
             } finally {
                 reportBusy = false

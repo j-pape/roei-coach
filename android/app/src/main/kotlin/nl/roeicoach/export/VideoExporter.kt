@@ -39,20 +39,20 @@ import java.util.Locale
 
 private class StopExport : RuntimeException()
 
-/** Schermdichtheid waarmee het skelet en de grafiek worden getekend (dp naar pixels). */
+/** Screen density used to draw the skeleton and the chart (dp to pixels). */
 private const val DENSITY = 2f
 
 /**
- * Exporteert de analysevideo als MP4 met alles ingebrand: de ingezoomde roeier als hoofdbeeld (volgcamera-venster uit :core), het volle beeld
- * klein linksonder, dun skelet/beenmodel, HUD (tijd, SPM), catch/finish-flits en de krachtbron-grafiek rechtsonder.
+ * Exports the analysis video as MP4 with everything burned in: the zoomed-in rower as the main image (follow-camera window from :core), the full frame
+ * small at the bottom left, thin skeleton/leg model, HUD (time, SPM), catch/finish flash and the force source chart at the bottom right.
  *
- * Alternatief voor Media3 Transformer met overlay-effecten (niet gekozen): de inzet en het ingezoomde hoofdbeeld hebben elk een eigen,
- * per frame wisselend uitsnede van hetzelfde bronframe, en Transformer kan een bronframe niet twee keer met verschillende uitsneden
- * samenstellen. Hier wordt per frame dezelfde decode (`VideoDecoder`) en dezelfde snelle crop (`YuvCrop`) gebruikt als de analyse, het skelet en de
- * grafiek worden met precies dezelfde tekencode als de Compose-overlay getekend (`drawSkeleton`, `drawChart` via `CanvasDrawScope` op een
- * bitmap, één bron van waarheid) en de beelden gaan als YUV-buffers met eigen tijdstempels naar een H.264-encoder (MediaCodec) en MediaMuxer.
- * Het originele geluid wordt zonder hercodering overgenomen (AAC-passthrough, kost geen kwaliteit en weinig ruimte; de coach hoort de
- * aanwijzingen en het roeigeluid).
+ * Alternative to Media3 Transformer with overlay effects (not chosen): the inset and the zoomed-in main image each have their own
+ * crop of the same source frame that changes per frame, and Transformer cannot compose one source frame twice with different crops.
+ * Here, per frame, the same decode (`VideoDecoder`) and the same fast crop (`YuvCrop`) are used as in the analysis, the skeleton and the
+ * chart are drawn with exactly the same drawing code as the Compose overlay (`drawSkeleton`, `drawChart` via `CanvasDrawScope` on a
+ * bitmap, one source of truth) and the images go as YUV buffers with their own timestamps to an H.264 encoder (MediaCodec) and MediaMuxer.
+ * The original audio is carried over without re-encoding (AAC passthrough, costs no quality and little space; the coach hears the
+ * cues and the rowing sound).
  */
 object VideoExporter {
     private const val MIME = MediaFormat.MIMETYPE_VIDEO_AVC
@@ -142,7 +142,7 @@ object VideoExporter {
             out.delete()
             throw e
         }
-        // einde: EOS naar de encoder en leegdrukken
+        // end: EOS to the encoder and drain it
         while (true) {
             val idx = encoder.dequeueInputBuffer(5_000)
             if (idx >= 0) { encoder.queueInputBuffer(idx, 0, 0, done * 1_000_000L / fps.toLong(), MediaCodec.BUFFER_FLAG_END_OF_STREAM); break }
@@ -150,7 +150,7 @@ object VideoExporter {
         }
         drain(true)
         encoder.stop(); encoder.release()
-        // geluid: rechtstreeks overnemen tot het einde van de video
+        // audio: copy directly up to the end of the video
         if (audio != null && started) audio.copyTo(muxer, audioTrack, lastVideoPtsUs)
         audio?.release()
         if (started) muxer.stop()
@@ -158,7 +158,7 @@ object VideoExporter {
     }
 }
 
-/** Geluidsspoor van de bronvideo, vanaf `startSec`, voor de passthrough naar de MP4. */
+/** Audio track of the source video, from `startSec`, for the passthrough to the MP4. */
 private class AudioSource private constructor(private val ex: MediaExtractor, val format: MediaFormat, private val startUs: Long) {
     fun copyTo(muxer: MediaMuxer, track: Int, endUs: Long) {
         val buf = ByteBuffer.allocate(256 * 1024)
@@ -198,7 +198,7 @@ private class AudioSource private constructor(private val ex: MediaExtractor, va
     }
 }
 
-/** Stelt per frame het beeld samen: hoofdbeeld (volgcamera), klein venster, skelet, grafiek, HUD en flits. */
+/** Composes the image per frame: main image (follow camera), small window, skeleton, chart, HUD and flash. */
 private class FrameComposer(private val result: AnalysisResult, private val opts: ExportOptions, private val w: Int, private val h: Int) {
     private val main = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     private val mainCanvas = AndroidCanvas(main)
@@ -228,11 +228,11 @@ private class FrameComposer(private val result: AnalysisResult, private val opts
         val vw = result.video.width.toDouble(); val vh = result.video.height.toDouble()
         val win = followWindow(result, t)
         val mainRoi = if (win != null) FollowWindow.coverRoi(win, vw, vh, w.toDouble() / h) else fullRoi
-        // hoofdbeeld
+        // main image
         YuvCrop.cropToArgb(frame, mainRoi, rot, w, h, mainPx)
         main.setPixels(mainPx, 0, w, 0, 0, w, h)
         withDraw(main) { drawSkeleton(result, t, opts.legsModel, if (win != null) mainRoi else null, false, opts.bothSides, false, opts.trail) }
-        // klein venster met het volle beeld
+        // small window with the full frame
         YuvCrop.cropToArgb(frame, fullRoi, rot, sw, sh, smallPx)
         small.setPixels(smallPx, 0, sw, 0, 0, sw, sh)
         withDraw(small) { drawSkeleton(result, t, opts.legsModel, null, false, opts.bothSides, false, opts.trail) }
@@ -240,10 +240,10 @@ private class FrameComposer(private val result: AnalysisResult, private val opts
         mainCanvas.drawBitmap(small, margin, h - sh - margin, null)
         paint.style = Paint.Style.STROKE; paint.strokeWidth = 2f; paint.color = 0xCCFFFFFF.toInt()
         mainCanvas.drawRect(margin, h - sh - margin, margin + sw, h - margin, paint)
-        // krachtbron rechtsonder
+        // force source at the bottom right
         drawChartPanel(t)
         mainCanvas.drawBitmap(chart, w - cw - margin, h - ch - margin, null)
-        // HUD en flits
+        // HUD and flash
         drawHud(t)
         main.getPixels(mainPx, 0, w, 0, 0, w, h)
         return mainPx

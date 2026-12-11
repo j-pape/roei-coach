@@ -12,11 +12,11 @@ import java.io.File
 import nl.roeicoach.data.attachErg
 
 /**
- * Demo-erg-log dat op de inpikken van een bestaande video-analyse past (debug en end-to-end tests): de halen van het log beginnen `offsetSec` vóór de inpikken, zodat de synchronisatie
- * die verschuiving (en bij FTMS de gewone meldvertraging erbovenop) moet terugvinden. `lateModulo` en `doubleEvery` (standaard 3: late piek bij k % 3 == 1, dubbele piek bij k % 3 == 0) zorgen dat de bevindingen van de gecombineerde analyse zichtbaar zijn. Het log gebruikt dezelfde bytes en parsers als de demo-bronnen; de telefoonklok volgt uit `clock` (REALTIME).
+ * Demo erg log that fits the catches of an existing video analysis (debug and end-to-end tests): the strokes of the log start `offsetSec` before the catches, so the synchronisation
+ * has to find that shift (and, for FTMS, the usual notification delay on top). `lateModulo` and `doubleEvery` (default 3: late peak at k % 3 == 1, double peak at k % 3 == 0) make the findings of the combined analysis visible. The log uses the same bytes and parsers as the demo sources; the phone clock follows from `clock` (REALTIME).
  */
 object DemoErgLog {
-    /** Een synthetische klok: de telefoontijd van videotijd 0 is `frame0CameraNs` (bron REALTIME). */
+    /** A synthetic clock: the phone time of video time 0 is `frame0CameraNs` (source REALTIME). */
     val SYNTHETIC_CLOCK = SidecarClock(1_000_000_000_000L, "REALTIME", 0L, 0L)
 
     fun packets(kind: ErgDeviceKind, catches: List<Double>, offsetSec: Double, clock: SidecarClock = SYNTHETIC_CLOCK, seed: Int = 7, lateModulo: Int = 3, doubleEvery: Int = 3): List<RawErgPacket> {
@@ -28,7 +28,7 @@ object DemoErgLog {
         return timed.map { RawErgPacket(it.characteristic, it.bytes, clock.frame0CameraNs + it.atNanos) }
     }
 
-    /** Schrijft het log als gz-JSONL zoals de recorder dat doet (met kopregel) en geeft het bestand. */
+    /** Writes the log as gz-JSONL the way the recorder does (with header line) and returns the file. */
     fun write(file: File, kind: ErgDeviceKind, catches: List<Double>, offsetSec: Double, clock: SidecarClock = SYNTHETIC_CLOCK, seed: Int = 7, lateModulo: Int = 3, doubleEvery: Int = 3): File {
         val pk = packets(kind, catches, offsetSec, clock, seed, lateModulo, doubleEvery)
         val name = if (kind == ErgDeviceKind.DEMO_WATERROWER || kind == ErgDeviceKind.FTMS_ROWER) "Demo WaterRower" else "Demo PM5"
@@ -42,8 +42,8 @@ object DemoErgLog {
 }
 
 /**
- * Alleen debug-builds: `--es debug_erg_attach <sessie-id> [--es debug_erg_kind pm5|ftms] [--es debug_erg_offset 0.25]` maakt een demo-erg-log dat op de video-inpikken van die (reeds bewaarde)
- * sessie past en koppelt het eraan (zoals na een echte opname), zodat de speler en de synchronisatie op een echte clip te zien zijn. Logcat: `ERG_ATTACHED`.
+ * Debug builds only: `--es debug_erg_attach <session-id> [--es debug_erg_kind pm5|ftms] [--es debug_erg_offset 0.25]` creates a demo erg log that fits the video catches of that (already saved)
+ * session and attaches it (as after a real recording), so the player and the synchronisation can be seen on a real clip. Logcat: `ERG_ATTACHED`.
  */
 object ErgDebugAttach {
     fun handle(ctx: Context, intent: Intent) {
@@ -61,7 +61,7 @@ object ErgDebugAttach {
                     val sync = ErgJson.syncFromJson(e.ergSyncJson!!)
                     android.util.Log.i("RoeiCoach", "ERG_ATTACHED id=$id kind=$kind strokes=${catches.size} quality=${sync.quality} offsetMs=${"%.1f".format(sync.offsetSec * 1000)} driftPpm=${"%.1f".format(sync.driftPpm)} matched=${sync.matched} spreadMs=${sync.spreadMs}")
                 }
-            } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "debug_erg_attach mislukt", e) }
+            } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "debug_erg_attach failed", e) }
         }, "erg-attach").start()
     }
 }

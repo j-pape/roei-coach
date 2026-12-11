@@ -5,8 +5,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 
 /**
- * Het merkteken (roeier bij de vangst, huisstijl variatie A) getekend op een [Canvas], voor PDF-rapporten.
- * Zelfde geometrie als shared/src/commonMain/composeResources/drawable/logo_merk.xml en docs/huisstijl/roeier-merk.svg (viewBox 18..90 = de tegel).
+ * The brand mark (rower at the catch, house style variation A) drawn on a [Canvas], for PDF reports.
+ * Same geometry as shared/src/commonMain/composeResources/drawable/logo_merk.xml and docs/huisstijl/roeier-merk.svg (viewBox 18..90 = the tile).
  */
 object BrandMark {
     private const val NAVY = 0xFF0B2A4A.toInt()
@@ -26,7 +26,7 @@ object BrandMark {
         this.style = style; this.color = color; strokeWidth = width; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
     }
 
-    /** Tekent de tegel met roeier met de linkerbovenhoek op (x, y) en zijde `size`. */
+    /** Draws the tile with the rower with its top-left corner at (x, y) and side `size`. */
     fun draw(c: Canvas, x: Float, y: Float, size: Float) {
         c.save()
         c.translate(x, y)

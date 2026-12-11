@@ -7,8 +7,8 @@ import android.os.PowerManager
 import android.os.SystemClock
 
 /**
- * Batterij (%, lading in µAh, stroom) en thermische status (PowerManager) elke [intervalMs] ms, sinds de start van de live-stand.
- * Verbruik = verschil in `BATTERY_PROPERTY_CHARGE_COUNTER` (µAh) met de eerste meting; op de emulator geeft de batterij geen betrouwbare waarden.
+ * Battery (%, charge in µAh, current) and thermal status (PowerManager) every [intervalMs] ms, since the start of the live mode.
+ * Consumption = difference in `BATTERY_PROPERTY_CHARGE_COUNTER` (µAh) from the first measurement; on the emulator the battery gives no reliable values.
  */
 class DeviceMonitor(private val context: Context, private val intervalMs: Long = 10_000) {
     private val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
@@ -37,7 +37,7 @@ class DeviceMonitor(private val context: Context, private val intervalMs: Long =
 
     fun stop() { running = false; thread?.interrupt() }
 
-    /** Verbruik sinds de eerste meting in mAh (positief = ontladen); null zonder lading-teller. */
+    /** Consumption since the first measurement in mAh (positive = discharging); null without a charge counter. */
     fun consumedMah(): Double? = synchronized(samples) {
         val a = samples.firstOrNull()?.chargeUah ?: return null
         val b = samples.lastOrNull()?.chargeUah ?: return null

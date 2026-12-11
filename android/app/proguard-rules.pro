@@ -1,29 +1,29 @@
-# R8-regels voor de release-build (minify + resource shrinking). Aanvullend op proguard-android-optimize.txt en de
-# consumer-regels die de bibliotheken zelf meeleveren (Room, CameraX, Media3, Compose, Play-services).
+# R8 rules for the release build (minify + resource shrinking). In addition to proguard-android-optimize.txt and the
+# consumer rules that the libraries ship themselves (Room, CameraX, Media3, Compose, Play services).
 
-# MediaPipe Tasks: JNI roept Java-klassen en -velden aan op naam, en de protobuf-lite-berichten worden via reflectie gelezen.
+# MediaPipe Tasks: JNI calls Java classes and fields by name, and the protobuf-lite messages are read through reflection.
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.protobuf.** { *; }
 -keep class com.google.mediapipe.proto.** { *; }
 -dontwarn com.google.mediapipe.**
 -dontwarn com.google.protobuf.**
-# Flogger (door MediaPipe gebruikt) zoekt de aanroeper via klassenamen op de stack; zonder deze regel crasht Graph.<clinit> met
-# "no caller found on the stack for: FluentLogger" zodra R8 de klassen hernoemt (gevonden bij de release-test op de emulator).
+# Flogger (used by MediaPipe) looks up the caller via class names on the stack; without this rule Graph.<clinit> crashes with
+# "no caller found on the stack for: FluentLogger" as soon as R8 renames the classes (found in the release test on the emulator).
 -keep class com.google.common.flogger.** { *; }
 -dontwarn com.google.common.flogger.**
 
-# annotatie- en autovalue-bibliotheken die MediaPipe compileert maar niet meelevert
+# annotation and autovalue libraries that MediaPipe compiles against but does not ship
 -dontwarn javax.annotation.**
 -dontwarn com.google.auto.value.**
 -dontwarn autovalue.shaded.**
 
-# Room: de gegenereerde *_Impl-klassen worden via Class.forName gevonden (de Room-consumerregels dekken dit meestal; expliciet voor de zekerheid).
+# Room: the generated *_Impl classes are found via Class.forName (the Room consumer rules usually cover this; explicit to be safe).
 -keep class * extends androidx.room.RoomDatabase { *; }
 -keep @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao class * { *; }
 
-# Rekenkern: wordt door de app aangeroepen en bevat geen reflectie, maar JSON-velden worden met org.json op naam geschreven; geen extra regels nodig.
+# Computation core: called by the app and contains no reflection, but JSON fields are written by name with org.json; no extra rules needed.
 
-# Leesbare stacktraces bij een crash uit Play Console (mapping.txt zit in de AAB)
+# Readable stack traces for a crash from Play Console (mapping.txt is in the AAB)
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

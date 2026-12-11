@@ -246,7 +246,7 @@ import nl.roeicoach.shared.resources.sessions_empty
 import nl.roeicoach.shared.resources.sessions_intro
 import nl.roeicoach.shared.resources.sessions_title
 
-/** Stand 3: lijst met bewaarde analyses en per analyse het overzicht voor het nagesprek. */
+/** Mode 3: list of saved analyses and per analysis the overview for the debrief. */
 @Composable
 fun SessionsScreen(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () -> Unit) {
     val o = vm.current
@@ -260,7 +260,7 @@ fun SessionsScreen(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () 
             else -> onBack()
         }
     }
-    // terug verliest nooit werk: tijdens de analyse eerst vragen; afbreken laat de sessie "nog niet geanalyseerd"
+    // back never loses work: ask first during the analysis; aborting leaves the session "not analysed yet"
     if (confirmCancel && vm.reanalysis != null) {
         AlertDialog(
             onDismissRequest = { confirmCancel = false }, title = { Text(stringResource(Res.string.analysing_cancel_title)) },
@@ -297,7 +297,7 @@ fun SessionsScreen(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () 
     }
 }
 
-// ---------------------------------------------------------------- lijst
+// ---------------------------------------------------------------- list
 
 @Composable
 private fun SessionList(vm: SessionsViewModel, gallery: GalleryViewModel, onBack: () -> Unit) {
@@ -346,7 +346,7 @@ private fun SessionRow(vm: SessionsViewModel, gallery: GalleryViewModel, s: Sess
                 Text(s.displayName(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 val date = formatDateTimeNl(s.createdAt)
                 Text("$date · " + stringResource(if (s.source == "live") Res.string.session_source_live else Res.string.session_source_gallery), style = MaterialTheme.typography.bodySmall)
-                // opname in de Ergometer-stand: herkenbaar met het apparaat
+                // recording in Ergometer mode: recognisable by the device
                 s.ergKind?.let { ergKind -> Text("\uD83D\uDEA3 " + stringResource(Res.string.session_erg_label, s.ergName ?: ergKind) + (if (ergKind.startsWith("DEMO")) " · " + stringResource(Res.string.erg_demo_label) else ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary) }
                 if (s.needsAnalysis) Text(stringResource(Res.string.session_pending_short), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold)
                 else if (drone) Text(
@@ -394,9 +394,9 @@ private fun HeightDialog(initial: Int?, onDismiss: () -> Unit, onSave: (Int?) ->
     )
 }
 
-// ---------------------------------------------------------------- overzicht
+// ---------------------------------------------------------------- overview
 
-/** Kaart met afgeronde hoeken, een titel, optioneel een uitleg en een uitklapbare "Bron" met de onderbouwing van wat de kaart toont. */
+/** Card with rounded corners, a title, optionally an explanation and a collapsible "Bron" with the justification of what the card shows. */
 @Composable
 private fun Section(title: String, hint: String? = null, source: List<SourceNote>? = null, content: @Composable () -> Unit) {
     var showSource by remember { mutableStateOf(false) }
@@ -631,7 +631,7 @@ private fun OtherCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts, onH
             val sd = if (v.size > 1) kotlin.math.sqrt(v.sumOf { (it - m) * (it - m) } / (v.size - 1)) else 0.0
             return texts.s(Res.string.ov_f_deg, texts.num(m, 0), texts.num(sd, 0))
         }
-        // kniehoeken zijn sinds 0.5.0 uit de kerngetallen (de benen worden alleen nog beoordeeld op de afstand heup-voetenbord); de kolommen blijven in Room
+        // knee angles have been out of the key figures since 0.5.0 (the legs are now only judged on the hip-foot stretcher distance); the columns remain in Room
         val speeds = d.strokes.mapNotNull { it.gpsSpeedMps }
         if (speeds.isNotEmpty()) {
             val v = speeds.average()
@@ -871,8 +871,8 @@ private fun SeqCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts) {
 }
 
 /**
- * Ergometer (stap E): bij de PM5 de gemiddelde krachtcurve van de drive met de band p25-p75 (zelfde stijl als de hoekgrafieken), bij een WaterRower het vermogen per haal; daaronder de
- * bevindingen van de combinatie met de video met "toon moment" (de speler springt naar dat moment, met de handmatige schuif verrekend). Alleen bij een opname in de Ergometer-stand.
+ * Ergometer (step E): for the PM5 the average force curve of the drive with the p25-p75 band (same style as the angle charts), for a WaterRower the power per stroke; below it the
+ * findings of the combination with the video with "toon moment" (the player jumps to that moment, adjusted for the manual slider). Only for a recording in Ergometer mode.
  */
 @Composable
 private fun ErgCard(vm: SessionsViewModel, o: OpenedSession, gallery: GalleryViewModel, videoOk: Boolean) {
@@ -907,7 +907,7 @@ private fun ErgCard(vm: SessionsViewModel, o: OpenedSession, gallery: GalleryVie
             val col = when (f.severity) {
                 nl.roeicoach.core.erg.ErgSeverity.INFO -> if (isSystemInDarkTheme()) nl.roeicoach.ui.theme.Semantic.NeutralDark else nl.roeicoach.ui.theme.Brand.Muted
                 nl.roeicoach.core.erg.ErgSeverity.NOTICE -> nl.roeicoach.ui.theme.Semantic.Caution
-                nl.roeicoach.core.erg.ErgSeverity.WARN -> MaterialTheme.colorScheme.error // Semantic.Warn (donker: WarnDark)
+                nl.roeicoach.core.erg.ErgSeverity.WARN -> MaterialTheme.colorScheme.error // Semantic.Warn (dark: WarnDark)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.padding(top = 5.dp).size(10.dp).clip(CircleShape).background(col))
@@ -959,9 +959,9 @@ private fun TimeCard(vm: SessionsViewModel, o: OpenedSession, texts: Texts) {
 private fun model(o: OpenedSession, sel: Int?, ref: Reference?, texts: Texts): ReportModel = remember(o, sel, ref?.id, texts) { buildReport(o, sel?.takeIf { it in o.derived.strokes.indices }, ref, texts) }
 
 
-// ---------------------------------------------------------------- analyse achteraf
+// ---------------------------------------------------------------- after-the-fact analysis
 
-/** Voortgang van de analyse achteraf (zelfde opzet als de galerij-analyse); het scherm blijft aan zolang ze loopt. */
+/** Progress of the after-the-fact analysis (same set-up as the gallery analysis); the screen stays on while it runs. */
 @Composable
 private fun ReanalysisContent(s: Reanalysis, onCancel: () -> Unit) {
     KeepScreenOn()
@@ -980,7 +980,7 @@ private fun ReanalysisContent(s: Reanalysis, onCancel: () -> Unit) {
     }
 }
 
-/** Een sessie die nog niet geanalyseerd is: uitleg en de knop "Analyseer" (of de melding dat de video er niet meer is). */
+/** A session that has not been analysed yet: explanation and the "Analyseer" button (or the message that the video is no longer there). */
 @Composable
 private fun PendingContent(vm: SessionsViewModel, s: SessionEntity) {
     val available = remember(s.id) { vm.host.canReanalyse && vm.host.videoAvailable(s.videoUri) }

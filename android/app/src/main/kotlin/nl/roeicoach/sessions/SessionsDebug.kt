@@ -5,12 +5,12 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 
 /**
- * Alleen in debuggable builds: opent de analyse-stand vanuit een intent (adb, zonder tikken), voor de tests op de emulator.
+ * Debuggable builds only: opens the analysis mode from an intent (adb, without tapping), for the tests on the emulator.
  *   adb shell am start -n nl.roeicoach/.MainActivity --es debug_sessions list|<id> [--es debug_session_stroke 4] [--es debug_session_od mean|selected|all]
  *       [--es debug_session_ref <id>] [--es debug_session_extra 2,3] [--es debug_session_report 1]
  */
 object SessionsDebug {
-    /** Zet de pagina's van een PDF om naar PNG (2x) in `<files>/pages/<naam>-<n>.png`, om het rapport op de emulator te bekijken (`--es debug_render_pdf <pad>`). */
+    /** Converts the pages of a PDF to PNG (2x) in `<files>/pages/<name>-<n>.png`, to view the report on the emulator (`--es debug_render_pdf <path>`). */
     fun renderPdf(context: Context, pdf: java.io.File) {
         Thread {
             try {
@@ -26,7 +26,7 @@ object SessionsDebug {
                         android.util.Log.i("RoeiCoach", "PDF_RENDERED pages=" + r.pageCount + " dir=" + dir)
                     }
                 }
-            } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "PDF renderen mislukt", e) }
+            } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "PDF rendering failed", e) }
         }.start()
     }
 

@@ -16,29 +16,29 @@ import nl.roeicoach.sessions.SessionsScreen
 import nl.roeicoach.sessions.SessionsViewModel
 
 /**
- * Wat een platform zelf invult in de gedeelde navigatie. Alles is optioneel: `null` betekent "niet beschikbaar op dit platform" (op iOS: Live, drone, de erg-camera en het
- * debug-testscherm; de knop is dan uitgeschakeld of weg).
+ * What a platform fills in itself in the shared navigation. Everything is optional: `null` means "not available on this platform" (on iOS: Live, drone, the erg camera and the
+ * debug test screen; the button is then disabled or gone).
  */
 class NavSlots(
-    /** Heeft Live (camera) zijn eigen toestand en beeld in :app? `liveOpen` zegt of het scherm nu open is; `live` tekent het; `onLive` opent het. */
+    /** Does Live (camera) have its own state and view in :app? `liveOpen` says whether the screen is currently open; `live` draws it; `onLive` opens it. */
     val liveOpen: Boolean = false,
     val live: (@Composable (onAnalyse: (Long) -> Unit) -> Unit)? = null,
     val onLive: (() -> Unit)? = null,
-    /** De drone-weergave in de galerij (bovenaanzicht). */
+    /** The drone view in the gallery (top view). */
     val drone: (@Composable (s: GalleryState.DroneDone, player: VideoPlayer, onClose: () -> Unit) -> Unit)? = null,
-    /** De camera-fase van de Ergometer-stand (Live met erg-HUD). */
+    /** The camera phase of the Ergometer mode (Live with erg HUD). */
     val ergCamera: (@Composable (onBack: () -> Unit, onAnalysis: (Long?) -> Unit) -> Unit)? = null,
-    /** Het debug-testscherm voor de ergometer (alleen debuggable Android). */
+    /** The debug test screen for the ergometer (debuggable Android only). */
     val ergDebug: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     val onOpenUrl: (url: String, failedMessage: String) -> Unit = { _, _ -> },
 )
 
-/** Scherm waarmee de app (op iOS voor de CI-schermafdrukken) direct begint. */
+/** Screen the app (on iOS for the CI screenshots) starts with directly. */
 enum class StartScreen { Home, Help, Settings, Sessions, Report, Gallery, Player, Crew, Erg }
 
 /**
- * De navigatieketen van de app, gelijk voor Android en iOS: geen bibliotheek maar een rij `if`s op de vlaggen in de ViewModels (zoals sinds de eerste versie).
- * Volgorde van boven naar beneden: Ergometer, Live, Galerij (met speler en ploegscherm), Sessies (met het rapport), Instellingen, Help, Home.
+ * The navigation chain of the app, the same for Android and iOS: no library but a row of `if`s on the flags in the ViewModels (as since the first version).
+ * Order from top to bottom: Ergometer, Live, Gallery (with player and crew screen), Sessions (with the report), Settings, Help, Home.
  */
 @Composable
 fun AppNav(

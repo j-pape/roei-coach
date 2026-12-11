@@ -97,7 +97,7 @@ import nl.roeicoach.shared.resources.web_pressureDecay
 import nl.roeicoach.shared.resources.web_recoverSec
 import nl.roeicoach.shared.resources.web_trunkPeakPos
 
-/** Kentallen per groep, in de volgorde van de tabel. */
+/** Figures per group, in the order of the table. */
 val KPI_GROUPS: List<Pair<String, List<String>>> = listOf(
     "stroke" to listOf("length", "peakSpeed", "peakPos", "meanSpeed"),
     "rhythm" to listOf("spm", "driveSec", "recoverSec", "rhythm"),
@@ -138,11 +138,11 @@ private val WEB_LABEL = mapOf(
     "recoverSec" to Res.string.web_recoverSec, "peakPos" to Res.string.web_peakPos,
 )
 
-/** Teksten en getalweergave voor het overzicht en het PDF-rapport; één plek, zodat scherm en rapport hetzelfde zeggen. `meters` = lengtes in m (lengte roeier bekend) in plaats van T. */
+/** Texts and number formatting for the overview and the PDF report; one place, so that screen and report say the same. `meters` = lengths in m (rower length known) instead of T. */
 class Texts(val torsoM: Double, val meters: Boolean, val appVersion: String = "") {
     fun s(id: org.jetbrains.compose.resources.StringResource, vararg a: Any): String = str(id, *a)
     fun kpiLabel(id: String): String = s(KPI_LABEL.getValue(id))
-    /** Korte naam voor de kerngetallen: zonder eenheid tussen haakjes. */
+    /** Short name for the key figures: without the unit in parentheses. */
     fun shortLabel(id: String): String = when (id) {
         "length" -> s(Res.string.rp_key_length)
         "peakSpeed" -> s(Res.string.rp_key_peak)
@@ -165,7 +165,7 @@ class Texts(val torsoM: Double, val meters: Boolean, val appVersion: String = ""
         KpiUnit.Ms -> "ms"
     }
 
-    /** Waarde van een kental in de gekozen eenheid, of "—" als die ontbreekt. Indicatieve kentallen krijgen een "≈" ervoor. */
+    /** Value of a figure in the chosen unit, or "—" if it is missing. Indicative figures get a "≈" in front. */
     fun value(id: String, v: Double?): String {
         if (v == null) return "—"
         val meta = KPI_META.getValue(id)
@@ -185,7 +185,7 @@ class Texts(val torsoM: Double, val meters: Boolean, val appVersion: String = ""
     fun speedUnit(): String = if (meters) "m/s" else "T/s"
     fun lenValue(t: Double): Double = if (meters) t * torsoM else t
 
-    /** Eén zin per afwijking, in coachtaal. */
+    /** One sentence per deviation, in coaching language. */
     fun finding(kind: SequenceFindingKind, leadMs: Double, firm: Boolean): String {
         val ms = roundL(leadMs / 10.0) * 10
         return when (kind) {
@@ -196,11 +196,11 @@ class Texts(val torsoM: Double, val meters: Boolean, val appVersion: String = ""
         }
     }
 
-    /** Volledige volgorde-uitspraak voor een haal: drive en recover, met voorbehoud als de haal onzeker is. */
+    /** Full sequence statement for a stroke: drive and recovery, with a reservation if the stroke is uncertain. */
     fun sequenceLines(t: SequenceTiming): List<String> {
         val out = ArrayList<String>()
         if (t.statement == SequenceStatement.None) return listOf(s(Res.string.seq_none))
-        // onzekere haal (of armen niet gemeten): geen uitspraak, alleen eerlijk melden
+        // uncertain stroke (or arms not measured): no statement, just report honestly
         if (t.statement == SequenceStatement.Tentative) return listOf(s(Res.string.seq_unsure))
         out.add(when (t.drive) {
             SequenceVerdict.Ok -> s(Res.string.seq_drive_ok)
@@ -216,7 +216,7 @@ class Texts(val torsoM: Double, val meters: Boolean, val appVersion: String = ""
     }
 }
 
-/** Korte samenvatting van de volgorde over de hele sessie (aantal halen met kloppende drive- en recovery-volgorde). */
+/** Short summary of the sequence over the whole session (number of strokes with a correct drive and recovery sequence). */
 class SequenceCounts(val driveOk: Int, val driveEarly: Int, val driveUnknown: Int, val recoveryOk: Int, val recoveryEarly: Int, val recoveryUnknown: Int, val firm: Int)
 
 fun sequenceCounts(d: SessionDerived): SequenceCounts {

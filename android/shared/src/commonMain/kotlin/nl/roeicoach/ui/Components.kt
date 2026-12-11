@@ -37,21 +37,21 @@ import nl.roeicoach.shared.resources.trail_normal
 import org.jetbrains.compose.resources.stringResource
 
 /*
- * Gemeenschappelijke bouwstenen, zodat elk scherm er hetzelfde uitziet:
- * - kaarten in de stijl van versie 0.4.1 (afgeronde hoeken 16 dp, rand van 1 dp, 16 dp binnenruimte, titel titleMedium);
- * - een schermkop met terugpijl (48 dp) en titel headlineSmall;
- * - knoppen minstens 48 dp hoog (voorkeursactie gevuld, de rest omrand);
- * - chips met een regel tekst die nooit afbreekt (de rij breekt af, niet het label).
- * Typeschaal (zie Theme.kt): headlineSmall = schermtitel, titleMedium = kaarttitel, bodyMedium = tekst, bodySmall = uitleg, labelMedium = label.
+ * Shared building blocks, so that every screen looks the same:
+ * - cards in the style of version 0.4.1 (rounded corners 16 dp, border of 1 dp, 16 dp inner padding, title titleMedium);
+ * - a screen header with back arrow (48 dp) and title headlineSmall;
+ * - buttons at least 48 dp high (preferred action filled, the rest outlined);
+ * - chips with a line of text that never wraps (the row wraps, not the label).
+ * Type scale (see Theme.kt): headlineSmall = screen title, titleMedium = card title, bodyMedium = text, bodySmall = explanation, labelMedium = label.
  */
 
 val MIN_TOUCH = 48.dp
 
-/** Tekst van een spoor-modus (Normaal, Hand, Rug). */
+/** Text of a tracking mode (Normaal, Hand, Rug). */
 @Composable
 fun trailLabel(m: TrailMode): String = stringResource(when (m) { TrailMode.Normal -> Res.string.trail_normal; TrailMode.Hand -> Res.string.trail_hand; TrailMode.Back -> Res.string.trail_back })
 
-/** Kaart in de 0.4.1-stijl. `accent` tekent een gekleurde rand (bijvoorbeeld de kleur van een plaats). */
+/** Card in the 0.4.1 style. `accent` draws a coloured border (for example the colour of a seat). */
 @Composable
 fun AppCard(title: String? = null, hint: String? = null, modifier: Modifier = Modifier, accent: Color? = null, content: @Composable () -> Unit) {
     Card(
@@ -67,7 +67,7 @@ fun AppCard(title: String? = null, hint: String? = null, modifier: Modifier = Mo
     }
 }
 
-/** Schermkop: terugpijl links, titel, en rechts optioneel extra acties (pictogramknoppen). */
+/** Screen header: back arrow on the left, title, and on the right optional extra actions (icon buttons). */
 @Composable
 fun ScreenHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -77,7 +77,7 @@ fun ScreenHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modi
     }
 }
 
-/** Pictogramknop van 48 dp met een inhoudsbeschrijving (voor schermlezers). */
+/** Icon button of 48 dp with a content description (for screen readers). */
 @Composable
 fun AppIconButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = MaterialTheme.colorScheme.onSurface) {
     IconButton(onClick = onClick, modifier = modifier.size(MIN_TOUCH)) { Icon(icon, contentDescription = description, tint = tint) }
@@ -91,7 +91,7 @@ fun AppButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boole
 fun AppOutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
     OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = MIN_TOUCH), enabled = enabled, content = content)
 
-/** Keuzechip: het label breekt nooit af (een regel); in een FlowRow springt de hele chip naar de volgende regel. */
+/** Choice chip: the label never wraps (one line); in a FlowRow the whole chip jumps to the next line. */
 @Composable
 fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, color: Color = Color.Unspecified, bold: Boolean = false, enabled: Boolean = true) {
     FilterChip(
@@ -100,7 +100,7 @@ fun AppChip(selected: Boolean, onClick: () -> Unit, label: String, modifier: Mod
     )
 }
 
-/** Actiechip (geen keuze): hetzelfde formaat en dezelfde regel-regel als [AppChip]. */
+/** Action chip (not a choice): the same size and the same single-line rule as [AppChip]. */
 @Composable
 fun AppActionChip(onClick: () -> Unit, label: String, modifier: Modifier = Modifier) {
     AssistChip(onClick = onClick, modifier = modifier, label = { Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false) })

@@ -44,12 +44,12 @@ import nl.roeicoach.video.AutoPick
 import nl.roeicoach.video.RoiSelection
 import nl.roeicoach.video.VideoInfo
 
-/** Een drone-uitkomst, ondoorzichtig voor de gedeelde code: de drone-modus blijft in :app (niet in de eerste iOS-versie). `DroneOutcome` implementeert dit. */
+/** A drone outcome, opaque to the shared code: the drone mode stays in :app (not in the first iOS version). `DroneOutcome` implements this. */
 interface DroneHandle
 
 /**
- * De speler van een video, losgemaakt van Media3. Android: `ExoVideoPlayer` (ExoPlayer, in :app). iOS: `IosVideoPlayer` (AVPlayer). Zonder echte speler (de nepdata zonder videobestand) draait [ClockVideoPlayer]
- * een eigen klok, zodat de overlay, het scrubben en het herhalen werken op een egale achtergrond.
+ * The player of a video, decoupled from Media3. Android: `ExoVideoPlayer` (ExoPlayer, in :app). iOS: `IosVideoPlayer` (AVPlayer). Without a real player (the fake data without a video file) [ClockVideoPlayer] runs
+ * its own clock, so the overlay, scrubbing and looping work on a plain background.
  */
 interface VideoPlayer {
     val positionMs: Long
@@ -70,7 +70,7 @@ interface VideoPlayer {
     fun release()
 }
 
-/** Speler zonder beeld met een eigen klok (zie [VideoPlayer]). Begint gepauzeerd op 0. */
+/** Player without picture with its own clock (see [VideoPlayer]). Starts paused at 0. */
 class ClockVideoPlayer(private val durationMs: Long) : VideoPlayer {
     private var basePos = 0L
     private var baseTime = elapsedMs()
@@ -104,73 +104,73 @@ class ClockVideoPlayer(private val durationMs: Long) : VideoPlayer {
     override fun release() { playing = false }
 }
 
-/** Een geëxporteerde analysevideo: waar hij staat en hoe groot hij is. */
+/** An exported analysis video: where it is and how large it is. */
 class ExportedVideo(val path: String, val sizeBytes: Long)
 
-/** Alles wat de analyse van één roeier nodig heeft (de gedeelde code kent MediaPipe en het decoderen niet). */
+/** Everything the analysis of one rower needs (the shared code knows neither MediaPipe nor decoding). */
 class RiderRequest(
     val uri: String, val roi: Roi, val startSec: Double, val preferGpu: Boolean, val footTap: Pt?, val hullTracking: Boolean, val autoFoot: Boolean,
     val hullStride: HullStep.Stride, val params: AnalysisParams, val mode: AnalysisMode,
 )
 
 /**
- * Wat het platform voor de galerij levert (fase 9b-6). Android: de bestaande code (ExoPlayer, MediaPipe, MediaCodec, MediaStore, FileProvider) in `AndroidGalleryHost` (:app).
- * iOS: voorlopig niets echts; video kiezen komt in 9c-1, analyseren in 9c-2, pdf en delen in 9c-3 (`IosGalleryHost`: de analyse-opdrachten melden "niet beschikbaar").
+ * What the platform provides for the gallery (phase 9b-6). Android: the existing code (ExoPlayer, MediaPipe, MediaCodec, MediaStore, FileProvider) in `AndroidGalleryHost` (:app).
+ * iOS: nothing real for now; picking a video comes in 9c-1, analysing in 9c-2, PDF and sharing in 9c-3 (`IosGalleryHost`: the analysis commands report "niet beschikbaar").
  */
 interface GalleryHost {
-    /** Alleen in debuggable builds: toont de analyse-info standaard uitgeklapt en maakt de debug-ingangen mogelijk. */
+    /** Only in debuggable builds: shows the analysis info expanded by default and enables the debug entry points. */
     val isDebuggable: Boolean
 
-    /** Tekst met de technische gegevens van een analyse (voor "kopieer analyse-info"). */
+    /** Text with the technical data of an analysis (for "kopieer analyse-info"). */
     fun analysisInfo(result: AnalysisResult): String
 
-    /** Kunnen er video's geanalyseerd worden (decoderen en MediaPipe)? */
+    /** Can videos be analysed (decoding and MediaPipe)? */
     val canAnalyse: Boolean
 
-    /** Is de drone-modus (bovenaanzicht) beschikbaar? Niet in de eerste iOS-versie. */
+    /** Is the drone mode (top view) available? Not in the first iOS version. */
     val supportsDrone: Boolean
 
-    /** Kan de analysevideo (MP4 met overlay) geëxporteerd worden? Niet in de eerste iOS-versie. */
+    /** Can the analysis video (MP4 with overlay) be exported? Not in the first iOS version. */
     val canExport: Boolean
 
     /** The name to show for a chosen video (iOS: the original name, since the copy is named after a UUID); null: the screen's own title. */
     fun videoName(uri: String): String? = null
 
-    /** Een speler voor de video; `durationSec` is de duur volgens de analyse (voor spelers zonder echt beeld). `muted` voor de inset-speler. */
+    /** A player for the video; `durationSec` is the duration according to the analysis (for players without a real picture). `muted` for the inset player. */
     fun createPlayer(uri: String, durationSec: Double, muted: Boolean): VideoPlayer
 
-    // ---- video kiezen en het voorbeeldbeeld ----
+    // ---- picking a video and the preview frame ----
     suspend fun probe(uri: String): VideoInfo
     suspend fun previewFrame(uri: String, timeSec: Double): ImageBitmap
     suspend fun autoDecide(preview: ImageBitmap, info: VideoInfo): AutoPick.Decision
 
-    /** Zoekt tot `max` personen op het beeld (voor het plaatsvoorstel van een ploeg). */
+    /** Finds up to `max` people in the frame (for the seat proposal of a crew). */
     suspend fun findPoses(preview: ImageBitmap, max: Int): List<nl.roeicoach.core.Pose>
 
-    // ---- analyseren ----
+    // ---- analysing ----
     suspend fun analyseRider(req: RiderRequest, onProgress: (done: Int, total: Int) -> Unit): AnalysisResult
     suspend fun analyseCrew(uri: String, seeds: List<Roi>, startSec: Double, preferGpu: Boolean, params: AnalysisParams, mode: AnalysisMode, oar: List<nl.roeicoach.core.OarSide>, heightCm: Int?, onProgress: (done: Int, total: Int) -> Unit): Pair<CrewRaw, CrewResult>
     suspend fun analyseDrone(uri: String, info: VideoInfo, startSec: Double, tap: Pt, onProgress: (done: Int, total: Int) -> Unit): DroneHandle
 
-    /** Alleen voor de debug-ingang (adb): schrijft de uitkomst naar JSON. */
+    /** Only for the debug entry point (adb): writes the result to JSON. */
     suspend fun debugExport(result: AnalysisResult, exportName: String, elapsedMs: Long) {}
 
-    /** Alleen voor de debug-ingang (adb): ploeganalyse zonder scherm. */
+    /** Only for the debug entry point (adb): crew analysis without a screen. */
     suspend fun debugCrew(uri: String, seeds: List<Roi>, startSec: Double, name: String, offline: Boolean, oar: List<nl.roeicoach.core.OarSide>) {}
 
-    // ---- bewaren ----
-    /** Een JPEG-miniatuur van het beeld op `startSec` (en onthoudt de leestoestemming voor de video); null als dat niet lukt. */
+    // ---- saving ----
+    /** A JPEG thumbnail of the frame at `startSec` (and remembers the read permission for the video); null if that fails. */
     suspend fun thumbnail(uri: String, startSec: Double): ByteArray?
     suspend fun saveDrone(store: SessionStore, handle: DroneHandle, uri: String, startSec: Double): Long
 
-    // ---- delen en exporteren ----
-    /** Maakt het pdf-rapport van een ploegsessie en opent het deelmenu; gooit een fout als het niet lukt. */
+    // ---- sharing and exporting ----
+    /** Creates the PDF report of a crew session and opens the share menu; throws an error if it fails. */
     suspend fun shareCrewReport(store: SessionStore, sessionId: Long, boatType: String, crew: CrewResult, highlight: Int?, references: List<nl.roeicoach.analysis.CrewReference>)
     suspend fun shareDroneReport(handle: DroneHandle)
     suspend fun exportVideo(uri: String, result: AnalysisResult, opts: ExportOptions, onProgress: (done: Int, total: Int) -> Unit): ExportedVideo
 }
 
-/** Stand van de MP4-export (leeft in de ViewModel, dus ook na draaien van het scherm). */
+/** State of the MP4 export (lives in the ViewModel, so also after the screen rotates). */
 sealed interface ExportState {
     data object Idle : ExportState
     class Running(val done: Int, val total: Int, val startMs: Long) : ExportState
@@ -181,57 +181,57 @@ sealed interface ExportState {
 sealed interface GalleryState {
     data object Idle : GalleryState
 
-    /** Eerste beeld getoond; de coach tikt op de roeier. `roi` = het startkader (automatisch gekozen of door een tik). */
+    /** First frame shown; the coach taps the rower. `roi` = the start frame (chosen automatically or by a tap). */
     class Selecting(
         val uri: String,
         val preview: ImageBitmap,
         val video: VideoInfo,
-        /** Tijd van het getoonde beeld; de analyse begint hier (het kader hoort bij dit beeld). */
+        /** Time of the shown frame; the analysis starts here (the box belongs to this frame). */
         val timeSec: Double,
         val roi: Roi?,
         val roiIsAuto: Boolean,
         val autoBusy: Boolean,
-        /** De app durft niet te kiezen (meerdere personen, te klein, niets gevonden): een tik is verplicht. */
+        /** The app does not dare to choose (multiple people, too small, nothing found): a tap is required. */
         val needsTap: AutoPick.NeedsTapReason?,
-        /** Optioneel getikt bootpunt (voetenbord of boeg van deze roeier), genormaliseerd in het getoonde beeld; null = overgeslagen. */
+        /** Optional tapped boat point (foot stretcher or bow of this rower), normalised in the shown frame; null = skipped. */
         val footTap: Pt? = null,
-        /** Een tik wijst nu het voetenbord aan in plaats van de roeier. */
+        /** A tap now designates the foot stretcher instead of the rower. */
         val footMode: Boolean = false,
     ) : GalleryState
 
-    /** Alleen als een platform niet kan analyseren (terugval; sinds 9c-2 kan iOS dat wel): de gekozen video wordt zonder analyse getoond, met een melding. */
+    /** Only if a platform cannot analyse (fallback; since 9c-2 iOS can): the chosen video is shown without analysis, with a notice. */
     class Viewing(val uri: String, val video: VideoInfo, val name: String? = null) : GalleryState
 
     class Analysing(val uri: String, val done: Int, val total: Int, val startMs: Long = 0L) : GalleryState
 
     class Done(val uri: String, val result: AnalysisResult) : GalleryState
 
-    /** Ploeganalyse klaar (fase 5a): de uitkomst per plaats; `sessionId` = de bewaarde ploegsessie (null zolang dat loopt). */
+    /** Crew analysis done (phase 5a): the outcome per seat; `sessionId` = the saved crew session (null while that is in progress). */
     class CrewDone(val uri: String, val crew: CrewResult, val sessionId: Long? = null, val boatType: String = "") : GalleryState
 
-    /** Drone-analyse klaar (bovenaanzicht, experimenteel); `sessionId` = de bewaarde sessie (null zolang dat loopt of als het bewaren mislukte). */
+    /** Drone analysis done (top view, experimental); `sessionId` = the saved session (null while that is in progress or if saving failed). */
     class DroneDone(val uri: String, val outcome: DroneHandle, val sessionId: Long? = null) : GalleryState
 
-    /** `messageRes` is een tekst uit strings.xml; `detail` de technische reden. */
+    /** `messageRes` is a text from strings.xml; `detail` is the technical reason. */
     class Failed(val messageRes: org.jetbrains.compose.resources.StringResource, val detail: String?) : GalleryState
 }
 
-/** Kijkhoek van de opname: zijaanzicht (standaard) of bovenaanzicht (drone, experimenteel; alleen skiff). */
+/** Viewing angle of the recording: side view (default) or top view (drone, experimental; single scull only). */
 enum class ViewMode { Side, Top }
 
-/** Een plaats-markering op het eerste beeld: genormaliseerd midden van de romp en of er een detectie op ligt (anders een verwachte plek). */
+/** A seat marker on the first frame: normalised centre of the trunk and whether a detection lies on it (otherwise an expected spot). */
 class SeatMark(val x: Double, val y: Double, val found: Boolean)
 
 /**
- * Plaatskeuze voor een ploeg: bootsoort, de markeringen (0 = slag), de geselecteerde plaats en of de volgende tik een plaats toevoegt. `oar` = de kant van de riem per
- * plaats bij boordroeien (standaard afwisselend, de slag op bakboord); `direction` = richting van de voeten in beeld (+1 = rechts) zodra bekend, voor de uitleg welke kant
- * van de boot naar de camera kijkt.
+ * Seat choice for a crew: boat type, the markers (0 = stroke), the selected seat and whether the next tap adds a seat. `oar` = the side of the oar per
+ * seat for sweep rowing (alternating by default, the stroke seat on port); `direction` = direction of the feet in the frame (+1 = right) once known, for the explanation of which side
+ * of the boat faces the camera.
  */
 data class CrewPick(
     val spec: nl.roeicoach.core.BoatSpec, val seats: List<SeatMark>, val selected: Int? = null, val add: Boolean = false, val busy: Boolean = false,
     val oar: List<nl.roeicoach.core.OarSide> = nl.roeicoach.core.defaultOarSides(spec.seats), val direction: Int? = null,
 ) {
-    /** Kant van de riem per plaats, voor een skullende boot altijd `None`. */
+    /** Side of the oar per seat, always `None` for a sculling boat. */
     fun oarSides(): List<nl.roeicoach.core.OarSide> = List(seats.size) { if (spec.sweep) oar.getOrNull(it) ?: nl.roeicoach.core.defaultOarSides(it + 1).last() else nl.roeicoach.core.OarSide.None }
 }
 
@@ -247,7 +247,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
     private var playerUri: String? = null
     private var insetPlayer: VideoPlayer? = null
 
-    /** De player leeft hier, zodat hij het draaien van het scherm overleeft (positie en spelen/pauze blijven behouden). */
+    /** The player lives here, so it survives the screen rotating (position and play/pause are preserved). */
     fun playerFor(uri: String, durationSec: Double = 0.0): VideoPlayer {
         player?.let { if (playerUri == uri) return it }
         releasePlayer()
@@ -257,7 +257,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         return p
     }
 
-    /** Tweede player (zonder geluid) voor de volgcamera-inset; het afspeelscherm houdt hem gelijk met de hoofdplayer. */
+    /** Second player (without sound) for the tracking-camera inset; the playback screen keeps it in sync with the main player. */
     fun insetPlayerFor(uri: String, durationSec: Double = 0.0): VideoPlayer {
         insetPlayer?.let { if (playerUri == uri) return it }
         insetPlayer?.release()
@@ -272,7 +272,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         playerUri = null
     }
 
-    /** Exporteert de analysevideo naar een MP4 in de cache; voortgang en annuleren via [exportState] en [cancelExport]. */
+    /** Exports the analysis video to an MP4 in the cache; progress and cancelling via [exportState] and [cancelExport]. */
     fun startExport(opts: ExportOptions) {
         val d = _state.value as? GalleryState.Done ?: return
         if (_export.value is ExportState.Running) return
@@ -292,7 +292,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
                 _export.value = ExportState.Idle
                 throw e
             } catch (e: Throwable) {
-                logError(TAG, "export mislukt", e)
+                logError(TAG, "export failed", e)
                 _export.value = ExportState.Failed(e.message)
             }
         }
@@ -304,28 +304,28 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
 
     override fun onCleared() = releasePlayer()
 
-    /** Staat de galerij-stand open (blijft bij draaien van het scherm behouden). */
+    /** Is the gallery mode open (preserved when the screen rotates). */
     var galleryOpen by mutableStateOf(false)
 
-    /** Parameters van de analyse; in debug te wisselen (hand/cycle) voor de vergelijking met het lab. */
+    /** Parameters of the analysis; switchable in debug (hand/cycle) for the comparison with the lab. */
     private var params: AnalysisParams = DEFAULT_PARAMS
 
-    /** Pose-delegate: GPU proberen (met automatische terugval op CPU). Standaard CPU: de GPU-delegate rekent in float16 en kan de landmarks iets veranderen. */
+    /** Pose delegate: try GPU (with automatic fallback to CPU). CPU by default: the GPU delegate computes in float16 and can change the landmarks slightly. */
     var useGpu by mutableStateOf(settings.useGpu)
-    /** Standaard LIVE (causaal): de offline-modus (heupgemiddelde met naar binnen geschoven randvensters) is beschikbaar maar gaf in de metingen geen eenduidig voordeel. */
+    /** LIVE (causal) by default: the offline mode (hip average with inward-shifted edge windows) is available but showed no clear advantage in the measurements. */
     private var mode: AnalysisMode = AnalysisMode.Live
 
-    /** Haal waarop het afspeelscherm begint met "haal herhalen" aan (vanuit een bewaarde sessie); -1 = gewoon beginnen. Wordt door het scherm eenmalig gelezen. */
+    /** Stroke on which the playback screen starts with "haal herhalen" on (from a saved session); -1 = just start. Read once by the screen. */
     var initialLoopStroke = -1
 
-    /** Videotijd (s) waar de speler bij het openen naartoe springt en dan pauzeert ("toon moment" bij een erg-bevinding); negatief = niets. */
+    /** Video time (s) to which the player jumps on opening and then pauses ("toon moment" for an erg finding); negative = nothing. */
     var initialSeekSec = -1.0
 
-    /** Bewaart de handmatige erg-synchronisatieschuif van een sessie (gezet door de sessielijst bij het afspelen; null = niets bewaren). */
+    /** Stores the manual erg synchronisation slider of a session (set by the session list on playback; null = store nothing). */
     var ergManualSaver: ((Long, Double) -> Unit)? = null
     fun saveErgManual(sessionId: Long, ms: Double) { ergManualSaver?.invoke(sessionId, ms) }
 
-    /** Toont een al bekend resultaat (bijv. een heropende sessie) in het afspeelscherm, optioneel op een haal met herhalen aan. */
+    /** Shows an already known result (e.g. a reopened session) in the playback screen, optionally on a stroke with looping on. */
     fun showResult(uri: String, result: AnalysisResult, loopStroke: Int = -1) {
         releasePlayer()
         job?.cancel()
@@ -333,23 +333,23 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         _state.value = GalleryState.Done(uri, result)
     }
 
-    // ---- kijkhoek: zijaanzicht of bovenaanzicht (drone, experimenteel) ----
+    // ---- viewing angle: side view or top view (drone, experimental) ----
     var viewMode by mutableStateOf(ViewMode.Side)
         private set
-    /** Bootsoort in het bovenaanzicht: alleen de skiff (1x) wordt geanalyseerd; een ploegboot toont de ploegtekst. */
+    /** Boat type in the top view: only the single scull (1x) is analysed; a crew boat shows the crew text. */
     var topBoat by mutableStateOf(nl.roeicoach.core.BoatSpec.Single)
         private set
-    /** Tik van de coach op de boot in het bovenaanzicht (genormaliseerd in het getoonde beeld). */
+    /** Tap of the coach on the boat in the top view (normalised in the shown frame). */
     var droneTap by mutableStateOf<Pt?>(null)
         private set
 
-    /** Kiest de kijkhoek; op het selectiescherm wordt het beeld opnieuw getoond (zonder roeierdetectie bij bovenaanzicht: poseherkenning werkt van bovenaf niet). */
+    /** Chooses the viewing angle; on the selection screen the frame is shown again (without rower detection in top view: pose recognition does not work from above). */
     fun setView(m: ViewMode) {
         if (m == viewMode) return
         viewMode = m; crewPick = null; wide = null; topBoat = nl.roeicoach.core.BoatSpec.Single; droneTap = null
         val s = _state.value as? GalleryState.Selecting ?: return
         job?.cancel()
-        job = viewModelScope.launch { try { showFrame(s.uri, s.video, s.timeSec, null) } catch (e: CancellationException) { throw e } catch (e: Exception) { logError(TAG, "beeld laden mislukt", e) } }
+        job = viewModelScope.launch { try { showFrame(s.uri, s.video, s.timeSec, null) } catch (e: CancellationException) { throw e } catch (e: Exception) { logError(TAG, "loading frame failed", e) } }
     }
 
     fun reset() {
@@ -361,7 +361,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         _state.value = GalleryState.Idle
     }
 
-    /** Video gekozen in de photo picker: eerste beeld laden en een roeier voorstellen. */
+    /** Video chosen in the photo picker: load the first frame and propose a rower. */
     fun onVideoPicked(uri: String) {
         releasePlayer()
         job?.cancel()
@@ -369,7 +369,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             try {
                 val info = withContext(Dispatchers.IO) { host.probe(uri) }
                 if (!host.canAnalyse) {
-                    // geen analyse op dit platform (terugval; iOS kan sinds 9c-2 analyseren): de video is wel te bekijken
+                    // no analysis on this platform (fallback; iOS can analyse since 9c-2): the video can still be viewed
                     _state.value = GalleryState.Viewing(uri, info, host.videoName(uri))
                     return@launch
                 }
@@ -377,25 +377,25 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(TAG, "video openen mislukt", e)
+                logError(TAG, "opening video failed", e)
                 _state.value = GalleryState.Failed(Res.string.gallery_open_failed, e.message)
             }
         }
     }
 
-    /** Ander beeld als voorbeeld (schuifbalk): de coach zoekt een beeld waarop de roeier goed te zien is. De getikte keuze vervalt. */
+    /** Other frame as preview (slider): the coach looks for a frame in which the rower is clearly visible. The tapped choice is dropped. */
     fun onSeekPreview(timeSec: Double) {
         val s = _state.value as? GalleryState.Selecting ?: return
         crewPick = null
         job?.cancel()
         job = viewModelScope.launch {
             try { showFrame(s.uri, s.video, timeSec, null) } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                logError(TAG, "beeld laden mislukt", e)
+                logError(TAG, "loading frame failed", e)
             }
         }
     }
 
-    /** Dezelfde video opnieuw: een andere roeier kiezen. */
+    /** Same video again: choose another rower. */
     fun reselect(uri: String, video: VideoInfo) {
         releasePlayer()
         job?.cancel()
@@ -405,7 +405,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
     private suspend fun showFrame(uri: String, info: VideoInfo, timeSec: Double, tapped: Roi?) {
         val bitmap = withContext(Dispatchers.IO) { host.previewFrame(uri, timeSec) }
         if (viewMode == ViewMode.Top) {
-            // bovenaanzicht: geen roeierdetectie; de coach tikt op de boot
+            // top view: no rower detection; the coach taps the boat
             _state.value = GalleryState.Selecting(uri, bitmap, info, timeSec, null, roiIsAuto = false, autoBusy = false, needsTap = null)
             return
         }
@@ -423,12 +423,12 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         }
     }
 
-    // ---- ploegkeuze (fase 5a) ----
+    // ---- crew choice (phase 5a) ----
     var crewPick by mutableStateOf<CrewPick?>(null)
         private set
     private var wide: Pair<Double, List<nl.roeicoach.core.Pose>>? = null
 
-    /** Bootsoort kiezen: 1x = één roeier (gewone stand), anders een ploeg met plaatsvoorstel vanaf de slag (skullen 2x/4x of boordroeien 2-/4-/4+/8+). */
+    /** Choose boat type: 1x = one rower (regular mode), otherwise a crew with a seat proposal starting from the stroke seat (sculling 2x/4x or sweep rowing 2-/4-/4+/8+). */
     fun setBoat(spec: nl.roeicoach.core.BoatSpec) {
         if (viewMode == ViewMode.Top) { topBoat = spec; crewPick = null; return }
         if (spec.seats <= 1) { crewPick = null; return }
@@ -438,7 +438,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         if (s != null && roi != null) proposeSeats(s, spec.seats, roi.x + roi.w / 2, roi.y + roi.h / 2)
     }
 
-    /** Wisselt de kant van de riem van een plaats (bakboord / stuurboord); alleen bij boordroeien. */
+    /** Switches the side of the oar of a seat (port / starboard); only for sweep rowing. */
     fun toggleOar(k: Int) {
         val c = crewPick ?: return
         if (!c.spec.sweep || k !in c.seats.indices) return
@@ -452,9 +452,9 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             val poses = withContext(Dispatchers.Default) {
                 wide?.takeIf { it.first == s.timeSec }?.second ?: try {
                     host.findPoses(s.preview, 8).also { wide = s.timeSec to it }
-                } catch (e: Exception) { logWarn(TAG, "plaatsvoorstel mislukt", e); emptyList() }
+                } catch (e: Exception) { logWarn(TAG, "seat proposal failed", e); emptyList() }
             }
-            // de gekozen slag: de detectie het dichtst bij de tik; daaruit romplengte en richting (naar de voeten)
+            // the chosen stroke seat: the detection closest to the tap; from it trunk length and direction (towards the feet)
             val near = poses.minByOrNull { p -> torsoMeasure(p, 0.4, vw, vh)?.let { kotlin.math.hypot((it.x - sx) * vw, (it.y - sy) * vh) } ?: Double.MAX_VALUE }
             val tm = near?.let { torsoMeasure(it, 0.4, vw, vh) }
             val torso = tm?.torsoPx ?: (0.055 * vh)
@@ -468,7 +468,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         }
     }
 
-    /** Richting van de voeten in beeld (+1 = naar rechts) uit knie en heup; de roeiers kijken naar de spiegel, dus de boeg ligt aan de andere kant. */
+    /** Direction of the feet in the frame (+1 = to the right) from knee and hip; the rowers face the stern, so the bow is on the other side. */
     private fun poseDirection(p: nl.roeicoach.core.Pose): Int {
         var sum = 0.0
         for (side in nl.roeicoach.core.Side.entries) {
@@ -486,7 +486,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         crewPick = c.copy(seats = c.seats.filterIndexed { i, _ -> i != k }, oar = c.oarSides().filterIndexed { i, _ -> i != k }, selected = null, add = false, busy = false)
     }
 
-    /** Tik in ploegstand: toevoegen, verplaatsen van de geselecteerde plaats of (slag) een andere slag kiezen. Geeft true als de tik is afgehandeld. */
+    /** Tap in crew mode: add, move the selected seat or (stroke seat) choose another stroke seat. Returns true if the tap was handled. */
     private fun onCrewTap(s: GalleryState.Selecting, c: CrewPick, u: Double, v: Double): Boolean {
         if (c.add) { crewPick = c.copy(seats = c.seats + SeatMark(u, v, true), oar = c.oarSides() + nl.roeicoach.core.defaultOarSides(c.seats.size + 1).last(), selected = c.seats.size, add = false, busy = false); return true }
         val k = c.selected
@@ -497,7 +497,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         return false
     }
 
-    /** De coach tikt op de roeier (genormaliseerde beeldcoördinaten). */
+    /** The coach taps the rower (normalised frame coordinates). */
     fun onTap(u: Double, v: Double) {
         val s = _state.value as? GalleryState.Selecting ?: return
         if (viewMode == ViewMode.Top) {
@@ -507,11 +507,11 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         }
         crewPick?.let { c -> if (onCrewTap(s, c, u, v)) return }
         if (s.footMode && s.roi != null) {
-            // tweede tik: het voetenbord van de gekozen roeier (blijft in de voetenbord-stand, zodat een tik corrigeren kan)
+            // second tap: the foot stretcher of the chosen rower (stays in foot stretcher mode, so a tap can correct)
             _state.value = GalleryState.Selecting(s.uri, s.preview, s.video, s.timeSec, s.roi, s.roiIsAuto, false, null, Pt(u, v), true)
             return
         }
-        // een andere roeier kiezen maakt het voetenbord ongeldig
+        // choosing another rower invalidates the foot stretcher
         val roi = RoiSelection.initialRoiAt(u, v, s.video.width, s.video.height)
         _state.value = GalleryState.Selecting(s.uri, s.preview, s.video, s.timeSec, roi, roiIsAuto = false, autoBusy = false, needsTap = null)
         crewPick?.let { c ->
@@ -520,7 +520,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         }
     }
 
-    /** Schakelt tussen "tik op de roeier" en "tik op het voetenbord van de roeier" (optioneel, overslaan mag). */
+    /** Switches between "tap on the rower" and "tap on the rower's foot stretcher" (optional, may be skipped). */
     fun setFootMode(on: Boolean) {
         val s = _state.value as? GalleryState.Selecting ?: return
         if (s.roi == null) return
@@ -534,17 +534,17 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
 
     fun startAnalysis() {
         val s = _state.value as? GalleryState.Selecting ?: return
-        // zonder keuze (de app twijfelt en de coach tikte niet) wordt niet gegokt
+        // without a choice (the app is unsure and the coach did not tap) no guess is made
         val roi = s.roi ?: return
         if (viewMode == ViewMode.Top) {
             val tap = droneTap ?: return
-            if (topBoat.seats > 1) return // ploegen: nog niet betrouwbaar in het bovenaanzicht (zie DronePrecheck.CREW_TEXT)
+            if (topBoat.seats > 1) return // crews: not yet reliable in the top view (see DronePrecheck.CREW_TEXT)
             runDroneAnalysis(s.uri, s.video, s.timeSec, tap)
             return
         }
         val c = crewPick
         if (c != null && c.seats.size >= 2 && !c.busy) {
-            // seat 0 = de aangetikte slag (nooit een ongeconfirmeerde gok); de overige markeringen zijn door de coach bevestigd door op "Analyseer" te drukken
+            // seat 0 = the tapped stroke seat (never an unconfirmed guess); the other markers were confirmed by the coach by pressing "Analyseer"
             val seeds = c.seats.mapIndexed { k, m -> if (k == 0) roi else RoiSelection.initialRoiAt(m.x, m.y, s.video.width, s.video.height) }
             runCrewAnalysis(s.uri, seeds, s.timeSec, c.spec.id, c.oarSides())
             return
@@ -557,9 +557,9 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         _state.value = GalleryState.Idle
     }
 
-    /** Debug-run vanuit een intent (alleen in debuggable builds): vast startkader, optioneel andere methode en export naar JSON. */
+    /** Debug run from an intent (only in debuggable builds): fixed start box, optionally another method and export to JSON. */
     var debugExportVideo = false
-    /** Debug: spoor-modus voor de export (`--es debug_trail hand|back`). */
+    /** Debug: trail mode for the export (`--es debug_trail hand|back`). */
     var debugTrail = nl.roeicoach.core.TrailMode.Normal
 
     fun debugRun(uri: String, roi: Roi, startSec: Double, method: StrokeMethod?, exportName: String?, offline: Boolean = false, footTap: Pt? = null) {
@@ -568,15 +568,15 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
         runAnalysis(uri, roi, startSec, exportName, footTap)
     }
 
-    /** Debug (fase 5a): ploeganalyse zonder UI. */
+    /** Debug (phase 5a): crew analysis without UI. */
     fun debugCrew(uri: String, seeds: List<Roi>, startSec: Double, name: String, offline: Boolean, oar: List<nl.roeicoach.core.OarSide> = emptyList()) {
         job?.cancel()
         job = viewModelScope.launch {
-            try { host.debugCrew(uri, seeds, startSec, name, offline, oar) } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "crew-analyse mislukt", e) }
+            try { host.debugCrew(uri, seeds, startSec, name, offline, oar) } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "crew analysis failed", e) }
         }
     }
 
-    /** Ploeganalyse (fase 5a): per plaats volgen, de uitkomst per plaats berekenen en als ploegsessie bewaren. */
+    /** Crew analysis (phase 5a): track per seat, compute the outcome per seat and save it as a crew session. */
     fun runCrewAnalysis(uri: String, seeds: List<Roi>, startSec: Double, boatType: String, oar: List<nl.roeicoach.core.OarSide> = emptyList()) {
         params = params.withEventDefinition(settings.eventDefinition)
         job?.cancel()
@@ -599,34 +599,34 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
                     savedSessionId = id
                     (_state.value as? GalleryState.CrewDone)?.let { _state.value = GalleryState.CrewDone(it.uri, it.crew, id, boatType) }
                     logInfo(TAG, "SESSION_SAVED id=$id crew=${crew.seats.size}")
-                } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "ploegsessie bewaren mislukt", e) }
+                } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "saving crew session failed", e) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(TAG, "ploeganalyse mislukt", e)
+                logError(TAG, "crew analysis failed", e)
                 _state.value = GalleryState.Failed(Res.string.gallery_analysis_failed, e.message)
             }
         }
     }
 
-    /** Maakt het PDF-rapport van de ploegsessie (sessie van de slag + ploegsectie) en opent het deelmenu. */
-    /** `references`: de gekozen referentie per groep van de ploeg (index = groep; ontbrekend = slag van de groep). */
+    /** Creates the PDF report of the crew session (session of the stroke seat + crew section) and opens the share menu. */
+    /** `references`: the chosen reference per group of the crew (index = group; missing = stroke seat of the group). */
     fun shareCrewReport(s: GalleryState.CrewDone, highlight: Int? = null, references: List<nl.roeicoach.analysis.CrewReference> = emptyList()) {
         val id = s.sessionId ?: return
         viewModelScope.launch {
             try {
                 host.shareCrewReport(store, id, s.boatType, s.crew, highlight, references)
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "ploegrapport mislukt", e) }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "crew report failed", e) }
         }
     }
 
-    /** Bezig met het herberekenen van een ploeganalyse na het wijzigen van de riemkant. */
+    /** Busy recomputing a crew analysis after changing the oar side. */
     var crewRecomputing by mutableStateOf(false)
         private set
 
     /**
-     * Zet de kant van de riem (bakboord of stuurboord) van een plaats en rekent alleen de kern opnieuw uit de bewaarde ruwe gegevens (geen video opnieuw analyseren).
-     * De keuze wordt bij de sessie bewaard. Alleen voor een bewaarde ploegsessie met boordroeien.
+     * Sets the side of the oar (port or starboard) of a seat and recomputes only the core from the stored raw data (no re-analysis of the video).
+     * The choice is stored with the session. Only for a saved crew session with sweep rowing.
      */
     fun setCrewOarSide(s: GalleryState.CrewDone, seat: Int, side: nl.roeicoach.core.OarSide) {
         val id = s.sessionId ?: return
@@ -639,17 +639,17 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
                 val cur = _state.value
                 if (c != null && cur is GalleryState.CrewDone && cur.sessionId == id) _state.value = GalleryState.CrewDone(cur.uri, c.crew, id, cur.boatType)
                 logInfo(TAG, "CREW_SIDE_RECOMPUTED seat=$seat side=${side.id}")
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "riemkant wijzigen mislukt", e) } finally { crewRecomputing = false }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "changing oar side failed", e) } finally { crewRecomputing = false }
         }
     }
 
-    /** Toont een heropende ploegsessie. */
+    /** Shows a reopened crew session. */
     fun showCrew(uri: String, crew: CrewResult, sessionId: Long, boatType: String) {
         releasePlayer(); job?.cancel()
         _state.value = GalleryState.CrewDone(uri, crew, sessionId, boatType)
     }
 
-    /** Drone-analyse (bovenaanzicht, experimenteel): twee passes over de video, voorcontrole, bewaren als sessie en tonen. Voortgang loopt via [GalleryState.Analysing]. */
+    /** Drone analysis (top view, experimental): two passes over the video, precheck, save as a session and show. Progress runs via [GalleryState.Analysing]. */
     fun runDroneAnalysis(uri: String, info: VideoInfo, startSec: Double, tap: Pt) {
         job?.cancel()
         val startMs = elapsedMs()
@@ -668,33 +668,33 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
                     savedSessionId = id
                     (_state.value as? GalleryState.DroneDone)?.let { _state.value = GalleryState.DroneDone(it.uri, it.outcome, id) }
                     logInfo(TAG, "SESSION_SAVED id=$id drone")
-                } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "dronesessie bewaren mislukt", e) }
+                } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "saving drone session failed", e) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                logError(TAG, "drone-analyse mislukt", e)
+                logError(TAG, "drone analysis failed", e)
                 _state.value = GalleryState.Failed(Res.string.gallery_analysis_failed, e.message)
             }
         }
     }
 
-    /** Toont een heropende drone-sessie. */
+    /** Shows a reopened drone session. */
     fun showDrone(uri: String, outcome: DroneHandle, sessionId: Long) {
         releasePlayer(); job?.cancel()
         viewMode = ViewMode.Top
         _state.value = GalleryState.DroneDone(uri, outcome, sessionId)
     }
 
-    /** Maakt het PDF-rapport van de drone-analyse en opent het deelmenu. */
+    /** Creates the PDF report of the drone analysis and opens the share menu. */
     fun shareDroneReport(s: GalleryState.DroneDone) {
         viewModelScope.launch {
             try {
                 host.shareDroneReport(s.outcome)
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "dronerapport mislukt", e) }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { logError(TAG, "drone report failed", e) }
         }
     }
 
-    /** Debug: open het selectiescherm voor een bestand zonder photo picker (voor de test van de plaatskeuze via adb). `top` = bovenaanzicht (drone), `timeSec` = beginbeeld. */
+    /** Debug: open the selection screen for a file without the photo picker (for testing the seat choice via adb). `top` = top view (drone), `timeSec` = start frame. */
     fun debugSelect(uri: String, top: Boolean = false, timeSec: Double = 1.0) {
         if (top) viewMode = ViewMode.Top
         job?.cancel()
@@ -702,14 +702,14 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             try {
                 val info = withContext(Dispatchers.IO) { host.probe(uri) }
                 showFrame(uri, info, timeSec, null)
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { logError(TAG, "debugSelect mislukt", e) }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { logError(TAG, "debugSelect failed", e) }
         }
     }
 
-    /** Debug: romp-volgen uitzetten (alleen voor vergelijkingen met de situatie voor fase 2c). */
+    /** Debug: switch off hull tracking (only for comparisons with the situation before phase 2c). */
     var debugHullTracking = true
 
-    /** Automatisch bootpunt (zie `analysis/AutoFoot.kt`): standaard aan (besluit coach, fase 3); alleen gebruikt als er geen getikt punt is. Debug: `--es debug_foot off` zet het uit. */
+    /** Automatic boat point (see `analysis/AutoFoot.kt`): on by default (coach decision, phase 3); only used if there is no tapped point. Debug: `--es debug_foot off` switches it off. */
     var debugAutoFoot = true
     var debugHullStride = HullStep.Stride.Every
 
@@ -723,7 +723,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             try {
                 val result = withContext(Dispatchers.Default) {
                     host.analyseRider(RiderRequest(uri, roi, startSec, useGpu, footTap, debugHullTracking, debugAutoFoot, debugHullStride, params, mode)) { done, total ->
-                        // alleen bijwerken bij een zichtbare verandering, anders overspoelt het de UI
+                        // only update on a visible change, otherwise it floods the UI
                         val cur = _state.value
                         if (cur is GalleryState.Analysing && (done == total || done % 5 == 0)) _state.value = GalleryState.Analysing(uri, done, total, startMs)
                     }
@@ -740,17 +740,17 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(TAG, "analyse mislukt", e)
+                logError(TAG, "analysis failed", e)
                 _state.value = GalleryState.Failed(Res.string.gallery_analysis_failed, e.message)
             }
         }
     }
 
-    /** Id van de sessie waarin de laatste analyse is bewaard (null zolang dat loopt of als het bewaren mislukte). */
+    /** Id of the session in which the last analysis was saved (null while that is in progress or if saving failed). */
     var savedSessionId by mutableStateOf<Long?>(null)
         private set
 
-    /** Bewaart de analyse als sessie (Room + ruw bestand) zonder het tonen van het resultaat op te houden. */
+    /** Saves the analysis as a session (Room + raw file) without holding up the display of the result. */
     private fun saveSession(uri: String, result: AnalysisResult, startSec: Double) {
         savedSessionId = null
         viewModelScope.launch {
@@ -763,14 +763,14 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                logError(TAG, "sessie bewaren mislukt", e)
+                logError(TAG, "saving session failed", e)
             }
         }
     }
 
     companion object {
         const val TAG = "RoeiCoach"
-        /** Bron van een sessie uit de galerij (zelfde waarde als `SessionRecorder.SOURCE_GALLERY`). */
+        /** Source of a session from the gallery (same value as `SessionRecorder.SOURCE_GALLERY`). */
         const val SOURCE_GALLERY = "gallery"
     }
 }

@@ -27,11 +27,11 @@ object ErgUuids {
     fun shortToUuid(id: Int): UUID = UUID.fromString("0000" + id.toString(16).padStart(4, '0') + "-0000-1000-8000-00805f9b34fb")
     val CCCD: UUID = shortToUuid(0x2902)
 
-    /** 16-bit id van een karakteristiek: `xxxx` uit CE06xxxx-43E5-... (PM5) of uit 0000xxxx-0000-1000-8000-00805f9b34fb (standaard). */
+    /** 16-bit id of a characteristic: `xxxx` from CE06xxxx-43E5-... (PM5) or from 0000xxxx-0000-1000-8000-00805f9b34fb (standard). */
     fun shortId(u: UUID): Int = ((u.mostSignificantBits ushr 32) and 0xFFFF).toInt()
 }
 
-/** BLE-scan met een filter op de service-UUID en een time-out. Alleen zoeken; verbinden doet de bron. */
+/** BLE scan with a filter on the service UUID and a timeout. Scanning only; connecting is done by the source. */
 @SuppressLint("MissingPermission")
 class BleScanner(private val context: Context) : ErgScanner {
     private val handler = Handler(Looper.getMainLooper())
@@ -40,7 +40,7 @@ class BleScanner(private val context: Context) : ErgScanner {
     override val devices: StateFlow<List<ErgDeviceInfo>> = _devices
     private val _state = MutableStateFlow<ErgConnState>(ErgConnState.Idle)
 
-    /** Idle, Scanning, BluetoothOff, NoPermission of Failed(reden). */
+    /** Idle, Scanning, BluetoothOff, NoPermission or Failed(reason). */
     override val state: StateFlow<ErgConnState> = _state
     private var callback: ScanCallback? = null
     private var target = ErgScanTarget.PM5
@@ -59,7 +59,7 @@ class BleScanner(private val context: Context) : ErgScanner {
         }
         val scanner = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.bluetoothLeScanner
         if (scanner == null) { _state.value = ErgConnState.BluetoothOff; return }
-        // PM5: de basis-UUID staat in het scan response; FTMS: de service 0x1826 staat in het advertentiepakket
+        // PM5: the base UUID is in the scan response; FTMS: the service 0x1826 is in the advertisement packet
         val uuid = if (target == ErgScanTarget.PM5) ErgUuids.PM5_BASE else ErgUuids.FTMS_SERVICE
         val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(uuid)).build()
         val cb = object : ScanCallback() {

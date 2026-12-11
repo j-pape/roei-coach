@@ -4,10 +4,10 @@ import platform.Foundation.NSUserDefaults
 
 actual abstract class PlatformContext
 
-/** iOS heeft geen context nodig: dit object geeft de aanroeper aan `AppSettings.get`. */
+/** iOS needs no context: this object is what the caller passes to `AppSettings.get`. */
 object IosPlatformContext : PlatformContext()
 
-/** NSUserDefaults met dezelfde sleutels als Android. `objectForKey` is nodig om "niet ingesteld" te herkennen (boolForKey geeft dan false, ook als de standaard true is). */
+/** NSUserDefaults with the same keys as Android. `objectForKey` is needed to recognise "not set" (boolForKey then gives false, even if the default is true). */
 class UserDefaultsStore(private val defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults) : KeyValueStore {
     override fun getBoolean(key: String, default: Boolean) = if (defaults.objectForKey(key) == null) default else defaults.boolForKey(key)
     override fun getInt(key: String, default: Int) = if (defaults.objectForKey(key) == null) default else defaults.integerForKey(key).toInt()

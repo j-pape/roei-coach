@@ -1,10 +1,10 @@
 package nl.roeicoach.erg
 
 /**
- * Hands-free opnemen in de Ergometer-stand (puur, zonder Android; de tijd komt van buiten). De video-opname begint bij "Start" (of na het aftellen); de lege aanloop tot de eerste haal wordt
- * later genegeerd. Daarna: eerste haal van de ergometer = "opname loopt"; stoppen na `idleStopSec` zonder halen, bij het einde van de workout van de PM5 (workout state 10, 11 of 12) of met de hand.
- * Het bijhouden van de haalteller: de eerste teller na het starten telt als haal als er nog geen teller bekend was (de PM5 meldt alleen bij een haal), anders moet hij veranderen
- * (FTMS meldt de teller elke seconde).
+ * Hands-free recording in the Ergometer mode (pure, without Android; the time comes from outside). The video recording starts at "Start" (or after the countdown); the empty lead-in until the first stroke is
+ * ignored later. Then: first stroke from the ergometer = "recording"; stop after `idleStopSec` without strokes, at the end of the PM5 workout (workout state 10, 11 or 12) or by hand.
+ * Tracking the stroke counter: the first counter after starting counts as a stroke if no counter was known yet (the PM5 only reports on a stroke), otherwise it has to change
+ * (FTMS reports the counter every second).
  */
 class ErgRecordFlow(val idleStopSec: Double = 15.0, val waitTimeoutSec: Double = 180.0, val countdownSec: Double = 10.0) {
     enum class Phase { IDLE, COUNTDOWN, WAITING, ACTIVE, STOPPING }
@@ -20,7 +20,7 @@ class ErgRecordFlow(val idleStopSec: Double = 15.0, val waitTimeoutSec: Double =
     var stopReason: StopReason? = null
         private set
 
-    /** Tijdstip (ms) van de eerste haal na het starten, en van de laatste activiteit. */
+    /** Time (ms) of the first stroke after starting, and of the last activity. */
     var firstStrokeMs: Long? = null
         private set
     private var lastActivityMs = 0L
@@ -28,17 +28,17 @@ class ErgRecordFlow(val idleStopSec: Double = 15.0, val waitTimeoutSec: Double =
     private var countdownEndMs = 0L
     private var lastCount: Int? = null
 
-    /** Seconden tot het einde van het aftellen (alleen in COUNTDOWN). */
+    /** Seconds until the end of the countdown (only in COUNTDOWN). */
     fun countdownLeft(nowMs: Long): Int = ((countdownEndMs - nowMs) / 1000.0).let { kotlin.math.ceil(it).toInt().coerceAtLeast(0) }
 
-    /** "Start": de opname begint nu en wacht op de eerste haal. Geeft de actie die de aanroeper moet uitvoeren. */
+    /** "Start": the recording begins now and waits for the first stroke. Returns the action the caller has to perform. */
     fun startNow(nowMs: Long): Action? {
         if (phase != Phase.IDLE) return null
         arm(nowMs)
         return Action.StartRecording
     }
 
-    /** Alternatief: aftellen; daarna begint de opname (en wacht ze op de eerste haal). */
+    /** Alternative: countdown; then the recording begins (and waits for the first stroke). */
     fun startCountdown(nowMs: Long) {
         if (phase != Phase.IDLE) return
         phase = Phase.COUNTDOWN
@@ -49,24 +49,24 @@ class ErgRecordFlow(val idleStopSec: Double = 15.0, val waitTimeoutSec: Double =
         phase = Phase.WAITING; armedMs = nowMs; lastActivityMs = nowMs; firstStrokeMs = null; stopReason = null
     }
 
-    /** Handmatig stoppen of de aftelling afbreken. */
+    /** Stop manually or abort the countdown. */
     fun manualStop(nowMs: Long): Action? = when (phase) {
         Phase.COUNTDOWN -> { phase = Phase.IDLE; null }
         Phase.WAITING, Phase.ACTIVE -> stop(StopReason.MANUAL)
         else -> null
     }
 
-    /** De ergometer meldt een haalteller (elk bericht met een teller); `null` = geen teller in dit bericht. */
+    /** The ergometer reports a stroke counter (every message with a counter); `null` = no counter in this message. */
     fun onStrokeCount(nowMs: Long, count: Int?) {
         if (count == null) return
         val prev = lastCount
         lastCount = count
         if (prev != null && prev == count) return
-        // de eerste teller zonder voorganger telt als haal als we wachten (PM5 meldt alleen bij een haal); een verandering is altijd een haal
+        // the first counter without a predecessor counts as a stroke if we are waiting (PM5 only reports on a stroke); a change is always a stroke
         onStroke(nowMs)
     }
 
-    /** Een haal is gemeld (afgeronde haal of tellerstijging). */
+    /** A stroke was reported (completed stroke or counter increase). */
     fun onStroke(nowMs: Long) {
         when (phase) {
             Phase.WAITING -> { phase = Phase.ACTIVE; firstStrokeMs = nowMs; lastActivityMs = nowMs }
@@ -75,11 +75,11 @@ class ErgRecordFlow(val idleStopSec: Double = 15.0, val waitTimeoutSec: Double =
         }
     }
 
-    /** PM5 workout state (1 = bezig; 10 = einde, 11 = terminate, 12 = gelogd): het einde stopt de opname. */
+    /** PM5 workout state (1 = busy; 10 = end, 11 = terminate, 12 = logged): the end stops the recording. */
     fun onWorkoutState(nowMs: Long, state: Int?): Action? =
         if (state != null && state in 10..12 && phase == Phase.ACTIVE) stop(StopReason.WORKOUT_END) else null
 
-    /** Tijdstip voor de time-outs en het aftellen; vaak aanroepen (ca. 4 keer per seconde). */
+    /** Time for the timeouts and the countdown; call often (about 4 times per second). */
     fun tick(nowMs: Long): Action? = when (phase) {
         Phase.COUNTDOWN -> if (nowMs >= countdownEndMs) { arm(nowMs); Action.StartRecording } else null
         Phase.ACTIVE -> if ((nowMs - lastActivityMs) / 1000.0 >= idleStopSec) stop(StopReason.IDLE) else null
@@ -89,6 +89,6 @@ class ErgRecordFlow(val idleStopSec: Double = 15.0, val waitTimeoutSec: Double =
 
     private fun stop(r: StopReason): Action { phase = Phase.STOPPING; stopReason = r; return Action.StopRecording(r) }
 
-    /** De opname is bewaard of mislukt: terug naar IDLE voor een volgende. De teller blijft onthouden (baseline). */
+    /** The recording was saved or failed: back to IDLE for the next one. The counter stays remembered (baseline). */
     fun reset() { phase = Phase.IDLE }
 }

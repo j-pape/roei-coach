@@ -69,7 +69,7 @@ import nl.roeicoach.video.AutoPick
 import nl.roeicoach.video.VideoInfo
 
 // The iOS implementation of the platform interfaces of phase 9b-6 (analysing since 9c-2). What has no iOS code yet (pdf and sharing 9c-3, camera 9c-4,
-// Bluetooth 9c-5) meldt "niet beschikbaar"; de schermen laten die knoppen dan uit. Opslag, ViewModels, schermen en rekenwerk zijn wel gedeeld en werken met de nepdata.
+// Bluetooth 9c-5) reports "niet beschikbaar"; the screens then leave those buttons disabled. Storage, ViewModels, screens and computation are shared and do work with the fake data.
 
 private fun notYet(what: String): Nothing = throw UnsupportedOperationException("$what is op iOS nog niet beschikbaar (volgt in 9c)")
 
@@ -164,7 +164,7 @@ fun peakMemoryMb(): Long = kotlinx.cinterop.memScoped {
     if (platform.posix.getrusage(platform.posix.RUSAGE_SELF, ru.ptr) == 0) ru.ru_maxrss / (1024 * 1024) else -1L // in bytes on Darwin
 }
 
-/** Zoekt niets: Bluetooth op de iPhone komt in 9c-5. */
+/** Finds nothing: Bluetooth on the iPhone comes in 9c-5. */
 object NoErgScanner : ErgScanner {
     override val devices: StateFlow<List<ErgDeviceInfo>> = MutableStateFlow(emptyList())
     override val state: StateFlow<ErgConnState> = MutableStateFlow(ErgConnState.Idle)
@@ -182,7 +182,7 @@ class IosErgHost(override val appVersion: String) : ErgHost {
     override fun shareLog(path: String) {}
 }
 
-/** Bluetooth op de iPhone is er nog niet: de melding zegt dat. */
+/** Bluetooth is not on the iPhone yet: the notice says so. */
 object IosBluetoothAccess : BluetoothAccess {
     override fun check(): ErgBlock? = ErgBlock.NO_BLE
     override fun message(b: ErgBlock): String = str(Res.string.erg_err_no_ble)

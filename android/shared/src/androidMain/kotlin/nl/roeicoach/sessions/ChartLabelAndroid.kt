@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 
-/** Android: dezelfde `Paint`-tekening als vóór 9b-6; werkt ook op het canvas van het pdf-rapport (`nativeCanvas` is dan het pdf-canvas). */
+/** Android: the same `Paint` drawing as before 9b-6; also works on the canvas of the PDF report (`nativeCanvas` is then the PDF canvas). */
 actual fun DrawScope.label(s: String, x: Float, y: Float, color: Color, sizePx: Float, align: LabelAlign, bold: Boolean, glow: Boolean) {
     drawIntoCanvas { c ->
         val p = Paint(Paint.ANTI_ALIAS_FLAG)

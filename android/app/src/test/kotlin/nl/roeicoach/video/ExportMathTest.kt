@@ -13,10 +13,10 @@ class ExportMathTest {
         for (win in listOf(Roi(0.4, 0.4, 0.3, 0.3), Roi(0.0, 0.0, 0.2, 0.2), Roi(0.85, 0.8, 0.15, 0.2), Roi(0.1, 0.1, 0.8, 0.2))) {
             val r = FollowWindow.coverRoi(win, vw, vh, 16.0 / 9.0)
             assertEquals(16.0 / 9.0, (r.w * vw) / (r.h * vh), 1e-9)
-            assertTrue(r.x >= -1e-12 && r.y >= -1e-12 && r.x + r.w <= 1 + 1e-9 && r.y + r.h <= 1 + 1e-9, "binnen het beeld: $r")
-            // bevat het venster (tenzij het venster zelf groter is dan het beeld toelaat)
+            assertTrue(r.x >= -1e-12 && r.y >= -1e-12 && r.x + r.w <= 1 + 1e-9 && r.y + r.h <= 1 + 1e-9, "within the frame: $r")
+            // contains the window (unless the window itself is larger than the frame allows)
             if (win.w * vw <= vw && win.h * vh <= vh) {
-                assertTrue(r.x <= win.x + 1e-9 && r.y <= win.y + 1e-9 && r.x + r.w >= win.x + win.w - 1e-9 && r.y + r.h >= win.y + win.h - 1e-9, "bevat $win: $r")
+                assertTrue(r.x <= win.x + 1e-9 && r.y <= win.y + 1e-9 && r.x + r.w >= win.x + win.w - 1e-9 && r.y + r.h >= win.y + win.h - 1e-9, "contains $win: $r")
             }
         }
     }

@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 
 actual typealias PlatformContext = Context
 
-/** Dezelfde SharedPreferences ("settings") en sleutels als vóór fase 9b-2, zodat bestaande gebruikersinstellingen behouden blijven. */
+/** The same SharedPreferences ("settings") and keys as before phase 9b-2, so existing user settings are preserved. */
 class SharedPreferencesStore(private val prefs: SharedPreferences) : KeyValueStore {
     override fun getBoolean(key: String, default: Boolean) = prefs.getBoolean(key, default)
     override fun getInt(key: String, default: Int) = prefs.getInt(key, default)

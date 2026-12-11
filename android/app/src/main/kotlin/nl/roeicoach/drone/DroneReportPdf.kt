@@ -16,7 +16,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 
-/** De handmeting uit docs/fase-5b-drone.md (§3b): per clip de fout |app - hand| in graden t.o.v. de beeldverticaal. */
+/** The manual measurement from docs/fase-5b-drone.md (§3b): per clip the error |app - hand| in degrees relative to the image vertical. */
 object DroneValidation {
     class Row(val clip: String, val n: Int, val median: Double, val p90: Double, val max: Double, val note: String)
     val ROWS = listOf(
@@ -35,7 +35,7 @@ object DroneValidation {
     )
 }
 
-/** PDF-rapport van de drone-analyse (bovenaanzicht, experimenteel): samenvatting en bijlage met methode, handmeting en uitleg van het ≈-teken. */
+/** PDF report of the drone analysis (top view, experimental): summary and appendix with method, manual measurement and explanation of the ≈ sign. */
 object DroneReportPdf {
     private const val W = 595
     private const val H = 842
@@ -98,7 +98,7 @@ object DroneReportPdf {
             val h = res.heading
             p.text(if (h == null) "onbekend" else "spreiding ${nl1(h.sdDeg)}° · bereik ${nl1(h.p2pDeg)}° · maximale draaisnelheid ${nl1(h.maxRateDegS)}°/s. De drone vliegt mee met de boot: stuurbewegingen zijn niet zichtbaar.")
         }
-        // bijlage
+        // appendix
         p.next()
         p.text("Bijlage: methode, validatie en waarom ≈", p.h1, gap = 8f)
         p.text("Methode", p.h2)

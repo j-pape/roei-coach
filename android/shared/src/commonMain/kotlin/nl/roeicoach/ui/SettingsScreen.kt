@@ -48,7 +48,7 @@ import nl.roeicoach.shared.resources.settings_title
 import nl.roeicoach.shared.resources.settings_trail
 
 
-/** Instellingen (`onUseGpuChanged`: de aanroeper past lopende analyses aan; `onErgDebug` alleen in debug-builds): alleen standaardwaarden die al bestonden en verspreid zaten (delegate, lengte, spoor). */
+/** Settings (`onUseGpuChanged`: the caller adjusts running analyses; `onErgDebug` only in debug builds): only default values that already existed and were scattered around (delegate, length, tracking). */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, onUseGpuChanged: (Boolean) -> Unit = {}, onErgDebug: (() -> Unit)? = null) {

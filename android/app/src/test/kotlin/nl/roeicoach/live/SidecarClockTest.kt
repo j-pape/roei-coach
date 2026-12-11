@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-/** Zijspoor schemaVersion 2 (klokgegevens) en 1 (zonder): schrijven en lezen, en oude bestanden blijven leesbaar. */
+/** Sidecar schemaVersion 2 (clock data) and 1 (without): writing and reading, and old files remain readable. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SidecarClockTest {
@@ -42,16 +42,16 @@ class SidecarClockTest {
         assertEquals("REALTIME", c.timestampSource)
         assertEquals(8_000_000_000_000L, c.refElapsedRealtimeNs)
         assertEquals(7_000_000_000_000L, c.refNanoTimeNs)
-        // mapping: REALTIME -> camerastempel = telefoontijd
+        // mapping: REALTIME -> camera timestamp = phone time
         val m = c.mapping()
         assertEquals(CameraTimestampSource.REALTIME, m.source)
         assertEquals(1.5, m.videoSecOfPhoneNanos(7_101_500_000_000L), 1e-9)
-        // ook alleen kopgegevens (readGpsOnly) lezen de klok
+        // header-only data (readGpsOnly) read the clock as well
         assertNotNull(SidecarReader.readGpsOnly(f).clock)
     }
 
     @Test
-    fun onbekendeBronWordtGeleesdEnGemapptViaHetReferentiepaar() {
+    fun unknownSourceIsReadAndMappedViaTheReferencePair() {
         val f = tmp.newFile("b.roei.json")
         write(f, SidecarClock(7_100_000_000_000L, "UNKNOWN", 8_000_000_000_000L, 7_000_000_000_000L))
         val m = SidecarReader.read(f).clock!!.mapping()
@@ -61,7 +61,7 @@ class SidecarClockTest {
     }
 
     @Test
-    fun zonderKlokBlijftHetSchemaEenEnIsDeKlokNull() {
+    fun withoutClockTheSchemaStaysOneAndTheClockIsNull() {
         val f = tmp.newFile("c.roei.json")
         write(f, null)
         val d = SidecarReader.read(f)
@@ -71,8 +71,8 @@ class SidecarClockTest {
     }
 
     @Test
-    fun eenBestaandV1BestandLeestNogGewoon() {
-        // zoals de app het voor 0.7 schreef: schemaVersion 1, geen "clock"
+    fun anExistingV1FileStillReadsNormally() {
+        // as the app wrote it before 0.7: schemaVersion 1, no "clock"
         val f = tmp.newFile("old.roei.json")
         f.writeText(
             """{"format":"roei-coach-live-sidecar","schemaVersion":1,"app":{"name":"Roei-coach","version":"0.6.2","build":"x"},"device":"d","android":"15",

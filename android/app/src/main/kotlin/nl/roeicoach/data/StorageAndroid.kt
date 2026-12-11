@@ -22,44 +22,44 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 /*
- * Android-schil om de opslag in :storage (fase 9b-5): de sessiemap en de zijspoormap komen uit `Context`, de app-versie uit BuildConfig, en de oude aanroepen met `File` en `Bitmap`
- * blijven werken. De bestanden staan op dezelfde plek en onder dezelfde namen als voorheen (`filesDir/sessions`, `getExternalFilesDir/sidecars`, `roei-coach.db`).
+ * Android shell around the storage in :storage (phase 9b-5): the session folder and the sidecar folder come from `Context`, the app version from BuildConfig, and the old calls with `File` and `Bitmap`
+ * keep working. The files are in the same place and under the same names as before (`filesDir/sessions`, `getExternalFilesDir/sidecars`, `roei-coach.db`).
  */
 
-/** De sessie-opslag van de app (database + bestanden). Standaard: `AppDatabase.get(context)`, `filesDir/sessions` en `getExternalFilesDir/sidecars`; de parameters zijn voor tests. */
+/** The app's session storage (database + files). Default: `AppDatabase.get(context)`, `filesDir/sessions` and `getExternalFilesDir/sidecars`; the parameters are for tests. */
 fun SessionStore(
     context: Context,
     db: AppDatabase = AppDatabase.get(context),
     root: File = File(context.filesDir, "sessions"),
-    /** Map met de zijsporen en erg-logs van de live-opnames (`<naam>.roei.json`, `<naam>.erg-raw.jsonl.gz`); die gaan bij het verwijderen van een live-sessie mee. */
+    /** Folder with the sidecars and erg logs of the live recordings (`<name>.roei.json`, `<name>.erg-raw.jsonl.gz`); these are deleted together with a live session. */
     sidecarDir: File? = context.getExternalFilesDir(null)?.let { File(it, "sidecars") },
 ): SessionStore = FileSessionStore(
     db, root.toOkioPath(), sidecarDir?.toOkioPath(), FileSystem.SYSTEM, BuildConfig.VERSION_NAME,
     onWarning = { msg, t -> Log.w("RoeiCoach", msg, t) },
 )
 
-/** JPEG (kwaliteit 80) van een miniatuur: dezelfde codering als voorheen in `SessionStore.save`. */
+/** JPEG (quality 80) of a thumbnail: the same encoding as before in `SessionStore.save`. */
 fun Bitmap.toJpeg(): ByteArray = ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
 
-/** Zoals [SessionStore.save], met de miniatuur als `Bitmap`. */
+/** Like [SessionStore.save], with the thumbnail as a `Bitmap`. */
 suspend fun SessionStore.save(
     result: AnalysisResult, videoUri: String, source: String, settings: SessionSettings, thumb: Bitmap?, name: String? = null, riderHeightCm: Int? = null,
     crewRaw: CrewRaw? = null, boatType: String? = null, oar: List<OarSide> = emptyList(), analysisState: String = ANALYSIS_DONE,
 ): Long = save(result, videoUri, source, settings, withContext(Dispatchers.IO) { thumb?.toJpeg() }, name, riderHeightCm, crewRaw, boatType, oar, analysisState)
 
-/** Zoals [SessionStore.attachErg], met het erg-log als `File`. */
+/** Like [SessionStore.attachErg], with the erg log as a `File`. */
 suspend fun SessionStore.attachErg(id: Long, log: File, clock: SidecarClock?, kind: ErgDeviceKind, deviceName: String, firmware: String?) =
     attachErg(id, log.toOkioPath(), clock, kind, deviceName, firmware)
 
-/** De sessiemap-bestanden als `File` (voor Android-API's die een `File` willen). */
+/** The session folder files as `File` (for Android APIs that want a `File`). */
 fun SessionStore.fileOfAsFile(e: SessionEntity): File = fileOf(e).toFile()
 fun SessionStore.thumbFileOf(e: SessionEntity): File? = thumbOf(e)?.toFile()
 fun SessionStore.ergFileOfAsFile(e: SessionEntity): File? = ergFileOf(e)?.toFile()
 
 /**
- * Bewaart een drone-analyse (bovenaanzicht, experimenteel) als sessie: de per-frame-metingen in `drone.json.gz` ([DroneStore]), de samenvatting
- * (halen, SPM) in de rij en `viewMode = bovenaanzicht`. Bij "onzeker" blijft de samenvatting leeg (geen halen, geen SPM): er worden geen cijfers getoond.
- * De drone-opslag blijft in `:app` (geen drone in de eerste iOS-versie).
+ * Saves a drone analysis (top view, experimental) as a session: the per-frame measurements in `drone.json.gz` ([DroneStore]), the summary
+ * (strokes, SPM) in the row and `viewMode = bovenaanzicht`. For "uncertain" the summary stays empty (no strokes, no SPM): no numbers are shown.
+ * The drone storage stays in `:app` (no drone in the first iOS version).
  */
 suspend fun SessionStore.saveDrone(o: DroneOutcome, videoUri: String, thumb: Bitmap? = null): Long = withContext(Dispatchers.IO) {
     val sub = newFolderName()
@@ -87,7 +87,7 @@ suspend fun SessionStore.saveDrone(o: DroneOutcome, videoUri: String, thumb: Bit
     insert(e)
 }
 
-/** Heropent een drone-sessie uit `drone.json.gz` (geen videodecodering). Null als het geen drone-sessie is. */
+/** Reopens a drone session from `drone.json.gz` (no video decoding). Null if it is not a drone session. */
 suspend fun SessionStore.openDrone(id: Long): Pair<SessionEntity, DroneOutcome>? = withContext(Dispatchers.Default) {
     val e = session(id) ?: return@withContext null
     if (e.viewMode != VIEW_TOP) return@withContext null

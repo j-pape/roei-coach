@@ -10,7 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Consistentie tussen de uitkomst van de rekenkern en de tekst die de coach ziet: geen stelliger woorden dan de data toelaat. */
+/** Consistency between the outcome of the calculation core and the text the coach sees: no firmer words than the data allows. */
 class CrewTextsTest {
     private fun sum(vararg v: Double) = crewSessionSummary(v.toList(), List(v.size) { v.average() })
 
@@ -45,12 +45,12 @@ class CrewTextsTest {
     @Test
     fun consistencyMatchesTheRuleExactlyAndShowsBothSpreads() {
         fun sm(sd: Double) = CrewSessionSummary(8, -30.0, null, CrewSessionKind.Within, sd, sd)
-        // catch 42 ms (> 40): niet stabiel, ook al is de finish (30 ms <= 50) in orde; beide spreidingen staan in de tekst
+        // catch 42 ms (> 40): not stable, even though the finish (30 ms <= 50) is fine; both spreads are in the text
         val t = CrewTexts.consistencyLine(sm(42.0), sm(30.0))
         assertTrue(t, t.contains("wisselt sterk") && t.contains("catch 42 ms (grens 40)") && t.contains("finish 30 ms (grens 50)"))
-        // finish 45 ms (<= 50) en catch 39 ms (<= 40): stabiel
+        // finish 45 ms (<= 50) and catch 39 ms (<= 40): stable
         assertTrue(CrewTexts.consistencyLine(sm(39.0), sm(45.0)).startsWith("Timing per haal stabiel"))
-        // finish 51 ms (> 50): wisselt
+        // finish 51 ms (> 50): varies
         assertTrue(CrewTexts.consistencyLine(sm(10.0), sm(51.0)).contains("wisselt sterk"))
         assertEquals("Gevolgd: 100% van de video", CrewTexts.coverageShort(1.0))
     }
@@ -66,7 +66,7 @@ class CrewTextsTest {
         assertTrue(CrewTexts.LABEL.contains("geen bladmeting"))
     }
 
-    // ---- 5c: lichaam-timing, uitlichten, referentie, boordroeien
+    // ---- 5c: body timing, highlighting, reference, sweep rowing
     @Test
     fun segmentCellsAreNeverFirmAndMarkPossibleAndApproximate() {
         val within = crewSessionSummary(listOf(10.0, 20.0, -10.0, 5.0, 0.0, 12.0))
@@ -90,7 +90,7 @@ class CrewTextsTest {
 
     @Test
     fun aStatementWithAVaryingTimingIsWordedAsPossible() {
-        // mediaan -175 ms (stellig: >= 100 ms, interval sluit 0 uit), maar de spreiding per haal (62 ms) ligt boven de grens van de catch (40 ms): niet stellig in de tekst
+        // median -175 ms (firm: >= 100 ms, interval excludes 0), but the spread per stroke (62 ms) is above the limit of the catch (40 ms): not firm in the text
         val s = crewSessionSummary(listOf(-110.0, -250.0, -170.0, -240.0, -130.0, -175.0, -160.0), List(7) { -175.0 })
         assertEquals(CrewSessionKind.Statement, s.kind)
         assertTrue(s.sdMs!! > 40)
@@ -98,10 +98,10 @@ class CrewTextsTest {
         assertTrue(t, t.contains("mogelijk") && !t.contains("zit gemiddeld"))
     }
 
-    // ---- 6.1: groepen per kant
+    // ---- 6.1: groups per side
     @Test
     fun sweepUsesTheCoachNumberingAndOneLabelForFarSide() {
-        // plaatsnummers van de coach, overal (ook skullen): de boeg is 1 en de slag is n
+        // the coach's seat numbers, everywhere (also sculling): the bow is 1 and the stroke is n
         assertEquals("8 (slag)", CrewTexts.title(0, 8)); assertEquals("7", CrewTexts.title(1, 8)); assertEquals("1 (boeg)", CrewTexts.title(7, 8))
         assertEquals("4 slag", CrewTexts.short(0, 4)); assertEquals("1 boeg", CrewTexts.short(3, 4))
         assertEquals(7, CrewTexts.seatNo(1, 8))

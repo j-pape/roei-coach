@@ -2,9 +2,9 @@ package nl.roeicoach.gallery
 
 import androidx.compose.runtime.Composable
 
-/** De videokiezer van het platform: `launch` opent hem, `available` is false als dit platform hem (nog) niet heeft. Het resultaat is een URI als tekst. */
+/** The platform's video picker: `launch` opens it, `available` is false if this platform does not (yet) have one. The result is a URI as text. */
 class VideoPicker(val available: Boolean, val launch: () -> Unit)
 
-/** Android: de fotokiezer (`PickVisualMedia`, alleen video). iOS: `PHPickerViewController` (alleen video, één tegelijk); de gekozen video wordt naar de app-opslag gekopieerd en het resultaat is het pad. */
+/** Android: the photo picker (`PickVisualMedia`, video only). iOS: `PHPickerViewController` (video only, one at a time); the chosen video is copied to the app storage and the result is the path. */
 @Composable
 expect fun rememberVideoPicker(onPicked: (String) -> Unit): VideoPicker

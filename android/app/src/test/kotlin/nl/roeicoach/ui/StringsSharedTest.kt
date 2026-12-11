@@ -6,12 +6,12 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Bewaakt de verdeling van de teksten sinds fase 9b-3:
- * - alle teksten staan in :shared (Compose Resources); in `res/values/strings.xml` van :app staat alleen wat Android zelf nodig heeft ([ANDROID_ONLY]);
- * - die ene tekst (app_name, voor het manifest) staat ook in :shared (Home-titel) en is gelijk;
- * - in :app staat geen `R.string`-verwijzing meer, behalve in [ALLOWED_R_STRING];
- * - elke `Res.string.x` bestaat (de compiler dwingt dat al af). Teksten die nergens gebruikt worden bestonden al vóór 9b-3 (weesteksten uit eerdere
- *   versies, bijvoorbeeld `home_settings`); die zijn bewust niet verwijderd (geen functionele wijziging) en worden hier niet afgekeurd.
+ * Guards the distribution of the texts since phase 9b-3:
+ * - all texts are in :shared (Compose Resources); `res/values/strings.xml` of :app holds only what Android itself needs ([ANDROID_ONLY]);
+ * - that one text (app_name, for the manifest) is also in :shared (Home title) and is equal;
+ * - in :app there is no `R.string` reference any more, except in [ALLOWED_R_STRING];
+ * - every `Res.string.x` exists (the compiler already enforces that). Texts that are not used anywhere already existed before 9b-3 (orphan texts from earlier
+ *   versions, for example `home_settings`); they were deliberately not removed (no functional change) and are not rejected here.
  */
 class StringsSharedTest {
     private val appFile = File("src/main/res/values/strings.xml")
@@ -24,29 +24,29 @@ class StringsSharedTest {
 
     @Test fun androidResOnlyHoldsWhatAndroidNeeds() {
         val app = parse(appFile); val shared = parse(sharedFile)
-        assertTrue("strings.xml van :shared niet gevonden: ${sharedFile.absolutePath}", shared.size > 700)
+        assertTrue("strings.xml of :shared not found: ${sharedFile.absolutePath}", shared.size > 700)
         assertEquals(ANDROID_ONLY, app.keys)
-        for (k in app.keys) assertEquals("tekst '$k' verschilt tussen :app en :shared", app[k], shared[k])
-        // de manifest-verwijzing moet kloppen
+        for (k in app.keys) assertEquals("text '$k' differs between :app and :shared", app[k], shared[k])
+        // the manifest reference must be correct
         val manifest = File("src/main/AndroidManifest.xml").readText()
-        for (k in ANDROID_ONLY) assertTrue("manifest verwijst niet naar @string/$k", manifest.contains("@string/$k"))
+        for (k in ANDROID_ONLY) assertTrue("manifest does not refer to @string/$k", manifest.contains("@string/$k"))
     }
 
     @Test fun noRStringReferencesLeftInApp() {
         val offenders = (kotlin("src/main/kotlin") + kotlin("src/test/kotlin")).filter { it.name != "StringsSharedTest.kt" }
             .flatMap { f -> Regex("""\bR\.string\.([a-zA-Z0-9_]+)""").findAll(f.readText()).map { it.groupValues[1] }.filter { it !in ALLOWED_R_STRING }.map { "${f.name}: $it" }.toList() }
-        assertTrue("R.string-verwijzingen die er niet meer mogen zijn: $offenders", offenders.isEmpty())
+        assertTrue("R.string references that are no longer allowed: $offenders", offenders.isEmpty())
     }
 
     @Test fun everyReferenceResolves() {
         val shared = parse(sharedFile)
         val code = (kotlin("../shared/src") + kotlin("src/main/kotlin")).joinToString("\n") { it.readText() }
         val used = Regex("""Res\.string\.([a-zA-Z0-9_]+)""").findAll(code).map { it.groupValues[1] }.toSet()
-        assertEquals("Res.string-verwijzingen zonder tekst", emptySet<String>(), used - shared.keys)
+        assertEquals("Res.string references without text", emptySet<String>(), used - shared.keys)
     }
 
     private companion object {
-        /** Wat Android zelf uit res/ nodig heeft: de naam van de app in het manifest (android:label). */
+        /** What Android itself needs from res/: the name of the app in the manifest (android:label). */
         val ANDROID_ONLY = setOf("app_name")
         val ALLOWED_R_STRING = emptySet<String>()
     }

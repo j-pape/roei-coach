@@ -1,34 +1,34 @@
 #!/bin/bash
-# Maakt de UPLOAD-sleutel voor Google Play (Play App Signing bewaart de echte app-sleutel zelf). Draai dit zelf, eenmalig; de sleutel en
-# wachtwoorden gaan NIET in git (android/signing/ en android/keystore.properties staan in .gitignore).
+# Creates the UPLOAD key for Google Play (Play App Signing keeps the real app key itself). Run this yourself, once; the key and
+# passwords do NOT go into git (android/signing/ and android/keystore.properties are in .gitignore).
 #
 #   android/scripts/make-upload-key.sh
 #
-# Resultaat:
-#   android/signing/upload-keystore.jks   de sleutel (MAAK EEN BACK-UP buiten deze map, bijv. in je wachtwoordkluis: raak je hem kwijt,
-#                                         dan moet je via Play Console een nieuwe uploadsleutel laten resetten)
-#   android/keystore.properties           paden en wachtwoorden voor de Gradle-build (ook gitignored)
-# Daarna: cd android && docker compose --profile build run --rm app-release
+# Result:
+#   android/signing/upload-keystore.jks   the key (MAKE A BACKUP outside this directory, e.g. in your password manager: if you lose it,
+#                                         you have to have a new upload key reset via Play Console)
+#   android/keystore.properties           paths and passwords for the Gradle build (also gitignored)
+# Then: cd android && docker compose --profile build run --rm app-release
 set -euo pipefail
 cd "$(dirname "$0")/.."
 KS=signing/upload-keystore.jks
 ALIAS=upload
-[ -e "$KS" ] && { echo "$KS bestaat al; verwijder of verplaats hem eerst als je echt een nieuwe wilt maken." >&2; exit 1; }
-[ -e keystore.properties ] && { echo "keystore.properties bestaat al; verwijder of verplaats het eerst." >&2; exit 1; }
+[ -e "$KS" ] && { echo "$KS already exists; remove or move it first if you really want to create a new one." >&2; exit 1; }
+[ -e keystore.properties ] && { echo "keystore.properties already exists; remove or move it first." >&2; exit 1; }
 mkdir -p signing
 
-read -r -p "Naam (CN, bijv. je eigen naam of de vereniging): " CN
-[ -n "$CN" ] || { echo "Naam is verplicht." >&2; exit 1; }
-read -r -s -p "Kies een wachtwoord voor de keystore (min. 8 tekens): " PW; echo
-read -r -s -p "Herhaal het wachtwoord: " PW2; echo
-[ "$PW" = "$PW2" ] && [ "${#PW}" -ge 8 ] || { echo "Wachtwoorden verschillen of zijn korter dan 8 tekens." >&2; exit 1; }
+read -r -p "Name (CN, e.g. your own name or the club): " CN
+[ -n "$CN" ] || { echo "Name is required." >&2; exit 1; }
+read -r -s -p "Choose a password for the keystore (min. 8 characters): " PW; echo
+read -r -s -p "Repeat the password: " PW2; echo
+[ "$PW" = "$PW2" ] && [ "${#PW}" -ge 8 ] || { echo "Passwords differ or are shorter than 8 characters." >&2; exit 1; }
 
-# keytool uit de lokale JDK, of anders uit het Docker-buildimage (dezelfde JDK als de build)
+# keytool from the local JDK, or else from the Docker build image (same JDK as the build)
 run_keytool() {
   if command -v keytool >/dev/null 2>&1; then keytool "$@"
   else docker run --rm -v "$PWD":/w -w /w -u "$(id -u):$(id -g)" eclipse-temurin:21-jdk-noble keytool "$@"; fi
 }
-# een PKCS12-keystore gebruikt hetzelfde wachtwoord voor store en sleutel
+# a PKCS12 keystore uses the same password for store and key
 run_keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias "$ALIAS" -keyalg RSA -keysize 4096 -validity 10000 \
   -storepass "$PW" -keypass "$PW" -dname "CN=$CN"
 
@@ -41,7 +41,7 @@ keyPassword=$PW
 PROPS
 chmod 600 keystore.properties "$KS"
 echo
-echo "Klaar. Sleutel: android/$KS, instellingen: android/keystore.properties (beide niet in git)."
-echo "BELANGRIJK: bewaar een back-up van het .jks-bestand en het wachtwoord op een veilige plek buiten de repo."
-echo "Vingerafdruk (nodig bij een eventuele sleutelreset in Play Console):"
+echo "Done. Key: android/$KS, settings: android/keystore.properties (neither is in git)."
+echo "IMPORTANT: keep a backup of the .jks file and the password in a safe place outside the repo."
+echo "Fingerprint (needed for a possible key reset in Play Console):"
 run_keytool -list -keystore "$KS" -storepass "$PW" -alias "$ALIAS" | tail -2

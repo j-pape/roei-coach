@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import okio.Path.Companion.toOkioPath
 
-/** Opslag van sessies: Room (in-memory) en het ruwe per-frame-bestand, met de golden-invoer van J06. Heropenen geeft hetzelfde resultaat zonder beeldverwerking. */
+/** Session storage: Room (in-memory) and the raw per-frame file, with the golden input of J06. Reopening gives the same result without image processing. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SessionStoreTest {
@@ -65,7 +65,7 @@ class SessionStoreTest {
         val id = store.save(r, "content://media/1", SessionRecorder.SOURCE_GALLERY, settings)
         val e = store.session(id)!!
         assertEquals(r.strokeList.size, e.strokeCount)
-        // één beoordeling (gecalibreerd venster) voor speler en overzicht; betrouwbaar in het overzicht = beoordeling betrouwbaar én geldige handvatbaan
+        // one assessment (calibrated window) for player and overview; reliable in the overview = assessment reliable and valid handle path
         assertEquals(SessionAnalytics.derive(r, null).reliableCount, e.reliableCount)
         assertTrue(e.reliableCount <= r.assessed!!.profiles.count { it.quality?.reliable == true })
         assertEquals("J06.mp4", e.videoName)
@@ -147,7 +147,7 @@ class SessionStoreTest {
         val auto = store.open(id)!!.derived
         assertTrue(auto.selection.auto)
         val elig = auto.selection.eligibleIndices
-        assertTrue(elig.size >= 6) // J06: meer in aanmerking komende halen dan de 5 in het gemiddelde
+        assertTrue(elig.size >= 6) // J06: more eligible strokes than the 5 in the average
         val manual = elig.take(3)
         store.setSelection(id, manual, SessionAnalytics.derive(r, null, manual))
         val e = store.session(id)!!
@@ -155,7 +155,7 @@ class SessionStoreTest {
         val reopened = store.open(id)!!.derived
         assertEquals(manual, reopened.averageIndices)
         assertFalse(reopened.selection.auto)
-        // het opgeslagen gemiddelde (voor het vergelijken met andere sessies) hoort bij de keuze
+        // the stored average (for comparing with other sessions) belongs to the selection
         assertTrue(SessionJson.kpisFrom(e.kpiMeanJson)!!["length"]!! > 0)
         store.setSelection(id, null, auto)
         assertTrue(store.open(id)!!.derived.selection.auto)
@@ -167,7 +167,7 @@ class SessionStoreTest {
         val before = store.session(id)!!
         assertTrue(before.needsAnalysis)
         assertEquals(ANALYSIS_PENDING, before.analysisState)
-        // de zware analyse achteraf: een ander resultaat (hier J07) vervangt het live-resultaat, id en naam blijven
+        // the heavy analysis afterwards: a different result (here J07) replaces the live result, id and name stay
         val heavy = analyse("J07")
         assertTrue(store.replaceResult(id, heavy, settings))
         val after = store.session(id)!!
@@ -178,14 +178,14 @@ class SessionStoreTest {
         assertEquals(heavy.strokeList.size, after.strokeCount)
         assertEquals(heavy.strokeList.size, store.strokes(id).size)
         assertEquals(1, store.list().size)
-        // heropenen geeft het nieuwe resultaat
+        // reopening gives the new result
         assertEquals(heavy.strokeList.size, store.open(id)!!.result.strokeList.size)
         assertFalse(store.replaceResult(id + 99, heavy, settings))
     }
 
     @Test fun startOfFallsBackToTheTapFrameWithoutTrackingFrames() {
         val raw = GoldenInput.raw("J06")
-        // de golden-invoer heeft geen volgkaders per beeld: terugval op het tikkader en de starttijd van de opname
+        // the golden input has no tracking frames per image: fall back to the tap frame and the start time of the recording
         val (roi, t) = SessionReanalysis.startOf(raw)
         assertEquals(raw.initialRoi.x, roi.x, 0.0)
         assertEquals(raw.startSec, t, 0.0)
@@ -194,14 +194,14 @@ class SessionStoreTest {
     @Test fun eventDefinitionIsStoredInSettingsAndOldSessionsAreHandExtrema() {
         val blade = SessionSettings(VideoAnalyzer.PARAMS.strokes.method, AnalysisMode.Live, "CPU", true, nl.roeicoach.core.EventDefinition.BLADE)
         assertEquals(nl.roeicoach.core.EventDefinition.BLADE, SessionSettings.fromJson(blade.toJson()).events)
-        // instellingen van voor 0.8.0 kennen het veld niet: handextrema
+        // settings from before 0.8.0 do not know the field: hand extrema
         val old = """{"method":"hand","mode":"live","delegate":"CPU","hullTracking":true}"""
         assertEquals(nl.roeicoach.core.EventDefinition.HAND_EXTREMA, SessionSettings.fromJson(old).events)
         assertEquals(nl.roeicoach.core.EventDefinition.HAND_EXTREMA, SessionSettings(VideoAnalyzer.PARAMS.strokes.method, AnalysisMode.Live, "CPU", true).events)
     }
 
     @Test fun settingOffGivesTheSameResultAsBefore() {
-        // uit = de standaardparameters: dezelfde halen als zonder de instelling
+        // off = the default parameters: the same strokes as without the setting
         val base = AnalysisResult.compute("J06.mp4", GoldenInput.raw("J06"), VideoAnalyzer.PARAMS, AnalysisMode.Live)
         val off = AnalysisResult.compute("J06.mp4", GoldenInput.raw("J06"), VideoAnalyzer.PARAMS.withEventDefinition(nl.roeicoach.core.EventDefinition.HAND_EXTREMA), AnalysisMode.Live)
         assertEquals(base.strokeList.size, off.strokeList.size)
@@ -219,9 +219,9 @@ class SessionStoreTest {
         val bladeSettings = SessionSettings(params.strokes.method, AnalysisMode.Live, "CPU", true, params.strokes.eventDefinition)
         val id = store.save(r, "content://media/7", SessionRecorder.SOURCE_GALLERY, bladeSettings)
         assertEquals(nl.roeicoach.core.EventDefinition.BLADE, SessionSettings.fromJson(store.session(id)!!.settingsJson).events)
-        // heropenen gebruikt de bewaarde definitie, ook als de instelling nu anders staat
+        // reopening uses the stored definition, even if the setting is now different
         assertEquals(nl.roeicoach.core.EventDefinition.BLADE, store.open(id)!!.result.params.strokes.eventDefinition)
-        // een sessie zonder bewaarde definitie opent met de handextrema
+        // a session without a stored definition opens with the hand extrema
         val hid = store.save(analyse("J06"), "content://media/8", SessionRecorder.SOURCE_GALLERY, settings)
         assertEquals(nl.roeicoach.core.EventDefinition.HAND_EXTREMA, store.open(hid)!!.result.params.strokes.eventDefinition)
     }

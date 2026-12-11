@@ -5,9 +5,9 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Een camerabeeld (YUV 4:2:0) in hergebruikte buffers. De camera levert het beeld aan op een eigen draad; wij kopiëren het (1-2 ms voor 1080p),
- * sluiten het camerabeeld meteen en geven dit object aan de analyse. Is er geen vrij object, dan laat de bron het beeld vallen (backpressure).
- * Het beeld wordt door de poze-draad én de romp-draad gebruikt: `retain`/`release` tellen mee.
+ * A camera frame (YUV 4:2:0) in reused buffers. The camera delivers the frame on its own thread; we copy it (1-2 ms for 1080p),
+ * close the camera frame immediately and hand this object to the analysis. If there is no free object, the source drops the frame (backpressure).
+ * The frame is used by the pose thread and the hull thread: `retain`/`release` count.
  */
 class PooledFrame internal constructor(private val pool: FramePool) {
     var y = ByteArray(0); var u = ByteArray(0); var v = ByteArray(0)
@@ -16,11 +16,11 @@ class PooledFrame internal constructor(private val pool: FramePool) {
     var height = 0; private set
     private var cropL = 0; private var cropT = 0
     private var bt709 = false; private var fullRange = true
-    /** Rotatie die bij het tonen wordt toegepast (kloksgewijs, 0/90/180/270). */
+    /** Rotation applied when displaying (clockwise, 0/90/180/270). */
     var rotation = 0
-    /** Tijd (s) sinds de start van de sessie, uit de camera-tijdstempel. */
+    /** Time (s) since the start of the session, from the camera timestamp. */
     var timeSec = 0.0
-    /** Tijd (ns, SystemClock.elapsedRealtimeNanos) waarop het beeld bij de analyse binnenkwam; voor de vertraging in de analyse-info. */
+    /** Time (ns, SystemClock.elapsedRealtimeNanos) at which the frame arrived at the analysis; for the delay in the analysis info. */
     var arrivedNs = 0L
     internal val refs = AtomicInteger(0)
 
@@ -41,7 +41,7 @@ class PooledFrame internal constructor(private val pool: FramePool) {
         this.bt709 = bt709; this.fullRange = fullRange
     }
 
-    /** Kopie van een gedecodeerd videoframe (replay-bron). */
+    /** Copy of a decoded video frame (replay source). */
     fun fillFrom(f: YuvFrame, rotationDeg: Int) {
         y = f.y.copyInto(if (y.size == f.y.size) y else ByteArray(f.y.size))
         u = f.u.copyInto(if (u.size == f.u.size) u else ByteArray(f.u.size))
@@ -61,7 +61,7 @@ class FramePool(count: Int = 4) {
     private val free = java.util.concurrent.ConcurrentLinkedQueue<PooledFrame>()
     init { repeat(count) { free.add(PooledFrame(this)) } }
 
-    /** Een vrij beeld (teller op 1), of null als alle buffers in gebruik zijn. */
+    /** A free frame (counter at 1), or null if all buffers are in use. */
     fun obtain(): PooledFrame? = free.poll()?.also { it.refs.set(1) }
 
     internal fun giveBack(f: PooledFrame) { free.add(f) }

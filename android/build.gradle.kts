@@ -1,4 +1,4 @@
-// Root: alleen plugin-versies (via de version catalog); de modules passen ze zelf toe.
+// Root: plugin versions only (via the version catalog); the modules apply them themselves.
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false

@@ -10,16 +10,16 @@ import kotlinx.coroutines.ensureActive
 import nl.roeicoach.analysis.FrameSource
 
 /**
- * Decodeert een video frame voor frame met MediaExtractor + MediaCodec (naar buffers, niet naar een scherm) en levert het
- * analyseraster (zie [FrameRaster]).
+ * Decodes a video frame by frame with MediaExtractor + MediaCodec (to buffers, not to a screen) and delivers the
+ * analysis raster (see [FrameRaster]).
  *
- * Waarom dit en niet MediaMetadataRetriever.getFrameAtTime per rasterframe: de retriever geeft een Bitmap zonder de werkelijke pts van
- * het frame (de lab-pijplijn bewaart die juist als `timeSec`, belangrijk bij variabele framerate), kiest bij OPTION_CLOSEST soms het
- * volgende in plaats van het vorige frame en decodeert voor elk verzoek opnieuw vanaf het vorige sleutelframe. Sequentieel decoderen
- * geeft bij elk frame de exacte pts, leest elk bronframe één keer en laat het knippen op volle resolutie (alleen het kader) zelf doen.
+ * Why this and not MediaMetadataRetriever.getFrameAtTime per raster frame: the retriever returns a Bitmap without the actual pts of
+ * the frame (the lab pipeline keeps exactly that as `timeSec`, important with variable frame rate), with OPTION_CLOSEST it sometimes picks the
+ * next instead of the previous frame and decodes again from the previous key frame for every request. Sequential decoding
+ * gives the exact pts at every frame, reads each source frame once and lets us do the cropping at full resolution (only the box) ourselves.
  */
 class VideoDecoder(private val context: Context, private val uri: Uri) : FrameSource {
-    /** Naam van de gebruikte decoder, of hij hardware-versneld is, en of de terugval op de software-decoder nodig was (na `decodeRaster`). */
+    /** Name of the decoder used, whether it is hardware accelerated, and whether the fallback to the software decoder was needed (after `decodeRaster`). */
     override var decoderName: String? = null
         private set
     override var decoderHardware: Boolean? = null
@@ -56,8 +56,8 @@ class VideoDecoder(private val context: Context, private val uri: Uri) : FrameSo
     }
 
     /**
-     * Decodeert de hele video en roept `onFrame(rasterIndex, ptsSec, frame)` aan voor elk rasterframe 0 until `frameCount(duur, fps)`,
-     * (vanaf `startSec`) in oplopende volgorde. `frame` is alleen geldig tijdens de aanroep. Annuleerbaar via de coroutine.
+     * Decodes the whole video and calls `onFrame(rasterIndex, ptsSec, frame)` for every raster frame 0 until `frameCount(duration, fps)`,
+     * (from `startSec`) in ascending order. `frame` is only valid during the call. Cancellable via the coroutine.
      */
     override suspend fun decodeRaster(fps: Double, startSec: Double, onFrame: suspend (index: Int, ptsSec: Double, frame: YuvFrame) -> Unit) {
         var delivered = false
@@ -65,9 +65,9 @@ class VideoDecoder(private val context: Context, private val uri: Uri) : FrameSo
         try {
             decodeWith(null, fps, startSec, counting)
         } catch (e: MediaCodec.CodecException) {
-            // sommige (emulator)decoders accepteren geen bufferinvoer: val terug op de software-decoder van Android
+            // some (emulator) decoders do not accept buffer input: fall back to the Android software decoder
             if (delivered) throw e
-            android.util.Log.w("RoeiCoach", "standaarddecoder faalde, terugval op software-decoder", e)
+            android.util.Log.w("RoeiCoach", "default decoder failed, falling back to software decoder", e)
             softwareFallback = true
             decodeWith(softwareDecoderName(probe().mime), fps, startSec, counting)
         }
@@ -142,7 +142,7 @@ class VideoDecoder(private val context: Context, private val uri: Uri) : FrameSo
         }
     }
 
-    /** Bewaart een kopie van het laatste frame (de MediaCodec-buffer gaat terug naar de decoder zodra het volgende frame er is). */
+    /** Keeps a copy of the last frame (the MediaCodec buffer goes back to the decoder as soon as the next frame is there). */
     private class FrameHolder {
         var has = false
         var pts = 0.0

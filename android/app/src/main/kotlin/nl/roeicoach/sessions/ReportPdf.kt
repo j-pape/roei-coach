@@ -97,9 +97,9 @@ import nl.roeicoach.shared.resources.rp_tempo_pdf_hint
 import nl.roeicoach.shared.resources.seg_rest
 
 /**
- * PDF-rapport van een sessie (A4 staand, meerdere pagina's): kerngetallen en conclusies in gekaderde blokken met afgeronde hoeken, daarna tempo en halenlijst,
- * O-diagram, web, kentallen en haaloverzicht, en achteraan de bijlagen met de bron en onderbouwing van elk kerngetal en elke conclusie (A.n, B.n, C, D, E).
- * Gebruikt dezelfde tekenfuncties als het scherm (`drawTempo`, `drawODiagram`, `drawWeb`) op het canvas van de PDF, altijd in lichte kleuren.
+ * PDF report of a session (A4 portrait, multiple pages): key figures and conclusions in framed blocks with rounded corners, then rate and stroke list,
+ * O diagram, web, metrics and stroke overview, and at the back the appendices with the source and justification of each key figure and each conclusion (A.n, B.n, C, D, E).
+ * Uses the same drawing functions as the screen (`drawTempo`, `drawODiagram`, `drawWeb`) on the PDF canvas, always in light colours.
  */
 object ReportPdf {
     private const val W = 595
@@ -124,7 +124,7 @@ object ReportPdf {
     private class Ctx(val doc: PdfDocument, val texts: Texts, val o: OpenedSession) {
         var pg = Page(doc, 1)
         fun next(): Page { pg.finish(); pg = Page(doc, pg.number + 1); pageHeader(this); return pg }
-        /** Zorgt dat er `h` ruimte over is op de pagina; anders een nieuwe pagina. */
+        /** Makes sure `h` of space is left on the page; otherwise starts a new page. */
         fun ensure(h: Float) { if (pg.y + h > BOTTOM) next() }
     }
 
@@ -150,7 +150,7 @@ object ReportPdf {
 
     private fun textH(text: String, width: Float, p: Paint) = lines(text, width, p).size * p.textSize * 1.3f
 
-    /** Tekent een alinea met regelafbreking; geeft de nieuwe y terug. */
+    /** Draws a paragraph with line wrapping; returns the new y. */
     private fun para(c: Canvas, text: String, x: Float, y0: Float, width: Float, p: Paint): Float {
         var y = y0
         for (l in lines(text, width, p)) { if (l.isNotEmpty()) c.drawText(l, x, y + p.textSize, p); y += p.textSize * 1.3f }
@@ -170,7 +170,7 @@ object ReportPdf {
         if (line != null) c.drawRoundRect(RectF(x, y, x + w, y + h), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = line; style = Paint.Style.STROKE; strokeWidth = 0.8f })
     }
 
-    /** Kaart met titel; `contentH` is de hoogte van de inhoud. Geeft (x, y, breedte) van de inhoud terug en zet de pagina-y onder de kaart. */
+    /** Card with title; `contentH` is the height of the content. Returns (x, y, width) of the content and sets the page y below the card. */
     private fun card(ctx: Ctx, title: String, contentH: Float): Triple<Float, Float, Float> {
         val total = PAD + 16f + contentH + PAD
         ctx.ensure(total)
@@ -197,9 +197,9 @@ object ReportPdf {
 
     fun write(
         file: File, o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts, crew: nl.roeicoach.analysis.CrewResult? = null,
-        /** Ploeg (5c): de uitgelichte plaats (volle kleur, dikke lijn; de rest grijs en dun) en de referentie van tijdlijn en samenvatting. */
+        /** Crew (5c): the highlighted seat (full colour, thick line; the rest grey and thin) and the reference of timeline and summary. */
         crewHighlight: Int? = null, crewReferences: List<nl.roeicoach.analysis.CrewReference> = emptyList(),
-        /** Stilstaande beelden voor de ergometer-sectie (alleen bij een sessie met ergometer); null = de video is niet beschikbaar. */
+        /** Still frames for the ergometer section (only for a session with an ergometer); null = the video is not available. */
         ergFrames: ErgFrameProvider? = null,
     ) {
         val doc = PdfDocument()
@@ -210,7 +210,7 @@ object ReportPdf {
         val model = buildReport(o, sel, ref, texts)
         val bodyW = W - 2 * M
 
-        // ---- 1: titel, kerngetallen, conclusies
+        // ---- 1: title, key figures, conclusions
         pageHeader(ctx)
         var pg = ctx.pg
         nl.roeicoach.ui.theme.BrandMark.draw(pg.c, W - M - 26f, pg.y - 2f, 26f)
@@ -276,7 +276,7 @@ object ReportPdf {
         }
         pg.c.drawText(texts.s(Res.string.ov_indicative_note), M, minOf(pg.y + 8f, BOTTOM + 14f), paint(7.5f, false, GRAY))
 
-        // ---- 2: tempo, halen en volgorde
+        // ---- 2: rate, strokes and sequence
         pg = ctx.next()
         run {
             val (x, y, w) = card(ctx, texts.s(Res.string.ov_tempo_title), 168f + textH(texts.s(Res.string.rp_tempo_pdf_hint), bodyW - 2 * PAD, paint(8f)))
@@ -313,7 +313,7 @@ object ReportPdf {
             para(ctx.pg.c, texts.s(Res.string.ov_seq_unsure_note), x, y + 2f, w, paint(7.5f, false, GRAY))
         }
 
-        // ---- 3: O-diagram
+        // ---- 3: O diagram
         pg = ctx.next()
         run {
             val labels = OdLabels(texts.s(Res.string.ov_o_catch), texts.s(Res.string.ov_o_drive), texts.s(Res.string.ov_o_finish), texts.s(Res.string.ov_o_recover), texts.speedUnit())
@@ -367,7 +367,7 @@ object ReportPdf {
             } else ctx.pg.c.drawText(texts.s(Res.string.ov_web_nodata), x, y + 10f, paint(10f))
         }
 
-        // ---- 5: kentallen
+        // ---- 5: metrics
         pg = ctx.next()
         run {
             val rows = buildCompare(o, sel, ref)
@@ -402,7 +402,7 @@ object ReportPdf {
             }
         }
 
-        // ---- 6: haaloverzicht
+        // ---- 6: stroke overview
         pg = ctx.next()
         run {
             val maxCols = 13
@@ -432,13 +432,13 @@ object ReportPdf {
             para(c, "* " + texts.s(Res.string.rp_stroke_in) + ". " + note, x, y + 4f, w, paint(7.5f, false, GRAY))
         }
 
-        // ---- ploeg (fase 5a): oordeel per plaats, tijdlijn per haal
+        // ---- crew (phase 5a): verdict per seat, timeline per stroke
         if (crew != null) crewSection(ctx, crew, crewHighlight?.takeIf { it in crew.seats.indices }, crew.groups.indices.map { gi -> if (crew.groups[gi].hasMedian) crewReferences.getOrElse(gi) { nl.roeicoach.analysis.CrewReference.Stroke } else nl.roeicoach.analysis.CrewReference.Stroke })
 
-        // ---- ergometer (stap F): na de techniek-secties, vóór de bijlagen; alleen bij een sessie met ergometer
+        // ---- ergometer (step F): after the technique sections, before the appendices; only for a session with an ergometer
         o.result.erg?.let { ergSection(ctx, it, ErgReport.build(it, texts), ergFrames) }
 
-        // ---- bijlagen
+        // ---- appendices
         pg = ctx.next()
         pg.c.drawText(texts.s(Res.string.rp_ap_title), M, pg.y + 16f, paint(16f, true))
         pg.y += 24f
@@ -461,7 +461,7 @@ object ReportPdf {
         }
         notes(texts.s(Res.string.rp_ap_a), model.figureSources)
         notes(texts.s(Res.string.rp_ap_b), model.conclusionSources)
-        // C: halen
+        // C: strokes
         run {
             ctx.ensure(60f)
             ctx.pg.c.drawText(texts.s(Res.string.rp_ap_c), M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
@@ -505,7 +505,7 @@ object ReportPdf {
 
     private fun hlColor(k: Int, hl: Int?) = nl.roeicoach.gallery.CrewTexts.argbHl(k, hl)
 
-    // ---------------------------------------------------------------- ergometer (stap F)
+    // ---------------------------------------------------------------- ergometer (step F)
 
     private fun sevColor(s: nl.roeicoach.core.erg.ErgSeverity): Int = when (s) {
         nl.roeicoach.core.erg.ErgSeverity.WARN -> nl.roeicoach.ui.theme.Semantic.Warn.toArgb()
@@ -513,7 +513,7 @@ object ReportPdf {
         nl.roeicoach.core.erg.ErgSeverity.INFO -> nl.roeicoach.ui.theme.Brand.Muted.toArgb()
     }
 
-    /** Alle curves (dun) en het gemiddelde (dik) op één as, van 0 tot 100% van de drive; links de kracht in N. */
+    /** All curves (thin) and the average (thick) on one axis, from 0 to 100% of the drive; force in N on the left. */
     private fun curveOverlay(c: Canvas, x: Float, y: Float, w: Float, h: Float, curves: List<List<Double>>) {
         if (curves.isEmpty()) return
         val left = 30f; val bottom = 12f
@@ -533,12 +533,12 @@ object ReportPdf {
         txt.textSize = 7f
     }
 
-    /** Een uitgesneden beeld met wat nodig is om het skelet erin te tekenen: `cx`/`cy`/`cw` = de uitsnede in pixels van het volledige beeld (`fw` x `fh`). */
+    /** A cropped frame with what is needed to draw the skeleton in it: `cx`/`cy`/`cw` = the crop in pixels of the full frame (`fw` x `fh`). */
     private class Shot(val bmp: android.graphics.Bitmap?, val cx: Int, val cy: Int, val cw: Int, val fw: Int, val fh: Int)
 
     private const val SHOT_W = 360
 
-    /** Haalt het beeld op, snijdt het uit rond de gevolgde roeier (zie [ErgReport.cropRect]) en schaalt het naar [SHOT_W] breed. */
+    /** Fetches the frame, crops it around the tracked rower (see [ErgReport.cropRect]) and scales it to [SHOT_W] wide. */
     private fun makeShot(ctx: Ctx, frames: ErgFrameProvider?, m: ErgReportMoment): Shot {
         val src = frames?.frame(m.videoSec, 1280) ?: return Shot(null, 0, 0, 1, 1, 1)
         val r = ErgReport.cropRect(ctx.o.result, m.videoSec, src.width, src.height)
@@ -551,10 +551,10 @@ object ReportPdf {
         return Shot(rgb, r[0], r[1], r[2], src.width, src.height)
     }
 
-    /** Hoogte van een beeld dat in een vak van `bw` x `bh` past (niet vervormd); zonder beeld een vlak van twee derde van het vak. */
+    /** Height of a frame that fits in a box of `bw` x `bh` (not distorted); without a frame, an area of two thirds of the box. */
     private fun frameH(bmp: android.graphics.Bitmap?, bw: Float, bh: Float) = if (bmp == null) bh * 0.6f else bmp.height * minOf(bw / bmp.width, bh / bmp.height)
 
-    /** Tekent één uitgesneden beeld met het skelet erover en geeft de onderkant ervan terug. Zonder beeld een grijs vlak met een korte tekst. */
+    /** Draws one cropped frame with the skeleton over it and returns its bottom edge. Without a frame, a grey area with a short text. */
     private fun frameBox(ctx: Ctx, shot: Shot, m: ErgReportMoment, x: Float, y: Float, bw: Float, bh: Float): Float {
         val c = ctx.pg.c
         val bmp = shot.bmp
@@ -567,7 +567,7 @@ object ReportPdf {
         val sc = minOf(bw / bmp.width, bh / bmp.height)
         val fw = bmp.width * sc; val fh = bmp.height * sc
         c.drawBitmap(bmp, null, RectF(x, y, x + fw, y + fh), Paint(Paint.FILTER_BITMAP_FLAG))
-        // skelet: tekenen op de schaal van het hele beeld en verschuiven, zodat alleen de uitsnede zichtbaar is
+        // skeleton: draw at the scale of the whole frame and shift, so only the crop is visible
         val ds = fw / shot.cw
         val res = ctx.o.result
         c.save()
@@ -585,7 +585,7 @@ object ReportPdf {
         var pg = ctx.next()
         pg.c.drawText(m.title, M, pg.y + 16f, paint(16f, true))
         pg.y += 26f
-        // kop: apparaat, synchronisatie, kwaliteit, handmatige schuif
+        // header: device, synchronisation, quality, manual slider
         run {
             val p = paint(8.5f)
             val all = m.headerLines + m.basis
@@ -594,7 +594,7 @@ object ReportPdf {
             var y = y0
             for (l in all) y = para(ctx.pg.c, l, x, y, w, if (l === m.basis) paint(8f, false, GRAY) else p) + 1f
         }
-        // krachtcurve: gemiddelde met band en alle curves over elkaar (PM5); anders vermogen en tempo per haal (FTMS)
+        // force curve: average with band and all curves overlaid (PM5); otherwise power and rate per stroke (FTMS)
         val mean = erg.combined?.meanCurve
         if (erg.sync.mode == nl.roeicoach.core.erg.ErgSyncMode.EXACT && mean != null) {
             val hint = texts.s(Res.string.erg_card_curve_hint, mean.count)
@@ -620,7 +620,7 @@ object ReportPdf {
             c.drawText(String.format(Locale.US, "%.0f W", mx), x, y + 7f, paint(7f, false, GRAY))
             para(c, stats, x, y + 104f, w, paint(8f, false, GRAY))
         }
-        // tabel per haal, over meerdere pagina's als het moet; alleen de kolommen die het apparaat levert
+        // table per stroke, across multiple pages if needed; only the columns the device provides
         if (m.rows.isNotEmpty()) {
             val rowH = 11.5f
             val firstW = 64f
@@ -655,7 +655,7 @@ object ReportPdf {
                 next += take
             }
         }
-        // bevindingen met stilstaande beelden
+        // findings with still frames
         ctx.ensure(40f)
         ctx.pg.c.drawText(texts.s(Res.string.rp_erg_findings_title), M, ctx.pg.y + 11f, paint(11.5f, true, 0xFF2F80ED.toInt()))
         ctx.pg.y += 18f
@@ -677,7 +677,7 @@ object ReportPdf {
         val capP = paint(7f, false, GRAY)
         for (f in m.findings) {
             val showFrames = framesOk && f.moments.isNotEmpty()
-            // de beelden eerst ophalen: dan is de hoogte van het blok bekend (een 16:9-beeld hoeft geen vak van 110 hoog)
+            // fetch the frames first: then the height of the block is known (a 16:9 frame does not need a box 110 high)
             val bmps = if (showFrames) f.moments.map { mo -> makeShot(ctx, frames, mo) } else emptyList()
             val rowH = if (showFrames) bmps.maxOf { frameH(it.bmp, boxW, boxH) } else 0f
             val capH = if (showFrames) f.moments.maxOf { textH(it.caption, boxW, capP) } else 0f
@@ -701,9 +701,9 @@ object ReportPdf {
     }
 
     /**
-     * Ploegsectie (5c, 6.1): per groep roeiers (bij boordroeien: bakboord en stuurboord, elk met de eigen referentieplaats) kaart per plaats met tijdlijn (referentie slag van de groep of
-     * ploeggemiddelde van de groep, uitgelichte plaats), lichaam-timing per segment, O-diagram en web per roeier. Een groep aan de afgekeerde kant: alleen heup en romp; de rest
-     * "niet te beoordelen vanaf deze kant". `refs` = de gekozen referentie per groep.
+     * Crew section (5c, 6.1): per group of rowers (for sweep rowing: port and starboard, each with its own reference seat) a card per seat with timeline (reference stroke of the group or
+     * crew average of the group, highlighted seat), body timing per segment, O diagram and web per rower. A group on the far side: only hip and trunk; the rest
+     * "niet te beoordelen vanaf deze kant". `refs` = the chosen reference per group.
      */
     private fun crewSection(ctx: Ctx, crew: nl.roeicoach.analysis.CrewResult, hl: Int?, refs: List<nl.roeicoach.analysis.CrewReference>) {
         val n = crew.seats.size
@@ -756,7 +756,7 @@ object ReportPdf {
             if (ref == CrewRef && crew.deviatesFromMedian(g)) { ctx.ensure(20f); ctx.pg.c.drawText(CT.OUTLIER_MEDIAN, M, ctx.pg.y + 12f, paint(10f, true, nl.roeicoach.ui.theme.Semantic.Warn.toArgb())); ctx.pg.y += 18f }
         }
 
-        // ---- lichaam-timing per segment
+        // ---- body timing per segment
         pg = ctx.next()
         pg.c.drawText("Lichaam-timing per segment", M, pg.y + 14f, paint(14f, true))
         pg.y += 20f
@@ -794,7 +794,7 @@ object ReportPdf {
             }
         }
 
-        // ---- O-diagram per roeier t.o.v. de slag van de groep
+        // ---- O diagram per rower relative to the stroke of the group
         pg = ctx.next()
         pg.c.drawText("O-diagram per roeier t.o.v. de slag" + if (sweep) " van de groep" else "", M, pg.y + 14f, paint(14f, true))
         pg.y += 20f
@@ -806,7 +806,7 @@ object ReportPdf {
             groupHeading(g)
             if (g.far) { ctx.pg.y = para(ctx.pg.c, CT.NOT_ASSESSABLE, M, ctx.pg.y, W - 2 * M, paint(9f, false, GRAY)) + 6f; continue }
             if (others.isEmpty()) {
-                // een roeier aan de zichtbare kant: eigen O-diagram zonder vergelijking
+                // a rower on the visible side: own O diagram without comparison
                 val od = crew.seats[g.refSeat].derived?.odiagram
                 val cw = (w0 - 8f) / 2f
                 val ch = 130f
@@ -842,7 +842,7 @@ object ReportPdf {
             }
         }
 
-        // ---- web per roeier
+        // ---- web per rower
         pg = ctx.next()
         run {
             val texts = ctx.texts
@@ -874,7 +874,7 @@ object ReportPdf {
         }
     }
 
-    /** Stippen per haal voor benen, rug en armen (de piek in de drive), op het PDF-canvas. */
+    /** Dots per stroke for legs, back and arms (the peak in the drive), on the PDF canvas. */
     private fun DrawScope.drawSegmentDotsPdf(cnt: Int, seat: nl.roeicoach.analysis.CrewSeatResult, hl: Int?) {
         if (cnt == 0) return
         val k = seat.index
@@ -901,8 +901,8 @@ object ReportPdf {
     }
 
     /**
-     * Tijdlijn op het PDF-canvas: vlak met de 0-lijn, band +-50 ms (grijs) en +-100 ms (lichter), per haal een volle punt (catch) en een ring (finish); de uitgelichte plaats groter.
-     * Waarden buiten +-160 ms staan als driehoek aan de rand van het vlak. De bereiklabels en haalnummers staan in eigen stroken boven en onder het vlak (nooit onder de punten).
+     * Timeline on the PDF canvas: area with the 0 line, band +-50 ms (grey) and +-100 ms (lighter), per stroke a filled dot (catch) and a ring (finish); the highlighted seat larger.
+     * Values outside +-160 ms are shown as a triangle at the edge of the area. The range labels and stroke numbers are in their own strips above and below the area (never under the dots).
      */
     private fun drawCrewTimeline(c: Canvas, cycles: List<nl.roeicoach.core.Cycle>, tl: nl.roeicoach.analysis.SeatTimeline, k: Int, hl: Int?, ref: nl.roeicoach.analysis.CrewReference, x: Float, y: Float, w: Float, h: Float) {
         val range = 160.0

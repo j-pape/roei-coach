@@ -10,9 +10,9 @@ import nl.roeicoach.core.erg.ErgDeviceKind
 import nl.roeicoach.core.erg.RawErgPacket
 
 /**
- * Een demo-ergometer: speelt vooraf gegenereerde, realistische BYTES af (zie [DemoPm5Generator] en [DemoWaterRowerGenerator]) die door dezelfde parsers lopen als echte data.
- * De berichten komen op hun geplande ontvangsttijd (start + `atNanos`) binnen. [step] is synchroon en deterministisch (tests geven zelf de tijd mee); [connect] draait dezelfde
- * stap in een lus op de echte klok. [simulateConnectionLoss] laat de verbinding een tijd wegvallen (berichten in die tijd gaan verloren), zoals bij een echte PM5 buiten bereik.
+ * A demo ergometer: plays back pre-generated, realistic BYTES (see [DemoPm5Generator] and [DemoWaterRowerGenerator]) that go through the same parsers as real data.
+ * The messages arrive at their planned reception time (start + `atNanos`). [step] is synchronous and deterministic (tests pass the time in themselves); [connect] runs the same
+ * step in a loop on the real clock. [simulateConnectionLoss] drops the connection for a while (messages in that time are lost), like a real PM5 out of range.
  */
 open class DemoErgSource(
     kind: ErgDeviceKind,
@@ -30,14 +30,14 @@ open class DemoErgSource(
     private var downFrom = 0L
     private var job: Job? = null
 
-    /** Zonder wachten verbinden en de klok starten bij `nowNanos` (voor tests en de lus in [connect]). */
+    /** Connect without waiting and start the clock at `nowNanos` (for tests and the loop in [connect]). */
     fun connectNow(nowNanos: Long) {
         packets = makePackets(); next = 0; startNanos = nowNanos; running = true; downUntil = null
         hub.setState(ErgConnState.Connected(deviceName, firmware))
     }
 
     override fun connect() {
-        val sc = scope ?: error("DemoErgSource zonder scope: gebruik connectNow en step")
+        val sc = scope ?: error("DemoErgSource without scope: use connectNow and step")
         if (job?.isActive == true) return
         hub.setState(ErgConnState.Connecting)
         job = sc.launch {
@@ -54,7 +54,7 @@ open class DemoErgSource(
         hub.setState(ErgConnState.Idle)
     }
 
-    /** Laat de verbinding `durationNanos` wegvallen vanaf `nowNanos`: toestand Reconnecting, berichten gaan verloren, daarna weer Connected en een Gap-gebeurtenis. */
+    /** Drops the connection for `durationNanos` from `nowNanos`: state Reconnecting, messages are lost, then Connected again and a Gap event. */
     fun simulateConnectionLoss(nowNanos: Long, durationNanos: Long) {
         if (!running || downUntil != null) return
         downFrom = nowNanos; downUntil = nowNanos + durationNanos
@@ -62,12 +62,12 @@ open class DemoErgSource(
         hub.setState(ErgConnState.Reconnecting(1, 3))
     }
 
-    /** Levert alle berichten af die op `nowNanos` aan de beurt zijn. */
+    /** Delivers all messages that are due at `nowNanos`. */
     fun step(nowNanos: Long) {
         if (!running) return
         val until = downUntil
         if (until != null && nowNanos >= until) {
-            // berichten van de wegvalperiode zijn verloren
+            // messages of the dropout period are lost
             while (next < packets.size && startNanos + packets[next].atNanos < until) next++
             downUntil = null
             hub.setState(ErgConnState.Connected(deviceName, firmware))

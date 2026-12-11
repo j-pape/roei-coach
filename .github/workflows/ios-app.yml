@@ -1,5 +1,5 @@
-# iOS-app (Compose Multiplatform): bouwt voor de simulator, start de app, controleert dat hij niet crasht en bewaart schermafdrukken (Home, Help, Instellingen en, met nepdata, Sessies, Rapport, Ergometer, Galerij, Speler en Ploeg; daarna de speler op een gegenereerde testvideo en de volledige analyse van een publiekdomein-testvideo: voortgang, speler met skelet en de sessie in het overzicht).
-# Geen codesigning (CODE_SIGNING_ALLOWED=NO); ondertekenen en TestFlight komen in stap 9d.
+# iOS app (Compose Multiplatform): builds for the simulator, starts the app, checks that it does not crash and keeps screenshots (Home, Help, Settings and, with fake data, Sessions, Report, Erg, Gallery, Player and Crew; then the player on a generated test video and the full analysis of a public-domain test video: progress, player with skeleton and the session in the overview).
+# No code signing (CODE_SIGNING_ALLOWED=NO); signing and TestFlight came in step 9d.
 name: ios-app
 
 on:
@@ -37,15 +37,15 @@ permissions:
 
 jobs:
   simulator:
-    name: iOS-app op de simulator
+    name: iOS app on the simulator
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          # Apple eist vanaf april 2027 de iOS 27-SDK (Xcode 27) voor uploads (ITMS-90725). `latest-stable` pakt de nieuwste stabiele Xcode op de runner,
-          # dus we schuiven vanzelf mee zodra de runners Xcode 27 hebben. Vastzetten kan met een versie, bijvoorbeeld `xcode-version: "26.6"`.
+          # From April 2027 Apple requires the iOS 27 SDK (Xcode 27) for uploads (ITMS-90725). `latest-stable` picks the newest stable Xcode on the runner,
+          # so we move along automatically once the runners have Xcode 27. To pin, use a version, for example `xcode-version: "26.6"`.
           xcode-version: latest-stable
       - uses: actions/setup-java@v4
         with:
@@ -59,18 +59,18 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
-      - name: Testbestanden ophalen (de twee posemodellen met SHA-256-controle; demovideo en analysevideo's met ffmpeg)
+      - name: Fetch test files (the two pose models with SHA-256 check; demo video and analysis videos with ffmpeg)
         working-directory: iosApp
         run: |
           brew install ffmpeg
           ./scripts/fetch-models.sh
           ./scripts/fetch-test-assets.sh
-      - name: XcodeGen installeren en het Xcode-project genereren
+      - name: Install XcodeGen and generate the Xcode project
         working-directory: iosApp
         run: |
           brew install xcodegen
           xcodegen generate
-      - name: App bouwen voor de simulator
+      - name: Build the app for the simulator
         working-directory: iosApp
         run: |
           set -o pipefail
@@ -83,7 +83,7 @@ jobs:
         working-directory: iosApp
         run: |
           grep -E "^e: |error:|What went wrong" -A2 build/xcodebuild.log | head -60 || true
-      - name: Simulator starten en app installeren
+      - name: Boot the simulator and install the app
         working-directory: iosApp
         run: |
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
@@ -92,42 +92,42 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-      - name: Schermen starten en schermafdrukken maken (Home, Help, Instellingen, Sessies, Rapport, Ergometer, Galerij, Speler, Ploeg, en de speler op een echte video)
+      - name: Start screens and take screenshots (Home, Help, Settings, Sessions, Report, Erg, Gallery, Player, Crew, and the player on a real video)
         working-directory: iosApp
         run: |
           UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
           mkdir -p ../screenshots
           running() { xcrun simctl spawn "$UDID" launchctl list | grep "UIKitApplication:nl.roeicoach" | grep -qvE '^-'; }
-          # elk scherm: app opnieuw starten met `-screen <naam>` (zonder argument: het gewone startscherm), wachten tot hij draait, laten tekenen,
-          # schermafdruk maken en controleren dat hij nog draait. Een crash (ook na het starten) laat de stap falen.
-          # --console: stdout/stderr van de app (o.a. "Uncaught Kotlin exception") komen in app-console-<naam>.log
+          # each screen: restart the app with `-screen <name>` (without argument: the normal start screen), wait until it runs, let it draw,
+          # take a screenshot and check that it is still running. A crash (also after starting) fails the step.
+          # --console: stdout/stderr of the app (e.g. "Uncaught Kotlin exception") go to app-console-<name>.log
           shot() {
             name="$1"; shift
             xcrun simctl terminate "$UDID" nl.roeicoach || true
             sleep 2
             xcrun simctl launch --console "$UDID" nl.roeicoach "$@" > "app-console-$name.log" 2>&1 &
             for i in $(seq 1 90); do running && break; sleep 1; done
-            # met nepdata: wachten tot de app meldt dat de schermen klaar staan (het zaaien rekent vier analyses; op de simulator kan dat even duren)
+            # with fake data: wait until the app reports that the screens are ready (seeding computes four analyses; on the simulator that can take a while)
             case "$*" in *-demo*|*-demovideo*) for i in $(seq 1 300); do grep -q DEMO_READY "app-console-$name.log" && break; sleep 1; done;; esac
-            sleep 20 # de simulator op de runner is soms traag: bij 10 s was een schermafdruk eenmaal nog leeg
+            sleep 20 # the simulator on the runner is sometimes slow: at 10 s a screenshot was once still empty
             xcrun simctl io "$UDID" screenshot "../screenshots/$name.png" || true
             cp "app-console-$name.log" "../screenshots/app-console-$name.log" || true
             if ! running; then
-              echo "De app draait niet (meer) bij scherm '$name': gecrasht bij het starten of nooit gestart. Console van de app:"
+              echo "The app is not (or no longer) running at screen '$name': crashed on start or never started. Console of the app:"
               cat "app-console-$name.log" || true
-              echo "Log van het proces:"
+              echo "Log of the process:"
               xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "RoeiCoach" OR process == "dyld" OR eventMessage CONTAINS "nl.roeicoach"' | grep -v "LSApplicationProxy\|nw_activity" | tail -n 120 || true
               ls -la ~/Library/Logs/DiagnosticReports/ || true
               exit 1
             fi
             if grep -qiE "Uncaught Kotlin exception|Fatal error|terminating with uncaught" "app-console-$name.log"; then
-              echo "Foutmelding in de console van scherm '$name':"; cat "app-console-$name.log"; exit 1
+              echo "Error in the console of screen '$name':"; cat "app-console-$name.log"; exit 1
             fi
           }
           shot home
           shot help -screen help
           shot settings -screen settings
-          # met nepdata (`-demo YES`: de app wist zijn opslag en zet er vier sessies in die in code zijn gemaakt, een stokfiguur; geen echte beelden of video's)
+          # with fake data (`-demo YES`: the app wipes its storage and puts four sessions in it that are generated in code, a stick figure; no real footage or videos)
           shot sessions -screen sessions -demo YES
           shot report -screen report -demo YES
           shot report-erg -screen report-erg -demo YES
@@ -135,8 +135,8 @@ jobs:
           shot gallery -screen gallery -demo YES
           shot player -screen player -demo YES
           shot crew -screen crew -demo YES
-          # de speler op een echte video (fase 9c-1): `demo-video.mp4` (ffmpeg testsrc, 20 s, met ingebrande tijd) in de bundle, de nepanalyse (stokfiguur) erover.
-          # `-demoseek` pauzeert en zoekt exact (nultolerantie), `-demoplay` laat 3 s afspelen, `-demospeed` zet het tempo; de app schrijft DEMO_SEEK/DEMO_PLAY in de console.
+          # the player on a real video (phase 9c-1): `demo-video.mp4` (ffmpeg testsrc, 20 s, with burned-in time) in the bundle, the fake analysis (stick figure) over it.
+          # `-demoseek` pauses and seeks exactly (zero tolerance), `-demoplay` plays for 3 s, `-demospeed` sets the speed; the app writes DEMO_SEEK/DEMO_PLAY to the console.
           shot video-player-seek5 -screen player -demovideo YES -demoseek 5
           grep -q "DEMO_SEEK want_ms=5000 pos_ms=5000 " app-console-video-player-seek5.log
           shot video-player-seek12 -screen player -demovideo YES -demoseek 12.5
@@ -155,22 +155,22 @@ jobs:
           PY
           shot video-player-playing -screen player -demovideo YES -demoplay YES -demospeed 0.25
           grep "DEMO_PLAY" app-console-video-player-playing.log
-          # 3 s afspelen op 0,25x is ca. 750 ms vooruit: ruim meer dan 400 en minder dan 1500
+          # 3 s of playback at 0.25x is about 750 ms forward: well over 400 and under 1500
           python3 - <<'PY'
           import re
           m = re.search(r"DEMO_PLAY from_ms=(\d+) to_ms=(\d+) playing=true speed=0.25", open("app-console-video-player-playing.log").read())
-          assert m, "geen DEMO_PLAY-regel"
+          assert m, "no DEMO_PLAY line"
           d = int(m.group(2)) - int(m.group(1))
-          print("vooruit in 3 s op 0,25x:", d, "ms")
+          print("forward in 3 s at 0.25x:", d, "ms")
           assert 400 < d < 1500, d
           PY
-          # na het kiezen: de gekozen video wordt naar de app-opslag gekopieerd, de app zoekt personen op het voorbeeldbeeld (MediaPipe, model full). De demovideo (testsrc) heeft
-          # geen persoon: de app moet dat netjes melden (needsTap=NoPerson) en de coach laten tikken
+          # after picking: the chosen video is copied to the app storage, the app looks for persons on the preview frame (MediaPipe, model full). The demo video (testsrc) has
+          # no person: the app must report that properly (needsTap=NoPerson) and let the coach tap
           shot pick-select -screen pick -demovideo YES
           grep -q "VIDEO_PICKED .*/Application Support/videos/" app-console-pick-select.log
           grep "PICK_SELECTED" app-console-pick-select.log
           grep -q "PICK_SELECTED .*needsTap=NoPerson" app-console-pick-select.log
-          # de videokiezer zelf (PHPicker): een video in de bibliotheek van de simulator zetten en de kiezer tonen (kiezen kan hier niet, geen aanraking)
+          # the video picker itself (PHPicker): put a video in the simulator library and show the picker (picking is not possible here, no touch)
           xcrun simctl addmedia "$UDID" Resources/demo-video.mp4 || true
           shot picker -screen gallery -demovideo YES -demopicker YES
       - name: "Analysis of a recording (9c-2): progress, player with skeleton, session in the overview, rotation, timings and memory"
@@ -284,14 +284,14 @@ jobs:
               worst_mean = max(worst_mean, mean)
           print(f"ANALYSE_COMPARISON ok, worst mean deviation {worst_mean:.4f}")
           PY
-      - name: Schermafdruk bewaren
+      - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-schermafdruk
           path: screenshots/
           if-no-files-found: warn
-      - name: Logs bewaren
+      - name: Keep logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:

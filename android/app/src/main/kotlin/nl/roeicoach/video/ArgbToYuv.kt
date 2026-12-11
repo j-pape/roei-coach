@@ -2,11 +2,11 @@ package nl.roeicoach.video
 
 import java.nio.ByteBuffer
 
-/** ARGB naar YUV 4:2:0 (BT.709, beperkt bereik) voor de encoder-invoer van de MP4-export. */
+/** ARGB to YUV 4:2:0 (BT.709, limited range) for the encoder input of the MP4 export. */
 object ArgbToYuv {
     /**
-     * Schrijft `argb` (breedte x hoogte, rij voor rij) in de planen van een encoder-invoerbeeld. Chroma = gemiddelde van het 2x2-blok.
-     * Strides komen van `MediaCodec.getInputImage` (rij- en pixelstap per plaan). Breedte en hoogte moeten even zijn.
+     * Writes `argb` (width x height, row by row) into the planes of an encoder input image. Chroma = average of the 2x2 block.
+     * Strides come from `MediaCodec.getInputImage` (row and pixel stride per plane). Width and height must be even.
      */
     fun fill(
         argb: IntArray, w: Int, h: Int,

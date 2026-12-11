@@ -1,4 +1,4 @@
-# Xcode-project voor de iOS-app. Het .xcodeproj staat niet in git: `xcodegen generate` (in CI en op een Mac) maakt het uit dit bestand.
+# Xcode project for the iOS app. The .xcodeproj is not in git: `xcodegen generate` (in CI and on a Mac) creates it from this file.
 name: RoeiCoach
 options:
   bundleIdPrefix: nl.roeicoach
@@ -12,8 +12,8 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
 packages:
   # MediaPipe Tasks for iOS as a Swift package (binary xcframeworks; minimum iOS 15), used by the pose bridge (Sources/Pose). Same version as the Android app (tag v1.2.3).
-  # Bewust op revisie (de commit van tag v1.2.3) en niet op versie: het package gebruikt unsafeFlags (-all_load), en Xcode weigert die bij een
-  # package dat op versie wordt opgehaald ("uses unsafe build flags"). Google beschrijft dit in de Package.swift zelf.
+  # Deliberately pinned by revision (the commit of tag v1.2.3) and not by version: the package uses unsafeFlags (-all_load), and Xcode rejects those for a
+  # package fetched by version ("uses unsafe build flags"). Google describes this in the Package.swift itself.
   MediaPipeTasks:
     url: https://github.com/google-ai-edge/mediapipe
     revision: 1b9800ed7baddd397b888eaaaf0c841fe0358241
@@ -23,8 +23,8 @@ targets:
     platform: iOS
     sources:
       - Sources
-      - Assets.xcassets # app-icoon (1024 px, zonder alfa; gegenereerd uit docs/play-store/assets/icon-512-bron.svg)
-      - PrivacyInfo.xcprivacy # privacy-manifest (verplicht voor de App Store)
+      - Assets.xcassets # app icon (1024 px, no alpha; generated from docs/play-store/assets/icon-512-bron.svg)
+      - PrivacyInfo.xcprivacy # privacy manifest (required for the App Store)
       - path: Resources # the two pose models (iosApp/scripts/fetch-models.sh, also in the TestFlight build) and in the simulator CI the test videos (fetch-test-assets.sh); not in git
         optional: true
     dependencies:
@@ -32,20 +32,20 @@ targets:
         product: MediaPipeTasksVision
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: nl.roeicoach # gelijk aan de Android-applicationId
+        PRODUCT_BUNDLE_IDENTIFIER: nl.roeicoach # same as the Android applicationId
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        TARGETED_DEVICE_FAMILY: "1" # alleen iPhone
+        TARGETED_DEVICE_FAMILY: "1" # iPhone only
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # Ondertekenen: lokaal/simulator-CI niet (CODE_SIGNING_ALLOWED=NO op de opdrachtregel); .github/workflows/ios-testflight.yml geeft
-        # DEVELOPMENT_TEAM, MARKETING_VERSION en CURRENT_PROJECT_VERSION mee en laat Xcode automatisch ondertekenen met de App Store Connect-sleutel.
+        # Signing: not for local/simulator CI (CODE_SIGNING_ALLOWED=NO on the command line); .github/workflows/ios-testflight.yml passes
+        # DEVELOPMENT_TEAM, MARKETING_VERSION and CURRENT_PROJECT_VERSION and lets Xcode sign automatically with the App Store Connect key.
         CODE_SIGN_STYLE: Automatic
-        # het Kotlin-framework (:shared, statisch) komt uit de Gradle-build, zie de buildfase hieronder
+        # the Kotlin framework (:shared, static) comes from the Gradle build, see the build phase below
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../android/shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework Shared"
-        ENABLE_USER_SCRIPT_SANDBOXING: NO # Gradle moet buiten de sandbox kunnen schrijven
+        ENABLE_USER_SCRIPT_SANDBOXING: NO # Gradle must be able to write outside the sandbox
     preBuildScripts:
-      - name: Kotlin-framework bouwen (Gradle)
+      - name: Build Kotlin framework (Gradle)
         basedOnDependencyAnalysis: false
         script: |
           cd "$SRCROOT/../android"

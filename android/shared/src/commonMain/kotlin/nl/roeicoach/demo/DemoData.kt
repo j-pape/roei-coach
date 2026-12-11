@@ -28,15 +28,15 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 /**
- * Nepdata voor de schermafdrukken en de eerste kennismaking met de iOS-app (fase 9b-6): in code gemaakte landmarks van een stokfiguur (geen beelden of video's van mensen),
- * daaruit met de gewone rekenkern een analyse, en een paar sessies in de opslag (twee enkele roeiers, een ergsessie en een ploegsessie). Alleen te gebruiken met een
- * debug-startargument (`-demo`); een gewone start raakt de opslag niet aan.
+ * Fake data for the screenshots and the first introduction to the iOS app (phase 9b-6): landmarks of a stick figure made in code (no images or videos of people),
+ * an analysis derived from them with the regular computation core, and a few sessions in storage (two single rowers, an erg session and a crew session). To be used only with a
+ * debug launch argument (`-demo`); a regular start does not touch the storage.
  */
 object DemoData {
-    /** Het "bestand" van de nepsessies: er is geen echte video (de speler toont dan de overlay op een egale achtergrond). */
+    /** The "file" of the fake sessions: there is no real video (the player then shows the overlay on a plain background). */
     const val VIDEO_URI = "demo://stokfiguur.mp4"
 
-    /** Een stokfiguur in zijaanzicht (voeten rechts) met een zuivere haalbeweging. `s`: 1 = catch (benen ingetrokken, armen voor), 0 = finish (benen gestrekt, romp achterover). */
+    /** A stick figure in side view (feet on the right) with a clean stroke motion. `s`: 1 = catch (legs compressed, arms forward), 0 = finish (legs extended, trunk leaning back). */
     fun pose(s: Double): List<Landmark> {
         val hipX = 0.40 + 0.14 * s
         val hipY = 0.55
@@ -60,7 +60,7 @@ object DemoData {
         return pts.toList()
     }
 
-    /** De ruwe uitkomst van een nep-opname: `seconds` s op `fps`, met `spm` halen per minuut; `lagSec` schuift de beweging op (de tweede roeier van een ploeg). */
+    /** The raw result of a fake recording: `seconds` s at `fps`, with `spm` strokes per minute; `lagSec` shifts the motion (the second rower of a crew). */
     fun raw(seconds: Int = 20, fps: Int = 30, spm: Double = 24.0, lagSec: Double = 0.0): RawExtraction {
         val n = seconds * fps
         val frames = List(n) { i ->
@@ -78,13 +78,13 @@ object DemoData {
 
     fun analyse(name: String, spm: Double = 24.0, seconds: Int = 20): AnalysisResult = AnalysisResult.compute(name, raw(seconds, spm = spm), DEFAULT_PARAMS, AnalysisMode.Live)
 
-    /** Een nep-ploeg (2x): twee roeiers met een kleine tijdsverschuiving, uitgewerkt met de gewone ploegrekenkern. */
+    /** A fake crew (2x): two rowers with a small time offset, worked out with the regular crew computation core. */
     fun crew(spm: Double = 22.0, seconds: Int = 20): Pair<CrewRaw, CrewResult> {
         val raw = CrewRaw(listOf(raw(seconds, spm = spm), raw(seconds, spm = spm, lagSec = 0.08)), IntArray(2), IntArray(2), 1)
         return raw to CrewResult.compute("stokfiguren.mp4", raw, DEFAULT_PARAMS, AnalysisMode.Live, emptyList())
     }
 
-    /** Het demo-erg-log (dezelfde bytes als de demo-bron) dat op de inpikken van een analyse past; `offsetSec` = hoeveel eerder de halen van de erg beginnen. */
+    /** The demo erg log (the same bytes as the demo source) that fits the catches of an analysis; `offsetSec` = how much earlier the erg's strokes start. */
     val SYNTHETIC_CLOCK = SidecarClock(1_000_000_000_000L, "REALTIME", 0L, 0L)
 
     fun ergPackets(catches: List<Double>, offsetSec: Double = 0.25, clock: SidecarClock = SYNTHETIC_CLOCK): List<RawErgPacket> {
@@ -94,7 +94,7 @@ object DemoData {
 
     private fun hex(b: ByteArray): String { val sb = StringBuilder(b.size * 2); for (x in b) { val v = x.toInt() and 0xFF; sb.append("0123456789abcdef"[v ushr 4]).append("0123456789abcdef"[v and 15]) }; return sb.toString() }
 
-    /** Schrijft het erg-log als gz-JSONL in het formaat van de recorder (kopregel, firmware, berichten, einde). */
+    /** Writes the erg log as gz-JSONL in the recorder's format (header line, firmware, messages, end). */
     fun writeErgLog(store: SessionStore, path: String, packets: List<RawErgPacket>, clock: SidecarClock = SYNTHETIC_CLOCK) {
         val caps = ErgCapabilities.of(ErgDeviceKind.DEMO_PM5)
         val header = "{\"type\":\"header\",\"format\":1,\"device\":\"Demo PM5\",\"kind\":\"DEMO_PM5\",\"firmware\":null,\"startPhoneNanos\":${clock.frame0CameraNs},\"startEpochMillis\":0,\"app\":\"demo\"," +
@@ -111,8 +111,8 @@ object DemoData {
     private fun settings() = SessionSettings(DEFAULT_PARAMS.strokes.method, AnalysisMode.Live, "CPU", true, DEFAULT_PARAMS.strokes.eventDefinition)
 
     /**
-     * Wist de opslag en zet er vier nepsessies in: "Demo 20 spm", "Demo 24 spm", "Demo ergometer" (met PM5-gegevens) en "Demo ploeg 2x". Geeft de id's in die volgorde.
-     * Een enkele roeier met de stokfiguur geeft geen echte metingen: dit is alleen om de schermen te vullen.
+     * Clears the storage and puts four fake sessions in it: "Demo 20 spm", "Demo 24 spm", "Demo ergometer" (with PM5 data) and "Demo ploeg 2x". Returns the ids in that order.
+     * A single rower with the stick figure gives no real measurements: this is only to fill the screens.
      */
     suspend fun seed(store: SessionStore): List<Long> {
         store.deleteAll()

@@ -25,7 +25,7 @@ import nl.roeicoach.gallery.ExoVideoPlayer
 import nl.roeicoach.gallery.VideoPlayer
 import java.io.File
 
-/** De Android-invulling van [PlatformActions]: toast, klembord en het deelmenu met een FileProvider-URI (zoals de speler en de erg-schermen dat altijd deden). */
+/** The Android implementation of [PlatformActions]: toast, clipboard and the share sheet with a FileProvider URI (as the player and the erg screens always did). */
 class AndroidPlatformActions(private val context: Context) : PlatformActions {
     override fun toast(text: String) { Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
 
@@ -45,14 +45,14 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
     }
 }
 
-/** De videolaag op Android: de Media3-`PlayerSurface` op een TextureView (zoals voorheen in de speler en het ploegscherm). */
+/** The video layer on Android: the Media3 `PlayerSurface` on a TextureView (as before in the player and the crew screen). */
 val androidVideoSurface: @Composable (VideoPlayer, Modifier) -> Unit = { player, modifier ->
     val exo = (player as? ExoVideoPlayer)?.exo
     if (exo != null) PlayerSurface(player = exo, modifier = modifier, surfaceType = SURFACE_TYPE_TEXTURE_VIEW)
     else Box(modifier.background(Color.Black))
 }
 
-/** Bluetooth-toestemming en -toestand op Android: `ErgPermissions` met de systeemvensters (toestemming vragen, Bluetooth aanzetten); daarna roept `onResult` het zoeken opnieuw aan. */
+/** Bluetooth permission and state on Android: `ErgPermissions` with the system dialogs (ask permission, turn Bluetooth on); afterwards `onResult` triggers scanning again. */
 @Composable
 fun rememberAndroidBluetoothAccess(onResult: () -> Unit): BluetoothAccess {
     val ctx = LocalContext.current

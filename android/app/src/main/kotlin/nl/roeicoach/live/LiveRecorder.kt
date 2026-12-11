@@ -12,24 +12,24 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Haken voor wie naast de video en het zijspoor meer wil bewaren (de Ergometer-stand: het erg-log onder dezelfde naam). */
+/** Hooks for whoever wants to save more besides the video and the sidecar (the Ergometer mode: the erg log under the same name). */
 interface RecordHooks {
-    /** De opname is gestart (eerste videobeeld); `name` is de bestandsnaam zonder extensie (ook van het zijspoor). */
+    /** The recording has started (first video frame); `name` is the file name without extension (also of the sidecar). */
     fun onStarted(name: String, sidecarDir: File)
 
-    /** Het zijspoor staat er (of de opname is mislukt: `ok` = false); `sessionId` is de bewaarde sessie, of null. */
+    /** The sidecar is there (or the recording failed: `ok` = false); `sessionId` is the saved session, or null. */
     fun onFinished(name: String, ok: Boolean, sessionId: Long?)
 }
 
 /**
- * Opname- en zijspoorlogica van de live-stand (uit [LiveViewModel] gehaald, zodat de Ergometer-stand haar kan delen zonder een tweede model): video via [LiveCamera], per beeld het
- * zijspoor ([SidecarWriter], nu met de klokgegevens van schemaVersion 2), daarna de sessie in de analyse-lijst. Het gedrag van Live is ongewijzigd; de toestand loopt via `Callbacks`.
+ * Recording and sidecar logic of the live mode (extracted from [LiveViewModel] so that the Ergometer mode can share it without a second model): video via [LiveCamera], per frame the
+ * sidecar ([SidecarWriter], now with the clock data of schemaVersion 2), then the session in the analysis list. The behaviour of Live is unchanged; the state goes via `Callbacks`.
  */
 class LiveRecorder(private val app: Application, private val engine: LiveEngine, private val device: DeviceMonitor, private val cb: Callbacks) {
     interface Callbacks {
         fun onState(s: RecState)
 
-        /** Vlak voor het starten: `noAudio` = geen microfoontoestemming. De aanroeper wist hier o.a. zijn GPS-punten. */
+        /** Just before starting: `noAudio` = no microphone permission. The caller clears its GPS points here, among other things. */
         fun onPrepare(noAudio: Boolean)
         fun rowerTap(): Pt?
         fun gpsPoints(): List<GpsPoint>
@@ -100,7 +100,7 @@ class LiveRecorder(private val app: Application, private val engine: LiveEngine,
         cb.onState(RecState.Saving)
         Thread({
             try {
-                // geen enkel beeld verwerkt (bv. nog geen roeier gekozen): de klok volgt dan uit het starttijdstip van de opname
+                // no frame processed at all (e.g. no rower chosen yet): the clock then follows from the start time of the recording
                 if (!headerDone) w.begin(header(name, startFrameSec))
                 val zero = w.zeroTime ?: 0.0
                 val strokes = synchronized(engine.sessionStrokes) { engine.sessionStrokes.filter { it.catchTimeSec >= zero && it.nextCatchTimeSec <= zero + res.durationSec + 1.0 }.toList() }
@@ -115,7 +115,7 @@ class LiveRecorder(private val app: Application, private val engine: LiveEngine,
                 copyToDocuments(sideFile, name)
                 writer = null
                 android.util.Log.i("RoeiCoach", "REC_SIDECAR_SAVED $name frames=$frames")
-                // de opname wordt een sessie in de analyse-lijst (ruwe beelden door de rekenkern, bewaard in Room)
+                // the recording becomes a session in the analysis list (raw frames through the calculation core, saved in Room)
                 var id: Long? = null
                 try {
                     val data = SidecarReader.read(sideFile)
@@ -123,19 +123,19 @@ class LiveRecorder(private val app: Application, private val engine: LiveEngine,
                     id = kotlinx.coroutines.runBlocking { nl.roeicoach.data.SessionRecorder.saveLive(app, data, "$name.mp4", res.uri.toString(), fps) }
                     android.util.Log.i("RoeiCoach", "SESSION_SAVED id=$id live=$name")
                 } catch (e: Throwable) {
-                    android.util.Log.e("RoeiCoach", "sessie bewaren (live) mislukt", e)
+                    android.util.Log.e("RoeiCoach", "saving session (live) failed", e)
                 }
                 hooks?.onFinished(name, true, id)
                 cb.onState(RecState.Saved(name, frames, res.durationSec, id))
             } catch (e: Throwable) {
-                android.util.Log.e("RoeiCoach", "zijspoor bewaren mislukt", e)
+                android.util.Log.e("RoeiCoach", "saving sidecar failed", e)
                 hooks?.onFinished(name, false, null)
                 cb.onState(RecState.Failed(e.message ?: "zijspoor"))
             }
         }, "live-sidecar").start()
     }
 
-    /** Kopie van het zijspoor in Documents/Roei-coach (zichtbaar voor de coach), naast de MP4 in Movies/Roei-coach. */
+    /** Copy of the sidecar in Documents/Roei-coach (visible to the coach), next to the MP4 in Movies/Roei-coach. */
     private fun copyToDocuments(file: File, name: String) {
         try {
             val cv = ContentValues().apply {
@@ -146,7 +146,7 @@ class LiveRecorder(private val app: Application, private val engine: LiveEngine,
             val uri = app.contentResolver.insert(MediaStore.Files.getContentUri("external"), cv) ?: return
             app.contentResolver.openOutputStream(uri)?.use { o -> file.inputStream().use { it.copyTo(o) } }
         } catch (e: Exception) {
-            android.util.Log.w("RoeiCoach", "zijspoor kopiëren naar Documents mislukt", e)
+            android.util.Log.w("RoeiCoach", "copying sidecar to Documents failed", e)
         }
     }
 }

@@ -1,12 +1,12 @@
-// Controleert via de App Store Connect API of een geüploade build zichtbaar is en wat de verwerkingsstatus is.
-// Gebruik: node asc-check-build.mjs <bundle-id> <buildnummer>; leest ASC_KEY_ID, ASC_ISSUER_ID en het pad naar de .p8 (ASC_KEY_PATH) uit de omgeving.
-// Het token en de sleutel worden nooit afgedrukt. Wacht tot ca. 15 minuten; eindigt met 0 zodra de build gevonden is (in welke status ook), anders 1.
+// Uses the App Store Connect API to check whether an uploaded build is visible and what its processing status is.
+// Usage: node asc-check-build.mjs <bundle-id> <build-number>; reads ASC_KEY_ID, ASC_ISSUER_ID and the path to the .p8 (ASC_KEY_PATH) from the environment.
+// The token and the key are never printed. Waits up to about 15 minutes; exits 0 as soon as the build is found (in any status), otherwise 1.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 
 const [bundleId, buildNumber] = process.argv.slice(2);
 const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH } = process.env;
-if (!bundleId || !buildNumber || !ASC_KEY_ID || !ASC_ISSUER_ID || !ASC_KEY_PATH) { console.error('ontbrekende argumenten of omgevingsvariabelen'); process.exit(2); }
+if (!bundleId || !buildNumber || !ASC_KEY_ID || !ASC_ISSUER_ID || !ASC_KEY_PATH) { console.error('missing arguments or environment variables'); process.exit(2); }
 
 const b64 = (b) => Buffer.from(b).toString('base64url');
 function token() {
@@ -22,14 +22,14 @@ async function api(path) {
 }
 
 const apps = await api(`/v1/apps?filter[bundleId]=${encodeURIComponent(bundleId)}`);
-if (!apps.data.length) { console.error(`geen app met bundle-id ${bundleId} in App Store Connect`); process.exit(1); }
+if (!apps.data.length) { console.error(`no app with bundle id ${bundleId} in App Store Connect`); process.exit(1); }
 const appId = apps.data[0].id;
 console.log(`app gevonden: ${apps.data[0].attributes.name}`);
 for (let i = 0; i < 30; i++) {
   const builds = await api(`/v1/builds?filter[app]=${appId}&sort=-uploadedDate&limit=10`);
   const hit = builds.data.find((b) => b.attributes.version === buildNumber);
   if (hit) { console.log(`build ${buildNumber} gevonden: verwerking = ${hit.attributes.processingState}, verlopen = ${hit.attributes.expired}`); process.exit(0); }
-  console.log(`build ${buildNumber} nog niet zichtbaar (poging ${i + 1}); laatste builds: ${builds.data.map((b) => b.attributes.version).join(', ') || 'geen'}`);
+  console.log(`build ${buildNumber} not visible yet (attempt ${i + 1}); latest builds: ${builds.data.map((b) => b.attributes.version).join(', ') || 'none'}`);
   await new Promise((r) => setTimeout(r, 30000));
 }
 process.exit(1);

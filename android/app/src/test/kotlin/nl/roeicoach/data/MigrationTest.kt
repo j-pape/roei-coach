@@ -19,17 +19,17 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Migratie 1 -> 2 (v0.4.1) en 2 -> 3 (v0.5.0, ploegsessies): bouwt een versie-1-database op uit het geëxporteerde schema (`schemas/.../1.json`), zet er een sessie in, opent hem met Room en de
- * migraties en controleert dat de rij behouden blijft, de nieuwe kolom leeg is en Room het resulterende schema accepteert (identiteitshash van versie 2).
+ * Migration 1 -> 2 (v0.4.1) and 2 -> 3 (v0.5.0, crew sessions): builds a version-1 database from the exported schema (`schemas/.../1.json`), puts a session in it, opens it with Room and the
+ * migrations and checks that the row is kept, the new column is empty and Room accepts the resulting schema (identity hash of version 2).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MigrationTest {
-    private val dir = File("../storage/schemas/nl.roeicoach.data.AppDatabase") // de schema-export van Room staat sinds fase 9b-5 in :storage
+    private val dir = File("../storage/schemas/nl.roeicoach.data.AppDatabase") // the Room schema export has been in :storage since phase 9b-5
 
     private fun createV1(ctx: Context, name: String) = createFromSchema(ctx, name, 1)
 
-    /** Bouwt een database op uit het geëxporteerde schema van `version`, met één sessie (en bij versie 3 een skullende plaats); `extra` mag nog rijen toevoegen. */
+    /** Builds a database from the exported schema of `version`, with one session (and for version 3 a sculling seat); `extra` may add more rows. */
     private fun createFromSchema(ctx: Context, name: String, version: Int, extra: (SupportSQLiteDatabase) -> Unit = {}) {
         val schema = JSONObject(File(dir, "$version.json").readText()).getJSONObject("database")
         val helper = FrameworkSQLiteOpenHelperFactory().create(
@@ -74,7 +74,7 @@ class MigrationTest {
             db.sessions().setSelection(1, "[3,4,6]", s.kpiMeanJson, null, null)
             assertEquals(listOf(3, 4, 6), SessionJson.selectionFrom(db.sessions().session(1)!!.selectionJson))
             assertEquals(7, db.openHelper.readableDatabase.version)
-            // 2 -> 3: de sessie is geen ploegsessie en de tabel `seats` bestaat (insert en lezen, cascade bij verwijderen)
+            // 2 -> 3: the session is not a crew session and the table `seats` exists (insert and read, cascade on delete)
             assertNull(s.boatType)
             assertTrue(db.sessions().seats(1).isEmpty())
             db.sessions().insertSeats(listOf(SeatEntity(sessionId = 1, seat = 1, label = "boeg", rawFile = "a/seat1.json.gz", direction = 1, vetoed = 0, missing = 5, detectedFraction = 0.99)))
@@ -87,7 +87,7 @@ class MigrationTest {
         }
     }
 
-    /** 3 -> 4 (v0.5.1): bestaande plaatsen van een ploegsessie blijven staan en zijn skullen ("none"); nieuwe plaatsen kunnen een riemkant bewaren. */
+    /** 3 -> 4 (v0.5.1): existing seats of a crew session are kept and are sculling ("none"); new seats can store an oar side. */
     @Test fun migrationThreeToFourAddsOarSideAndKeepsTheSeats() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.deleteDatabase("mig34.db")
@@ -106,7 +106,7 @@ class MigrationTest {
             assertEquals(listOf("none", "none"), seats.map { it.oarSide })
             assertEquals("a/seat1.json.gz", seats[1].rawFile)
             assertEquals(0.7, seats[1].detectedFraction, 1e-9)
-            // een nieuwe plaats bewaart de kant van de riem
+            // a new seat stores the side of the oar
             db.sessions().insertSeats(listOf(SeatEntity(sessionId = 1, seat = 2, label = "3", rawFile = "a/seat2.json.gz", direction = -1, vetoed = 0, missing = 0, detectedFraction = 1.0, oarSide = "starboard")))
             assertEquals("starboard", db.sessions().seats(1).last().oarSide)
         } finally {
@@ -115,7 +115,7 @@ class MigrationTest {
         }
     }
 
-    /** 4 -> 5 (v0.6.0): bestaande sessies (ook ploegsessies) blijven staan en zijn zijaanzicht; een drone-sessie bewaart "bovenaanzicht". */
+    /** 4 -> 5 (v0.6.0): existing sessions (including crew sessions) are kept and are side view; a drone session stores "bovenaanzicht" (top view). */
     @Test fun migrationFourToFiveAddsViewModeAndKeepsTheSessions() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.deleteDatabase("mig45.db")
@@ -131,7 +131,7 @@ class MigrationTest {
             assertEquals("8+", s.boatType)
             assertEquals("Jos", s.name)
             assertEquals("port", db.sessions().seats(1).single().oarSide)
-            // een nieuwe drone-sessie: bovenaanzicht
+            // a new drone session: top view
             val id = db.sessions().saveSession(s.copy(id = 0, viewMode = VIEW_TOP, boatType = null, name = "drone"), emptyList())
             assertEquals("bovenaanzicht", db.sessions().session(id)!!.viewMode)
             assertEquals("zijaanzicht", db.sessions().session(1)!!.viewMode)
@@ -141,7 +141,7 @@ class MigrationTest {
         }
     }
 
-    /** 5 -> 6 (Ergometer-stand): bestaande sessies blijven ongewijzigd (geen erg-gegevens); een sessie kan erg-rijen bewaren en ze verdwijnen met de sessie (cascade). */
+    /** 5 -> 6 (Ergometer state): existing sessions remain unchanged (no erg data); a session can store erg rows and they disappear with the session (cascade). */
     @Test fun migrationFiveToSixAddsErgFieldsAndKeepsTheSessions() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.deleteDatabase("mig56.db")
@@ -155,21 +155,21 @@ class MigrationTest {
             assertEquals("Jos", s.name)
             assertEquals("4x", s.boatType)
             assertEquals(11, s.strokeCount)
-            // geen erg-gegevens bij een bestaande sessie
+            // no erg data for an existing session
             assertNull(s.ergKind); assertNull(s.ergName); assertNull(s.ergFirmware); assertNull(s.ergSyncMode); assertNull(s.ergSyncJson); assertNull(s.ergFile)
             assertEquals(0.0, s.ergManualMs, 0.0)
             assertEquals(0, s.ergAnalysisVersion)
             assertTrue(db.sessions().ergStrokes(1).isEmpty())
-            // erg-rijen bewaren, de schuif wijzigen en lezen
+            // store erg rows, change and read the slider
             db.sessions().replaceErg(1, listOf(ergRow(0, 10.5), ergRow(1, 13.0)), "EXACT", "{\"mode\":\"EXACT\"}", 1, "PM5", "PM5 4300", "459.037", "a/erg-raw.jsonl.gz")
             db.sessions().setErgManual(1, -250.0)
             val s2 = db.sessions().session(1)!!
             assertEquals("PM5", s2.ergKind); assertEquals("EXACT", s2.ergSyncMode); assertEquals(-250.0, s2.ergManualMs, 0.0); assertEquals("a/erg-raw.jsonl.gz", s2.ergFile)
             assertEquals(listOf(10.5, 13.0), db.sessions().ergStrokes(1).map { it.videoStartSec })
-            // opnieuw vervangen laat geen oude rijen achter
+            // replacing again leaves no old rows behind
             db.sessions().replaceErg(1, listOf(ergRow(0, 11.0)), "EXACT", "{}", 2, "PM5", "x", null, "a/erg-raw.jsonl.gz")
             assertEquals(1, db.sessions().ergStrokes(1).size)
-            // cascade: de rijen verdwijnen met de sessie
+            // cascade: the rows disappear with the session
             db.sessions().delete(1)
             assertTrue(db.sessions().ergStrokes(1).isEmpty())
         } finally {
@@ -198,8 +198,8 @@ class MigrationTest {
     }
 
     /**
-     * Fase 9b-5 (Room KMP): schema 7 en zijn identity-hash zijn gelijk gebleven aan die van de uitgebrachte versie (0.8.x). Wie dit wijzigt, wijzigt de database van bestaande gebruikers:
-     * dan hoort er een nieuwe schemaversie met migratie bij, geen aangepaste hash.
+     * Phase 9b-5 (Room KMP): schema 7 and its identity hash have remained equal to those of the released version (0.8.x). Whoever changes this changes the database of existing users:
+     * that calls for a new schema version with a migration, not an adjusted hash.
      */
     @Test fun schemaSevenIdentityHashIsUnchanged() {
         val v7 = JSONObject(File(dir, "7.json").readText()).getJSONObject("database")

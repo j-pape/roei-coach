@@ -111,7 +111,7 @@ import nl.roeicoach.shared.resources.live_saved_now
 import nl.roeicoach.shared.resources.live_saved_title
 import nl.roeicoach.ui.str
 
-/** Wat de Live-camera nodig heeft om als Ergometer-stand te werken (zie `LiveScreen(erg = ...)`): de erg-toestand en wat er na de opname gebeurt. */
+/** What the Live camera needs to work as the Ergometer mode (see `LiveScreen(erg = ...)`): the erg state and what happens after the recording. */
 class ErgLiveHooks(val vm: ErgViewModel, val onAnalysis: (Long?) -> Unit)
 
 private val WARN = Color(0xFFFFB300)
@@ -120,9 +120,9 @@ private val PANEL = Color(0x99000000)
 private fun mmss(sec: Long) = "%d:%02d".format(sec / 60, sec % 60)
 
 /**
- * Erg-HUD boven op de Live-camera, groot genoeg om op 2-3 m te lezen: split, watt, tempo en hartslag (alleen wat de mogelijkheden van het apparaat zeggen), bij de PM5 de krachtcurve van de
- * laatste haal als kleine grafiek (bij de WaterRower geen paneel), de verbindingsstatus (de opname loopt door bij verbreken), de keuze van de roeier (automatisch; tikken overschrijft),
- * hands-free starten en stoppen ([ErgRecordFlow]) en na afloop een samenvatting. De camera voert de acties van de flow uit.
+ * Erg HUD on top of the Live camera, large enough to read from 2-3 m: split, watts, rate and heart rate (only what the capabilities of the device say), for the PM5 the force curve of the
+ * last stroke as a small graph (no panel for the WaterRower), the connection status (the recording continues when the connection drops), the choice of rower (automatic; tapping overrides),
+ * hands-free start and stop ([ErgRecordFlow]) and a summary afterwards. The camera carries out the actions of the flow.
  */
 @Composable
 fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.live.LiveCamera) {
@@ -136,7 +136,7 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
     val c = caps
     val rec = live.rec
 
-    // de camera kiest zelf de roeier (de telefoon staat op een statief) en kent de halen van de ergometer; tikken blijft voorgaan
+    // the camera picks the rower itself (the phone is on a tripod) and knows the strokes of the ergometer; tapping still takes precedence
     DisposableEffect(Unit) {
         live.engine.autoSelect = true
         live.engine.autoStrokeTimes = { vm.recentStrokes().mapNotNull { camera.analysisSecOfPhone(it) } }
@@ -152,7 +152,7 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
             }
         }
     }
-    // geluidssignalen (de roeier kijkt niet naar het scherm): roeier gevonden, opname loopt, gestopt, verbinding weg; standaard aan, uit te zetten bij het apparaat kiezen
+    // sound cues (the rower is not looking at the screen): rower found, recording running, stopped, connection lost; on by default, can be turned off when choosing the device
     val settings = nl.roeicoach.ui.AppSettings.get(ctx)
     val signals = remember { ErgSignalLogic() }
     val beeper = remember { ErgBeeper(ctx) }
@@ -169,12 +169,12 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
     LaunchedEffect(live.rec) { if (live.rec is RecState.Failed) vm.recordingEnded() }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        // zelfde panelen als Live: links boven SPM (met de verhouding van de PM5 eronder), rechts boven de split; beide van het apparaat
+        // same panels as Live: SPM top left (with the PM5 ratio below it), split top right; both from the device
         if (c == null || c.strokeRate) HudSpm(data.spm?.takeIf { it > 0 }?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
             if (ergProvidesRatio(vm.choice, data)) nl.roeicoach.live.RatioLine(nl.roeicoach.core.LiveRatio.format(data.ratio), stringResource(Res.string.erg_ratio_source_pm5))
         }
         if (c == null || c.splitPace) HudSplit(data.paceSec500?.let { ergPaceText(it).substringBeforeLast('.') } ?: "—")
-        // links in het midden: de grote status en de knoppen voor hands-free opnemen
+        // middle left: the large status and the buttons for hands-free recording
         if (phase != ErgRecordFlow.Phase.ACTIVE) Column(Modifier.align(Alignment.CenterStart).widthIn(max = 260.dp).background(PANEL, RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val statusText = when (phase) {
                 ErgRecordFlow.Phase.IDLE -> if (rec is RecState.Saving) stringResource(Res.string.erg_phase_saving) else stringResource(Res.string.erg_phase_idle)
@@ -190,12 +190,12 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
                     AppButton({ vm.startHandsFree() }, Modifier.fillMaxWidth().heightIn(min = 64.dp)) { Text(stringResource(Res.string.erg_btn_start), fontSize = 24.sp) }
                     AppOutlinedButton({ vm.startCountdown() }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(Res.string.erg_btn_countdown, 10), fontSize = 16.sp, color = Color.White) }
                 }
-                // stoppen (of het aftellen afbreken) gaat met de ronde knop rechts, zoals in Live; hier geen tweede stopknop
+                // stopping (or aborting the countdown) uses the round button on the right, as in Live; no second stop button here
                 ErgRecordFlow.Phase.COUNTDOWN, ErgRecordFlow.Phase.WAITING, ErgRecordFlow.Phase.ACTIVE, ErgRecordFlow.Phase.STOPPING -> {}
             }
         }
-        // midden onder: roeierkeuze, naam en verbindingsstatus
-        // rechts blijft ruimte voor de krachtcurve-kaart (PM5), zodat de elementen elkaar niet raken
+        // bottom centre: rower choice, name and connection status
+        // room is left on the right for the force curve card (PM5), so the elements do not touch each other
         Column(Modifier.align(Alignment.BottomCenter).padding(end = if (c != null && c.forceCurve) 330.dp else 90.dp, start = 280.dp).widthIn(max = 520.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val recActive = rec is RecState.Recording || rec is RecState.Saving || rec is RecState.Starting
             val pickText = when {
@@ -222,7 +222,7 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
             }
         }
     }
-    // na het opslaan: samenvatting en naar de analyse, ruwe data delen of opnieuw
+    // after saving: summary and go to the analysis, share raw data or start again
     if (rec is RecState.Saved) {
         val log by vm.lastRecordingLog.collectAsState()
         val sum by vm.summary.collectAsState()
@@ -275,5 +275,5 @@ private fun NameField(vm: ErgViewModel) {
 }
 
 
-/** De verhouding haal : recover komt alleen van een PM5 (die meldt drive- en recoverytijd per haal); de WaterRower/FTMS meldt ze niet, dus daar geen verhouding. */
+/** The stroke : recovery ratio only comes from a PM5 (which reports drive and recovery time per stroke); the WaterRower/FTMS does not report them, so there is no ratio there. */
 internal fun ergProvidesRatio(choice: ErgChoice, data: ErgLive): Boolean = choice == ErgChoice.PM5 || choice == ErgChoice.DEMO_PM5

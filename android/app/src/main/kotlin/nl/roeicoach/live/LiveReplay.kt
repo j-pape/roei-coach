@@ -21,24 +21,24 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Alleen in debuggable builds: speelt een videobestand frame voor frame als camerabron af, langs precies dezelfde weg als de camera (YUV-beelden
- * in de [LiveEngine]: dezelfde pijplijn, draden en momentopnamen). Om de live-uitkomst te vergelijken met de galerij (zelfde video) en de tijd per stap
- * te meten zonder camera.
+ * Only in debuggable builds: plays a video file frame by frame as a camera source, along exactly the same path as the camera (YUV frames
+ * into the [LiveEngine]: the same pipeline, threads and snapshots). To compare the live result with the gallery (same video) and to measure the time per step
+ * without a camera.
  *
  *   adb shell am start -n nl.roeicoach/.MainActivity --es debug_live_replay /sdcard/Android/data/nl.roeicoach/files/J06.mp4 \
  *       --es debug_roi 0.555,0.31,0.15,0.2 [--es debug_live_mode parity|realtime] [--es debug_live_name J06]
  *
- * `parity` (standaard): geen beelden laten vallen (wacht tot de analyse klaar is met het vorige), zo snel als de analyse kan: voor de vergelijking met de galerij.
- * `realtime`: beelden op de echte kloktijd aanbieden, met alleen-het-laatste-beeld (zoals de camera): meet de doorvoer en de terugval naar 15 fps.
- * Schrijft `export/<naam>-live.json` met de halen, het SPM-verloop en de tijden per stap.
+ * `parity` (default): do not drop frames (wait until the analysis is done with the previous one), as fast as the analysis can: for the comparison with the gallery.
+ * `realtime`: offer frames at the real clock time, with latest-frame-only (like the camera): measures the throughput and the fallback to 15 fps.
+ * Writes `export/<name>-live.json` with the strokes, the SPM trace and the times per step.
  */
 object LiveReplay {
     fun handle(context: Context, intent: Intent, vm: LiveViewModel): Boolean {
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return false
         val path = intent.getStringExtra("debug_live_replay") ?: return false
         val roi = intent.getStringExtra("debug_roi")?.split(",")?.map { it.trim().toDouble() }?.takeIf { it.size == 4 } ?: listOf(0.4, 0.4, 0.15, 0.2)
-        // debug_live_rotation=90: de beelden worden als zijwaarts (rotatie 90) aangeboden, zoals bij een camera waarvan de targetRotation niet bij de schermstand past;
-        // debug_roi blijft in het upright beeld, het middelpunt wordt hier naar het getoonde (gedraaide) beeld omgerekend
+        // debug_live_rotation=90: the frames are offered as sideways (rotation 90), like with a camera whose targetRotation does not match the screen orientation;
+        // debug_roi stays in the upright frame, the centre point is converted here to the displayed (rotated) frame
         forcedRotation = intent.getStringExtra("debug_live_rotation")?.toIntOrNull()
         val cx = roi[0] + roi[2] / 2; val cy = roi[1] + roi[3] / 2
         val center = when (forcedRotation) { 90 -> Pt(1 - cy, cx); 180 -> Pt(1 - cx, 1 - cy); 270 -> Pt(cy, 1 - cx); else -> Pt(cx, cy) }
@@ -60,7 +60,7 @@ object LiveReplay {
         val decoder = VideoDecoder(ctx, Uri.fromFile(File(path)))
         val info = decoder.probe()
         engine.selectRower(center.x, center.y)
-        // test van het zijspoor: schrijf alle beelden als bij een opname en lees ze terug
+        // sidecar test: write all frames as in a recording and read them back
         val sideFile = File(ctx.getExternalFilesDir(null), "sidecars/replay-$name.roei.json")
         val writer = if (sidecarTest) SidecarWriter(sideFile) else null
         if (writer != null) {
@@ -73,7 +73,7 @@ object LiveReplay {
         var bg: Bitmap? = null
         decoder.decodeRaster(VideoAnalyzer.FPS, 0.0) { i, pts, frame ->
             if (realtime) {
-                // op de kloktijd van de video aanbieden; loopt de analyse achter, dan wordt het beeld vervangen of valt het weg (zoals bij de camera)
+                // offer at the clock time of the video; if the analysis falls behind, the frame is replaced or dropped (like with the camera)
                 val wait = pts * 1000 - (SystemClock.elapsedRealtime() - t0Wall)
                 if (wait > 0) delay(wait.toLong())
                 val gate = 0.92 / engine.targetFps
@@ -98,7 +98,7 @@ object LiveReplay {
                 vm.replayFrame = bg
             }
         }
-        // laatste beelden en momentopnamen laten uitlopen
+        // let the last frames and snapshots drain
         delay(4000)
         val ms = SystemClock.elapsedRealtime() - t0Wall
         write(ctx, vm, name, realtime, offered, skipped, ms)
@@ -110,7 +110,7 @@ object LiveReplay {
             val nonEmpty = back.frames.count { it.persons.isNotEmpty() }
             if (saveAsSession) {
                 val fps = if (back.frames.size > 1) (back.frames.size - 1) / (back.frames.last().timeSec - back.frames.first().timeSec).coerceAtLeast(1e-3) else 15.0
-                val id = try { nl.roeicoach.data.SessionRecorder.saveLive(ctx, back, File(path).name, Uri.fromFile(File(path)).toString(), fps) } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "replay: sessie bewaren mislukt", e); null }
+                val id = try { nl.roeicoach.data.SessionRecorder.saveLive(ctx, back, File(path).name, Uri.fromFile(File(path)).toString(), fps) } catch (e: Throwable) { android.util.Log.e("RoeiCoach", "replay: saving session failed", e); null }
                 android.util.Log.i("RoeiCoach", "SESSION_SAVED id=$id live=replay-$name")
                 vm.rec = RecState.Saved(name, back.frames.size, ms / 1000.0, id)
             }
@@ -122,7 +122,7 @@ object LiveReplay {
 
     @Volatile private var lastPts = 0.0
     @Volatile private var sidecarTest = false
-    /** `debug_live_save 1`: na het afspelen de opname bewaren als sessie ("nog niet geanalyseerd") en het venster "Opname bewaard" tonen, zoals na het stoppen van een echte opname. */
+    /** `debug_live_save 1`: after playback save the recording as a session ("not yet analysed") and show the "Opname bewaard" dialog, like after stopping a real recording. */
     @Volatile private var saveAsSession = false
     @Volatile private var forcedRotation: Int? = null
 

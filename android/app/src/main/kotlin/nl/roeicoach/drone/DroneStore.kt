@@ -18,10 +18,10 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * De per-frame-metingen van een drone-analyse als gecomprimeerd JSON (`drone.json.gz`) naast de database, zoals `raw.json.gz` bij de gewone sessies:
- * romp per beeld (positie, as, lengte, contrast), de gemeten riemhoek per beeld en de ruwe scores. Heropenen leest dit bestand en draait alleen de
- * rekenkern (`DroneAnalyzer.summarize`: slagen, SPM, voorcontrole); de video hoeft niet opnieuw gedecodeerd. Formaat `roei-coach-drone`, schemaVersion 1.
- * Afronding: positie 2 decimalen (px), as 5, lengte/breedte 2, kwaliteit 3, contrast 2; hoeken zijn hele graden; score 2 decimalen, blad 1.
+ * The per-frame measurements of a drone analysis as compressed JSON (`drone.json.gz`) next to the database, like `raw.json.gz` for ordinary sessions:
+ * hull per frame (position, axis, length, contrast), the measured oar angle per frame and the raw scores. Reopening reads this file and only runs the
+ * calculation core (`DroneAnalyzer.summarize`: strokes, SPM, precheck); the video does not need to be decoded again. Format `roei-coach-drone`, schemaVersion 1.
+ * Rounding: position 2 decimals (px), axis 5, length/width 2, quality 3, contrast 2; angles are whole degrees; score 2 decimals, blade 1.
  */
 object DroneStore {
     const val FORMAT = "roei-coach-drone"

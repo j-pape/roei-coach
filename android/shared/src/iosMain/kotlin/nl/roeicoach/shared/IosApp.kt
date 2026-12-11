@@ -42,17 +42,17 @@ import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIApplication
 
 /**
- * De iOS-app (fase 9b-6): dezelfde navigatieketen als Android (`AppNav`): Home, Galerij (met speler en ploegscherm), Sessies met het rapport, Ergometer, Instellingen en Help.
- * Wat nog geen iOS-code heeft (pdf en delen, camera, Bluetooth) staat uitgeschakeld of meldt dat het nog niet kan; zie `IosHosts`.
+ * The iOS app (phase 9b-6): the same navigation chain as Android (`AppNav`): Home, Gallery (with player and crew screen), Sessions with the report, Ergometer, Settings and Help.
+ * What has no iOS code yet (pdf and sharing, camera, Bluetooth) is disabled or reports that it is not possible yet; see `IosHosts`.
  *
- * Alleen voor de CI en kennismaking: `-demo` wist de opslag en zet er nepsessies in (stokfiguur, in code gemaakt; geen echte beelden), `-screen <naam>` opent dat scherm direct
- * (met `-demo`: `sessions`, `report`, `report-erg`, `gallery`, `player`, `crew`, `erg`).
+ * Only for the CI and getting acquainted: `-demo` clears the storage and puts fake sessions in it (stick figure, made in code; no real footage), `-screen <name>` opens that screen directly
+ * (with `-demo`: `sessions`, `report`, `report-erg`, `gallery`, `player`, `crew`, `erg`).
  *
- * Voor de speler op een echte video (fase 9c-1) koppelt `-demovideo YES` de nepanalyse aan `demo-video.mp4` uit de app-bundle (door de CI met ffmpeg gemaakt, niet in git):
- * - `-screen player -demovideo YES`: de speler met het skelet over die video (zonder `-demo`: alleen de nepanalyse, geen nepsessies in de opslag);
- * - `-screen pick -demovideo YES`: de stroom na het kiezen van een video (kopie niet nodig): de speler zonder analyse;
- * - `-demoseek <s>`: pauzeert en zoekt exact naar die seconde; `-demoplay YES`: laat afspelen; `-demospeed <x>`: het tempo.
- * De uitkomst staat in de console (`DEMO_SEEK`, `DEMO_PLAY`).
+ * For the player on a real video (phase 9c-1), `-demovideo YES` links the fake analysis to `demo-video.mp4` from the app bundle (made by the CI with ffmpeg, not in git):
+ * - `-screen player -demovideo YES`: the player with the skeleton over that video (without `-demo`: only the fake analysis, no fake sessions in the storage);
+ * - `-screen pick -demovideo YES`: the flow after choosing a video (copy not needed): the player without analysis;
+ * - `-demoseek <s>`: pauses and seeks exactly to that second; `-demoplay YES`: lets it play; `-demospeed <x>`: the speed.
+ * The outcome is in the console (`DEMO_SEEK`, `DEMO_PLAY`).
  */
 @Composable
 fun IosApp(startScreen: String?, version: String, demo: Boolean) {
@@ -107,11 +107,11 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
             }
             if (demoVideo != null && name == "player") driveDemoPlayer(gallery, playUri.ifEmpty { demoVideo }, defaults)
         } catch (t: Throwable) {
-            logError("RoeiCoach", "start van het scherm '$name' mislukt", t)
+            logError("RoeiCoach", "starting screen '$name' failed", t)
         }
         ready = true
         logInfo("RoeiCoach", "DEMO_READY screen=$name")
-        // alleen voor de CI: de videokiezer tonen (de CI zet met `simctl addmedia` een video in de bibliotheek van de simulator)
+        // only for the CI: show the video picker (the CI puts a video in the simulator's library with `simctl addmedia`)
         if (defaults.boolForKey("demopicker")) {
             gallery.galleryOpen = true
             delay(1500)
@@ -129,7 +129,7 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
     } }
 }
 
-/** Alleen voor de CI: tempo, zoeken en afspelen op de speler van de demo-video (zie `IosApp`); schrijft de uitkomst in de console. */
+/** Only for the CI: speed, seeking and playing on the demo video player (see `IosApp`); writes the outcome to the console. */
 private suspend fun driveDemoPlayer(gallery: GalleryViewModel, uri: String, defaults: NSUserDefaults) {
     val p = gallery.playerFor(uri, 20.0)
     defaults.stringForKey("demospeed")?.toFloatOrNull()?.let { p.setSpeed(it) }

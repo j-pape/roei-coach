@@ -12,8 +12,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Huisstijl "Verfijnd klassiek" (docs/huisstijl.md). Bewust geen dynamische (Material You) kleuren: het merk moet op elk toestel hetzelfde ogen.
- * Contrast (WCAG): wit op primair #0B5CAD 6,7:1; tekst #12202E op oppervlak 16,5:1; donker: #0B2A4A op primair #5CC8FF 7,7:1.
+ * House style "Verfijnd klassiek" (refined classic; docs/huisstijl.md). Deliberately no dynamic (Material You) colours: the brand must look the same on every device.
+ * Contrast (WCAG): white on primary #0B5CAD 6.7:1; text #12202E on surface 16.5:1; dark: #0B2A4A on primary #5CC8FF 7.7:1.
  */
 object Brand {
     val Navy = Color(0xFF0B2A4A)
@@ -26,12 +26,12 @@ object Brand {
     val Line = Color(0xFFD5DFEA)
 }
 
-/** Semantische kleuren (ongewijzigde betekenis): groen = in orde, rood = waarschuwing, grijs = neutraal of onzeker. Voor vlakjes, bolletjes en pictogrammen; voor tekst de donkere variant. */
+/** Semantic colours (unchanged meaning): green = fine, red = warning, grey = neutral or uncertain. For patches, dots and icons; for text the dark variant. */
 object Semantic {
     val Ok = Color(0xFF2E9E4F)
     val OkText = Color(0xFF1E7A3A)
     val Warn = Color(0xFFB3261E)
-    /** Oranje voor tekst en kaders bij "mogelijk" of "minder zeker" (contrast 4,5:1 op wit, 3,6:1 op het donkere oppervlak); het lichtere oranje van de grafieken is alleen voor vlakken en lijnen. */
+    /** Orange for text and frames at "possible" or "less certain" (contrast 4.5:1 on white, 3.6:1 on the dark surface); the lighter orange of the charts is only for areas and lines. */
     val Caution = Color(0xFFC2570C)
     val Neutral = Color(0xFF7A7A85)
     val OkDark = Color(0xFF5FCB82)
@@ -77,8 +77,8 @@ fun RoeiCoachTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composa
 }
 
 /**
- * Eén typeschaal voor de hele app: headlineSmall = schermtitel (24 sp), titleMedium = kaarttitel (16 sp), bodyMedium = tekst (14 sp),
- * bodySmall = uitleg (12 sp), labelLarge = knoppen en chips (14 sp), labelMedium/labelSmall = bijschriften in grafieken en tabellen.
+ * One type scale for the whole app: headlineSmall = screen title (24 sp), titleMedium = card title (16 sp), bodyMedium = text (14 sp),
+ * bodySmall = explanation (12 sp), labelLarge = buttons and chips (14 sp), labelMedium/labelSmall = captions in charts and tables.
  */
 val AppTypography = Typography(
     headlineSmall = TextStyle(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold),

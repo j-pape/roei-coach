@@ -26,69 +26,69 @@ enum class ErgChoice(val label: String, val demo: Boolean = false) {
     PM5("PM5"), FTMS("WaterRower / FTMS"), DEMO_PM5("Demo PM5", true), DEMO_WATERROWER("Demo WaterRower", true)
 }
 
-/** De laatste getallen, zoals de schermen ze tonen. Alles wat nog niet kwam is null. */
+/** The latest numbers, as the screens show them. Everything that has not arrived yet is null. */
 data class ErgLive(
     val paceSec500: Double? = null, val powerW: Int? = null, val spm: Double? = null, val heartRate: Int? = null, val dragFactor: Int? = null,
     val distanceM: Double? = null, val strokeCount: Int? = null, val curve: ForceCurve? = null, val strokes: Int = 0, val rawPackets: Int = 0,
     val curvesDropped: Int = 0, val gaps: Int = 0, val anomalies: Int = 0, val lastNote: String? = null,
-    /** Drive- en recoverytijd (s) van de laatste halen, zoals het apparaat ze meldt (alleen de PM5; bij FTMS leeg): bron voor de getoonde verhouding. */
+    /** Drive and recovery time (s) of the latest strokes, as the device reports them (PM5 only; empty for FTMS): source for the displayed ratio. */
     val driveSec: List<Double> = emptyList(), val recoverySec: List<Double> = emptyList(),
 ) {
-    /** Recover per haal over de laatste 4 halen van het apparaat ([nl.roeicoach.core.LiveRatio]); null zonder (genoeg) tijden van het apparaat. */
+    /** Recover per stroke over the last 4 strokes of the device ([nl.roeicoach.core.LiveRatio]); null without (enough) times from the device. */
     val ratio: Double? get() = nl.roeicoach.core.LiveRatio.recoveryPerDrive(driveSec, recoverySec)
 }
 
-/** Een ruwe-datalog die geschreven wordt (op Android `ErgRecorder`, gz-JSONL met aaneengesloten leden). Paden zijn tekst, zodat common er geen `File` voor nodig heeft. */
+/** A raw data log that is being written (on Android `ErgRecorder`, gz-JSONL with concatenated members). Paths are text, so common does not need a `File` for it. */
 interface ErgLogSink {
-    /** Het huidige pad van het bestand (verandert na [renameTo]). */
+    /** The current path of the file (changes after [renameTo]). */
     val path: String
     val packetCount: Int
     fun write(p: RawErgPacket)
     fun note(phoneNanos: Long, text: String)
     fun info(phoneNanos: Long, key: String, value: String)
 
-    /** Hernoemt het bestand terwijl het open is; false als het niet lukte (het pad blijft dan het oude). */
+    /** Renames the file while it is open; false if it did not work (the path then stays the old one). */
     fun renameTo(target: String): Boolean
 
-    /** Maakt een geldige gzip-kopie zoals het log nu is, voor het delen terwijl de opname loopt. */
+    /** Makes a valid gzip copy of the log as it is now, for sharing while the recording is running. */
     fun snapshotTo(target: String): Boolean
     fun close()
 }
 
 /**
- * Wat het platform voor de ergometer levert. Android: BLE (`Pm5Source`, `FtmsRowerSource`, `BleScanner`), bestanden en delen (`AndroidErgHost` in :app). iOS: alleen de
- * demo-bronnen; BLE, het logbestand en delen komen in 9c-5 (tot dan zoekt de scanner niets en schrijft de opname geen log).
+ * What the platform provides for the ergometer. Android: BLE (`Pm5Source`, `FtmsRowerSource`, `BleScanner`), files and sharing (`AndroidErgHost` in :app). iOS: only the
+ * demo sources; BLE, the log file and sharing come in 9c-5 (until then the scanner finds nothing and the recording writes no log).
  */
 interface ErgHost {
     val scanner: ErgScanner
     val appVersion: String
 
-    /** BLE-bron voor een gevonden apparaat (PM5 of FTMS); null als dit platform dat (nog) niet kan. */
+    /** BLE source for a found device (PM5 or FTMS); null if this platform cannot (yet). */
     fun bleSource(choice: ErgChoice, device: ErgDeviceInfo): ErgometerSource?
 
-    /** Opent een nieuwe ruwe-datalog (in de Ergometer-stand een tijdelijke naam in de map van de zijsporen); null als dit platform geen log schrijft. */
+    /** Opens a new raw data log (in the Ergometer mode a temporary name in the sidecar folder); null if this platform writes no log. */
     fun newLog(sessionMode: Boolean, choice: ErgChoice, name: String, src: ErgometerSource): ErgLogSink?
 
     fun deleteFile(path: String)
 
-    /** Zet de naam van de roeier op de bewaarde sessie en koppelt het log (analyse en synchronisatie met de video); geeft het pad van het bewaarde log. */
+    /** Puts the rower's name on the saved session and links the log (analysis and synchronisation with the video); returns the path of the saved log. */
     suspend fun finishRecording(name: String, sessionId: Long, rowerName: String, finishedLog: String, kind: ErgDeviceKind, deviceName: String, firmware: String?): String?
 
-    /** Het bestand dat "Ruwe data delen" moet delen: een geldige kopie van de lopende log of de laatste opnamelog; null als er niets is. */
+    /** The file that "Ruwe data delen" has to share: a valid copy of the running log or the last recording log; null if there is none. */
     fun shareableLog(current: ErgLogSink?, lastRecordingLog: String?): String?
     fun shareLog(path: String)
 }
 
 /**
- * Logica rond de ergometer: kiest een bron, verbindt, schrijft de ruwe log en houdt de live getallen bij. Twee gebruiksvormen:
- * het debug-testscherm (`ErgDebugScreen` in :app, log in `files/erg/`) en de Ergometer-stand (`sessionMode = true`): dan loopt de log vanaf het verbinden in een tijdelijke
- * naam in de map van de zijsporen, krijgt hij bij het starten van de opname de naam van de opname (`<naam>.erg-raw.jsonl.gz` naast `<naam>.roei.json`, zodat stap D hem kan
- * oppakken), wordt hij bij het stoppen afgesloten en begint er een nieuwe tijdelijke log voor een volgende opname.
+ * Logic around the ergometer: chooses a source, connects, writes the raw log and keeps the live numbers. Two forms of use:
+ * the debug test screen (`ErgDebugScreen` in :app, log in `files/erg/`) and the Ergometer mode (`sessionMode = true`): then the log runs from connecting under a temporary
+ * name in the sidecar folder, gets the name of the recording when the recording starts (`<name>.erg-raw.jsonl.gz` next to `<name>.roei.json`, so that step D can
+ * pick it up), is closed when stopping and a new temporary log begins for a next recording.
  */
 class ErgViewModel(val host: ErgHost) : ViewModel() {
     var open by mutableStateOf(false)
 
-    /** De Ergometer-stand (ErgScreen) is open. */
+    /** The Ergometer mode (ErgScreen) is open. */
     var screenOpen by mutableStateOf(false)
     var choice by mutableStateOf(ErgChoice.DEMO_PM5)
     val scanner: ErgScanner = host.scanner
@@ -96,24 +96,24 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
     val capabilities = MutableStateFlow<ErgCapabilities?>(null)
     val live = MutableStateFlow(ErgLive())
 
-    /** Pad van het logbestand dat nu geschreven wordt (of null). */
+    /** Path of the log file currently being written (or null). */
     val logFile = MutableStateFlow<String?>(null)
 
-    /** Ergometer-stand (true) of debug-testscherm (false). */
+    /** Ergometer mode (true) or debug test screen (false). */
     var sessionMode = false
 
-    /** Naam van de roeier voor de volgende opname (de sessienaam). */
+    /** Name of the rower for the next recording (the session name). */
     var rowerName by mutableStateOf("")
 
-    /** De laatst afgesloten log van een opname (voor "Ruwe data delen" na afloop). */
+    /** The last closed log of a recording (for "Ruwe data delen" afterwards). */
     val lastRecordingLog = MutableStateFlow<String?>(null)
     var source: ErgometerSource? = null
         private set
 
-    // ---- hands-free opnemen (zie ErgRecordFlow) ----
+    // ---- hands-free recording (see ErgRecordFlow) ----
     val flow = ErgRecordFlow()
     val phase = MutableStateFlow(ErgRecordFlow.Phase.IDLE)
-    /** Acties voor de camera (start en stop van de video-opname); de Ergometer-HUD voert ze uit. */
+    /** Actions for the camera (start and stop of the video recording); the Ergometer HUD executes them. */
     val actions = Channel<ErgRecordFlow.Action>(Channel.UNLIMITED)
     val summary = MutableStateFlow<ErgSummary?>(null)
     private val summaryAcc = ErgSummaryAcc()
@@ -129,23 +129,23 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
         }
     }
 
-    /** De opnameknop van de camera in de Ergometer-stand: start (hands-free) of stopt. */
+    /** The camera's record button in the Ergometer mode: start (hands-free) or stop. */
     fun onRecordButton() { if (flow.phase == ErgRecordFlow.Phase.IDLE) startHandsFree() else stopManual() }
 
-    /** "Start": de video begint nu, de opname wacht op de eerste haal van de ergometer. */
+    /** "Start": the video begins now, the recording waits for the first stroke of the ergometer. */
     fun startHandsFree() { summaryAcc.begin(); summary.value = null; publish(flow.startNow(nowMs())) }
     fun startCountdown() { summaryAcc.begin(); summary.value = null; flow.startCountdown(nowMs()); publish(null) }
 
-    /** Handmatig stoppen (of het aftellen afbreken). */
+    /** Stop manually (or abort the countdown). */
     fun stopManual() = publish(flow.manualStop(nowMs()))
 
-    /** Ca. 4x per seconde aanroepen: het aftellen en de time-outs (geen halen meer). */
+    /** Call about 4x per second: the countdown and the timeouts (no strokes any more). */
     fun tickFlow() = publish(flow.tick(nowMs()))
 
-    /** Tijden (telefoonklok) van de laatste halen, voor het kiezen tussen meerdere personen in beeld. */
+    /** Times (phone clock) of the latest strokes, for choosing between several people in view. */
     fun recentStrokes(): List<Long> = recentLock.withLock { recentStrokeNanos.toList() }
 
-    /** De opname is bewaard of mislukt: klaar voor een volgende. */
+    /** The recording was saved or failed: ready for the next one. */
     fun recordingEnded() { flow.reset(); phase.value = flow.phase; summary.value = summaryAcc.build(); }
     private var recorder: ErgLogSink? = null
     private val jobs = ArrayList<Job>()
@@ -171,7 +171,7 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
         val rec = host.newLog(sessionMode, choice, name, src)
         recorder = rec
         logFile.value = rec?.path
-        // verzamelaars eerst (de stromen hebben geen replay), dan pas verbinden
+        // collectors first (the flows have no replay), only then connect
         jobs += viewModelScope.launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
             src.rawPackets.collect { p -> val r = recorder; if (r != null) { r.write(p); live.update { l -> l.copy(rawPackets = r.packetCount) } } }
         }
@@ -229,7 +229,7 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
         }
     }
 
-    /** De opname van de Live-camera is gestart: de erg-log krijgt de naam van de opname (naast het zijspoor in `sidecarDir`). */
+    /** The recording of the Live camera has started: the erg log gets the name of the recording (next to the sidecar in `sidecarDir`). */
     fun onRecordingStarted(name: String, sidecarDir: String) {
         val rec = recorder ?: return
         val target = sidecarDir.trimEnd('/') + "/" + name + ".erg-raw.jsonl.gz"
@@ -241,7 +241,7 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
         recording = true
     }
 
-    /** De opname is klaar (of mislukt: `ok` = false); `sessionId` is de bewaarde sessie, of null. Het log gaat naar de sessie, of wordt weggegooid bij een mislukking. */
+    /** The recording is done (or failed: `ok` = false); `sessionId` is the saved session, or null. The log goes to the session, or is thrown away on failure. */
     fun onRecordingFinished(name: String, ok: Boolean, sessionId: Long?) {
         val rec = recorder
         recording = false
@@ -253,28 +253,28 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
             rec.close()
             var keep: String? = finished
             if (ok && sessionId != null) {
-                // het log naar de sessiemap, analyse en synchronisatie met de video-inpikken (stap D); het log blijft bij een mislukking staan naast het zijspoor
+                // the log to the session folder, analysis and synchronisation with the video catches (step D); on failure the log stays next to the sidecar
                 runCatching {
                     runBlockingPlatform {
                         val kind = source?.kind ?: ErgDeviceKind.PM5
                         keep = host.finishRecording(name, sessionId, rowerName, finished, kind, deviceName, (source?.state?.value as? ErgConnState.Connected)?.firmware) ?: finished
                     }
-                }.onFailure { nl.roeicoach.ui.logError("RoeiCoach", "erg-log aan sessie koppelen mislukt", it) }
+                }.onFailure { nl.roeicoach.ui.logError("RoeiCoach", "linking the erg log to the session failed", it) }
             }
             if (ok) lastRecordingLog.value = keep else host.deleteFile(finished)
-            // nieuwe tijdelijke log voor een volgende opname, zolang de verbinding er is
+            // new temporary log for a next recording, as long as the connection is there
             val src = source
             recorder = if (src != null && src.state.value !is ErgConnState.Idle) host.newLog(sessionMode, choice, deviceName, src).also { logFile.value = it?.path } else null
         }
     }
 
     /**
-     * Het bestand dat "Ruwe data delen" moet delen: een geldige gzip-kopie van de lopende log (het lopende lid wordt afgesloten, de opname schrijft door), of de laatst afgesloten
-     * opnamelog. Null als er niets is.
+     * The file that "Ruwe data delen" has to share: a valid gzip copy of the running log (the running member is closed, the recording keeps writing), or the last closed
+     * recording log. Null if there is none.
      */
     fun shareableLog(): String? = host.shareableLog(recorder, lastRecordingLog.value)
 
-    /** Alleen demo: laat de verbinding 4 s wegvallen om de weergave te testen. */
+    /** Demo only: drops the connection for 4 s to test the display. */
     fun simulateLoss() { (source as? DemoErgSource)?.simulateConnectionLoss(phoneNanos(), 4_000_000_000L) }
 
     fun disconnect() = stop(sync = false)
@@ -288,19 +288,19 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
             r?.let { rr ->
                 val f = rr.path
                 rr.close()
-                // een tijdelijke log zonder opname eraan hoort nergens bij
+                // a temporary log without a recording attached belongs nowhere
                 if (f.substringAfterLast('/').startsWith("pending-erg-")) host.deleteFile(f)
             }
         }
         if (sync || s == null) { finish(); return }
-        // de laatste gebeurtenissen (haal afgeven, toestand) nog laten binnenkomen voordat de log dichtgaat
+        // let the latest events (hand over stroke, state) still come in before the log closes
         viewModelScope.launch { kotlinx.coroutines.delay(300); finish() }
     }
 
     override fun onCleared() { stop(sync = true); scanner.stop() }
 }
 
-/** Korte samenvatting na het stoppen: halen, duur vanaf de eerste haal, gemiddeld vermogen en split, en waarom de opname stopte. */
+/** Short summary after stopping: strokes, duration from the first stroke, average power and split, and why the recording stopped. */
 data class ErgSummary(val strokes: Int, val durationSec: Double, val avgPowerW: Int?, val avgSplitSec: Double?, val reason: ErgRecordFlow.StopReason?)
 
 class ErgSummaryAcc {
