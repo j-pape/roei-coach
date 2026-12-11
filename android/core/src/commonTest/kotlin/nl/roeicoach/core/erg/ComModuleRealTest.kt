@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 
 /**
- * Echte opname van een WaterRower met ComModule ("S4 Comms 41", FTMS Rower Data 0x2AD1, december 2026, één toestel): 56 pakketten in ca. 64 s, de teller van 0 naar 18.
- * De pakketten staan als hex in `resources/erg/comModule-s4-20261202.json`, telefoontijd in ns relatief aan het eerste pakket (geen epoch).
+ * Real recording of a WaterRower with ComModule ("S4 Comms 41", FTMS Rower Data 0x2AD1, December 2026, one device): 56 packets in approx. 64 s, the counter from 0 to 18.
+ * The packets are stored as hex in `resources/erg/comModule-s4-20261202.json`, phone time in ns relative to the first packet (no epoch).
  */
 class ComModuleRealTest {
     private class Pkt(val t: Long, val bytes: ByteArray)
@@ -33,7 +33,7 @@ class ComModuleRealTest {
     }
 
     @Test
-    fun deFlagsZijnAltijd0B2CMetTwintigBytesEnNooitMoreData() {
+    fun flagsAreAlways0B2CWithTwentyBytesAndNeverMoreData() {
         assertEquals(56, packets.size)
         for (p in packets) {
             assertEquals(20, p.bytes.size)
@@ -45,25 +45,25 @@ class ComModuleRealTest {
     }
 
     @Test
-    fun deTellerLoopVan0Naar18ZonderAfwijkingen() {
+    fun counterRunsFrom0To18WithoutAnomalies() {
         val ev = run()
         val samples = ev.filterIsInstance<FtmsEvent.Sample>().map { it.sample }
         val strokes = ev.filterIsInstance<FtmsEvent.Stroke>().map { it.stroke }
         assertEquals(56, samples.size)
         assertEquals(0, samples.first().strokeCount)
         assertEquals(18, samples.last().strokeCount)
-        // de teller gaat nooit achteruit en springt nooit
+        // the counter never goes backward and never jumps
         assertTrue(samples.zipWithNext().all { (a, b) -> b.strokeCount!! - a.strokeCount!! in 0..1 })
         assertEquals((1..18).toList(), strokes.map { it.strokeCount })
-        assertTrue(ev.none { it is FtmsEvent.Anomaly }, "afwijkingen: " + ev.filterIsInstance<FtmsEvent.Anomaly>().map { it.kind })
+        assertTrue(ev.none { it is FtmsEvent.Anomaly }, "anomalies: " + ev.filterIsInstance<FtmsEvent.Anomaly>().map { it.kind })
         assertTrue(strokes.all { it.anomalies.isEmpty() })
-        // halen liggen ca. 2-3 s uit elkaar (mediaan ca. 2,5 s)
+        // strokes are approx. 2-3 s apart (median approx. 2.5 s)
         val gaps = strokes.zipWithNext { a, b -> b.phoneSec - a.phoneSec }.sorted()
-        assertTrue(gaps[gaps.size / 2] in 2.0..3.2, "mediane haalafstand ${gaps[gaps.size / 2]}")
+        assertTrue(gaps[gaps.size / 2] in 2.0..3.2, "median stroke interval ${gaps[gaps.size / 2]}")
     }
 
     @Test
-    fun deMeldfrequentieIsCa085Hz() {
+    fun updateRateIsAbout085Hz() {
         val dt = packets.zipWithNext { a, b -> (b.t - a.t) / 1e9 }
         assertTrue(dt.min() in 0.9..1.1 && dt.max() in 1.8..2.2, "min ${dt.min()} max ${dt.max()}")
         val hz = 1.0 / dt.average()
@@ -72,34 +72,34 @@ class ComModuleRealTest {
     }
 
     @Test
-    fun stilstaanGeeftGeenWaardenEnDeVeldenKomenVastgehoudenBinnen() {
+    fun standstillGivesNoValuesAndFieldsAreHeld() {
         val frames = packets.map { FtmsRowerParser.parse(it.bytes)!! }
-        // eerste bericht (stilstaand): pace 0xFFFF = geen waarde, haaltempo 0, vermogen 0, hartslag 0 = geen
+        // first message (standstill): pace 0xFFFF = no value, stroke rate 0, power 0, heart rate 0 = none
         val idle = frames.first()
         assertNull(idle.paceSec500)
         assertEquals(0.0, idle.strokeRateSpm!!, 0.0)
         assertEquals(0, idle.powerW)
         assertNull(idle.heartRate)
-        // hartslag blijft in het hele bestand "geen" (geen band)
+        // heart rate stays "none" in the whole file (no band)
         assertTrue(frames.all { it.heartRate == null })
-        // laatste bericht: 24 spm, teller 18, 233 m, pace 127 s, 56 s verstreken
+        // last message: 24 spm, counter 18, 233 m, pace 127 s, 56 s elapsed
         val last = frames.last()
         assertEquals(24.0, last.strokeRateSpm!!, 0.0)
         assertEquals(18, last.strokeCount)
         assertEquals(233, last.totalDistanceM)
         assertEquals(127, last.paceSec500)
         assertEquals(56, last.elapsedSec)
-        // energie per uur (ca. 2900 "kcal/u") is op dit toestel onbruikbaar: de parser geeft de ruwe waarde, de app toont of gebruikt hem niet
+        // energy per hour (approx. 2900 "kcal/h") is unusable on this device: the parser returns the raw value, the app does not show or use it
         assertEquals(2934, last.energyPerHourKcal)
-        // de HR-mogelijkheid blijft uit zolang er geen geldige waarde kwam (de verwerking in de app volgt de samples)
+        // the HR capability stays off as long as no valid value arrived (the processing in the app follows the samples)
         val samples = run().filterIsInstance<FtmsEvent.Sample>().map { it.sample }
         assertTrue(samples.all { it.heartRate == null })
     }
 
     @Test
-    fun perHaalSyncMetSynthetischeInpikkenOpDeEchteTellertijdstempels() {
+    fun perStrokeSyncWithSyntheticCatchesOnTheRealCounterTimestamps() {
         val strokes = run().filterIsInstance<FtmsEvent.Stroke>().map { it.stroke }
-        // de echte haal begon 0,3-1,1 s vóór het bericht waarin de teller omhoog ging (deterministisch wisselend); de video start twee halen eerder dan het erg-log
+        // the real stroke began 0.3-1.1 s before the message in which the counter went up (deterministically varying); the video starts two strokes earlier than the erg log
         val lag = strokes.indices.map { 0.3 + 0.8 * ((it * 0.618) % 1.0) }
         val real = strokes.indices.map { strokes[it].phoneSec - lag[it] }
         val first = real.first()
@@ -110,9 +110,9 @@ class ComModuleRealTest {
         assertEquals(18, r.matched)
         for (p in r.pairs) assertEquals(p.ergIndex + 2, p.videoIndex)
         assertTrue(r.quality == SyncQuality.GOOD || r.quality == SyncQuality.FAIR, r.quality.toString())
-        // de gestelde precisie is ca. een meldinterval (~1,2 s)
-        assertTrue(r.precisionSec in 1.0..1.8, "precisie ${r.precisionSec}")
-        // elke haal landt binnen de meldprecisie bij de echte inpik
+        // the stated precision is approx. one update interval (~1.2 s)
+        assertTrue(r.precisionSec in 1.0..1.8, "precision ${r.precisionSec}")
+        // each stroke lands within the update precision of the real catch
         for (p in r.pairs) assertTrue(kotlin.math.abs(r.videoTimeOfPhone(strokes[p.ergIndex].phoneSec) - catches[p.videoIndex]) < 1.4)
     }
 }

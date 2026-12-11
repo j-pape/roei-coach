@@ -1,29 +1,29 @@
-// Correspondeert met lab/src/analysis/boat.ts
-// Bootkader: de eigen verplaatsing van de boot per frame, met terugvallen (meerdere schatters + fusie, zie Estimate.kt).
-// Prioriteit: (1) romp-volgen (hull KLT, uitkomst komt uit de invoer: `Frame.boat`), (2) getikt bootpunt (voetenbord of boeg, ook KLT,
-// `Frame.tap`), (laatste redmiddel) heupgemiddelde.
+// Corresponds to lab/src/analysis/boat.ts
+// Boat frame: the boat's own displacement per frame, with fallbacks (multiple estimators + fusion, see Estimate.kt).
+// Priority: (1) hull tracking (hull KLT, result comes from the input: `Frame.boat`), (2) tapped boat point (foot stretcher or bow, also KLT,
+// `Frame.tap`), (last resort) hip mean.
 package nl.roeicoach.core
 
 import kotlin.math.abs
 
-/** Bron van een bootreferentie / een bootkader: 'hull' (romp-volgen), 'tap' (getikt bootpunt) of 'hipMean' (terugval op het heupgemiddelde). */
+/** Source of a boat reference / a boat frame: 'hull' (hull tracking), 'tap' (tapped boat point) or 'hipMean' (fallback to the hip mean). */
 enum class BoatKind(val id: String) { Hull("hull"), Tap("tap"), HipMean("hipMean") }
 
-/** Bootkader per frame: offset (px, t.o.v. het eerste frame) = beeld - boot, dus boot = beeld - offset. */
+/** Boat frame per frame: offset (px, relative to the first frame) = image - boat, so boat = image - offset. */
 class BoatFrame(
-    /** Hoofdbron voor de hele clip: 'hull' (romp-volgen), 'tap' (getikt bootpunt) of 'hipMean' (terugval). */
+    /** Main source for the whole clip: 'hull' (hull tracking), 'tap' (tapped boat point) or 'hipMean' (fallback). */
     val source: BoatKind,
-    /** Gladgestreken verplaatsing per frame (pixels). */
+    /** Smoothed displacement per frame (pixels). */
     val offset: List<Pt>,
-    /** Per frame: gemeten door het romp-volgen (niet geïnterpoleerd of overbrugd). */
+    /** Per frame: measured by the hull tracking (not interpolated or bridged). */
     val measured: List<Boolean>,
-    /** Per frame de gebruikte schatter ('hull', 'hull-interp', 'hipMean-bridge', 'hipMean') en het vertrouwen. */
+    /** Per frame the estimator used ('hull', 'hull-interp', 'hipMean-bridge', 'hipMean') and the confidence. */
     val estimate: List<Estimate<Pt>>,
-    /** Aandeel gemeten frames (alleen betekenisvol bij source 'hull'). */
+    /** Share of measured frames (only meaningful with source 'hull'). */
     val coverage: Double,
 )
 
-/** Heupgemiddelde (boxcar over `windowSec`, gecentreerd) in pixels, null waar de heup ontbreekt. Terugvalreferentie. */
+/** Hip mean (boxcar over `windowSec`, centred) in pixels, null where the hip is missing. Fallback reference. */
 fun hipMeanReference(
     frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, windowSec: Double, minVisibility: Double = 0.1, edgeShift: Boolean = false,
 ): List<Pt?> {
@@ -52,18 +52,18 @@ private fun smoothPoints(times: List<Double>, pts: List<Pt>, sigma: Double): Lis
 }
 
 /**
- * Bouwt het bootkader. Met voldoende gemeten romp-frames (>= minCoverage) is het hull-kader de primaire schatter: gemeten frames
- * zijn 'hull'; gaten tot maxBridgeSec worden lineair overbrugd ('hull-interp', lager vertrouwen); langere gaten volgen de beweging
- * van het heupgemiddelde, vastgehouden aan de laatste meting ('hipMean-bridge', laag vertrouwen). Is er te weinig dekking, dan is het
- * hele kader het heupgemiddelde ('hipMean'). De verplaatsing wordt daarna gladgestreken (Gauss, smoothingSigmaSec).
+ * Builds the boat frame. With enough measured hull frames (>= minCoverage) the hull frame is the primary estimator: measured frames
+ * are 'hull'; gaps up to maxBridgeSec are bridged linearly ('hull-interp', lower confidence); longer gaps follow the movement
+ * of the hip mean, anchored to the last measurement ('hipMean-bridge', low confidence). If there is too little coverage, the
+ * whole frame is the hip mean ('hipMean'). The displacement is then smoothed (Gauss, smoothingSigmaSec).
  */
 fun buildBoatFrame(
     frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, p: BoatParams = DEFAULT_BOAT_PARAMS, hipWindowSec: Double = 2.4,
-    /** Welke metingen: Hull = `Frame.boat` (romp), Tap = `Frame.tap` (getikt bootpunt). */
+    /** Which measurements: Hull = `Frame.boat` (hull), Tap = `Frame.tap` (tapped boat point). */
     kind: BoatKind = BoatKind.Hull,
-    /** Naam van de bron in de schatting (standaard `kind.id`), bijv. "tap-auto" voor een automatisch gezaaid bootpunt. */
+    /** Name of the source in the estimate (default `kind.id`), e.g. "tap-auto" for an automatically seeded boat point. */
     sourceLabel: String? = null,
-    /** Vermenigvuldiger op het vertrouwen van gemeten frames (< 1: lagere a-priori-confidence, bijv. automatisch bootpunt). */
+    /** Multiplier on the confidence of measured frames (< 1: lower a-priori confidence, e.g. automatic boat point). */
     confidenceScale: Double = 1.0,
 ): BoatFrame {
     val n = frames.size
@@ -73,7 +73,7 @@ fun buildBoatFrame(
     val have = frames.count { sample(it) != null }
     val coverage = if (n > 0) meas.count { it }.toDouble() / n else 0.0
     val R = hipMeanReference(frames, personIndex, side, width, height, hipWindowSec, 0.1, p.edgeShift)
-    // heupgemiddelde-offset t.o.v. de eerste beschikbare waarde (continu doorgetrokken over ontbrekende heupen)
+    // hip-mean offset relative to the first available value (continued across missing hips)
     val hipOff = ArrayList<Pt>()
     var first: Pt? = null
     var lastR = Pt(0.0, 0.0)
@@ -125,11 +125,11 @@ fun buildBoatFrame(
     return BoatFrame(kind, offset, meas, est.mapIndexed { i, e -> Estimate(offset[i], e!!.confidence, e.source) }, coverage)
 }
 
-/** Bootkader volledig uit het heupgemiddelde (de terugval), los van eventuele romp-metingen. */
+/** Boat frame entirely from the hip mean (the fallback), independent of any hull measurements. */
 fun buildHipMeanBoat(frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, hipWindowSec: Double = 2.4, edgeShift: Boolean = false): BoatFrame =
     buildBoatFrame(frames.map { Frame(it.index, it.timeSec, it.persons, it.rois, null, null) }, personIndex, side, width, height, DEFAULT_BOAT_PARAMS.copy(edgeShift = edgeShift), hipWindowSec)
 
-/** Meetwaarden achter de plausibiliteitscontroles (zie StrokeAssess.kt). */
+/** Measured values behind the plausibility checks (see StrokeAssess.kt). */
 data class QualityMetrics(
     val slideT: Double?,
     val finishKneeDeg: Double?,
@@ -138,26 +138,26 @@ data class QualityMetrics(
     val ankleSpreadT: Double?,
 )
 
-/** Voetanker (beenmodel) van een slag: gekozen bootreferentie ('hipMean' = terugval) en of geen enkele referentie een mogelijk been gaf. */
+/** Foot anchor (leg model) of a stroke: chosen boat reference ('hipMean' = fallback) and whether no reference gave a possible leg. */
 data class LegsQuality(val source: BoatKind, val uncertain: Boolean)
 
 data class StrokeQuality(
-    /** Aandeel gemeten (niet overbrugde) frames in de slag. */
+    /** Share of measured (not bridged) frames in the stroke. */
     val okFraction: Double,
-    /** Gemeten frames vlak bij catch en finish. */
+    /** Measured frames close to catch and finish. */
     val nearEvents: Boolean,
-    /** Betrouwbaar: gemeten kader (romp of getikt punt), genoeg gemeten frames en een meting rond catch en finish. */
+    /** Reliable: measured frame (hull or tapped point), enough measured frames and a measurement around catch and finish. */
     val reliable: Boolean,
     val source: BoatKind,
-    /** Plausibiliteitscontroles van het gebruikte kader (leeg = alles plausibel); null = niet beoordeeld. */
+    /** Plausibility checks of the frame used (empty = everything plausible); null = not assessed. */
     val checks: List<String>? = null,
-    /** Controles die het primaire gemeten kader (romp, anders het getikte punt) niet haalde (ook als een andere bron is gekozen). */
+    /** Checks that the primary measured frame (hull, otherwise the tapped point) failed (also if another source was chosen). */
     val hullChecks: List<String>? = null,
     val legs: LegsQuality? = null,
     val metrics: QualityMetrics? = null,
 )
 
-/** Betrouwbaarheid van het bootkader over één slag (catch, finish, volgende catch). */
+/** Reliability of the boat frame over one stroke (catch, finish, next catch). */
 fun strokeQuality(boat: BoatFrame, times: List<Double>, c0: Double, f0: Double, c1: Double, p: BoatParams = DEFAULT_BOAT_PARAMS): StrokeQuality {
     fun at(t: Double): Int {
         var b = 0

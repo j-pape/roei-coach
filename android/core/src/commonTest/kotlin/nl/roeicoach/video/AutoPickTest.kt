@@ -23,14 +23,14 @@ class AutoPickTest {
     }
 
     private fun pose(cx: Double, cy: Double): List<Landmark> {
-        // schouders boven, heupen onder het midden (cy), allemaal zichtbaar
+        // shoulders above, hips below the middle (cy), all visible
         val l = MutableList(33) { Landmark(cx, cy, 0.0, 0.0) }
         l[11] = Landmark(cx, cy - 0.05, 0.0, 1.0); l[12] = Landmark(cx, cy - 0.05, 0.0, 1.0)
         l[23] = Landmark(cx, cy + 0.05, 0.0, 1.0); l[24] = Landmark(cx, cy + 0.05, 0.0, 1.0)
         return l
     }
 
-    /** Ploeg: twee personen in de uitsnede; de persoon bij de vorige positie wint, ook al is de ander dichter bij het midden van het beeld of groter. */
+    /** Crew: two persons in the crop; the person near the previous position wins, even if the other is closer to the centre of the image or larger. */
     @Test
     fun nearestToPreviousPositionNotLargest() {
         val persons = listOf(pose(0.40, 0.5), pose(0.52, 0.5))

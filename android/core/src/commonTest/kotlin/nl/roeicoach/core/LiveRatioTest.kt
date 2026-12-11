@@ -18,7 +18,7 @@ class LiveRatioTest {
 
     @Test
     fun sumsOverLastFourStrokes() {
-        // 5 halen: alleen de laatste 4 tellen; som recover 8,4 / som haal 4,0 = 2,1
+        // 5 strokes: only the last 4 count; sum recovery 8.4 / sum drive 4.0 = 2.1
         val s = chain(1.0 to 1.0, 1.0 to 2.0, 1.0 to 2.2, 1.0 to 2.0, 1.0 to 2.2)
         assertEquals(8.4 / 4.0, LiveRatio.recoveryPerDrive(s)!!, 1e-9)
         assertEquals("1 : 2,1", LiveRatio.format(LiveRatio.recoveryPerDrive(s)))
@@ -33,7 +33,7 @@ class LiveRatioTest {
     @Test
     fun nullWhenChainIsBroken() {
         val a = chain(1.0 to 2.0, 1.0 to 2.0, 1.0 to 2.0, 1.0 to 2.0)
-        // de derde haal begint 1 s later: er ontbrak een haal
+        // the third stroke starts 1 s later: a stroke was missing
         val broken = a.mapIndexed { i, s -> if (i >= 2) s.copy(catchTimeSec = s.catchTimeSec + 1.0, finishTimeSec = s.finishTimeSec + 1.0, nextCatchTimeSec = s.nextCatchTimeSec + 1.0) else s }
         assertNull(LiveRatio.recoveryPerDrive(broken))
     }

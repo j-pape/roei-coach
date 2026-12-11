@@ -9,12 +9,12 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 
 /**
- * De lokale database (Room KMP/SQLite): sessies en hun halen. Versie 7. Het schema wordt bij elke build geëxporteerd naar `storage/schemas/` (onder versiebeheer),
- * zodat een migratie tegen het vorige schema te testen is. Een schemawijziging gaat als volgt: verhoog `version`, voeg een `Migration(n, n+1)` toe
- * aan [Migrations.ALL] en bouw opnieuw (het nieuwe schemabestand komt erbij). Eerdere analyses (van voor fase 4) staan alleen in het geheugen en worden niet gemigreerd.
+ * The local database (Room KMP/SQLite): sessions and their strokes. Version 7. The schema is exported to `storage/schemas/` on every build (under version control),
+ * so that a migration can be tested against the previous schema. A schema change goes as follows: increase `version`, add a `Migration(n, n+1)`
+ * to [Migrations.ALL] and rebuild (the new schema file is added). Earlier analyses (from before phase 4) exist only in memory and are not migrated.
  *
- * Een database maken: Android `AppDatabase.get(context)` (androidMain; framework-SQLite, het bestaande databasebestand `roei-coach.db`), iOS `openAppDatabase()`
- * (gebundelde SQLite in Application Support), tests `AppDatabase.inMemory(...)` (Android) of `inMemoryAppDatabase()` (jvm/iOS).
+ * Creating a database: Android `AppDatabase.get(context)` (androidMain; framework SQLite, the existing database file `roei-coach.db`), iOS `openAppDatabase()`
+ * (bundled SQLite in Application Support), tests `AppDatabase.inMemory(...)` (Android) or `inMemoryAppDatabase()` (jvm/iOS).
  */
 @Database(entities = [SessionEntity::class, StrokeEntity::class, SeatEntity::class, ErgStrokeEntity::class], version = 7, exportSchema = true)
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -26,21 +26,21 @@ abstract class AppDatabase : RoomDatabase() {
     }
 }
 
-/** Room genereert de `actual` per platform (KSP); nodig omdat Room KMP de database niet via reflectie maakt. */
+/** Room generates the `actual` per platform (KSP); needed because Room KMP does not create the database via reflection. */
 @Suppress("KotlinNoActualForExpect")
 expect object AppDatabaseConstructor : RoomDatabaseConstructor<AppDatabase> {
     override fun initialize(): AppDatabase
 }
 
-/** Migraties tussen schemaversies. */
+/** Migrations between schema versions. */
 object Migrations {
-    /** 1 -> 2 (v0.4.1): de coach kan kiezen welke halen in het gemiddelde zitten; null = automatisch. */
+    /** 1 -> 2 (v0.4.1): the coach can choose which strokes are in the mean; null = automatic. */
     val MIGRATION_1_2 = object : Migration(1, 2) {
         override fun migrate(connection: SQLiteConnection) {
             connection.execSQL("ALTER TABLE `sessions` ADD COLUMN `selectionJson` TEXT")
         }
     }
-    /** 2 -> 3 (v0.5.0): ploegsessies: `sessions.boatType` en de tabel `seats` (een rij per plaats, een eigen ruw bestand per plaats behalve de slag). */
+    /** 2 -> 3 (v0.5.0): crew sessions: `sessions.boatType` and the table `seats` (a row per seat, its own raw file per seat except the stroke seat). */
     val MIGRATION_2_3 = object : Migration(2, 3) {
         override fun migrate(connection: SQLiteConnection) {
             connection.execSQL("ALTER TABLE `sessions` ADD COLUMN `boatType` TEXT")
@@ -52,21 +52,21 @@ object Migrations {
             connection.execSQL("CREATE INDEX IF NOT EXISTS `index_seats_sessionId` ON `seats` (`sessionId`)")
         }
     }
-    /** 3 -> 4 (v0.5.1): boordroeien: de kant van de riem per plaats (`seats.oarSide`; bestaande plaatsen zijn skullen: "none"). */
+    /** 3 -> 4 (v0.5.1): sweep rowing: the oar side per seat (`seats.oarSide`; existing seats are sculling: "none"). */
     val MIGRATION_3_4 = object : Migration(3, 4) {
         override fun migrate(connection: SQLiteConnection) {
             connection.execSQL("ALTER TABLE `seats` ADD COLUMN `oarSide` TEXT NOT NULL DEFAULT 'none'")
         }
     }
-    /** 4 -> 5 (v0.6.0): de kijkhoek per sessie (`sessions.viewMode`): bestaande sessies zijn zijaanzicht; drone-sessies (bovenaanzicht) zijn nieuw. */
+    /** 4 -> 5 (v0.6.0): the viewing angle per session (`sessions.viewMode`): existing sessions are side view ("zijaanzicht"); drone sessions (top view, "bovenaanzicht") are new. */
     val MIGRATION_4_5 = object : Migration(4, 5) {
         override fun migrate(connection: SQLiteConnection) {
             connection.execSQL("ALTER TABLE `sessions` ADD COLUMN `viewMode` TEXT NOT NULL DEFAULT 'zijaanzicht'")
         }
     }
     /**
-     * 5 -> 6 (Ergometer-stand, stap D): de erg-velden van de sessie (`sessions.erg*`; bestaande sessies hebben er geen: null, schuif 0, versie 0) en de tabel `erg_strokes`
-     * (een rij per haal van de ergometer).
+     * 5 -> 6 (Ergometer mode, step D): the erg fields of the session (`sessions.erg*`; existing sessions have none: null, offset 0, version 0) and the table `erg_strokes`
+     * (a row per ergometer stroke).
      */
     val MIGRATION_5_6 = object : Migration(5, 6) {
         override fun migrate(connection: SQLiteConnection) {
@@ -87,7 +87,7 @@ object Migrations {
             connection.execSQL("CREATE INDEX IF NOT EXISTS `index_erg_strokes_sessionId` ON `erg_strokes` (`sessionId`)")
         }
     }
-    /** 6 -> 7 (0.8.0): `sessions.analysisState`: "pending" = Live-/erg-opname die nog niet geanalyseerd is; bestaande sessies zijn "done". */
+    /** 6 -> 7 (0.8.0): `sessions.analysisState`: "pending" = a Live/erg recording that has not been analysed yet; existing sessions are "done". */
     val MIGRATION_6_7 = object : Migration(6, 7) {
         override fun migrate(connection: SQLiteConnection) {
             connection.execSQL("ALTER TABLE `sessions` ADD COLUMN `analysisState` TEXT NOT NULL DEFAULT 'done'")

@@ -6,8 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Vergelijkt de Kotlin-kern met de golden data uit het lab (lab/eval/golden.mjs, formaat: docs/golden-data.md).
- * Per clip dezelfde invoer (ruwe landmarks + romp-volgresultaat) door dezelfde pijplijn; uitvoer per onderdeel vergeleken.
+ * Compares the Kotlin core with the golden data from the lab (lab/eval/golden.mjs, format: docs/golden-data.md).
+ * Per clip the same input (raw landmarks + hull-tracking result) through the same pipeline; output compared per component.
  */
 class GoldenTest {
     private class Ctx(val id: String) {
@@ -30,8 +30,8 @@ class GoldenTest {
 
     private fun sideOf(c: Ctx) = c.track.side
 
-    // Eén test per clip (voorheen een dynamische container per clip met een test per stap). Elke stap draait afzonderlijk; een mislukte stap
-    // stopt de volgende niet, en aan het eind meldt de test alle mislukte stappen met clip, stap en veld.
+    // One test per clip (previously a dynamic container per clip with a test per step). Each step runs separately; a failed step
+    // does not stop the next one, and at the end the test reports all failed steps with clip, step and field.
     @Test fun goldenJ03() = golden("J03")
     @Test fun goldenJ06() = golden("J06")
     @Test fun goldenJ07() = golden("J07")
@@ -41,22 +41,22 @@ class GoldenTest {
         val c = Ctx(id)
         val steps = listOf<Pair<String, (Ctx) -> Unit>>(
             "smoothing (One Euro)" to ::smoothing,
-            "zijde, richting, signalen" to ::tracksAndSignals,
-            "polspoort en polsspoor" to ::wrist,
-            "cyclussignaal en periodes" to ::cycleSignal,
+            "side, direction, signals" to ::tracksAndSignals,
+            "wrist gate and wrist track" to ::wrist,
+            "cycle signal and periods" to ::cycleSignal,
             "catch/finish/SPM (hand, cycle, cycle-ik)" to ::strokes,
-            "bootkader en heupgemiddelde" to ::boatFrames,
+            "boat frame and hip mean" to ::boatFrames,
             "scenario detected" to { x -> scenario(x, "detected") },
             "scenario coach" to { x -> scenario(x, "coach") },
-            "volgcamera (ROI)" to ::roi,
+            "follow camera (ROI)" to ::roi,
         )
         val problems = ArrayList<String>()
         for ((name, fn) in steps) {
-            try { fn(c) } catch (e: Throwable) { problems.add("clip $id, stap '$name': ${e::class.simpleName}: ${e.message}") }
+            try { fn(c) } catch (e: Throwable) { problems.add("clip $id, step '$name': ${e::class.simpleName}: ${e.message}") }
         }
         println("\n=== Golden clip $id ===\n" + c.report.text() + "\n")
         val fails = c.report.failures("")
-        if (fails.isNotEmpty()) problems.add("afwijkingen t.o.v. golden clip $id:\n" + fails.joinToString("\n"))
+        if (fails.isNotEmpty()) problems.add("deviations from golden clip $id:\n" + fails.joinToString("\n"))
         assertTrue(problems.isEmpty(), problems.joinToString("\n"))
     }
 
@@ -74,7 +74,7 @@ class GoldenTest {
             val i = fr["i"].int()
             val idx = c.frames.indexOfFirst { it.index == i }
             val persons = fr["persons"].arr()
-            assertEquals(persons.size, c.frames[idx].persons.size, "aantal personen frame $i")
+            assertEquals(persons.size, c.frames[idx].persons.size, "number of persons frame $i")
             persons.forEachIndexed { k, p ->
                 val a = p.arr()
                 val pose = c.frames[idx].persons[k].smoothed
@@ -88,11 +88,11 @@ class GoldenTest {
         finish(c, "smoothing")
     }
 
-    // ---- 2. zijde, richting, signalen ----
+    // ---- 2. side, direction, signals ----
     private fun tracksAndSignals(c: Ctx) {
         val r = c.report
         val tracks = c.exp["tracks"].arr()
-        assertEquals(tracks.size, c.derivedHand.tracks.size, "aantal tracks")
+        assertEquals(tracks.size, c.derivedHand.tracks.size, "number of tracks")
         val qScore = r.q("track.sideScores", "1e-9")
         val qSide = r.q("track.side/direction", "exact")
         val qConf = r.q("track.directionConfidence", "1e-9")
@@ -107,7 +107,7 @@ class GoldenTest {
             val sg = t["signals"]
             fun cmp(name: String, mine: List<Double?>) {
                 val e = sg[name].arr()
-                assertEquals(e.size, mine.size, "lengte $name")
+                assertEquals(e.size, mine.size, "length $name")
                 for (i in mine.indices) r.num(qSig, "t$k $name[$i]", mine[i], e[i].dblOrNull(), 1e-6, 1e-6)
             }
             cmp("kneeAngleDeg", a.signals.kneeAngleDeg)
@@ -120,7 +120,7 @@ class GoldenTest {
         finish(c, "signals")
     }
 
-    // ---- 3. pols ----
+    // ---- 3. wrist ----
     private fun wrist(c: Ctx) {
         val r = c.report
         val side = sideOf(c)
@@ -143,7 +143,7 @@ class GoldenTest {
         finish(c, "wrist")
     }
 
-    // ---- 4. cyclussignaal en periodeschatting ----
+    // ---- 4. cycle signal and period estimation ----
     private fun cycleSignal(c: Ctx) {
         val r = c.report
         val side = sideOf(c)
@@ -167,7 +167,7 @@ class GoldenTest {
         for (i in ci.times.indices) fused[i]?.let { samples.add(Sample(ci.times[i], it)) }
         val per = estimatePeriods(samples, cp)
         val ep = e["periods"].arr()
-        assertEquals(ep.size, per.size, "aantal periodeschattingen")
+        assertEquals(ep.size, per.size, "number of period estimates")
         val qp = r.q("cycle.periods", "1e-6 abs+rel")
         per.forEachIndexed { i, p ->
             r.num(qp, "period[$i].time", p.timeSec, ep[i]["timeSec"].dbl(), 1e-6, 1e-6)
@@ -183,13 +183,13 @@ class GoldenTest {
         val ec = exp["catches"].arr()
         val ef = exp["finishes"].arr()
         val es = exp["strokes"].arr()
-        val qn = r.q("strokes.$label.aantal", "exact")
+        val qn = r.q("strokes.$label.count", "exact")
         r.exact(qn, "catches", mine.catches.size, ec.size)
         r.exact(qn, "finishes", mine.finishes.size, ef.size)
         r.exact(qn, "strokes", mine.strokes.size, es.size)
         if (mine.catches.size != ec.size || mine.finishes.size != ef.size || mine.strokes.size != es.size) return
-        val qt = r.q("strokes.$label.catch/finish tijd (s)", "1e-6 s")
-        val qv = r.q("strokes.$label.event waarde", "1e-6 abs+rel")
+        val qt = r.q("strokes.$label.catch/finish time (s)", "1e-6 s")
+        val qv = r.q("strokes.$label.event value", "1e-6 abs+rel")
         mine.catches.forEachIndexed { i, e ->
             r.num(qt, "catch[$i]", e.timeSec, ec[i]["t"].dbl(), 1e-6)
             r.num(qv, "catch[$i].v", e.value.takeUnless { it.isNaN() }, ec[i]["v"].dblOrNull(), 1e-6, 1e-6)
@@ -199,7 +199,7 @@ class GoldenTest {
             r.num(qv, "finish[$i].v", e.value.takeUnless { it.isNaN() }, ef[i]["v"].dblOrNull(), 1e-6, 1e-6)
         }
         val qs = r.q("strokes.$label.SPM", "0.05")
-        val qd = r.q("strokes.$label.duur/rolling", "1e-6 abs+rel")
+        val qd = r.q("strokes.$label.duration/rolling", "1e-6 abs+rel")
         mine.strokes.forEachIndexed { i, s ->
             val e = es[i]
             r.num(qs, "spm[$i]", s.spm, e["spm"].dbl(), 0.05)
@@ -222,13 +222,13 @@ class GoldenTest {
         finish(c, "strokes.")
     }
 
-    // ---- 6. bootkader en heupgemiddelde ----
+    // ---- 6. boat frame and hip mean ----
     private fun compareBoat(c: Ctx, label: String, b: BoatFrame, e: JsonElement) {
         val r = c.report
         r.exact(r.q("boat.$label.source", "exact"), "source", b.source.id, e["source"].str())
         val eo = e["offset"].arr()
         val qo = r.q("boat.$label.offset (px)", "1e-6 abs+rel")
-        val qc = r.q("boat.$label.vertrouwen/bron", "1e-9 / exact")
+        val qc = r.q("boat.$label.confidence/source", "1e-9 / exact")
         val ec = e["estConfidence"].arr()
         val es = e["estSource"].arr()
         for (i in b.offset.indices) {
@@ -254,15 +254,15 @@ class GoldenTest {
             r.num(qr, "ref[$i].x", ref[i]?.x, e?.x, 1e-6, 1e-6)
             r.num(qr, "ref[$i].y", ref[i]?.y, e?.y, 1e-6, 1e-6)
         }
-        compareBoat(c, "hipMeanKader", buildHipMeanBoat(c.frames, 0, side, c.width, c.height), hm["boat"])
+        compareBoat(c, "hipMeanFrame", buildHipMeanBoat(c.frames, 0, side, c.width, c.height), hm["boat"])
         finish(c, "boat.")
         finish(c, "hipMean")
     }
 
-    // ---- 7. scenario: segmentreeksen, beenmodel, profielen, kwaliteit ----
+    // ---- 7. scenario: segment series, leg model, profiles, quality ----
     private fun compareSeries(c: Ctx, label: String, s: SegmentSeries, e: JsonElement) {
         val r = c.report
-        val q = r.q("$label.snelheid (rompl./s)", "1e-4 abs")
+        val q = r.q("$label.velocity (trunk lengths/s)", "1e-4 abs")
         fun cmp(name: String, mine: List<Double?>) {
             val a = e[name].arr()
             for (i in mine.indices) r.num(q, "$name[$i]", mine[i], a[i].dblOrNull(), 1e-4)
@@ -277,13 +277,13 @@ class GoldenTest {
     private fun compareLegs(c: Ctx, label: String, m: LegModel, e: JsonElement) {
         val r = c.report
         val T = m.torsoPx
-        val qk = r.q("$label.knie/voetpunt (rompl.)", "1e-3 T")
+        val qk = r.q("$label.knee/foot point (trunk lengths)", "1e-3 T")
         val ek = e["knee"].arr()
         val ef = e["foot"].arr()
         val er = e["footRel"].arr()
         val ecf = e["footConfidence"].arr()
         val eref = e["ref"].arr()
-        val qm = r.q("$label.ref/vertrouwen", "exact / 1e-9")
+        val qm = r.q("$label.ref/confidence", "exact / 1e-9")
         for (i in m.knee.indices) {
             val k = ek[i].ptOrNull()
             val f = ef[i].ptOrNull()
@@ -306,19 +306,19 @@ class GoldenTest {
         r.num(qs, "anchor.fromAnkle.x", m.anchorInfo.fromAnkle?.x, an["fromAnkle"].ptOrNull()?.x, 1e-6, 1e-6)
         r.num(qs, "anchor.fromCatch.x", m.anchorInfo.fromCatch?.x, an["fromCatch"].ptOrNull()?.x, 1e-6, 1e-6)
         r.num(qs, "anchor.disagreementT", m.anchorInfo.disagreementT, an["disagreementT"].dblOrNull(), 1e-6, 1e-6)
-        r.exact(r.q("$label.anchor.used/bron", "exact"), "used", m.anchorInfo.used, an["used"].str())
-        r.exact(r.q("$label.anchor.used/bron", "exact"), "boatSource", m.anchorInfo.boatSource.id, an["boatSource"].str())
+        r.exact(r.q("$label.anchor.used/source", "exact"), "used", m.anchorInfo.used, an["used"].str())
+        r.exact(r.q("$label.anchor.used/source", "exact"), "boatSource", m.anchorInfo.boatSource.id, an["boatSource"].str())
         val est = an["est"]
-        r.exact(r.q("$label.anchor.used/bron", "exact"), "est null", m.anchorInfo.estimate == null, est is kotlinx.serialization.json.JsonNull)
+        r.exact(r.q("$label.anchor.used/source", "exact"), "est null", m.anchorInfo.estimate == null, est is kotlinx.serialization.json.JsonNull)
         if (m.anchorInfo.estimate != null && est !is kotlinx.serialization.json.JsonNull) {
             r.num(qs, "anchor.est.x", m.anchorInfo.estimate!!.value.x, est["value"].ptOrNull()!!.x, 1e-6, 1e-6)
             r.num(qs, "anchor.est.y", m.anchorInfo.estimate!!.value.y, est["value"].ptOrNull()!!.y, 1e-6, 1e-6)
             r.num(qs, "anchor.est.conf", m.anchorInfo.estimate!!.confidence, est["confidence"].dbl(), 1e-9)
-            r.exact(r.q("$label.anchor.used/bron", "exact"), "est.source", m.anchorInfo.estimate!!.source, est["source"].str())
+            r.exact(r.q("$label.anchor.used/source", "exact"), "est.source", m.anchorInfo.estimate!!.source, est["source"].str())
         }
         val es = e["strokes"].arr()
-        val qst = r.q("$label.slagoordeel (ref/onzeker)", "exact")
-        r.exact(qst, "aantal", m.strokes.size, es.size)
+        val qst = r.q("$label.stroke verdict (ref/uncertain)", "exact")
+        r.exact(qst, "count", m.strokes.size, es.size)
         if (m.strokes.size == es.size) m.strokes.forEachIndexed { i, s ->
             val x = es[i]
             r.exact(qst, "stroke[$i].source", s.source.id, x["source"].str())
@@ -341,20 +341,20 @@ class GoldenTest {
 
     private fun profileSeries(c: Ctx, label: String, mine: List<Double?>, exp: JsonElement, q: Quantity, where: String) {
         val a = exp.arr()
-        assertEquals(a.size, mine.size, "$label lengte")
+        assertEquals(a.size, mine.size, "$label length")
         for (i in mine.indices) c.report.num(q, "$where[$i]", mine[i], a[i].dblOrNull(), 1e-4)
     }
 
     private fun compareProfiles(c: Ctx, label: String, profiles: List<CycleProfile>, e: JsonElement) {
         val r = c.report
         val ep = e["profiles"].arr()
-        val qn = r.q("$label.aantal", "exact")
-        r.exact(qn, "profielen", profiles.size, ep.size)
+        val qn = r.q("$label.count", "exact")
+        r.exact(qn, "profiles", profiles.size, ep.size)
         if (profiles.size != ep.size) return
-        val qc = r.q("$label.curven (rompl./s)", "1e-4 abs")
-        val qp = r.q("$label.piektijden (%)", "1e-6 abs")
-        val qq = r.q("$label.kwaliteitsoordeel", "exact")
-        val qm = r.q("$label.kwaliteit metrics", "1e-6 abs+rel")
+        val qc = r.q("$label.curves (trunk lengths/s)", "1e-4 abs")
+        val qp = r.q("$label.peak times (%)", "1e-6 abs")
+        val qq = r.q("$label.quality verdict", "exact")
+        val qm = r.q("$label.quality metrics", "1e-6 abs+rel")
         profiles.forEachIndexed { i, p ->
             val x = ep[i]
             r.exact(qq, "p$i.valid", p.valid, x["valid"].bool())
@@ -397,10 +397,10 @@ class GoldenTest {
             r.exact(qq, "p$i.sequence.drive", sc.drive?.id, es["drive"].strOrNull())
             r.exact(qq, "p$i.sequence.recovery", sc.recovery?.id, es["recovery"].strOrNull())
         }
-        // gemiddelde profielen (ghost)
+        // average profiles (ghost)
         fun cmpAvg(name: String, avg: CycleAverage?, ex: JsonElement) {
-            val q = r.q("$label.gemiddelde", "1e-4 abs")
-            r.exact(r.q("$label.aantal", "exact"), "$name null", avg == null, ex is kotlinx.serialization.json.JsonNull)
+            val q = r.q("$label.average", "1e-4 abs")
+            r.exact(r.q("$label.count", "exact"), "$name null", avg == null, ex is kotlinx.serialization.json.JsonNull)
             if (avg == null || ex is kotlinx.serialization.json.JsonNull) return
             profileSeries(c, name, avg.legs, ex["legs"], q, "$name.legs")
             profileSeries(c, name, avg.trunk, ex["trunk"], q, "$name.trunk")
@@ -412,12 +412,12 @@ class GoldenTest {
         cmpAvg("averageUpTo", if (profiles.isNotEmpty()) averageCycle(profiles, upTo["upTo"].int(), upTo["n"].int()) else null, upTo["value"])
     }
 
-    /** O-diagram op de keerpunten met de benen uit de kniehoek en de keuze van de beste halen tegen het lab (v0.4.1). */
+    /** O-diagram at the turning points with the legs from the knee angle and the choice of the best strokes against the lab (v0.4.1). */
     private fun compareOdSummary(c: Ctx, label: String, cycles: List<Cycle>, assessed: AssessedStrokes, e: JsonElement) {
         val r = c.report
-        val qe = r.q("$label.O-diagram keerpunten (geldig/keuze)", "exact")
-        val qo = r.q("$label.O-diagram keerpunten", "1e-6 abs+rel")
-        val qk = r.q("$label.kniebenen", "1e-6 abs+rel")
+        val qe = r.q("$label.O-diagram turning points (valid/choice)", "exact")
+        val qo = r.q("$label.O-diagram turning points", "1e-6 abs+rel")
+        val qk = r.q("$label.knee legs", "1e-6 abs+rel")
         val od = cycles.mapIndexed { k, cy -> strokeOdiagram(assessed.series[k], cy) }
         val eos = e["strokes"].arr()
         fun cmpCurve(where: String, mine: Curve, ex: JsonElement) {
@@ -463,7 +463,7 @@ class GoldenTest {
             r.exact(qe, "$name.eligible", sel.eligibleIndices, ex["eligibleIndices"].arr().map { it.int() })
             r.exact(qe, "$name.summary null", sel.indices.isEmpty(), sum is kotlinx.serialization.json.JsonNull)
             if (sel.indices.isNotEmpty() && sum !is kotlinx.serialization.json.JsonNull) {
-                val qk2 = r.q("$label.kentallen (selectie)", "1e-6 abs+rel")
+                val qk2 = r.q("$label.KPIs (selection)", "1e-6 abs+rel")
                 val m = meanKpis(sel.indices.map { od[it].result.kpis })
                 val sp = spreadKpis(sel.indices.map { od[it].result.kpis })
                 for (id in KPI_IDS) { r.num(qk2, "$name.mean.$id", m[id], sum["mean"][id].dblOrNull(), 1e-6, 1e-6); r.num(qk2, "$name.spread.$id", sp[id], sum["spread"][id].dblOrNull(), 1e-6, 1e-6) }
@@ -474,15 +474,15 @@ class GoldenTest {
         cmpSel("manual", selectStrokes(cands, e["manual"]["input"].arr().map { it.int() }), e["manual"]["selection"], e["manual"]["summary"])
     }
 
-    /** Kentallen, O-diagram, samenvatting, web, vergelijking en volgorde/timing in ms tegen het lab (fase 4). */
+    /** KPIs, O-diagram, summary, web, comparison and sequence/timing in ms against the lab (phase 4). */
     private fun compareMetrics(c: Ctx, label: String, cycles: List<Cycle>, assessed: AssessedStrokes, e: JsonElement) {
         val r = c.report
-        val qe = r.q("$label.kentallen (geldig/reden)", "exact")
-        val qk = r.q("$label.kentallen", "1e-6 abs+rel")
+        val qe = r.q("$label.KPIs (valid/reason)", "exact")
+        val qk = r.q("$label.KPIs", "1e-6 abs+rel")
         val qo = r.q("$label.O-diagram", "1e-6 abs+rel")
-        val qtn0 = r.q("$label.fasecalibratie", "1e-9 abs")
+        val qtn0 = r.q("$label.phase calibration", "1e-9 abs")
         val ek = e["kpis"].arr()
-        r.exact(qe, "aantal", assessed.profiles.size, ek.size)
+        r.exact(qe, "count", assessed.profiles.size, ek.size)
         fun cmpKpis(where: String, mine: Kpis, ex: JsonElement) {
             for (id in KPI_IDS) r.num(qk, "$where.$id", mine[id], ex[id].dblOrNull(), 1e-6, 1e-6)
         }
@@ -529,7 +529,7 @@ class GoldenTest {
                 }
             }
         }
-        // fasecalibratie
+        // phase calibration
         for ((nm, cal) in listOf("hand" to PhaseCalibrations.HAND, "cycle" to PhaseCalibrations.CYCLE)) {
             cycles.forEachIndexed { k, cy ->
                 val m = calibrateCycle(cy, cal)
@@ -539,9 +539,9 @@ class GoldenTest {
                 r.num(qtn0, "cal.$nm[$k].next", m.nextCatchSec, x["nextCatchSec"].dbl(), 1e-9)
             }
         }
-        // volgorde en timing in ms
-        val qt = r.q("$label.volgorde-timing (oordeel)", "exact")
-        val qtn = r.q("$label.volgorde-timing (ms)", "1e-6 abs+rel")
+        // sequence and timing in ms
+        val qt = r.q("$label.sequence-timing (verdict)", "exact")
+        val qtn = r.q("$label.sequence-timing (ms)", "1e-6 abs+rel")
         val et = e["timing"].arr()
         assessed.profiles.forEachIndexed { k, pr ->
             val t = sequenceTiming(pr)
@@ -567,37 +567,37 @@ class GoldenTest {
         val e = c.exp["scenarios"][name]
         val cycles = e["cycles"].arr().map { Cycle(it["catchSec"].dbl(), it["finishSec"].dbl(), it["nextCatchSec"].dbl()) }
         val label = "scn.$name"
-        // bootkader met de hull-uitkomst uit de invoer
+        // boat frame with the hull result from the input
         val boat = buildBoatFrame(c.frames, 0, side, c.width, c.height, c.base.boat)
-        compareBoat(c, "$label.boot", boat, e["boat"])
+        compareBoat(c, "$label.boat", boat, e["boat"])
         val tapPoint = Golden.footTap(c.doc["input"])
         val tapBoat = if (c.frames.any { it.tap != null }) buildBoatFrame(c.frames, 0, side, c.width, c.height, c.base.boat, 2.4, BoatKind.Tap) else null
-        r.exact(r.q("$label.tapBoat aanwezig", "exact"), "tapBoat", tapBoat != null, e.opt("tapBoat") != null)
-        if (tapBoat != null) compareBoat(c, "$label.tapkader", tapBoat, e["tapBoat"])
+        r.exact(r.q("$label.tapBoat present", "exact"), "tapBoat", tapBoat != null, e.opt("tapBoat") != null)
+        if (tapBoat != null) compareBoat(c, "$label.tapFrame", tapBoat, e["tapBoat"])
         val tr = c.track
-        compareSeries(c, "$label.serie(hull)", segmentSeries(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, DEFAULT_SEGMENT_PARAMS, boat), e["series"])
-        compareSeries(c, "$label.serie(heupgem.)", segmentSeries(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, DEFAULT_SEGMENT_PARAMS, null), e["seriesHipMean"])
+        compareSeries(c, "$label.series(hull)", segmentSeries(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, DEFAULT_SEGMENT_PARAMS, boat), e["series"])
+        compareSeries(c, "$label.series(hip mean)", segmentSeries(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, DEFAULT_SEGMENT_PARAMS, null), e["seriesHipMean"])
         val catches = cycles.map { it.catchSec }
-        compareLegs(c, "$label.benen", legModel(c.frames, 0, side, c.width, c.height, c.mv, DEFAULT_LEG_PARAMS, catches, boat, true, LegExtra(tapBoat, tapPoint)), e["legs"])
-        compareLegs(c, "$label.benen(heupgem.)", legModel(c.frames, 0, side, c.width, c.height, c.mv, DEFAULT_LEG_PARAMS, catches, null), e["legsHipMean"])
+        compareLegs(c, "$label.legs", legModel(c.frames, 0, side, c.width, c.height, c.mv, DEFAULT_LEG_PARAMS, catches, boat, true, LegExtra(tapBoat, tapPoint)), e["legs"])
+        compareLegs(c, "$label.legs(hip mean)", legModel(c.frames, 0, side, c.width, c.height, c.mv, DEFAULT_LEG_PARAMS, catches, null), e["legsHipMean"])
         val assessed = assessedProfiles(c.frames, 0, side, tr.direction, c.width, c.height, c.mv, cycles, c.base.boat, tapPoint = tapPoint)
-        compareProfiles(c, "$label.profielen", assessed.profiles, e)
-        // het beenmodel uit de beoordeling is hetzelfde als het getoonde
-        compareLegs(c, "$label.benen(assessed)", assessed.legs, e["legs"])
+        compareProfiles(c, "$label.profiles", assessed.profiles, e)
+        // the leg model from the assessment is the same as the displayed one
+        compareLegs(c, "$label.legs(assessed)", assessed.legs, e["legs"])
         compareMetrics(c, label, cycles, assessed, e)
         compareOdSummary(c, label, cycles, assessed, e["odSummary"])
         finish(c, label)
     }
 
-    // ---- 9. volgcamera ----
+    // ---- 9. follow camera ----
     private fun roi(c: Ctx) {
         val r = c.report
         val i0 = c.doc["roiInitial"]
         val tracker = RoiTracker(Roi(i0["x"].dbl(), i0["y"].dbl(), i0["w"].dbl(), i0["h"].dbl()), DEFAULT_ROI_PARAMS, RoiTrackerContext(c.width, c.height, c.fps))
         val er = c.exp["roi"]["rois"].arr()
         val ew = c.exp["roi"]["wide"].arr()
-        val q = r.q("roi.kader", "1e-6 abs")
-        val qw = r.q("roi.brede uitsnede", "1e-6 abs")
+        val q = r.q("roi.frame", "1e-6 abs")
+        val qw = r.q("roi.wide crop", "1e-6 abs")
         c.frames.forEachIndexed { i, f ->
             val k = tracker.roi
             val a = er[i].arr()

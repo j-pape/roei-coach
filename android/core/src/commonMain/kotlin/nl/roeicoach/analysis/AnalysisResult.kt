@@ -22,7 +22,7 @@ import nl.roeicoach.core.assessedProfiles
 import nl.roeicoach.core.legModel
 import nl.roeicoach.video.VideoInfo
 
-/** Alles wat het afspelen, de export en het sessie-overzicht nodig hebben, na de rekenkern uit :core. Bewaard wordt de ruwe invoer (zie data/RawStore.kt); dit object wordt bij het heropenen opnieuw uit die invoer opgebouwd. */
+/** Everything playback, export and the session overview need, after the compute core from :core. The raw input is stored (see data/RawStore.kt); this object is rebuilt from that input when reopening. */
 class AnalysisResult(
     val fileName: String,
     val video: VideoInfo,
@@ -34,37 +34,37 @@ class AnalysisResult(
     val strokes: StrokeResult,
     val cycles: List<Cycle>,
     /**
-     * Beoordeling per haal (kwaliteit, bootreferentie-bron); null zonder halen. Beoordeeld op het gecalibreerde venster (catch/finish ~0,3 s vroeger, `PhaseCalibrations`):
-     * de controles op de bootreferentie (slide, kniehoek, monotonie) horen bij de echte drive. Op het te late gedetecteerde venster viel de referentie bij J06 bij 9 van
-     * de 11 halen af op de slide-controle; gecalibreerd is de uitkomst gelijk aan die met de coach-markeringen (docs 16.4). Eén beoordeling voor speler, overzicht en rapport.
+     * Assessment per stroke (quality, boat reference source); null without strokes. Assessed on the calibrated window (catch/finish ~0.3 s earlier, `PhaseCalibrations`):
+     * the checks on the boat reference (slide, knee angle, monotonicity) belong to the real drive. On the window detected too late the reference failed on J06 for 9 of
+     * the 11 strokes on the slide check; calibrated, the outcome equals that with the coach markings (docs 16.4). One assessment for player, overview and report.
      */
     val assessed: AssessedStrokes?,
-    /** Beenmodel (heup-knie-voet) zoals getoond; null zonder persoon. */
+    /** Leg model (hip-knee-foot) as displayed; null without a person. */
     val legs: LegModel?,
     val times: DoubleArray,
-    /** Rekentijd van de rekenkern (smoothing + haaldetectie + beoordeling) in ms. */
+    /** Compute time of the compute core (smoothing + stroke detection + assessment) in ms. */
     val coreMs: Long,
     val mode: AnalysisMode = AnalysisMode.Live,
-    /** Bootkader uit het romp-volgen en uit het getikte bootpunt (null zonder metingen); zie `assessed` voor de keuze per haal. */
+    /** Boat frame from the hull tracking and from the tapped boat point (null without measurements); see `assessed` for the choice per stroke. */
     val hullBoat: BoatFrame? = null,
     val tapBoat: BoatFrame? = null,
-    /** GPS uit het zijspoor bij een live-opname (leeg zonder zijspoor); zie `live/Sidecar.kt`. */
+    /** GPS from the sidecar for a live recording (empty without sidecar); see `live/Sidecar.kt`. */
     val gps: List<nl.roeicoach.live.GpsPoint> = emptyList(),
-    /** Ergometer bij een opname in de Ergometer-stand (null zonder); zie `erg/ErgSession.kt`. */
+    /** Ergometer for a recording in Ergometer mode (null without); see `erg/ErgSession.kt`. */
     val erg: nl.roeicoach.erg.ErgSessionData? = null,
 ) {
-    /** Dezelfde analyse met GPS-punten (uit het zijspoor of de bewaarde sessie). */
+    /** The same analysis with GPS points (from the sidecar or the stored session). */
     fun withGps(points: List<nl.roeicoach.live.GpsPoint>): AnalysisResult =
         AnalysisResult(fileName, video, fps, params, raw, frames, track, strokes, cycles, assessed, legs, times, coreMs, mode, hullBoat, tapBoat, points, erg)
 
-    /** Dezelfde analyse met de ergometerdata van de sessie (zoals [withGps]). */
+    /** The same analysis with the session's ergometer data (like [withGps]). */
     fun withErg(data: nl.roeicoach.erg.ErgSessionData?): AnalysisResult =
         AnalysisResult(fileName, video, fps, params, raw, frames, track, strokes, cycles, assessed, legs, times, coreMs, mode, hullBoat, tapBoat, gps, data)
 
-    /** Getikt bootpunt (pixels van het getoonde beeld op het eerste beeld); null = overgeslagen. */
+    /** Tapped boat point (pixels of the displayed image on the first frame); null = skipped. */
     val footTapPx: Pt? get() = raw.footTapPx
 
-    /** Positie van het getrackte bootpunt in beeld (pixels van het getoonde beeld) op frame i, of null zonder tik of kader. */
+    /** Position of the tracked boat point in the image (pixels of the displayed image) at frame i, or null without tap or frame. */
     fun tapPointAt(i: Int): Pt? {
         val p = footTapPx ?: return null
         val b = tapBoat ?: return null
@@ -74,7 +74,7 @@ class AnalysisResult(
 
     val strokeList: List<Stroke> get() = strokes.strokes
     val boatSource: BoatKind? get() = assessed?.boat?.source
-    /** Vaste schaal voor de segmentgrafiek (romplengtes per seconde), zoals `segScale` in het lab: P95 van de positieve en P5 van de negatieve stapel. */
+    /** Fixed scale for the segment chart (torso lengths per second), like `segScale` in the lab: P95 of the positive and P5 of the negative stack. */
     val segScale: Pair<Double, Double> by lazy {
         val pos = ArrayList<Double>()
         val neg = ArrayList<Double>()
@@ -98,7 +98,7 @@ class AnalysisResult(
 
     companion object {
         fun compute(fileName: String, raw: RawExtraction, baseParams: AnalysisParams, mode: AnalysisMode = AnalysisMode.Live): AnalysisResult {
-            // opgenomen video: offline-modus (heupgemiddelde met naar binnen geschoven randvensters); live blijft causaal
+            // recorded video: offline mode (hip mean with edge windows shifted inwards); live stays causal
             val mp = paramsForMode(mode, baseParams)
             val params = mp.analysis
             val t0 = nl.roeicoach.core.MonoClock.nanoTime()

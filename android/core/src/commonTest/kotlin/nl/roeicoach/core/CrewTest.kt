@@ -12,17 +12,17 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
-/** Spiegel van lab/tests/crew.test.ts (bouwstenen, uitspraken, synthetische sub-frame-toets) plus pariteit met het lab op J06 (slag + boeg). */
+/** Mirror of lab/tests/crew.test.ts (building blocks, verdicts, synthetic sub-frame test) plus parity with the lab on J06 (stroke seat + bow). */
 class CrewTest {
     private val W = 1920.0
     private val H = 1080.0
 
-    // ---- bouwstenen ----
+    // ---- building blocks ----
     private val grid = List(300) { it / 30.0 }
     private fun mkSeat(f: (Double) -> Double) = SeatSignals(grid, grid.map(f), grid.map(f), grid.map(f), 60.0)
 
     @Test
-    fun pearsonEnParabool() {
+    fun pearsonAndParabola() {
         assertEquals(0.99838144, pearson(listOf(1.0, 2.0, 3.0, 4.0), listOf(2.0, 4.0, 6.0, 8.5))!!, 1e-6)
         assertNull(pearson(listOf(1.0, 1.0, 1.0), listOf(1.0, 2.0, 3.0)))
         assertEquals(0.0, parabolicPeak(0.8, 1.0, 0.8, 1.0 / 30)!!, 1e-12)
@@ -31,7 +31,7 @@ class CrewTest {
     }
 
     @Test
-    fun windowLagVindtZuiverVerschuivingMetSubFramePrecisie() {
+    fun windowLagFindsPureShiftWithSubFramePrecision() {
         val f = { t: Double -> sin(2 * PI * 0.45 * t) + 0.3 * sin(2 * PI * 0.9 * t + 1) }
         for (d in listOf(0.0, 0.01, 0.017, -0.05, 0.1)) {
             val r = windowLag(mkSeat(f), mkSeat { t -> f(t - d) }, 4.0, 5.0)
@@ -42,7 +42,7 @@ class CrewTest {
     }
 
     @Test
-    fun windowLagGeeftNullBuitenOpnameBijVlakSignaalEnBuitenZoekbereik() {
+    fun windowLagGivesNullOutsideRecordingForFlatSignalAndOutsideSearchRange() {
         val f = { t: Double -> sin(2 * PI * 0.45 * t) }
         assertNull(windowLag(mkSeat(f), mkSeat(f), -0.5, 0.5).lagSec)
         assertNull(windowLag(mkSeat { 1.0 }, mkSeat(f), 4.0, 5.0).lagSec)
@@ -50,7 +50,7 @@ class CrewTest {
     }
 
     @Test
-    fun turningTimeParabool() {
+    fun turningTimeParabola() {
         val sig = grid.map { t -> -((t - 5.013) * (t - 5.013)) }
         assertEquals(5.013, turningTime(grid, sig, 4.5, 5.5, true)!!, 1e-6)
         assertNull(turningTime(grid, sig, 4.5, 5.5, false))
@@ -58,14 +58,14 @@ class CrewTest {
     }
 
     @Test
-    fun pairStrokesKoppeltOpCatchEnFinish() {
+    fun pairStrokesMatchesOnCatchAndFinish() {
         val ref = listOf(Cycle(1.0, 1.8, 3.0), Cycle(3.0, 3.8, 5.0), Cycle(5.0, 5.8, 7.0))
         val seat = listOf(Cycle(3.1, 3.7, 5.1), Cycle(0.9, 1.9, 3.1), Cycle(5.6, 6.3, 7.0))
         assertEquals(listOf(1, 0, null), pairStrokes(ref, seat))
     }
 
     @Test
-    fun mulberryEnBootstrapZijnDeterministischEnGelijkAanHetLab() {
+    fun mulberryAndBootstrapAreDeterministicAndEqualToTheLab() {
         val r = Mulberry32(12345)
         assertEquals(0.9797282677609473, r.next(), 1e-12)
         assertEquals(0.3067522644996643, r.next(), 1e-12)
@@ -77,11 +77,11 @@ class CrewTest {
         assertNull(bootstrapMedian(listOf(1.0)))
     }
 
-    // ---- uitspraken ----
+    // ---- verdicts ----
     private val turn = { v: Double -> List(6) { v } }
 
     @Test
-    fun uitsprakenPerHaalNooitStellig() {
+    fun verdictsPerStrokeNeverDefinitive() {
         assertEquals(CrewKind.None, crewStatement(CrewStatementInput(null, true)).kind)
         assertEquals(CrewKind.None, crewStatement(CrewStatementInput(200.0, false)).kind)
         assertEquals(CrewKind.Within, crewStatement(CrewStatementInput(49.9, true)).kind)
@@ -91,7 +91,7 @@ class CrewTest {
     }
 
     @Test
-    fun sessieNiveau() {
+    fun sessionLevel() {
         assertEquals(CrewSessionKind.None, crewSessionSummary(listOf(80.0, 90.0, 70.0, 85.0)).kind)
         assertEquals(CrewSessionKind.Within, crewSessionSummary(listOf(10.0, -20.0, 30.0, 5.0, -10.0, 20.0)).kind)
         assertEquals(CrewSessionKind.Possible, crewSessionSummary(listOf(-61.0, -62.0, -63.0, -60.0, -64.0, -65.0)).kind)
@@ -107,7 +107,7 @@ class CrewTest {
     }
 
     @Test
-    fun oordeelIsOnzekerBijTeWeinigHalenOfTeGroteSpreiding() {
+    fun verdictIsUncertainWithTooFewStrokesOrTooLargeSpread() {
         val stable = crewSessionSummary(listOf(-30.0, -35.0, -25.0, -30.0, -32.0, -28.0))
         assertEquals(CrewVerdict.Within, crewVerdict(stable, stable))
         val wild = crewSessionSummary(listOf(40.0, -60.0, 100.0, -30.0, 70.0, -20.0))
@@ -117,7 +117,7 @@ class CrewTest {
     }
 
     @Test
-    fun consistentie() {
+    fun consistency() {
         val r = crewSessionSummary(listOf(-30.0, -35.0, -25.0, -30.0, -32.0, -28.0))
         assertTrue(r.sdMs!! < 10)
         assertEquals(true, crewStable(r.sdMs, true))
@@ -125,7 +125,7 @@ class CrewTest {
         assertNull(crewStable(null, true))
     }
 
-    // ---- J06: pariteit met het lab ----
+    // ---- J06: parity with the lab ----
     private class J06(
         val strokeFrames: List<Frame>, val bowFrames: List<Frame>, val boat: BoatFrame, val side: Side, val bowSide: Side, val dir: Int,
         val ref: SeatSignals, val bow: SeatSignals, val cycles: List<Cycle>, val gold: kotlinx.serialization.json.JsonElement,
@@ -138,7 +138,7 @@ class CrewTest {
         val base = Golden.params(doc["params"]["base"])
         val raw = Golden.rawFrames(doc["input"])
         val fs = smoothFrames(raw, base.smoothing)
-        // de boot is één stijf geheel: het bootkader (romp-volgen) van de slag geldt ook voor de boeg
+        // the boat is one rigid body: the boat frame (hull tracking) of the stroke seat also applies to the bow
         val rawB = g["bow"]["frames"].arr().mapIndexed { i, f ->
             val a = f["p"].arr()
             RawFrame(f["i"].int(), f["t"].dbl(), if (a.isEmpty()) emptyList() else listOf(List(33) { k -> Landmark(a[3 * k].dbl(), a[3 * k + 1].dbl(), 0.0, a[3 * k + 2].dbl()) }), null, raw[i].boat)
@@ -161,12 +161,12 @@ class CrewTest {
         for (i in a.indices) {
             val e = a[i].dblOrNull()
             val v = got[i]
-            if (e == null || v == null) assertEquals(e == null, v == null, "$name[$i] aanwezigheid") else assertEquals(e, v, tol, "$name[$i]")
+            if (e == null || v == null) assertEquals(e == null, v == null, "$name[$i] presence") else assertEquals(e, v, tol, "$name[$i]")
         }
     }
 
     @Test
-    fun j06SignalenEnTimingGelijkAanLab() {
+    fun j06SignalsAndTimingEqualToLab() {
         val j = loadJ06()
         val e = j.gold["expected"]
         for ((nm, s) in listOf("stroke" to j.ref, "bow" to j.bow)) {
@@ -182,22 +182,22 @@ class CrewTest {
             val t = strokeTiming(j.ref, j.bow, cy)
             for ((nm, ev) in listOf("catch" to t.catch, "finish" to t.finish, "nextCatch" to t.nextCatch)) {
                 val x = et[k][nm]
-                val w = "slag $k $nm"
-                assertEquals(x["centre"].dblOrNull() == null, ev.centreSec == null, "$w centrum aanwezig")
-                x["centre"].dblOrNull()?.let { assertEquals(it, ev.centreSec!!, 1e-6, "$w centrum") }
-                assertEquals(x["lag"].dblOrNull() == null, ev.lagSec == null, "$w lag aanwezig")
+                val w = "stroke seat $k $nm"
+                assertEquals(x["centre"].dblOrNull() == null, ev.centreSec == null, "$w centre present")
+                x["centre"].dblOrNull()?.let { assertEquals(it, ev.centreSec!!, 1e-6, "$w centre") }
+                assertEquals(x["lag"].dblOrNull() == null, ev.lagSec == null, "$w lag present")
                 x["lag"].dblOrNull()?.let { assertEquals(it, ev.lagSec!!, 1e-6, "$w lag") }
-                x["peak"].dblOrNull()?.let { assertEquals(it, ev.peak!!, 1e-6, "$w piek") }
-                assertEquals(x["turn"].dblOrNull() == null, ev.turnSec == null, "$w keerpunt aanwezig")
-                x["turn"].dblOrNull()?.let { assertEquals(it, ev.turnSec!!, 1e-6, "$w keerpunt") }
-                assertEquals(x["agree"].bool(), ev.agree, "$w eens")
+                x["peak"].dblOrNull()?.let { assertEquals(it, ev.peak!!, 1e-6, "$w peak") }
+                assertEquals(x["turn"].dblOrNull() == null, ev.turnSec == null, "$w turning point present")
+                x["turn"].dblOrNull()?.let { assertEquals(it, ev.turnSec!!, 1e-6, "$w turning point") }
+                assertEquals(x["agree"].bool(), ev.agree, "$w agree")
             }
             val m = crewStrokeMetrics(j.ref, j.bow, t)
             val mm = em[k]
             fun chk(nm: String, v: Double?, tol: Double = 1e-5) {
                 val ex = mm[nm].dblOrNull()
-                assertEquals(ex == null, v == null, "slag $k $nm aanwezig")
-                if (ex != null) assertEquals(ex, v!!, tol, "slag $k $nm")
+                assertEquals(ex == null, v == null, "stroke seat $k $nm present")
+                if (ex != null) assertEquals(ex, v!!, tol, "stroke seat $k $nm")
             }
             chk("driveDiffSec", m.driveDiffSec); chk("recoveryDiffSec", m.recoveryDiffSec)
             chk("trunkCatchDeg", m.trunkCatchDeg, 1e-3); chk("trunkFinishDeg", m.trunkFinishDeg, 1e-3)
@@ -218,39 +218,39 @@ class CrewTest {
         }
     }
 
-    // ---- plausibiliteit ploeg (J06): zelfde toetsen als de rest van de plausibiliteitsreeks ----
+    // ---- crew plausibility (J06): same tests as the rest of the plausibility series ----
     @Test
-    fun plausibiliteitPloegJ06() {
+    fun plausibilityCrewJ06() {
         val j = loadJ06()
         val size = VideoSize(W, H)
         val ds = derive(j.strokeFrames, size, j.base)
         val db = derive(j.bowFrames, size, j.base)
-        // SPM per plaats gelijk binnen 0,5 (gemiddelde over de sessie; per haal alleen informatief)
+        // SPM equal per seat within 0.5 (average over the session; per stroke informational only)
         val spmS = ds.strokes.strokes.map { it.spmRobust }.average()
         val spmB = db.strokes.strokes.map { it.spmRobust }.average()
-        assertTrue(abs(spmS - spmB) <= 0.5, "SPM slag $spmS boeg $spmB")
-        // elke haal van de slag heeft een partner
+        assertTrue(abs(spmS - spmB) <= 0.5, "SPM stroke seat $spmS bow $spmB")
+        // every stroke of the stroke seat has a partner
         val cal = PhaseCalibrations.forMethod(j.base.strokes.method)
         val cs = ds.strokes.strokes.map { calibrateCycle(Cycle(it.catchTimeSec, it.finishTimeSec, it.nextCatchTimeSec), cal) }
         val cb = db.strokes.strokes.map { calibrateCycle(Cycle(it.catchTimeSec, it.finishTimeSec, it.nextCatchTimeSec), cal) }
         assertTrue(pairStrokes(cs, cb).all { it != null })
-        // geen plaatswissel: de slag staat (richting naar de voeten) steeds aan de voetenkant van de boeg, en minstens 1 T uit elkaar
+        // no seat swap: the stroke seat is always (direction towards the feet) on the foot side of the bow, and at least 1 T apart
         var both = 0
         for (i in j.strokeFrames.indices) {
             val a = j.strokeFrames[i].persons.firstOrNull()?.smoothed ?: continue
             val b = j.bowFrames[i].persons.firstOrNull()?.smoothed ?: continue
             both++
-            assertTrue(j.dir * (a[24].x - b[24].x) * W > 60.0, "wissel of te dicht op frame $i")
+            assertTrue(j.dir * (a[24].x - b[24].x) * W > 60.0, "swap or too close at frame $i")
         }
         assertTrue(both > 700)
-        // offsets binnen de meetmarge: sessie-oordeel "binnen de meetmarge" voor catch en finish, nooit stellig per haal
+        // offsets within the measurement margin: session verdict "within the measurement margin" for catch and finish, never definitive per stroke
         val t = cs.map { strokeTiming(j.ref, j.bow, it) }
         val sc = crewSessionSummary(t.mapNotNull { it.catch.lagSec }.map { it * 1000 }, t.mapNotNull { it.catch.turnSec }.map { it * 1000 })
         val sf = crewSessionSummary(t.mapNotNull { it.finish.lagSec }.map { it * 1000 }, t.mapNotNull { it.finish.turnSec }.map { it * 1000 })
         assertEquals(CrewVerdict.Within, crewVerdict(sc, sf))
     }
 
-    // ---- synthetische sub-frame-toets (acceptatiecriterium 3) ----
+    // ---- synthetic sub-frame test (acceptance criterion 3) ----
     private fun cubic(times: List<Double>, v: List<Double>, t: Double): Double {
         val n = times.size
         if (t <= times[0]) return v[0]
@@ -286,7 +286,7 @@ class CrewTest {
         }
     }
 
-    /** Hoogfrequente meetruis (px): tweede differentie van de ruwe x-reeks, mediaan over de rompdelen (zie lab-test). */
+    /** High-frequency measurement noise (px): second difference of the raw x series, median over the trunk parts (see lab test). */
     private fun measuredNoisePx(j: J06): Double {
         val out = ArrayList<Double>()
         for (k in listOf(11, 12, 23, 24, 15, 16)) {
@@ -299,10 +299,10 @@ class CrewTest {
     }
 
     @Test
-    fun synthetischeVerschuivingWordtTerugGevonden() {
+    fun syntheticShiftIsFoundAgain() {
         val j = loadJ06()
         val sigma = measuredNoisePx(j)
-        assertTrue(sigma in 0.2..10.0, "ruis $sigma")
+        assertTrue(sigma in 0.2..10.0, "noise $sigma")
         for (shiftMs in listOf(0, 10, 17, 33, 50, 100)) {
             val fr = smoothFrames(shifted(j, shiftMs / 1000.0, sigma, 1000 + shiftMs), j.base.smoothing)
             val oth = seatSignals(fr, 0, j.side, j.dir, W, H, 0.5, j.boat)
@@ -311,13 +311,13 @@ class CrewTest {
                 assertTrue(est.size >= 8, "n=${est.size}")
                 val med = crewMedian(est)!!
                 val p90 = crewQuantile(est.map { abs(it - shiftMs) }, 0.9)!!
-                println("verschuiving $shiftMs ms ${if (isCatch) "catch" else "finish"}: n=${est.size} mediaan ${formatFixed(med, 1)} ms, p90 |fout| ${formatFixed(p90, 1)} ms (ruis ${formatFixed(sigma, 2)} px)")
-                assertTrue(abs(med - shiftMs) <= 15, "verschuiving $shiftMs ${if (isCatch) "catch" else "finish"}: mediaan $med")
+                println("shift $shiftMs ms ${if (isCatch) "catch" else "finish"}: n=${est.size} median ${formatFixed(med, 1)} ms, p90 |error| ${formatFixed(p90, 1)} ms (noise ${formatFixed(sigma, 2)} px)")
+                assertTrue(abs(med - shiftMs) <= 15, "shift $shiftMs ${if (isCatch) "catch" else "finish"}: median $med")
             }
         }
     }
 
-    // ---- 5c: segmentverschillen, referentie, boordroeien (spiegel van lab/tests/crew.test.ts) ----
+    // ---- 5c: segment differences, reference, sweep rowing (mirror of lab/tests/crew.test.ts) ----
     private fun mkTiming(d: Double, driveMs: Double = 800.0) = SequenceTiming(
         driveMs, 1400.0,
         SegmentMs(100 + d, 300.0, 600 + 2 * d), SegmentMs(700.0, 300 - d, null),
@@ -326,7 +326,7 @@ class CrewTest {
     )
 
     @Test
-    fun segmentverschillenOpDeGemeenschappelijkeTijdas() {
+    fun segmentDifferencesOnTheCommonTimeAxis() {
         val r = crewSegmentDiff(mkTiming(0.0), 10.0, mkTiming(10.0), 10.03)
         assertEquals(40.0, r.drivePeak.legs!!, 1e-9)
         assertEquals(30.0, r.drivePeak.trunk!!, 1e-9)
@@ -340,7 +340,7 @@ class CrewTest {
     }
 
     @Test
-    fun segmentSamenvattingIsNooitStellig() {
+    fun segmentSummaryIsNeverDefinitive() {
         val v = listOf(150.0, 160.0, 140.0, 155.0, 145.0, 150.0, 148.0, 152.0)
         assertEquals(CrewSessionKind.Statement, crewSessionSummary(v, v).kind)
         assertEquals(CrewSessionKind.Possible, crewSegmentSummary(v).kind)
@@ -349,14 +349,14 @@ class CrewTest {
     }
 
     @Test
-    fun ploegmedianeReferentie() {
+    fun crewMedianReference() {
         val r = crewMedianReference(listOf(listOf(0.0, 0.0, 0.0), listOf(30.0, 40.0, null), listOf(-10.0, 50.0, 20.0), listOf(10.0, -20.0, 60.0)))
         assertEquals(listOf(listOf(-5.0, -20.0, -20.0), listOf(25.0, 20.0, null), listOf(-15.0, 30.0, 0.0), listOf(5.0, -40.0, 40.0)), r)
         assertEquals(listOf<Double?>(null, null), crewMedianReference(listOf(listOf(0.0, 0.0), listOf(10.0, null)))[1])
     }
 
     @Test
-    fun zonderPolsBepaaltHetLichaamDeLag() {
+    fun withoutWristTheBodyDeterminesTheLag() {
         val f = { t: Double -> cos(2 * PI * 0.45 * t) }
         val ref = mkSeat(f)
         val oth = SeatSignals(grid, grid.map { f(it - 0.05) }, grid.map { f(it - 0.2) }, grid.map { f(it - 0.05) }, 60.0)
@@ -369,7 +369,7 @@ class CrewTest {
     }
 
     @Test
-    fun boordroeienKantEnVertekening() {
+    fun sweepRowingSideAndDistortion() {
         assertEquals(OarSide.Port, cameraSide(1)); assertEquals(OarSide.Starboard, cameraSide(-1))
         assertEquals(false, armsBiased(OarSide.Port, 1)); assertEquals(true, armsBiased(OarSide.Starboard, 1))
         assertEquals(true, armsBiased(OarSide.Port, -1)); assertEquals(false, armsBiased(OarSide.Starboard, -1))
@@ -377,14 +377,14 @@ class CrewTest {
         assertEquals(listOf(OarSide.Port, OarSide.Starboard, OarSide.Port, OarSide.Starboard), defaultOarSides(4))
     }
 
-    // ---- 5c: segmentverschillen op echte data (J06 slag + boeg, pariteit met het lab) en plausibiliteit ----
+    // ---- 5c: segment differences on real data (J06 stroke seat + bow, parity with the lab) and plausibility ----
     private fun segTimings(j: J06, frames: List<Frame>, side: Side): List<SequenceTiming> {
         val prof = assessedProfiles(frames, 0, side, j.dir, W, H, 0.5, j.cycles, j.base.boat).profiles
         return prof.map { sequenceTiming(it) }
     }
 
     @Test
-    fun j06SegmentverschillenGelijkAanLab() {
+    fun j06SegmentDifferencesEqualToLab() {
         val j = loadJ06()
         val ts = segTimings(j, j.strokeFrames, j.side)
         val tb = segTimings(j, j.bowFrames, j.bowSide)
@@ -397,20 +397,20 @@ class CrewTest {
                 for (sg in CREW_SEGMENTS) {
                     val e = exp[i][nm][sg.id].dblOrNull()
                     val v = sd[sg]
-                    assertEquals(e == null, v == null, "slag $i $nm ${sg.id} aanwezig")
-                    if (e != null) { assertEquals(e, v!!, 1e-4, "slag $i $nm ${sg.id}"); compared++ }
+                    assertEquals(e == null, v == null, "stroke seat $i $nm ${sg.id} present")
+                    if (e != null) { assertEquals(e, v!!, 1e-4, "stroke seat $i $nm ${sg.id}"); compared++ }
                 }
             }
         }
-        assertTrue(compared >= 60, "vergeleken: $compared")
+        assertTrue(compared >= 60, "compared: $compared")
     }
 
     /**
-     * Plausibiliteit van de segmentverschillen op J06 (slag vs boeg): elke waarde binnen een halve haal, de mediaan van elke segmentgebeurtenis binnen 250 ms, nooit een
-     * stellige uitspraak (sessie hooguit "mogelijk"), en het ploegverschil in catch (kruiscorrelatie) en het verschil in de benen-piek liggen niet absurd uit elkaar.
+     * Plausibility of the segment differences on J06 (stroke seat vs bow): every value within half a stroke, the median of every segment event within 250 ms, never a
+     * definitive verdict (session at most "possible"), and the crew difference in catch (cross-correlation) and the difference in the legs peak are not absurdly far apart.
      */
     @Test
-    fun plausibiliteitSegmentverschillenJ06() {
+    fun plausibilitySegmentDifferencesJ06() {
         val j = loadJ06()
         val ts = segTimings(j, j.strokeFrames, j.side)
         val tb = segTimings(j, j.bowFrames, j.bowSide)
@@ -418,28 +418,28 @@ class CrewTest {
         var firmPerStroke = 0
         for (sg in CREW_SEGMENTS) for (pick in listOf<(CrewSegmentDiff) -> SegDiff>({ it.driveOnset }, { it.drivePeak }, { it.recoveryOnset }, { it.recoveryPeak })) {
             val v = diffs.mapNotNull { pick(it)[sg] }
-            assertTrue(v.all { abs(it) < 500 }, "waarde buiten een halve haal: ${v.maxOf { abs(it) }}")
+            assertTrue(v.all { abs(it) < 500 }, "value outside half a stroke: ${v.maxOf { abs(it) }}")
             val sum = crewSegmentSummary(v)
-            assertTrue(sum.kind != CrewSessionKind.Statement, "stellig op segmentniveau")
-            if (sum.n >= CREW_MIN_STROKES) assertTrue(abs(sum.medianMs!!) < 250, "mediaan ${sum.medianMs} voor ${sg.id}")
-            // per haal nooit stellig: de uitspraak per haal bestaat alleen als "binnen" of "mogelijk"
+            assertTrue(sum.kind != CrewSessionKind.Statement, "definitive at segment level")
+            if (sum.n >= CREW_MIN_STROKES) assertTrue(abs(sum.medianMs!!) < 250, "median ${sum.medianMs} for ${sg.id}")
+            // never definitive per stroke: the per-stroke verdict only exists as "within" or "possible"
             for (x in v) if (crewStatement(CrewStatementInput(x, true)).kind !in listOf(CrewKind.Within, CrewKind.Possible)) firmPerStroke++
         }
         assertEquals(0, firmPerStroke)
     }
 
     /**
-     * Boordroeien zonder vals alarm (5c): een ploeg die uniform roeit (elke plaats is een kopie van de slag, met een kleine willekeurige verschuiving van hooguit 10 ms en de
-     * gemeten meetruis; alternerende kanten, dus de helft van de plaatsen heeft een vertekende arm zonder pols in de timing) mag geen "mogelijk" of "stellig" geven, in
-     * de timing noch per segment. Zonder pols (kruiscorrelatie op heup en romp) moet de timing ook zuiver blijven.
+     * Sweep rowing without false alarm (5c): a crew rowing uniformly (every seat is a copy of the stroke seat, with a small random shift of at most 10 ms and the
+     * measured measurement noise; alternating sides, so half of the seats have a distorted arm without wrist in the timing) must not give "possible" or "definitive", in
+     * the timing nor per segment. Without wrist (cross-correlation on hip and trunk) the timing must also stay clean.
      */
     @Test
-    fun boordploegUniformGeeftGeenValarm() {
+    fun sweepCrewUniformGivesNoFalseAlarm() {
         val j = loadJ06()
         val sigma = measuredNoisePx(j)
         val oar = defaultOarSides(8)
         val tRef = segTimings(j, j.strokeFrames, j.side)
-        // 6.1: groepen per kant; elke plaats t.o.v. de referentie van de eigen groep. Plaats 1 (verschuiving 0) is de referentie van de tweede groep.
+        // 6.1: groups per side; every seat relative to the reference of its own group. Seat 1 (shift 0) is the reference of the second group.
         val groups = crewGroups(oar, 8, j.dir)
         val shifts = listOf(0, 0, 4, -6, 10, -3, 8, -10)
         val frs = shifts.mapIndexed { k, ms -> smoothFrames(shifted(j, ms / 1000.0, sigma, 2000 + k).mapIndexed { i, f -> RawFrame(f.index, f.timeSec, f.persons, null, j.rawStroke[i].boat) }, j.base.smoothing) }
@@ -453,23 +453,23 @@ class CrewTest {
                 val offs = t.mapNotNull { (if (isCatch) it.catch else it.finish).lagSec }.map { it * 1000 }
                 val turns = t.mapNotNull { (if (isCatch) it.catch else it.finish).turnSec }.map { it * 1000 }
                 val sum = crewGroupSummary(offs, turns, g.far)
-                assertEquals(CrewSessionKind.Within, sum.kind, "plaats $k (kant ${oar[k]}, afgekeerd=${g.far}) ${if (isCatch) "catch" else "finish"}: ${sum.kind} mediaan ${sum.medianMs}")
-                assertTrue(abs(sum.medianMs!! - (shifts[k] - shifts[g.refSeat])) < 15, "plaats $k mediaan ${sum.medianMs} t.o.v. ${shifts[k]}")
+                assertEquals(CrewSessionKind.Within, sum.kind, "seat $k (side ${oar[k]}, facing away=${g.far}) ${if (isCatch) "catch" else "finish"}: ${sum.kind} median ${sum.medianMs}")
+                assertTrue(abs(sum.medianMs!! - (shifts[k] - shifts[g.refSeat])) < 15, "seat $k median ${sum.medianMs} vs ${shifts[k]}")
             }
             val tt = segTimings(j, fr, j.side)
             val d = j.cycles.mapIndexed { i, cy -> crewSegmentDiff(tRef[i], cy.catchSec, tt[i], cy.catchSec) }
             for (sg in CREW_SEGMENTS) for (pick in listOf<(CrewSegmentDiff) -> SegDiff>({ it.driveOnset }, { it.drivePeak }, { it.recoveryOnset }, { it.recoveryPeak })) {
                 val sum = crewSegmentSummary(d.mapNotNull { pick(it)[sg] })
-                assertTrue(sum.kind == CrewSessionKind.Within || sum.kind == CrewSessionKind.None, "plaats $k ${sg.id}: ${sum.kind} mediaan ${sum.medianMs}")
+                assertTrue(sum.kind == CrewSessionKind.Within || sum.kind == CrewSessionKind.None, "seat $k ${sg.id}: ${sum.kind} median ${sum.medianMs}")
             }
         }
     }
 
-    // ---- 6.1: groepen per kant van de riem (spiegel van lab/tests/crew.test.ts) ----
+    // ---- 6.1: groups per oar side (mirror of lab/tests/crew.test.ts) ----
     private fun grp(oar: List<OarSide>, n: Int, dir: Int) = crewGroups(oar, n, dir).map { Triple(it.oar, it.seats, it.refSeat to it.far) }
 
     @Test
-    fun groepenTweeGroepenEvenOnevenMetReferentieAchteraan() {
+    fun groupsTwoGroupsEvenOddWithReferenceAtTheBack() {
         assertEquals(
             listOf(Triple(OarSide.Port, listOf(0, 2, 4, 6), 0 to false), Triple(OarSide.Starboard, listOf(1, 3, 5, 7), 1 to true)),
             grp(defaultOarSides(8), 8, 1),
@@ -479,12 +479,12 @@ class CrewTest {
     }
 
     @Test
-    fun groepenNaWisselVanKantEnBijSkullen() {
+    fun groupsAfterSideSwapAndWithSculling() {
         val g = crewGroups(listOf(OarSide.Starboard, OarSide.Port, OarSide.Port, OarSide.Starboard), 4, 1)
         assertEquals(listOf(OarSide.Starboard to listOf(0, 3), OarSide.Port to listOf(1, 2)), g.map { it.oar to it.seats })
         assertEquals(listOf(0, 1), g.map { it.refSeat })
         assertEquals(1, crewGroups(listOf(OarSide.Port, OarSide.Port, OarSide.Port, OarSide.Port), 4, 1).size)
-        // een korte lijst: de ontbrekende plaats is skullen en krijgt een eigen groep
+        // a short list: the missing seat is sculling and gets its own group
         assertEquals(listOf(OarSide.Port, OarSide.None), crewGroups(listOf(OarSide.Port), 2, 1).map { it.oar })
         for (d in listOf(1, -1)) {
             val s = crewGroups(List(4) { OarSide.None }, 4, d)
@@ -494,7 +494,7 @@ class CrewTest {
     }
 
     @Test
-    fun groepVanEenRoeierEnPloeggemiddeldeAlleenVanafDrie() {
+    fun groupOfOneRowerAndCrewAverageOnlyFromThree() {
         assertEquals(listOf(false, false), crewGroups(defaultOarSides(2), 2, 1).map { it.comparable })
         assertEquals(listOf(true, true), crewGroups(defaultOarSides(4), 4, 1).map { it.comparable })
         assertEquals(listOf(false, false), crewGroups(defaultOarSides(4), 4, 1).map { it.hasMedian })
@@ -507,7 +507,7 @@ class CrewTest {
     }
 
     @Test
-    fun afgekeerdeKantAlleenHeupEnRompEnNooitStellig() {
+    fun facingAwaySideOnlyHipAndTrunkAndNeverDefinitive() {
         val f = { t: Double -> cos(2 * PI * 0.45 * t) }
         val ref = mkSeat(f)
         val oth = SeatSignals(grid, grid.map { f(it - 0.05) }, grid.map { f(it - 0.2) }, grid.map { f(it - 0.05) }, 60.0)
@@ -528,9 +528,9 @@ class CrewTest {
         assertEquals(CrewSessionKind.None, crewGroupSummary(listOf(80.0, 90.0, 70.0, 85.0), emptyList(), true).kind)
     }
 
-    /** Pariteit met het lab: kunstmatige boordploeg uit J06 (zes plaatsen, even = slag-reeks, oneven = boeg-reeks, verschoven met dezelfde `sampleAt`-verschuiving als het lab). */
+    /** Parity with the lab: artificial sweep crew from J06 (six seats, even = stroke-seat series, odd = bow series, shifted with the same `sampleAt` shift as the lab). */
     @Test
-    fun j06BoordploegGelijkAanLab() {
+    fun j06SweepCrewEqualToLab() {
         val j = loadJ06()
         val sw = j.gold["expected"]["sweep"]
         val shifts = sw["shiftsMs"].arr().map { it.dbl() }
@@ -571,22 +571,22 @@ class CrewTest {
                 t.forEachIndexed { i, st ->
                     for ((nm, ev) in listOf("catch" to st.catch, "finish" to st.finish)) {
                         val x = em["timing"].arr()[i][nm]
-                        val w = "groep ${g.oar.id} plaats $k haal $i $nm"
-                        assertEquals(x["lag"].dblOrNull() == null, ev.lagSec == null, "$w lag aanwezig")
+                        val w = "group ${g.oar.id} seat $k stroke $i $nm"
+                        assertEquals(x["lag"].dblOrNull() == null, ev.lagSec == null, "$w lag present")
                         x["lag"].dblOrNull()?.let { assertEquals(it, ev.lagSec!!, 1e-6, "$w lag") }
-                        assertEquals(x["turn"].dblOrNull() == null, ev.turnSec == null, "$w keerpunt aanwezig")
-                        x["turn"].dblOrNull()?.let { assertEquals(it, ev.turnSec!!, 1e-6, "$w keerpunt") }
-                        assertEquals(x["agree"].bool(), ev.agree, "$w eens")
+                        assertEquals(x["turn"].dblOrNull() == null, ev.turnSec == null, "$w turning point present")
+                        x["turn"].dblOrNull()?.let { assertEquals(it, ev.turnSec!!, 1e-6, "$w turning point") }
+                        assertEquals(x["agree"].bool(), ev.agree, "$w agree")
                     }
                 }
                 for (kind in listOf("catch", "finish")) {
                     val s = crewGroupSummary(lags.getValue(kind).last().filterNotNull(), turns.getValue(kind).last().filterNotNull(), g.far)
                     val es = em["session"][kind]
                     assertEquals(es["n"].int(), s.n); assertEquals(es["medianMs"].dbl(), s.medianMs!!, 1e-4)
-                    assertEquals(es["kind"].str(), kindOf(s.kind), "$kind plaats $k")
+                    assertEquals(es["kind"].str(), kindOf(s.kind), "$kind seat $k")
                     assertEquals(es["sdMs"].dbl(), s.sdMs!!, 1e-4)
                     val unc = crewSessionSummary(lags.getValue(kind).last().filterNotNull(), turns.getValue(kind).last().filterNotNull())
-                    assertEquals(em["uncappedKinds"][kind].str(), kindOf(unc.kind), "ongecapt $kind plaats $k")
+                    assertEquals(em["uncappedKinds"][kind].str(), kindOf(unc.kind), "uncapped $kind seat $k")
                     if (g.far) assertTrue(s.kind != CrewSessionKind.Statement)
                 }
             }
@@ -595,10 +595,10 @@ class CrewTest {
                 val rt = crewGroupMedianReference(turns.getValue(kind))
                 g.seats.indices.forEach { mi ->
                     val er = e["median"][kind]["rows"].arr()[mi].arr()
-                    er.forEachIndexed { i, v -> assertEquals(v.dblOrNull() == null, rel[mi][i] == null, "mediaan $kind plaats ${g.seats[mi]} haal $i aanwezig"); v.dblOrNull()?.let { assertEquals(it, rel[mi][i]!!, 1e-6) } }
+                    er.forEachIndexed { i, v -> assertEquals(v.dblOrNull() == null, rel[mi][i] == null, "median $kind seat ${g.seats[mi]} stroke $i present"); v.dblOrNull()?.let { assertEquals(it, rel[mi][i]!!, 1e-6) } }
                     val s = crewGroupSummary(rel[mi].filterNotNull(), rt[mi].filterNotNull(), g.far)
                     val es = e["median"][kind]["sessions"].arr()[mi]
-                    assertEquals(es["kind"].str(), kindOf(s.kind), "mediaan-sessie $kind plaats ${g.seats[mi]}")
+                    assertEquals(es["kind"].str(), kindOf(s.kind), "median session $kind seat ${g.seats[mi]}")
                     assertEquals(es["n"].int(), s.n)
                 }
             }

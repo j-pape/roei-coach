@@ -17,9 +17,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Fase 9b-5: de migraties 1..6 naar 7 op een echte SQLite (de gebundelde driver, zoals op iOS) met de geëxporteerde schemabestanden in `storage/schemas/`: Room bouwt de oude database
- * op uit het schemabestand, wij zetten er een sessie in, de migraties draaien en Room controleert het resulterende schema tegen versie 7 (tabellen, kolommen, indices, identity-hash).
- * Daarnaast draaien de Android-tests in `:app` (`MigrationTest`) dezelfde migraties op de framework-SQLite van het toestel (Robolectric), het pad dat de bestaande gebruikers gebruiken.
+ * Phase 9b-5: migrations 1..6 to 7 on a real SQLite (the bundled driver, as on iOS) with the exported schema files in `storage/schemas/`: Room builds the old database
+ * from the schema file, we put a session in, the migrations run and Room checks the resulting schema against version 7 (tables, columns, indices, identity hash).
+ * In addition the Android tests in `:app` (`MigrationTest`) run the same migrations on the device's framework SQLite (Robolectric), the path existing users take.
  */
 class MigrationJvmTest {
     private val dbPath: Path = Files.createTempDirectory("roei-migration").resolve("migratie.db")
@@ -41,12 +41,12 @@ class MigrationJvmTest {
             val old = helper.createDatabase(from)
             insertSession(old)
             old.close()
-            val c = helper.runMigrationsAndValidate(7, Migrations.ALL.toList()) // valideert tabellen, kolommen, indices en identity-hash tegen 7.json
+            val c = helper.runMigrationsAndValidate(7, Migrations.ALL.toList()) // validates tables, columns, indices and identity hash against 7.json
             try {
-                assertEquals("Jos", text(c, "SELECT name FROM sessions WHERE id = 1"), "vanaf versie $from")
+                assertEquals("Jos", text(c, "SELECT name FROM sessions WHERE id = 1"), "from version $from")
                 assertEquals("11", text(c, "SELECT strokeCount FROM sessions WHERE id = 1"))
                 assertEquals("{\"length\":2.2}", text(c, "SELECT kpiMeanJson FROM sessions WHERE id = 1"))
-                assertEquals("done", text(c, "SELECT analysisState FROM sessions WHERE id = 1"), "bestaande sessies zijn geanalyseerd")
+                assertEquals("done", text(c, "SELECT analysisState FROM sessions WHERE id = 1"), "existing sessions are analysed")
                 assertEquals("zijaanzicht", text(c, "SELECT viewMode FROM sessions WHERE id = 1"))
                 assertNull(text(c, "SELECT selectionJson FROM sessions WHERE id = 1"))
                 assertEquals("0", text(c, "SELECT COUNT(*) FROM erg_strokes"))
@@ -60,7 +60,7 @@ class MigrationJvmTest {
         val old = helper.createDatabase(1)
         insertSession(old)
         old.close()
-        val db = openAppDatabase(dbPath.toOkioPath()) // met Migrations.ALL, zoals de app
+        val db = openAppDatabase(dbPath.toOkioPath()) // with Migrations.ALL, like the app
         try {
             val s = assertNotNull(db.sessions().session(1))
             assertEquals("Jos", s.name)

@@ -9,9 +9,9 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// Spiegel van lab/tests/helpers/synthetic.ts en cycle.ts: synthetische roeiers voor de unit-tests van de kern.
+// Mirror of lab/tests/helpers/synthetic.ts and cycle.ts: synthetic rowers for the unit tests of the core.
 
-/** Deterministische PRNG (mulberry32), bit-voor-bit gelijk aan de TS-versie. */
+/** Deterministic PRNG (mulberry32), bit-for-bit equal to the TS version. */
 class Rng(seed: Double) {
     private var a: Int = seed.toLong().toInt()
 
@@ -40,7 +40,7 @@ private fun sharpShape(u: Double): Double {
     return if (w < DRIVE_FRACTION) 1 - w / DRIVE_FRACTION else (w - DRIVE_FRACTION) / (1 - DRIVE_FRACTION)
 }
 
-/** Genormaliseerde haalfase s(t) in 0..1: 1 = catch (handen vooruit), 0 = finish. Asymmetrisch (drive : recovery = 1 : 2). */
+/** Normalised stroke phase s(t) in 0..1: 1 = catch (hands forward), 0 = finish. Asymmetric (drive : recovery = 1 : 2). */
 fun strokeShape(t: Double, spm: Double, t0: Double = 0.3): Double {
     val T = 60 / spm
     val u = (t - t0) / T
@@ -50,7 +50,7 @@ fun strokeShape(t: Double, spm: Double, t0: Double = 0.3): Double {
     return sum / n
 }
 
-/** Tijdstippen van de top (catch) van de afgeronde vorm: numeriek bepaald, per cyclus. */
+/** Times of the peak (catch) of the rounded shape: determined numerically, per cycle. */
 fun catchTimes(spm: Double, durationSec: Double, t0: Double = 0.3): List<Double> {
     val T = 60 / spm
     var bestU = 0.0
@@ -68,7 +68,7 @@ fun catchTimes(spm: Double, durationSec: Double, t0: Double = 0.3): List<Double>
 
 class HandSignal(val times: List<Double>, val values: MutableList<Double?>)
 
-/** Handpositie-signaal (torso-lengtes) met ruis en weggevallen frames (null). */
+/** Hand position signal (torso lengths) with noise and dropped frames (null). */
 fun makeHandSignal(spm: Double, durationSec: Double = 30.0, fps: Int = 30, noise: Double = 0.01, dropped: Int = 4, seed: Double = 1.0, t0: Double = 0.3): HandSignal {
     val rand = rng(seed + spm)
     val n = floor(durationSec * fps).toInt()
@@ -91,7 +91,7 @@ fun blankPose(x: Double = 0.5, y: Double = 0.5, v: Double = 0.0): MutableList<La
 
 fun frameOf(i: Int, t: Double, pose: Pose, boat: BoatSample? = null) = Frame(i, t, listOf(PersonFrame(pose, pose)), null, boat)
 
-/** Een eenvoudige roeier als 33 landmarks (linkerzijde goed zichtbaar, rechterzijde minder). */
+/** A simple rower as 33 landmarks (left side clearly visible, right side less so). */
 fun makeRowerFrames(spm: Double, direction: Int, durationSec: Double = 20.0, fps: Int = 30, noise: Double = 0.0015, seed: Double = 3.0, t0: Double = 0.3, width: Double = 1280.0, height: Double = 720.0): List<RawFrame> {
     val rand = rng(seed + spm)
     val n = floor(durationSec * fps).toInt()
@@ -152,7 +152,7 @@ class CycleOpts(
     val width: Double = 1280.0,
     val height: Double = 720.0,
     val t0: Double = 0.4,
-    /** heupminimum loopt zoveel s achter op het kniemininimum */
+    /** hip minimum lags the knee minimum by this many s */
     val hipLagSec: Double = 0.0,
     val ankleHidden: List<Pair<Double, Double>> = emptyList(),
     val gaps: List<Pair<Double, Double>> = emptyList(),
@@ -163,7 +163,7 @@ class CycleOpts(
 
 private fun deg(d: Double) = (d * PI) / 180
 
-/** Roeier met voorwaartse kinematica uit hoekcurves: kniehoek en heuphoek minimaal bij de catch, ellebooghoek minimaal bij de finish. */
+/** Rower with forward kinematics from angle curves: knee angle and hip angle minimal at the catch, elbow angle minimal at the finish. */
 fun makeCycleFrames(o: CycleOpts): List<RawFrame> {
     val rand = rng(o.seed + o.spm)
     val n = floor(o.durationSec * o.fps).toInt()

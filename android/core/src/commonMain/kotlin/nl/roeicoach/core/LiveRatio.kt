@@ -1,24 +1,24 @@
-// Verhouding haal : recover voor de live-weergave (alleen in Kotlin, geen lab-tweeling).
-// Definitie: haal = finish min catch, recover = volgende catch min finish (zie `Stroke`); de getoonde waarde is recover/haal over de som van de laatste
-// `WINDOW` aaneengesloten halen ("1 : 2,1"). Dezelfde definitie van catch en finish als de galerij: Live en de latere analyse zijn dus vergelijkbaar.
+// Ratio drive : recover for the live display (Kotlin only, no lab twin).
+// Definition: drive = finish minus catch, recover = next catch minus finish (see `Stroke`); the displayed value is recover/drive over the sum of the last
+// `WINDOW` consecutive strokes ("1 : 2,1"). The same definition of catch and finish as the gallery: Live and the later analysis are therefore comparable.
 package nl.roeicoach.core
 
 import kotlin.math.abs
 
 object LiveRatio {
-    /** Aantal opeenvolgende halen waarover gesommeerd wordt. */
+    /** Number of consecutive strokes that are summed over. */
     const val WINDOW = 4
 
-    /** Maximaal verschil (s) tussen de volgende catch van een haal en de catch van de volgende om ze aaneengesloten te noemen. */
+    /** Maximum difference (s) between the next catch of a stroke and the catch of the next one to call them consecutive. */
     private const val ADJACENT_SEC = 0.05
 
-    /** Recover per haal (som recover / som haal) over de laatste [WINDOW] aaneengesloten halen; null bij te weinig halen of ongeldige tijden. */
+    /** Recovery per drive (sum recover / sum drive) over the last [WINDOW] consecutive strokes; null for too few strokes or invalid times. */
     fun recoveryPerDrive(strokes: List<Stroke>): Double? {
         val last = chainTail(strokes) ?: return null
         return recoveryPerDrive(last.map { it.driveDurationSec }, last.map { it.recoveryDurationSec })
     }
 
-    /** Idem uit losse tijden (bijv. de PM5: drive- en recoverytijd per haal); gebruikt de laatste [WINDOW] waarden, null als er minder zijn of de tijden niet kloppen. */
+    /** Likewise from separate times (e.g. the PM5: drive and recovery time per stroke); uses the last [WINDOW] values, null if there are fewer or the times are inconsistent. */
     fun recoveryPerDrive(driveSec: List<Double>, recoverySec: List<Double>): Double? {
         if (driveSec.size < WINDOW || recoverySec.size < WINDOW) return null
         val d = driveSec.takeLast(WINDOW)
@@ -27,7 +27,7 @@ object LiveRatio {
         return r.sum() / d.sum()
     }
 
-    /** De laatste [WINDOW] halen als ze aaneensluiten (de volgende catch van de ene is de catch van de volgende), anders null. */
+    /** The last [WINDOW] strokes if they are contiguous (the next catch of one is the catch of the next), otherwise null. */
     private fun chainTail(strokes: List<Stroke>): List<Stroke>? {
         if (strokes.size < WINDOW) return null
         val t = strokes.takeLast(WINDOW)
@@ -35,7 +35,7 @@ object LiveRatio {
         return t
     }
 
-    /** "1 : 2,1" (komma als decimaalteken, een decimaal); zonder waarde (of een onzinnige) "—". */
+    /** "1 : 2,1" (comma as decimal separator, one decimal); without a value (or a nonsensical one) "—". */
     fun format(recoveryPerDrive: Double?): String {
         val r = recoveryPerDrive
         if (r == null || !r.isFinite() || r <= 0.0 || r > 99.0) return "—"

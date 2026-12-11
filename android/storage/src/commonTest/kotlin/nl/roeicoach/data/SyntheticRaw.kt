@@ -13,10 +13,10 @@ import nl.roeicoach.video.VideoInfo
 import kotlin.math.PI
 import kotlin.math.cos
 
-/** Een synthetische roeier (zijaanzicht, voeten rechts) met een zuivere haalbeweging, genoeg voor de opslagtests; de echte golden-invoer staat in `:app` (Robolectric-tests). */
+/** A synthetic rower (side view, feet on the right) with a clean stroke movement, enough for the storage tests; the real golden input lives in `:app` (Robolectric tests). */
 object SyntheticRaw {
     fun pose(s: Double): List<Landmark> {
-        // s: 1 = catch (benen ingetrokken, armen voor), 0 = finish (benen gestrekt, romp achterover)
+        // s: 1 = catch (legs drawn in, arms forward), 0 = finish (legs extended, trunk leaning back)
         val hipX = 0.40 + 0.14 * s
         val hipY = 0.55
         val ankle = Pt(0.74, 0.66)

@@ -6,7 +6,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 object CropMath {
-    /** Lange zijde van de uitsnede in pixels van het gedecodeerde bronframe (voor de controle dat op volle resolutie wordt geknipt). */
+    /** Long side of the crop in pixels of the decoded source frame (for the check that cropping happens at full resolution). */
     fun sourceLongSidePx(roi: Roi, srcW: Int, srcH: Int, rotation: Int): Int {
         val r = CropTransform.sourceRect(roi, srcW, srcH, rotation)
         return max(r[2] - r[0], r[3] - r[1]).roundToInt()

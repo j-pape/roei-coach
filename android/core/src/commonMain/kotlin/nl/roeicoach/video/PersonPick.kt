@@ -6,13 +6,13 @@ import nl.roeicoach.core.poseBounds
 import nl.roeicoach.core.torsoMeasure
 import kotlin.math.hypot
 
-/** Identiteit vasthouden: bij meerdere personen in de uitsnede de persoon het dichtst bij de vorige positie, niet de grootste. */
+/** Keeping identity: with several people in the crop, the person closest to the previous position, not the largest. */
 object PersonPick {
-    /** Midden van de romp (genormaliseerd), of van de omlijning als schouders of heupen ontbreken; null zonder bruikbare punten. */
+    /** Centre of the trunk (normalised), or of the bounding box if shoulders or hips are missing; null without usable points. */
     fun centre(p: Pose, width: Double, height: Double): Pt? =
         torsoMeasure(p, 0.4, width, height)?.let { Pt(it.x, it.y) } ?: poseBounds(p, 0.4)?.let { Pt(it.x + it.w / 2, it.y + it.h / 2) }
 
-    /** Index van de persoon het dichtst bij (refX, refY) (genormaliseerd, afstand in pixels), of -1. `maxDistPx` begrenst (standaard onbegrensd). */
+    /** Index of the person closest to (refX, refY) (normalised, distance in pixels), or -1. `maxDistPx` limits (default unlimited). */
     fun nearest(persons: List<Pose>, refX: Double, refY: Double, width: Double, height: Double, maxDistPx: Double = Double.MAX_VALUE): Int {
         var best = -1
         var bestD = Double.MAX_VALUE

@@ -7,15 +7,15 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSUserDomainMask
 
-/** De map Application Support van de app (die iOS zo nodig aanmaakt); hier staan de database en de sessiemap. */
+/** The app's Application Support folder (which iOS creates if needed); the database and the session folder live here. */
 @OptIn(ExperimentalForeignApi::class)
 fun appSupportDir(): Path {
     val url = NSFileManager.defaultManager.URLForDirectory(NSApplicationSupportDirectory, NSUserDomainMask, null, true, null)
-    return requireNotNull(url?.path) { "Application Support niet beschikbaar" }.toPath()
+    return requireNotNull(url?.path) { "Application Support not available" }.toPath()
 }
 
-/** iOS: de database `roei-coach.db` (gebundelde SQLite) in Application Support; zie [openAppDatabase] met een map voor de details. */
+/** iOS: the database `roei-coach.db` (bundled SQLite) in Application Support; see [openAppDatabase] with a folder for the details. */
 fun openAppDatabase(): AppDatabase = openAppDatabase(appSupportDir())
 
-/** De sessiemap van de app: `<Application Support>/sessions` (de bestandsnamen daarin zijn dezelfde als op Android). */
+/** The app's session folder: `<Application Support>/sessions` (the file names in it are the same as on Android). */
 fun sessionsRoot(dir: Path = appSupportDir()): Path = dir / "sessions"

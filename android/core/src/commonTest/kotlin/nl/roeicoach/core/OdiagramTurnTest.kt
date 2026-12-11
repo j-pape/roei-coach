@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
-/** Spiegel van lab/tests/odiagram.test.ts: keerpunten van het handvat, benen uit de kniehoek en de keuze van de beste halen. */
+/** Mirror of lab/tests/odiagram.test.ts: turning points of the handle, legs from the knee angle and the choice of the best strokes. */
 class OdiagramTurnTest {
     private val fps = 30
     private val dr = 1.0
@@ -76,7 +76,7 @@ class OdiagramTurnTest {
         assertEquals(2 * dr / PI, r.kpis["length"]!!, 0.1)
     }
 
-    // ---- selectie ----
+    // ---- selection ----
     private fun prof(scale: Double) = List(101) { scale * sin(PI * it / 100) }
     private fun cand(i: Int, scale: Double = 1.0, dur: Double = 0.9, len: Double = 2.5, el: Boolean = true) = StrokeCandidate(i, el, prof(scale), dur, len)
 

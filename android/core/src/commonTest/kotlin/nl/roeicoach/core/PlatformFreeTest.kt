@@ -3,9 +3,9 @@ package nl.roeicoach.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** De multiplatform-vervangers voor `Math.round` en `String.format("%.nf")` moeten op elk platform dezelfde uitkomst geven als de JVM. */
+/** The multiplatform replacements for `Math.round` and `String.format("%.nf")` must give the same result on every platform as the JVM. */
 class PlatformFreeTest {
-    @Test fun roundHalfUpIsHalfOmhoog() {
+    @Test fun roundHalfUpIsHalfUp() {
         assertEquals(3L, roundHalfUp(2.5))
         assertEquals(-2L, roundHalfUp(-2.5))
         assertEquals(-3L, roundHalfUp(-2.6))
@@ -16,7 +16,7 @@ class PlatformFreeTest {
         assertEquals(Long.MIN_VALUE, roundHalfUp(Double.NEGATIVE_INFINITY))
     }
 
-    @Test fun formatFixedRondtHalfOmhoogOpDeKortsteWeergave() {
+    @Test fun formatFixedRoundsHalfUpOnTheShortestRepresentation() {
         assertEquals("3", formatFixed(2.5, 0))
         assertEquals("0", formatFixed(0.4, 0))
         assertEquals("1", formatFixed(0.5, 0))

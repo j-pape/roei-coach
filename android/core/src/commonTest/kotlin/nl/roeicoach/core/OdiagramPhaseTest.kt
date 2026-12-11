@@ -5,8 +5,8 @@ import kotlin.test.assertTrue
 import kotlin.test.Test
 
 /**
- * O-diagram op J06 (golden-invoer): met de coach-halen is de piekvolgorde benen < rug < armen (in % van de haal) in elke haal, en de som van de drie segmenten is het handvat.
- * Met de gedetecteerde halen (handmethode) ligt het venster ~0,3 s te laat en klopt de volgorde niet; de fasecalibratie herstelt dat.
+ * O-diagram on J06 (golden input): with the coach strokes the peak order is legs < trunk < arms (in % of the stroke) in every stroke, and the sum of the three segments is the handle.
+ * With the detected strokes (hand method) the window is ~0.3 s too late and the order is wrong; the phase calibration fixes that.
  */
 class OdiagramPhaseTest {
     private val doc = Golden.load("J06")
@@ -47,8 +47,8 @@ class OdiagramPhaseTest {
     fun detectedWindowsAreShiftedAndCalibrationRestoresTheOrder() {
         val raw = outcome(detected)
         val cal = outcome(detected.map { calibrateCycle(it, PhaseCalibrations.forMethod(StrokeMethod.Hand)) })
-        assertTrue(raw.ordered < raw.valid.size - 2, "ongecalibreerd verwacht scheef: ${raw.ordered} van ${raw.valid.size}")
+        assertTrue(raw.ordered < raw.valid.size - 2, "uncalibrated expected skewed: ${raw.ordered} of ${raw.valid.size}")
         assertTrue(cal.valid.size >= 9)
-        assertTrue(cal.ordered >= cal.valid.size - 1, "gecalibreerd ${cal.ordered} van ${cal.valid.size}")
+        assertTrue(cal.ordered >= cal.valid.size - 1, "calibrated ${cal.ordered} of ${cal.valid.size}")
     }
 }

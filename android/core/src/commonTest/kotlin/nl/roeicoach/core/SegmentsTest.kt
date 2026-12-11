@@ -10,7 +10,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sqrt
 
-// Spiegel van lab/tests/segments.test.ts en strokeAssess.test.ts.
+// Mirror of lab/tests/segments.test.ts and strokeAssess.test.ts.
 
 private const val W = 1280.0
 private const val H = 720.0
@@ -72,7 +72,7 @@ class SegmentsTest {
         return out
     }
 
-    @Test fun `optelling is handvatsnelheid en piekvolgorde benen rug armen`() {
+    @Test fun `summation is handle velocity and peak order legs trunk arms`() {
         for (direction in intArrayOf(1, -1)) {
             val series = segmentSeries(makeFrames(direction), 0, Side.Left, direction, W, H, 0.5)
             val prof = driveProfiles(series, driveList(20.0))
@@ -87,7 +87,7 @@ class SegmentsTest {
         }
     }
 
-    @Test fun `snelheden komen overeen met de bekende waarden in torso-lengtes per seconde`() {
+    @Test fun `velocities match the known values in torso lengths per second`() {
         for (direction in intArrayOf(1, -1)) {
             val series = segmentSeries(makeFrames(direction), 0, Side.Left, direction, W, H, 0.5)
             val prof = driveProfiles(series, driveList(20.0))[3]
@@ -99,7 +99,7 @@ class SegmentsTest {
         }
     }
 
-    @Test fun `een pols onder de knie maakt geen nep-armpiek`() {
+    @Test fun `a wrist below the knee makes no fake arm peak`() {
         val series = segmentSeries(makeFrames(1, listOf(0.0 to 40.0)), 0, Side.Left, 1, W, H, 0.5)
         val prof = driveProfiles(series, driveList(20.0))[2]
         assertTrue(prof.arms.all { it == null })
@@ -109,7 +109,7 @@ class SegmentsTest {
         assertTrue(series.handle.all { it == null })
     }
 
-    @Test fun `drives uit events en gemiddelde van de laatste halen`() {
+    @Test fun `drives from events and mean of the last strokes`() {
         val d = drivesFromEvents(listOf(1.0, 4.0, 7.0), listOf(2.0, 5.0, 11.0))
         assertEquals(listOf(1.0 to 2.0, 4.0 to 5.0), d.map { it.catchSec to it.finishSec })
         val prof = driveProfiles(segmentSeries(makeFrames(1), 0, Side.Left, 1, W, H, 0.5), driveList(20.0))
@@ -126,7 +126,7 @@ class SegmentsTest {
         return cyclesFromEvents(cs, fs)
     }
 
-    @Test fun `herkent de bekende recover-volgorde armen rug benen`() {
+    @Test fun `recognises the known recover order arms trunk legs`() {
         for (direction in intArrayOf(1, -1)) {
             recoveryMu = mapOf("arms" to 0.2, "trunk" to 0.5, "legs" to 0.8)
             val series = segmentSeries(makeFrames(direction), 0, Side.Left, direction, W, H, 0.5)
@@ -152,19 +152,19 @@ class SegmentsTest {
         }
     }
 
-    @Test fun `slide voor de rug in de recover wordt als slideEarly gemeld`() {
+    @Test fun `slide before the trunk in the recover is reported as slideEarly`() {
         recoveryMu = mapOf("arms" to 0.3, "trunk" to 0.7, "legs" to 0.15)
         val prof = cycleProfiles(segmentSeries(makeFrames(1), 0, Side.Left, 1, W, H, 0.5), cyclesFor(20.0))
         assertTrue(prof.all { sequenceChecks(it).recovery == RecoveryCheck.SlideEarly })
     }
 
-    @Test fun `armen en rug door elkaar in de recover is geen fout`() {
+    @Test fun `arms and trunk overlapping in the recover is not an error`() {
         recoveryMu = mapOf("arms" to 0.5, "trunk" to 0.2, "legs" to 0.85)
         val prof = cycleProfiles(segmentSeries(makeFrames(1), 0, Side.Left, 1, W, H, 0.5), cyclesFor(20.0))
         assertTrue(prof.all { sequenceChecks(it).recovery == RecoveryCheck.Ok })
     }
 
-    @Test fun `cyclesFromEvents negeert te lange of onvolledige cycli`() {
+    @Test fun `cyclesFromEvents ignores too long or incomplete cycles`() {
         assertEquals(listOf(Cycle(1.0, 2.0, 3.5)), cyclesFromEvents(listOf(1.0, 3.5, 20.0), listOf(2.0, 4.5)))
         assertEquals(emptyList<Cycle>(), cyclesFromEvents(listOf(1.0), listOf(2.0)))
         assertNotNull(DEFAULT_SEGMENT_PARAMS)

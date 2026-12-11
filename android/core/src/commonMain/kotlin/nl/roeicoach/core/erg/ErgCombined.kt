@@ -1,6 +1,6 @@
-// Gecombineerde analyse van ergometer en video (stap E): krachtcurve (PM5) of vermogen per haal (FTMS) naast de lichaamsbeweging van dezelfde haal. Alleen Kotlin, puur,
-// deterministisch. De drempels staan met onderbouwing in docs/analyse-algoritmes.md hoofdstuk 20.16; alles is conservatief ("indicatief" waar de meting of de relatie dun is) en geeft nooit
-// een oorzaak, alleen een verband. Tekst staat niet in de kern: een bevinding heeft een sleutel (`key`) en getallen/labels; de app maakt er tekst van.
+// Combined analysis of ergometer and video (step E): force curve (PM5) or power per stroke (FTMS) next to the body movement of the same stroke. Kotlin only, pure,
+// deterministic. The thresholds are documented with their rationale in docs/analyse-algoritmes.md chapter 20.16; everything is conservative ("indicative" where the measurement or the relationship is thin) and never gives
+// a cause, only an association. Text is not part of the core: a finding has a key (`key`) and numbers/labels; the app turns them into text.
 package nl.roeicoach.core.erg
 
 import nl.roeicoach.core.Curve
@@ -17,12 +17,12 @@ import kotlin.math.sqrt
 
 enum class ErgFindingType { LATE_PEAK, DOUBLE_PEAK, TRUNK_EARLY, INCONSISTENT_CURVE, PEAK_FORCE_VARIABILITY, PEAK_POSITION_VARIABILITY, POWER_POSTURE_LINK, POWER_VARIABILITY, TEMPO_VARIABILITY, RATIO_VARIABILITY }
 
-/** INFO = een verband of een kleine afwijking ("indicatief"), NOTICE = aandachtspunt, WARN = duidelijk en op veel halen. */
+/** INFO = an association or a small deviation ("indicative"), NOTICE = point of attention, WARN = clear and on many strokes. */
 enum class ErgSeverity { INFO, NOTICE, WARN }
 
 /**
- * Een bevinding. `key` kiest de tekst (bv. "late_peak", "late_peak.back_late"), `args` zijn de getallen erin (bv. medianPeakPct, share, n), `labels` korte codes (bv. feature, from, to).
- * `ergStrokes` zijn indexen in de erg-halen, `videoMoments` tijdstippen (videoseconden, zonder handmatige schuif) voor stilstaande beelden en "toon moment". `indicative` = de tekst moet "indicatief" zeggen.
+ * A finding. `key` selects the text (e.g. "late_peak", "late_peak.back_late"), `args` are the numbers in it (e.g. medianPeakPct, share, n), `labels` short codes (e.g. feature, from, to).
+ * `ergStrokes` are indices into the erg strokes, `videoMoments` points in time (video seconds, without manual offset) for still frames and "show moment". `indicative` = the text must say "indicative".
  */
 class ErgFinding(
     val type: ErgFindingType,
@@ -35,7 +35,7 @@ class ErgFinding(
     val indicative: Boolean,
 )
 
-/** Een krachtcurve op 101 punten van 0 tot 100% van de drive (bij een afstandsas: 0-100% van het gemeten stuk handvatweg, `fromDistance`); gladgestreken voor de vormanalyse. */
+/** A force curve on 101 points from 0 to 100% of the drive (with a distance axis: 0-100% of the measured stretch of handle travel, `fromDistance`); smoothed for the shape analysis. */
 class NormalizedCurve(val values: List<Double>, val fromDistance: Boolean)
 
 class ErgStrokeShape(
@@ -43,7 +43,7 @@ class ErgStrokeShape(
     val normalized: NormalizedCurve,
     val peakPct: Double,
     val peakN: Double,
-    /** Tweede piek (dubbele piek): positie, dal ertussen (% van de drive) en diepte van het dal (aandeel van de piek); null = geen. */
+    /** Second peak (double peak): position, valley in between (% of the drive) and depth of the valley (fraction of the peak); null = none. */
     val secondPeakPct: Double?,
     val dentPct: Double?,
     val dentDepth: Double?,
@@ -53,7 +53,7 @@ class ErgMeanCurve(val band: PhaseBand, val count: Int, val meanPeakN: Double, v
 
 class ErgCorrelation(val feature: String, val rho: Double, val n: Int, val z: Double, val significant: Boolean)
 
-/** Variabiliteit over het stuk: gemiddelde, spreiding en variatiecoëfficiënt (SD/gemiddelde). */
+/** Variability over the stretch: mean, spread and coefficient of variation (SD/mean). */
 class ErgVariability(val mean: Double, val sd: Double, val n: Int) { val cv: Double get() = if (mean == 0.0) 0.0 else sd / mean }
 
 class ErgCombinedResult(
@@ -65,11 +65,11 @@ class ErgCombinedResult(
     val power: ErgVariability?,
     val spm: ErgVariability?,
     val ratio: ErgVariability?,
-    /** Aantal gekoppelde halen (erg <-> video) waarop de lichaamskenmerken berusten. */
+    /** Number of linked strokes (erg <-> video) on which the body features are based. */
     val pairedStrokes: Int,
 )
 
-/** Een haal van de ergometer zoals de analyse hem nodig heeft. `videoIndex` = gekoppelde video-haal (of null), `videoStartSec` = begin van de haal in videotijd (zonder handmatige schuif). */
+/** A stroke of the ergometer as the analysis needs it. `videoIndex` = linked video stroke (or null), `videoStartSec` = start of the stroke in video time (without manual offset). */
 class ErgStrokeInfo(
     val ergIndex: Int,
     val videoIndex: Int?,
@@ -83,9 +83,9 @@ class ErgStrokeInfo(
 )
 
 /**
- * Wat de videoanalyse van een haal levert (afgeleid uit `SessionAnalytics`): de volgorde-timing (start- en piektijden per segment in ms), de snelheidscurven van benen, rug en armen over de
- * hele cyclus (`points` punten van catch tot volgende catch), het strekmoment van de benen en een aantal kentallen. `features`: reachT (haallengte, T), trunkOpenT (rugopening, T),
- * driveRecoverRatio (drive/recover uit de video). Tijden in videoseconden (gecalibreerde catch).
+ * What the video analysis yields for a stroke (derived from `SessionAnalytics`): the sequence timing (start and peak times per segment in ms), the velocity curves of legs, back and arms over the
+ * whole cycle (`points` points from catch to next catch), the leg extension moment and a number of metrics. `features`: reachT (stroke length, T), trunkOpenT (trunk opening, T),
+ * driveRecoverRatio (drive/recover from the video). Times in video seconds (calibrated catch).
  */
 class ErgBodyStroke(
     val videoIndex: Int,
@@ -102,7 +102,7 @@ class ErgBodyStroke(
 )
 
 object ErgCombined {
-    // ---- drempels (onderbouwing: docs/analyse-algoritmes.md 20.16) ----
+    // ---- thresholds (rationale: docs/analyse-algoritmes.md 20.16) ----
     const val MIN_CURVE_POINTS = 12
     const val MIN_CURVE_STROKES = 5
     const val LATE_PEAK_PCT = 50.0
@@ -134,13 +134,13 @@ object ErgCombined {
     const val RATIO_CV_NOTICE = 0.15
     const val MIN_VARIABILITY_STROKES = 8
 
-    // ---- hulpjes ----
+    // ---- helpers ----
 
     fun mean(x: List<Double>) = if (x.isEmpty()) Double.NaN else x.sum() / x.size
     fun sd(x: List<Double>): Double { if (x.size < 2) return 0.0; val m = mean(x); return sqrt(x.sumOf { (it - m) * (it - m) } / (x.size - 1)) }
     fun median(x: List<Double>): Double = if (x.isEmpty()) Double.NaN else ErgMath.median(x)
 
-    /** Rangnummers (1-gebaseerd, gemiddelde rang bij gelijke waarden). */
+    /** Ranks (1-based, mean rank for ties). */
     fun ranks(x: List<Double>): List<Double> {
         val idx = x.indices.sortedBy { x[it] }
         val r = DoubleArray(x.size)
@@ -163,15 +163,15 @@ object ErgCombined {
         return if (saa <= 0 || sbb <= 0) null else sab / sqrt(saa * sbb)
     }
 
-    /** Spearman-rangcorrelatie; null bij te weinig punten of een constante reeks. */
+    /** Spearman rank correlation; null for too few points or a constant series. */
     fun spearman(a: List<Double>, b: List<Double>): Double? = pearson(ranks(a), ranks(b))
 
-    /** Fisher-z van een correlatie bij `n` punten: |z| > 1,96 is p < 0,05 (tweezijdig), > 3,0 ongeveer p < 0,003 (vier kenmerken en meerdere stukken: bewust streng, geen valse verbanden). */
+    /** Fisher z of a correlation at `n` points: |z| > 1.96 is p < 0.05 (two-sided), > 3.0 roughly p < 0.003 (four features and several stretches: deliberately strict, no false associations). */
     fun fisherZ(rho: Double, n: Int): Double = atanh(rho.coerceIn(-0.999999, 0.999999)) * sqrt((n - 3).coerceAtLeast(1).toDouble())
 
-    // ---- krachtcurve: normaliseren, gladstrijken, pieken ----
+    // ---- force curve: normalising, smoothing, peaks ----
 
-    /** Zet de curve op 101 punten van 0-100% van de drive (TIME: gelijke tijdstappen; DISTANCE: 0-100% van de gemeten handvatweg, `fromDistance`); null bij te weinig punten of lege waarden. */
+    /** Puts the curve on 101 points of 0-100% of the drive (TIME: equal time steps; DISTANCE: 0-100% of the measured handle travel, `fromDistance`); null for too few points or empty values. */
     fun normalize(curve: ForceCurve, points: Int = 101): NormalizedCurve? {
         val f = curve.forcesN
         if (f.size < MIN_CURVE_POINTS || f.any { it.isNaN() || it.isInfinite() }) return null
@@ -183,14 +183,14 @@ object ErgCombined {
         return NormalizedCurve(smooth(out), curve.xKind == ForceAxis.DISTANCE)
     }
 
-    /** Driehoeksfilter [1 2 3 2 1]/9 (randen met de beschikbare buren): onderdrukt de kwantisatie van de punten zonder de piekpositie op te schuiven. */
+    /** Triangle filter [1 2 3 2 1]/9 (edges with the available neighbours): suppresses the quantisation of the points without shifting the peak position. */
     fun smooth(v: List<Double>): List<Double> = List(v.size) { i ->
         var s = 0.0; var w = 0.0
         for (d in -2..2) { val j = i + d; if (j in v.indices) { val ww = (3 - abs(d)).toDouble(); s += v[j] * ww; w += ww } }
         s / w
     }
 
-    /** Lokale maxima met hun prominentie (hoogte boven het hoogste van de twee dalen tot een hogere punt of de rand). */
+    /** Local maxima with their prominence (height above the higher of the two valleys up to a higher point or the edge). */
     internal fun peaks(v: List<Double>): List<Triple<Int, Double, Double>> {
         val out = ArrayList<Triple<Int, Double, Double>>()
         for (i in 1 until v.size - 1) {
@@ -205,7 +205,7 @@ object ErgCombined {
         return out
     }
 
-    /** Vorm van één haal: piekpositie en -hoogte en of er een tweede piek met een dal is (prominentie en hoogte ten opzichte van de hoofdpiek, minimale afstand). */
+    /** Shape of one stroke: peak position and height and whether there is a second peak with a valley (prominence and height relative to the main peak, minimum distance). */
     fun shape(ergIndex: Int, curve: ForceCurve): ErgStrokeShape? {
         val n = normalize(curve) ?: return null
         val v = n.values
@@ -228,7 +228,7 @@ object ErgCombined {
         return ErgStrokeShape(ergIndex, n, peakIdx.toDouble(), curve.peakN ?: maxV, second?.first?.toDouble(), dentIdx?.toDouble(), depth)
     }
 
-    /** Aandeel van de beenstrekking (0..1) dat op tijd `tSec` (videotijd) is voltooid: de integraal van de beensnelheid vanaf de catch tot dan, gedeeld door die tot de finish; null zonder curve. */
+    /** Fraction of the leg extension (0..1) completed at time `tSec` (video time): the integral of the leg velocity from the catch up to then, divided by that up to the finish; null without a curve. */
     fun legsExtensionAt(b: ErgBodyStroke, tSec: Double): Double? {
         val legs = b.legs ?: return null
         if (legs.size < 3) return null
@@ -245,7 +245,7 @@ object ErgCombined {
         return if (total <= 0) null else (part / total).coerceIn(0.0, 1.0)
     }
 
-    /** Welk segment versnelt en welk vertraagt rond videotijd `tSec` (gemiddelde helling van de snelheidscurve in een venster van 8% van de cyclus); null als geen duidelijk verschil. */
+    /** Which segment accelerates and which decelerates around video time `tSec` (mean slope of the velocity curve in a window of 8% of the cycle); null if no clear difference. */
     fun transitionAt(b: ErgBodyStroke, tSec: Double): Pair<SegmentName, SegmentName>? {
         val n = b.legs?.size ?: return null
         val dur = b.nextCatchSec - b.catchSec
@@ -258,13 +258,13 @@ object ErgCombined {
         if (s.size < 2) return null
         val dec = s.minByOrNull { it.second }!!
         val acc = s.maxByOrNull { it.second }!!
-        // alleen als het verschil duidelijk is (vertragend < 0 < versnellend)
+        // only if the difference is clear (decelerating < 0 < accelerating)
         return if (dec.second < 0 && acc.second > 0 && dec.first != acc.first) dec.first to acc.first else null
     }
 
     private fun videoTimeAtPct(s: ErgStrokeInfo, pct: Double): Double? = if (s.videoStartSec == null || s.driveSec == null) null else s.videoStartSec + pct / 100.0 * s.driveSec
 
-    // ---- hoofdfunctie ----
+    // ---- main function ----
 
     fun analyze(mode: ErgSyncMode, strokes: List<ErgStrokeInfo>, body: Map<Int, ErgBodyStroke>): ErgCombinedResult =
         if (mode == ErgSyncMode.EXACT) analyzeCurves(strokes, body) else analyzePerStroke(strokes, body)
@@ -278,7 +278,7 @@ object ErgCombined {
         val paired = strokes.count { pairedBody(it, body) != null }
         if (shapes.size < MIN_CURVE_STROKES) return ErgCombinedResult(ErgSyncMode.EXACT, findings, null, shapes, emptyList(), null, null, null, paired)
         val dist = shapes.any { it.normalized.fromDistance }
-        // a) late piek
+        // a) late peak
         val late = shapes.filter { it.peakPct > LATE_PEAK_PCT }
         val share = late.size.toDouble() / shapes.size
         if (late.size >= LATE_MIN_STROKES && share >= LATE_MIN_SHARE) {
@@ -299,7 +299,7 @@ object ErgCombined {
                 late.take(5).mapNotNull { videoTimeAtPct(byIdx[it.ergIndex]!!, it.peakPct) }, dist,
             )
         }
-        // b) deuk of dubbele piek
+        // b) dent or double peak
         val dbl = shapes.filter { it.secondPeakPct != null }
         val dshare = dbl.size.toDouble() / shapes.size
         if (dbl.size >= DOUBLE_MIN_STROKES && dshare >= DOUBLE_MIN_SHARE) {
@@ -314,8 +314,8 @@ object ErgCombined {
                 labels, dbl.map { it.ergIndex }, dbl.take(5).mapNotNull { sh -> videoTimeAtPct(byIdx[sh.ergIndex]!!, sh.dentPct!!) }, dist,
             )
         }
-        // c) rug opent te vroeg (met de kracht op dat moment)
-        val tr = ArrayList<Triple<Int, Double?, Double>>() // (erg-index, kracht op dat moment als aandeel van de piek, videotijd)
+        // c) trunk opens too early (with the force at that moment)
+        val tr = ArrayList<Triple<Int, Double?, Double>>() // (erg index, force at that moment as fraction of the peak, video time)
         var evaluated = 0
         val legsExt = ArrayList<Double>()
         for (s in strokes) {
@@ -342,14 +342,14 @@ object ErgCombined {
             if (legsExt.isNotEmpty()) args["medianLegsExtFraction"] = median(legsExt)
             findings += ErgFinding(ErgFindingType.TRUNK_EARLY, sev, if (medForce != null && medForce >= 0.5) "trunk_early.high_force" else "trunk_early", args, emptyMap(), tr.map { it.first }, tr.take(5).map { it.third }, true)
         }
-        // d) inconsistentie van de curvevorm, de piekkracht en de piekpositie
+        // d) inconsistency of the curve shape, the peak force and the peak position
         val mean = List(101) { i -> mean(shapes.map { it.normalized.values[i] }) }
         val meanPeak = mean(shapes.map { it.peakN })
         val rms = shapes.map { sh -> sqrt(mean(List(101) { i -> (sh.normalized.values[i] - mean[i]).let { it * it } })) / mean.max() }
         val corr = shapes.mapNotNull { sh -> pearson(sh.normalized.values, mean) }
         val medRms = median(rms)
         if (medRms > RMS_NOTICE) {
-            // twee beelden zeggen meer dan drie willekeurige: de haal die het meest afwijkt en de meest typische, elk op het piekmoment
+            // two frames say more than three random ones: the stroke that deviates most and the most typical one, each at the peak moment
             val worst = shapes.indices.maxByOrNull { rms[it] }!!
             val typical = shapes.indices.filter { it != worst }.minByOrNull { rms[it] }
             val pick = listOfNotNull(worst, typical).map { shapes[it] }
@@ -368,7 +368,7 @@ object ErgCombined {
         return ErgCombinedResult(ErgSyncMode.EXACT, findings, ErgMeanCurve(band, shapes.size, meanPeak, dist), shapes, emptyList(), null, null, null, paired)
     }
 
-    /** Kenmerken (naam -> waarde) per gekoppelde haal: haallengte, rugopening, timing benen-rug (rug-start min benen-start, ms) en drive/recover uit de video. */
+    /** Features (name -> value) per linked stroke: stroke length, trunk opening, legs-trunk timing (trunk start minus legs start, ms) and drive/recover from the video. */
     private fun postureFeatures(b: ErgBodyStroke): Map<String, Double?> {
         val t = b.timing
         val legsTrunk = if (t?.driveOnsetMs?.trunk != null && t.driveOnsetMs.legs != null) t.driveOnsetMs.trunk!! - t.driveOnsetMs.legs!! else null
@@ -385,7 +385,7 @@ object ErgCombined {
         val bodies = strokes.mapNotNull { s -> pairedBody(s, body)?.let { s to it } }
         val ratios = bodies.mapNotNull { (_, b) -> postureFeatures(b)["driveRecoverRatio"] }
         val ratio = if (ratios.size >= 2) ErgVariability(mean(ratios), sd(ratios), ratios.size) else null
-        // consistentie
+        // consistency
         if (power != null && power.n >= MIN_VARIABILITY_STROKES && power.cv > POWER_CV_NOTICE) {
             val ordered = withPower.sortedBy { it.powerW }
             val ex = (ordered.take(2) + ordered.takeLast(2)).mapNotNull { it.videoStartSec }
@@ -393,13 +393,13 @@ object ErgCombined {
         }
         if (spm != null && spm.n >= MIN_VARIABILITY_STROKES && spm.sd > SPM_SD_NOTICE) findings += ErgFinding(ErgFindingType.TEMPO_VARIABILITY, if (spm.sd > SPM_SD_WARN) ErgSeverity.WARN else ErgSeverity.NOTICE, "tempo_variability", mapOf("sd" to spm.sd, "meanSpm" to spm.mean, "n" to spm.n.toDouble()), emptyMap(), emptyList(), emptyList(), false)
         if (ratio != null && ratio.n >= MIN_VARIABILITY_STROKES && ratio.cv > RATIO_CV_NOTICE) findings += ErgFinding(ErgFindingType.RATIO_VARIABILITY, ErgSeverity.NOTICE, "ratio_variability", mapOf("cv" to ratio.cv, "meanRatio" to ratio.mean, "n" to ratio.n.toDouble()), emptyMap(), emptyList(), emptyList(), true)
-        // samenhang houding <-> vermogen (alleen bij genoeg gekoppelde halen; verband, geen oorzaak)
+        // association posture <-> power (only with enough linked strokes; association, not cause)
         val corrs = ArrayList<ErgCorrelation>()
         if (bodies.size >= MIN_PAIRED_FOR_LINK) {
             for (feat in listOf("reachT", "trunkOpenT", "legsTrunkMs", "driveRecoverRatio")) {
                 val pts = bodies.mapNotNull { (s, b) -> val p = s.powerW?.takeIf { it > 0 }; val f = postureFeatures(b)[feat]; if (p != null && f != null) Triple(s, p, f) else null }
                 if (pts.size < MIN_PAIRED_FOR_LINK) continue
-                // een (vrijwel) constant kenmerk heeft geen verband: afrondingsruis mag geen rangorde geven
+                // a (nearly) constant feature has no association: rounding noise must not produce a ranking
                 val fv = pts.map { it.third }
                 if (fv.max() - fv.min() <= 1e-6 * maxOf(1.0, abs(mean(fv)))) continue
                 val rho = spearman(pts.map { it.second }, pts.map { it.third }) ?: continue
@@ -419,6 +419,6 @@ object ErgCombined {
         return ErgCombinedResult(ErgSyncMode.PER_STROKE, findings, null, emptyList(), corrs, power, spm, ratio, bodies.size)
     }
 
-    /** Kenmerken voor de weergave van een gekoppelde haal (zelfde als in de analyse). */
+    /** Features for displaying a linked stroke (same as in the analysis). */
     fun features(b: ErgBodyStroke): Map<String, Double?> = postureFeatures(b)
 }

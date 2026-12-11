@@ -8,28 +8,28 @@ import kotlin.test.Test
 class FollowWindowTest {
     @Test
     fun windowCentreMapsToContainerCentre() {
-        // venster 0,4 x 0,3 van een 1920x1080-beeld (768 x 324 px = 16:6,75), midden (0,5, 0,5); container 800 x 450
+        // window 0.4 x 0.3 of a 1920x1080 image (768 x 324 px = 16:6.75), centre (0.5, 0.5); container 800 x 450
         val win = Roi(0.3, 0.35, 0.4, 0.3)
         val xf = CoverTransform.of(win, 1920.0, 1080.0, 800.0, 450.0)
         assertEquals(400.0, xf.x(0.5), 1e-9)
         assertEquals(225.0, xf.y(0.5), 1e-9)
-        // dekkend: het venster vult de container minstens in beide richtingen
+        // covering: the window fills the container in both directions at least
         assertTrue((win.w * xf.fullW) >= 800.0 - 1e-9)
         assertTrue((win.h * xf.fullH) >= 450.0 - 1e-9)
-        // geen vervorming: dezelfde schaal in x en y
+        // no distortion: same scale in x and y
         assertEquals(xf.fullW / 1920.0, xf.fullH / 1080.0, 1e-12)
     }
 
     @Test
     fun videoNeverShiftedBeyondItsEdges() {
-        // een venster dat deels buiten het beeld valt (x < 0): het beeld wordt niet verder dan de rand verschoven
+        // a window that falls partly outside the image (x < 0): the image is not shifted further than the edge
         val xf = CoverTransform.of(Roi(-0.1, -0.1, 0.4, 0.3), 1920.0, 1080.0, 800.0, 450.0)
         assertEquals(0.0, xf.offX, 1e-9)
         assertEquals(0.0, xf.offY, 1e-9)
         val x2 = CoverTransform.of(Roi(0.8, 0.9, 0.4, 0.3), 1920.0, 1080.0, 800.0, 450.0)
-        assertEquals(800.0 - x2.fullW, x2.offX, 1e-9) // rechteronderrand van het beeld sluit aan op de container
+        assertEquals(800.0 - x2.fullW, x2.offX, 1e-9) // bottom-right edge of the image meets the container
         assertEquals(450.0 - x2.fullH, x2.offY, 1e-9)
-        // vensters binnen het beeld: het beeld bedekt de container altijd
+        // windows inside the image: the image always covers the container
         for (w in listOf(Roi(0.0, 0.0, 0.4, 0.3), Roi(0.6, 0.7, 0.4, 0.3), Roi(0.3, 0.3, 0.2, 0.2))) {
             val t = CoverTransform.of(w, 1920.0, 1080.0, 800.0, 450.0)
             assertTrue(t.offX <= 1e-9 && t.offX + t.fullW >= 800.0 - 1e-9)

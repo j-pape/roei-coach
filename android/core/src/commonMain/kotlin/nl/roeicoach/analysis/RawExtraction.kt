@@ -5,8 +5,8 @@ import nl.roeicoach.core.RawFrame
 import nl.roeicoach.core.Roi
 import nl.roeicoach.video.VideoInfo
 
-/** Uitkomst van de beeldverwerking: ruwe landmarks per rasterframe (de invoer van de rekenkern in :core). */
-/** Tijdsverdeling van de beeldverwerking (ms totaal) en meetwaarden voor de analyse-info. */
+/** Outcome of the image processing: raw landmarks per raster frame (the input of the calculation core in :core). */
+/** Time breakdown of the image processing (ms total) and measurements for the analysis info. */
 class Timing(
     val decodeMs: Long,
     val cropMs: Long,
@@ -16,12 +16,12 @@ class Timing(
     val decoderHardware: Boolean?,
     val softwareFallback: Boolean,
     val delegate: String,
-    /** Romplengte (schouder-heup) in bronpixels over de frames met roeier, en de lange zijde van de uitsnede in bronpixels. */
+    /** Trunk length (shoulder-hip) in source pixels over the frames with a rower, and the long side of the crop in source pixels. */
     val torsoMedianPx: Double,
     val torsoMinPx: Double,
     val cropMedianPx: Double,
     val cropMinPx: Double,
-    /** Pixelstap romp- en bootpunt-volgen (zie [HullStep]); null als die niet draaide. */
+    /** Pixel step of hull and boat-point tracking (see [HullStep]); null if it was not running. */
     val hull: HullTiming? = null,
 )
 
@@ -30,42 +30,42 @@ class RawExtraction(
     val fps: Double,
     val frames: List<RawFrame>,
     val initialRoi: Roi,
-    /** Tijd die de beeldverwerking duurde (decoderen, knippen, MediaPipe), in ms. */
+    /** Time the image processing took (decoding, cropping, MediaPipe), in ms. */
     val elapsedMs: Long,
     val detectedFrames: Int,
     val startSec: Double,
-    /** Afmetingen van het gedecodeerde bronframe (bewijs dat op volle resolutie wordt geknipt) en de kleinste/grootste uitsnede in bronpixels. */
+    /** Dimensions of the decoded source frame (proof that cropping happens at full resolution) and the smallest/largest crop in source pixels. */
     val decodedWidth: Int,
     val decodedHeight: Int,
     val cropSourceMinPx: Int,
     val cropSourceMaxPx: Int,
-    /** Aantal keer dat de roeier 10 of meer beelden achtereen kwijt was en hoe vaak hij met een herdetectie terug is gevonden. */
+    /** Number of times the rower was lost for 10 or more consecutive frames and how often he was found again with a re-detection. */
     val lostEpisodes: Int,
     val refound: Int,
     val timing: Timing,
-    /** Tijd waarop de analyse is gestopt omdat de roeier te lang kwijt was (identiteit niet meer te garanderen); null = hele video. */
+    /** Time at which the analysis was stopped because the rower was lost too long (identity can no longer be guaranteed); null = whole video. */
     val stoppedAtSec: Double?,
-    /** Getikt bootpunt (voetenbord of boeg) in pixels van het getoonde beeld op het eerste beeld van de analyse; null = niet aangewezen. */
+    /** Tapped boat point (foot stretcher or bow) in pixels of the displayed image on the first frame of the analysis; null = not designated. */
     val footTapPx: Pt? = null,
-    /** Het bootpunt is door de app zelf gezaaid (geen tik van de coach); `footTapPx` is dan de plek van de eerste zaaiing. */
+    /** The boat point was seeded by the app itself (no tap from the coach); `footTapPx` is then the location of the first seeding. */
     val footAuto: Boolean = false,
-    /** Aantal herzaaiingen van het automatische bootpunt na de eerste. */
+    /** Number of re-seedings of the automatic boat point after the first. */
     val autoReseeds: Int = 0,
-    /** Bronnaam en confidence-schaal van het bootkader van het bootpunt in :core (zie `buildBoatFrame`); bij een echte tik de standaard. */
+    /** Source name and confidence scale of the boat frame of the boat point in :core (see `buildBoatFrame`); the default for a real tap. */
     val tapLabel: String? = null,
     val tapScale: Double = 1.0,
 ) {
     val trackedFraction: Double get() = if (frames.isEmpty()) 0.0 else detectedFrames.toDouble() / frames.size
 }
 
-/** Ruwe uitkomst van het ploeg-volgen: per plaats (0 = slag) een eigen [RawExtraction] met een gedeeld bootkader (romp-volgen draait één keer per boot). */
+/** Raw outcome of crew tracking: per seat (0 = stroke) its own [RawExtraction] with a shared boat frame (hull tracking runs once per boat). */
 class CrewRaw(
     val seats: List<RawExtraction>,
-    /** Per plaats: aantal beelden waarin de plaats door de ploegregels (volgorde, dezelfde persoon, buiten de slag) is geweigerd. */
+    /** Per seat: number of frames in which the seat was rejected by the crew rules (order, same person, outside the stroke seat). */
     val vetoed: IntArray,
-    /** Per plaats: aantal beelden zonder detectie. */
+    /** Per seat: number of frames without detection. */
     val missing: IntArray,
     val direction: Int,
-    /** Per plaats: kandidaten die het stijve plaatsmodel (buiten de slag) heeft geweigerd. */
+    /** Per seat: candidates rejected by the rigid seat model (outside the stroke seat). */
     val rejected: IntArray = IntArray(seats.size),
 )

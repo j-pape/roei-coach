@@ -9,10 +9,10 @@ import okio.Timeout
 import okio.inflate
 
 /**
- * Pakt aaneengesloten gzip-leden uit met alleen Okio (voor iOS; de JVM gebruikt `GZIPInputStream`, dat dit zelf kan). Okio's `GzipSource` leest één lid en leest daarbij vooruit in een
- * eigen buffer, waardoor het volgende lid verloren gaat (en het weigert na de staart nog bytes in de bron). Daarom lezen we de kop en de staart van elk lid zelf van de bron, en
- * geven we de deflate-data aan een `InflaterSource` over een bron die precies één byte per keer levert: de bron staat dan na het lid exact aan het begin van de staart. Langzamer
- * dan `GZIPInputStream`, maar de erg-log is klein (hooguit enkele MB). De CRC en de lengte in de staart worden niet gecontroleerd (de erg-log leest toch al tolerant).
+ * Unpacks concatenated gzip members with Okio only (for iOS; the JVM uses `GZIPInputStream`, which can do this itself). Okio's `GzipSource` reads one member and reads ahead into an
+ * own buffer while doing so, so the next member is lost (and it refuses further bytes in the source after the trailer). So we read the header and trailer of each member ourselves from the source, and
+ * hand the deflate data to an `InflaterSource` over a source that supplies exactly one byte at a time: the source then sits exactly at the start of the trailer after the member. Slower
+ * than `GZIPInputStream`, but the erg log is small (at most a few MB). The CRC and the length in the trailer are not checked (the erg log is already read tolerantly).
  */
 private class OneByteSource(private val src: BufferedSource) : Source {
     override fun read(sink: Buffer, byteCount: Long): Long {
@@ -30,8 +30,8 @@ fun gunzipMembersOkio(source: BufferedSource): GunzipResult {
     var truncated = false
     try {
         while (!source.exhausted()) {
-            if (source.readByte().toInt() and 0xFF != 0x1f || source.readByte().toInt() and 0xFF != 0x8b) throw IOException("geen gzip-lid")
-            if (source.readByte().toInt() != 8) throw IOException("onbekende compressiemethode")
+            if (source.readByte().toInt() and 0xFF != 0x1f || source.readByte().toInt() and 0xFF != 0x8b) throw IOException("not a gzip member")
+            if (source.readByte().toInt() != 8) throw IOException("unknown compression method")
             val flags = source.readByte().toInt() and 0xFF
             source.skip(6) // mtime (4), xfl, os
             if (flags and 4 != 0) source.skip(source.readShortLe().toLong() and 0xFFFF) // FEXTRA
@@ -50,7 +50,7 @@ fun gunzipMembersOkio(source: BufferedSource): GunzipResult {
             } finally {
                 inflater.end()
             }
-            source.skip(8) // staart: CRC-32 en lengte
+            source.skip(8) // trailer: CRC-32 and length
         }
     } catch (_: IOException) { truncated = true }
     return GunzipResult(out.readByteArray(), truncated)
@@ -58,6 +58,6 @@ fun gunzipMembersOkio(source: BufferedSource): GunzipResult {
 
 private fun BufferedSource.skipPastZero() {
     val i = indexOf(0)
-    if (i < 0L) throw IOException("kop van het gzip-lid is afgebroken")
+    if (i < 0L) throw IOException("gzip member header is cut off")
     skip(i + 1)
 }

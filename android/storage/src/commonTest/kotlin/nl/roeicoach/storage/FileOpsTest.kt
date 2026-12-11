@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class FileOpsTest {
     private fun members(vararg parts: String): ByteArray {
         val all = Buffer()
-        for (p in parts) GzipSink(all).buffer().use { it.writeUtf8(p) } // elk deel is een eigen gzip-lid, aaneengesloten
+        for (p in parts) GzipSink(all).buffer().use { it.writeUtf8(p) } // each part is its own gzip member, contiguous
         return all.readByteArray()
     }
 
@@ -34,7 +34,7 @@ class FileOpsTest {
         val p = "/a/b/c.json.gz".toPath()
         val text = "{\"naam\":\"é\"}".repeat(2000)
         fs.writeGzipAtomic(p) { it.writeUtf8(text) }
-        assertTrue(fs.metadata(p).size!! < text.length / 4, "gzip hoort te comprimeren")
+        assertTrue(fs.metadata(p).size!! < text.length / 4, "gzip should compress")
         assertEquals(text, fs.readGzip(p) { it.readUtf8() })
         assertFalse(fs.exists("/a/b/c.json.gz.tmp".toPath()))
     }
@@ -47,11 +47,11 @@ class FileOpsTest {
 
     @Test fun tolerantGunzipKeepsWhatItCouldReadFromACutOffFile() {
         val whole = members("a".repeat(5000), "b".repeat(5000), "c".repeat(5000))
-        val cut = whole.copyOf(whole.size - 6) // de staart van het laatste lid ontbreekt
+        val cut = whole.copyOf(whole.size - 6) // the tail of the last member is missing
         val r = gunzipTolerant(Buffer().write(cut))
         assertTrue(r.truncated)
         val text = r.bytes.decodeToString()
-        assertTrue(text.startsWith("a".repeat(5000) + "b".repeat(5000)), "de eerste twee leden moeten er helemaal zijn")
+        assertTrue(text.startsWith("a".repeat(5000) + "b".repeat(5000)), "the first two members must be fully present")
         assertTrue(text.length >= 10_000)
     }
 
@@ -61,7 +61,7 @@ class FileOpsTest {
         assertContentEquals(ByteArray(0), r.bytes)
     }
 
-    // het iOS-pad (Okio's GzipSource per lid, byte voor byte) draait in common en wordt daarom op elk platform getest
+    // the iOS path (Okio's GzipSource per member, byte by byte) runs in common and is therefore tested on every platform
 
     @Test fun okioMemberReaderReadsConcatenatedMembers() {
         val r = gunzipMembersOkio(Buffer().write(members("eerste\n", "tweede\n", "derde\n")))

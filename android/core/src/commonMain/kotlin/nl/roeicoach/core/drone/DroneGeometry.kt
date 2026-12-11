@@ -1,4 +1,4 @@
-// Correspondeert met lab/src/drone/geometry.ts: beeld <-> bootkader en riemhoek (Kleshnev).
+// Corresponds to lab/src/drone/geometry.ts: image <-> boat frame and oar angle (Kleshnev).
 package nl.roeicoach.core.drone
 
 import kotlin.math.PI
@@ -10,7 +10,7 @@ import kotlin.math.sin
 object DroneGeometry {
     private const val DEG = 180.0 / PI
 
-    /** Normaliseer een hoek naar (-180, 180]. */
+    /** Normalise an angle to (-180, 180]. */
     fun wrap180(d: Double): Double {
         var x = d % 360.0
         if (x > 180.0) x -= 360.0
@@ -18,7 +18,7 @@ object DroneGeometry {
         return x
     }
 
-    /** Beeldpunt -> bootkader (x = u stuurboord, y = v boeg), pixels t.o.v. het rompmidden. */
+    /** Image point -> boat frame (x = u starboard, y = v bow), pixels relative to the hull centre. */
     fun toBoat(p: Vec2, cx: Double, cy: Double, axisRad: Double): Vec2 {
         val dx = p.x - cx
         val dy = p.y - cy
@@ -35,7 +35,7 @@ object DroneGeometry {
 
     fun fromBoat(q: Vec2, pose: BoatPose): Vec2 = fromBoat(q, pose.cx, pose.cy, pose.axisRad)
 
-    /** Eenheidsvector in beeld van de riem bij hoek `deg` (Kleshnev) voor de kant `side`. */
+    /** Unit vector in the image of the oar at angle `deg` (Kleshnev) for side `side`. */
     fun oarDirectionImage(deg: Double, side: OarSide, axisRad: Double): Vec2 {
         val a = deg / DEG
         val du = side.sign * cos(a)
@@ -45,7 +45,7 @@ object DroneGeometry {
         return Vec2(-s * du + c * dv, c * du + s * dv)
     }
 
-    /** Riemhoek (graden, Kleshnev) uit een richtingsvector in beeld (van dol naar bladpunt). */
+    /** Oar angle (degrees, Kleshnev) from a direction vector in the image (from oarlock to blade tip). */
     fun oarAngleDeg(dir: Vec2, side: OarSide, axisRad: Double): Double {
         val c = cos(axisRad)
         val s = sin(axisRad)
@@ -57,12 +57,12 @@ object DroneGeometry {
     fun oarAngleFromPoints(pivot: Vec2, tip: Vec2, side: OarSide, axisRad: Double): Double =
         oarAngleDeg(Vec2(tip.x - pivot.x, tip.y - pivot.y), side, axisRad)
 
-    /** Oriënteer een ongetekende as (mod pi) naar de boeg: kies de variant het dichtst bij `bowHintRad`. */
+    /** Orient an unsigned axis (mod pi) towards the bow: choose the variant closest to `bowHintRad`. */
     fun orientAxis(axisMod: Double, bowHintRad: Double): Double {
         val d = abs(wrap180((axisMod - bowHintRad) * DEG))
         return if (d <= 90.0) axisMod else axisMod + PI
     }
 
-    /** Koers in graden (0 = beeld omhoog, positief = met de klok mee). */
+    /** Heading in degrees (0 = image up, positive = clockwise). */
     fun headingDeg(axisRad: Double): Double = wrap180(axisRad * DEG + 90.0)
 }

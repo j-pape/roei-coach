@@ -6,32 +6,32 @@ import nl.roeicoach.core.erg.ErgSyncMode
 import nl.roeicoach.core.erg.SyncQuality
 
 /**
- * Een haal van de ergometer met zijn plek in de video: `videoStartSec` = begin van de haal in videotijd met de gevonden verschuiving en drift (dus bij PM5 het begin van de curve uitgelijnd op
- * de video-inpik) maar zonder de handmatige schuif; `videoIndex` = gekoppelde video-haal (index in de sessiehalen).
+ * A stroke of the ergometer with its place in the video: `videoStartSec` = start of the stroke in video time with the found offset and drift (so for the PM5 the start of the curve aligned to
+ * the video catch) but without the manual offset; `videoIndex` = linked video stroke (index in the session strokes).
  */
 class ErgStrokeRow(val stroke: ErgStroke, val videoStartSec: Double?, val videoIndex: Int?)
 
-/** De berekende synchronisatie (zonder de handmatige schuif, die staat per sessie apart). Velden die bij de methode niet bestaan zijn null. */
+/** The computed synchronisation (without the manual offset, which is stored separately per session). Fields that do not exist for the method are null. */
 class ErgSyncInfo(
     val mode: ErgSyncMode,
     val quality: SyncQuality,
-    /** Extra verschuiving (s) bovenop de klokmapping, op `refVideoSec`; en de drift (ppm) erna. */
+    /** Extra offset (s) on top of the clock mapping, at `refVideoSec`; and the drift (ppm) after it. */
     val offsetSec: Double,
     val driftPpm: Double,
     val refVideoSec: Double,
     val matched: Int,
     val spreadMs: Double?,
-    /** PER_STROKE: gestelde precisie (s), haalverschuiving, "alleen op de klok gekozen" en tempo-afwijking (%). */
+    /** PER_STROKE: stated precision (s), stroke offset, "chosen on the clock only" and tempo deviation (%). */
     val precisionSec: Double?,
     val shift: Int?,
     val priorOnly: Boolean,
     val rateMismatchPct: Double?,
-    /** Onzekerheid van de klokmapping camera -> telefoon (ms) en de bron ("REALTIME" of "UNKNOWN"); null zonder klokgegevens. */
+    /** Uncertainty of the clock mapping camera -> phone (ms) and the source ("REALTIME" or "UNKNOWN"); null without clock data. */
     val clockUncertaintyMs: Double?,
     val clockSource: String?,
 )
 
-/** Alles van de ergometer bij een heropende sessie ([nl.roeicoach.analysis.AnalysisResult.withErg]). */
+/** Everything of the ergometer for a reopened session ([nl.roeicoach.analysis.AnalysisResult.withErg]). */
 class ErgSessionData(
     val sessionId: Long,
     val kind: ErgDeviceKind,
@@ -39,9 +39,9 @@ class ErgSessionData(
     val firmware: String?,
     val sync: ErgSyncInfo,
     val rows: List<ErgStrokeRow>,
-    /** Handmatige schuif in ms: plus = de ergometerdata komt later in de video. */
+    /** Manual offset in ms: plus = the ergometer data comes later in the video. */
     val manualOffsetMs: Double,
-    /** Gecombineerde analyse met de video (stap E): bevindingen, gemiddelde curve; bij het openen berekend uit de rijen en de videoanalyse (null zolang niet berekend). */
+    /** Combined analysis with the video (step E): findings, mean curve; computed on opening from the rows and the video analysis (null as long as not computed). */
     val combined: nl.roeicoach.core.erg.ErgCombinedResult? = null,
 ) {
     fun withCombined(c: nl.roeicoach.core.erg.ErgCombinedResult?) = ErgSessionData(sessionId, kind, deviceName, firmware, sync, rows, manualOffsetMs, c)

@@ -1,5 +1,5 @@
-// Correspondeert met lab/src/drone/oars.ts: rigmodel, lijnscore per hoek, Viterbi-volging en z-score.
-// Float32-gedrag van het lab (Float32Array) is nagebootst met FloatArray, zodat de uitkomsten gelijk zijn.
+// Corresponds to lab/src/drone/oars.ts: rig model, line score per angle, Viterbi tracking and z-score.
+// The lab's Float32 behaviour (Float32Array) is imitated with FloatArray so the outcomes are equal.
 package nl.roeicoach.core.drone
 
 import nl.roeicoach.core.roundHalfUp
@@ -7,19 +7,19 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** Rigmodel in pixels (bootkader, oorsprong = rompmidden) bij referentieschaal. */
+/** Rig model in pixels (boat frame, origin = hull centre) at reference scale. */
 data class RigModel(
     val sigma: Double,
     val seats: Int,
     val rig: Rig,
-    /** v (naar de boeg) van de boegplaats, pixels. */
+    /** v (towards the bow) of the bow seat, pixels. */
     val v0: Double,
-    /** Afstand tussen plaatsen, pixels. */
+    /** Distance between seats, pixels. */
     val pitch: Double,
-    /** Dolafstand tot de middenlijn per kant (pixels). */
+    /** Oarlock distance to the centre line per side (pixels). */
     val puStarboard: Double,
     val puPort: Double,
-    /** Bij sweep: kant van de boegplaats (daarna wisselend). */
+    /** For sweep: side of the bow seat (alternating after that). */
     val bowSide: OarSide,
 ) {
     fun pu(side: OarSide): Double = if (side == OarSide.STARBOARD) puStarboard else puPort
@@ -33,10 +33,10 @@ object DroneOars {
     const val ANGLE_MIN = -80
     const val ANGLE_MAX = 75
     const val N_BINS = ANGLE_MAX - ANGLE_MIN + 1
-    /** Zijdelingse verschuivingen (eenheden van 0,05 sigma) waarmee de lijn vrij mag liggen. */
+    /** Lateral shifts (units of 0.05 sigma) by which the line may lie freely. */
     val TRACK_OFFSETS = intArrayOf(0)
 
-    /** Dolposities in bootkader bij schaalfactor `s`. Volgorde: per plaats (boeg eerst); bij scull eerst bakboord, dan stuurboord. */
+    /** Oarlock positions in the boat frame at scale factor `s`. Order: per seat (bow first); for scull port first, then starboard. */
     fun rigOars(m: RigModel, s: Double = 1.0): List<OarSpec> {
         val out = ArrayList<OarSpec>()
         for (k in 0 until m.seats) {
@@ -66,7 +66,7 @@ object DroneOars {
         return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy
     }
 
-    /** Gemiddeld |lijncontrast| over de schacht [r0,r1) en het blad [r1,r2] langs een lijn vanaf p0 in richting dir. */
+    /** Mean |line contrast| over the shaft [r0,r1) and the blade [r1,r2] along a line from p0 in direction dir. */
     fun lineScore(f: GrayFrame, p0: Vec2, dir: Vec2, r0: Double, r1: Double, r2: Double, off: Double): LineScore {
         val nx = -dir.y
         val ny = dir.x
@@ -89,7 +89,7 @@ object DroneOars {
         return LineScore(abs(shaft) + abs(blade), shaft, blade)
     }
 
-    /** Scores van alle hoeken voor één dol in één beeld (schrijft in `bins`, optioneel `bladeOut`). */
+    /** Scores of all angles for one oarlock in one frame (writes into `bins`, optionally `bladeOut`). */
     fun scoreOarFrame(
         f: GrayFrame, pose: BoatPose, spec: OarSpec, sigma: Double, bins: FloatArray, bladeOut: FloatArray? = null, offsets: IntArray = intArrayOf(0),
     ) {
@@ -113,7 +113,7 @@ object DroneOars {
         }
     }
 
-    /** Viterbi over hoekbins: unary = z-score (hoger = beter); max. `maxStepBins[t]` bins per frame; kwadratische straf. */
+    /** Viterbi over angle bins: unary = z-score (higher = better); max. `maxStepBins[t]` bins per frame; quadratic penalty. */
     fun viterbi(unary: List<FloatArray>, maxStepBins: DoubleArray, lambda: Double): Pair<IntArray, DoubleArray> {
         val tn = unary.size
         if (tn == 0) return Pair(IntArray(0), DoubleArray(0))
@@ -149,7 +149,7 @@ object DroneOars {
         return Pair(path, z)
     }
 
-    /** Score-bins -> z-score per beeld (mediaan/MAD over de hoeken). */
+    /** Score bins -> z-score per frame (median/MAD over the angles). */
     fun zscore(bins: FloatArray): FloatArray {
         val a = DoubleArray(bins.size) { bins[it].toDouble() }.sortedArray()
         val med = a[a.size shr 1]
@@ -158,7 +158,7 @@ object DroneOars {
         return FloatArray(bins.size) { ((bins[it] - med) / mad).toFloat() }
     }
 
-    /** Mediaan over de tijd per hoekbin (vaste structuren in het bootkader vallen zo weg). */
+    /** Median over time per angle bin (fixed structures in the boat frame drop out this way). */
     fun medianPerBin(frames: List<FloatArray>): FloatArray {
         val out = FloatArray(N_BINS)
         val col = FloatArray(frames.size)

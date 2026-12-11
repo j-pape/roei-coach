@@ -1,4 +1,4 @@
-// Correspondeert met lab/src/analysis/strokes.ts
+// Corresponds to lab/src/analysis/strokes.ts
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -10,7 +10,7 @@ private const val LOCALISE_WINDOW_SEC = 0.15
 
 class Sample(val t: Double, val v: Double)
 
-/** Gauss-gladstrijking (zero-fase) op onregelmatige, geldige samples. Gewichten worden genormaliseerd. */
+/** Gaussian smoothing (zero-phase) on irregular, valid samples. Weights are normalised. */
 fun gaussSmooth(samples: List<Sample>, sigmaSec: Double): List<Sample> {
     if (sigmaSec <= 0) return samples.toList()
     val reach = 3 * sigmaSec
@@ -34,7 +34,7 @@ fun gaussSmooth(samples: List<Sample>, sigmaSec: Double): List<Sample> {
     return out
 }
 
-/** Kwantiel (0..1) met lineaire interpolatie op een gesorteerde lijst. */
+/** Quantile (0..1) with linear interpolation on a sorted list. */
 fun percentile(sorted: List<Double>, q: Double): Double {
     val pos = (sorted.size - 1) * q
     val lo = floor(pos).toInt()
@@ -44,9 +44,9 @@ fun percentile(sorted: List<Double>, q: Double): Double {
 
 private enum class ExtKind { Max, Min }
 
-private class Extremum(val kind: ExtKind, /** index in de gladgestreken samples */ val i: Int)
+private class Extremum(val kind: ExtKind, /** index in the smoothed samples */ val i: Int)
 
-/** Hysterese-zigzag: wisselende maxima en minima waartussen de zwaai groter is dan `thr`. */
+/** Hysteresis zigzag: alternating maxima and minima between which the swing is larger than `thr`. */
 private fun zigzag(v: List<Double>, thr: Double): List<Extremum> {
     val out = ArrayList<Extremum>()
     if (v.size < 3) return out
@@ -84,7 +84,7 @@ private fun zigzag(v: List<Double>, thr: Double): List<Extremum> {
     return out
 }
 
-/** Zoekt het extremum van `kind` in `s` binnen ±windowSec rond tijdstip t en verfijnt het. */
+/** Finds the extremum of `kind` in `s` within ±windowSec around time t and refines it. */
 private fun localise(s: List<Sample>, t: Double, kind: ExtKind, windowSec: Double): StrokeEvent {
     var best = -1
     for (i in s.indices) {
@@ -94,7 +94,7 @@ private fun localise(s: List<Sample>, t: Double, kind: ExtKind, windowSec: Doubl
     return if (best < 0) StrokeEvent(t, Double.NaN) else refine(s, best)
 }
 
-/** Verfijnt het tijdstip van een extremum met een parabool door drie buurpunten. */
+/** Refines the time of an extremum with a parabola through three neighbouring points. */
 private fun refine(s: List<Sample>, i: Int): StrokeEvent {
     val c = s[i]
     if (i == 0 || i == s.size - 1) return StrokeEvent(c.t, c.v)
@@ -110,7 +110,7 @@ private fun refine(s: List<Sample>, i: Int): StrokeEvent {
     return StrokeEvent(tStar, c.v)
 }
 
-/** Bouwt halen uit catches en finishes (catch tot volgende catch, finish ertussen) met SPM en voortschrijdende SPM. */
+/** Builds strokes from catches and finishes (catch to next catch, finish in between) with SPM and rolling SPM. */
 fun assembleStrokes(catches: List<StrokeEvent>, finishes: List<StrokeEvent>, params: StrokeParams): List<Stroke> {
     val strokes = ArrayList<Stroke>()
     val chain = ArrayList<Double>()
@@ -143,7 +143,7 @@ fun assembleStrokes(catches: List<StrokeEvent>, finishes: List<StrokeEvent>, par
     return strokes
 }
 
-/** Detecteert catches (maxima van de handpositie), finishes (minima) en halen. */
+/** Detects catches (maxima of the hand position), finishes (minima) and strokes. */
 fun detectStrokes(times: List<Double>, handPosition: List<Double?>, params: StrokeParams): StrokeResult {
     val empty = StrokeResult(emptyList(), emptyList(), emptyList())
     val raw = ArrayList<Sample>()
@@ -160,7 +160,7 @@ fun detectStrokes(times: List<Double>, handPosition: List<Double?>, params: Stro
 
     var ext = zigzag(sm.map { it.v }, thr)
 
-    // Minimale haalduur: van twee catches te dicht op elkaar blijft de hoogste staan, samen met de finish ertussen verdwijnt de ander.
+    // Minimum stroke duration: of two catches too close together the higher one stays, together with the finish between them the other disappears.
     var changed = true
     while (changed) {
         changed = false
@@ -182,7 +182,7 @@ fun detectStrokes(times: List<Double>, handPosition: List<Double?>, params: Stro
 
     val catches = ArrayList<StrokeEvent>()
     val finishes = ArrayList<StrokeEvent>()
-    // Lokalisatie op een lichter gladgestreken signaal (een symmetrische Gauss verschuift een asymmetrische top).
+    // Localisation on a more lightly smoothed signal (a symmetric Gaussian shifts an asymmetric peak).
     val loc = gaussSmooth(raw, params.smoothingSigmaSec / 2)
     for (e in ext) {
         val ev = localise(loc, sm[e.i].t, e.kind, LOCALISE_WINDOW_SEC)

@@ -6,14 +6,14 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Automatische roeierkeuze voor de Ergometer-stand (telefoon op een statief, de roeier zit zelf op de ergometer en kan niet tikken). Pure logica, zonder Android: de engine voert
- * elke ca. 3 s^-1 de gevonden personen in, de selector volgt ze als sporen en kiest zodra er een duidelijke, stabiele winnaar is. Anders dan [AutoPick] (galerij: alleen bij precies één persoon) kiest
- * deze bij meerdere personen de beste, maar alleen bij een duidelijke voorsprong; bij twijfel blijft hij zoeken (de coach kan altijd tikken).
+ * Automatic rower selection for Ergometer mode (phone on a tripod, the rower sits on the ergometer and cannot tap). Pure logic, without Android: the engine feeds in
+ * the found persons about every 3 s^-1, the selector follows them as tracks and chooses as soon as there is a clear, stable winner. Unlike [AutoPick] (gallery: only with exactly one person) this
+ * one picks the best of several persons, but only with a clear lead; when in doubt it keeps searching (the coach can always tap).
  *
- * Een persoon telt mee met een romplengte van minstens [minTorso] (fractie van de beeldhoogte) en zichtbaarheid van minstens [minVisibility]. Een spoor is stabiel na [stableSec] aaneengesloten
- * (gaten tot [gapSec]). Score = romplengte x centraliteit x (1 + beweging) x (1 + samenvallen met de halen van de ergometer). Beweging (0..1) is de bewogen afstand van het romp-midden in de laatste
- * [motionWindowSec] t.o.v. de romplengte; samenvallen (0..1) is het deel van de halen (uit de ergometer, zelfde tijdbasis) waarbij het spoor binnen [alignWindowSec] een keerpunt in zijn horizontale
- * beweging heeft. De heuristiek is eenvoudig en mag later verfijnd worden (onzeker, nog niet getest op echte opnames).
+ * A person counts with a trunk length of at least [minTorso] (fraction of the image height) and visibility of at least [minVisibility]. A track is stable after [stableSec] consecutive seconds
+ * (gaps up to [gapSec]). Score = trunk length x centrality x (1 + motion) x (1 + coincidence with the ergometer's strokes). Motion (0..1) is the distance moved by the trunk centre in the last
+ * [motionWindowSec] relative to the trunk length; coincidence (0..1) is the share of strokes (from the ergometer, same time base) at which the track has a turning point in its horizontal
+ * motion within [alignWindowSec]. The heuristic is simple and may be refined later (uncertain, not yet tested on real recordings).
  */
 class AutoSelector(
     private val stableSec: Double = 1.0,
@@ -25,16 +25,16 @@ class AutoSelector(
     private val motionWindowSec: Double = 4.0,
     private val alignWindowSec: Double = 0.5,
 ) {
-    /** Een gevonden persoon: midden van de romp (genormaliseerd), romplengte als fractie van de beeldhoogte en gemiddelde zichtbaarheid van de belangrijkste punten (0..1). */
+    /** A found person: centre of the trunk (normalised), trunk length as a fraction of the image height and mean visibility of the main points (0..1). */
     class Candidate(val x: Double, val y: Double, val torsoFrac: Double, val visibility: Double = 1.0)
 
     sealed interface Status {
         data object NoPerson : Status
 
-        /** Er is een persoon (of meer) maar nog niet stabiel genoeg: `progress` 0..1 van de beste. */
+        /** There is a person (or more) but not yet stable enough: `progress` 0..1 of the best one. */
         class Stabilizing(val progress: Double, val count: Int) : Status
 
-        /** Meerdere gelijkwaardige personen: nog geen duidelijke winnaar. */
+        /** Several equivalent persons: no clear winner yet. */
         class Ambiguous(val count: Int) : Status
         class Chosen(val x: Double, val y: Double, val count: Int) : Status
     }
@@ -47,7 +47,7 @@ class AutoSelector(
 
     fun reset() { tracks.clear() }
 
-    /** `strokeTimes`: tijden van de halen van de ergometer in dezelfde tijdbasis als `t` (leeg als niet bekend). */
+    /** `strokeTimes`: times of the ergometer's strokes in the same time base as `t` (empty if unknown). */
     fun update(t: Double, candidates: List<Candidate>, strokeTimes: List<Double> = emptyList()): Status {
         tracks.removeAll { t - it.lastT > gapSec }
         val valid = candidates.filter { it.torsoFrac >= minTorso && it.visibility >= minVisibility }
@@ -86,7 +86,7 @@ class AutoSelector(
         return tr.torso * central * (1.0 + motion) * (1.0 + alignment(tr, strokeTimes))
     }
 
-    /** Deel van de halen (binnen het bereik van het spoor) met een keerpunt van de x-beweging van het spoor binnen [alignWindowSec]. */
+    /** Share of the strokes (within the range of the track) with a turning point of the track's x motion within [alignWindowSec]. */
     private fun alignment(tr: Track, strokeTimes: List<Double>): Double {
         val h = tr.hist
         if (h.size < 5) return 0.0

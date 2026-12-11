@@ -1,5 +1,5 @@
-// Correspondeert met lab/src/analysis/segments.ts
-// Bijdrage van benen, rug en armen aan de handvatsnelheid tijdens de drive (proxy, geen kracht).
+// Corresponds to lab/src/analysis/segments.ts
+// Contribution of legs, back and arms to the handle speed during the drive (proxy, not force).
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -8,32 +8,32 @@ import kotlin.math.max
 enum class SegmentReference(val id: String) { Foot("foot"), HipMean("hipMean") }
 
 data class SegmentParams(
-    /** Gauss (s) op de relatieve posities voor het differentiëren. */
+    /** Gaussian (s) on the relative positions before differentiating. */
     val smoothingSigmaSec: Double = 0.06,
-    /** Zware Gauss (s) op het voetpunt: de voetenplank staat vast in de boot, dus alleen de langzame beweging van boot en camera blijft over. */
+    /** Heavy Gaussian (s) on the foot point: the foot stretcher is fixed in the boat, so only the slow motion of boat and camera remains. */
     val footSigmaSec: Double = 0.5,
-    /** Referentie voor de boot: 'foot' = zwaar gladgestreken voetpunt, 'hipMean' = de heup gemiddeld over een haal. */
+    /** Reference for the boat: 'foot' = heavily smoothed foot point, 'hipMean' = the hip averaged over a stroke. */
     val reference: SegmentReference = SegmentReference.HipMean,
-    /** Venster (±s) voor het voetanker (mediaan van zekere enkels in bootcoördinaten) bij het hull-bootkader. */
+    /** Window (±s) for the foot anchor (median of reliable ankles in boat coordinates) in the hull boat frame. */
     val anchorWindowSec: Double = 4.0,
-    /** Venster (s) voor het gemiddelde bij 'hipMean': ongeveer een haalperiode. */
+    /** Window (s) for the mean at 'hipMean': roughly one stroke period. */
     val boatWindowSec: Double = 2.4,
-    /** Pols-poort (zie Gates.kt): sprong t.o.v. buurframes en pols onder de kniehoogte, in romplengtes. */
+    /** Wrist gate (see Gates.kt): jump relative to neighbouring frames and wrist below knee height, in torso lengths. */
     val wristJumpTorsos: Double = 0.5,
     val wristBelowKneeTorsos: Double = 0.15,
-    /** Pols via de onderarmtoets in plaats van de knieregel, en terugval op elleboog + onderarm. */
+    /** Wrist via the forearm test instead of the knee rule, falling back to elbow + forearm. */
     val wristForearm: Boolean = true,
-    /** Gaten tot zoveel seconden worden lineair overbrugd. */
+    /** Gaps up to this many seconds are bridged linearly. */
     val maxGapSec: Double = 0.3,
-    /** Aantal punten per drive (0..100%). */
+    /** Number of points per drive (0..100%). */
     val points: Int = 101,
-    /** Minimaal aandeel geldige samples in een drive voor een geldige curve. */
+    /** Minimum share of valid samples in a drive for a valid curve. */
     val minCoverage: Double = 0.7,
-    /** Gemiddelde over de laatste zoveel halen (ghost). */
+    /** Mean over the last so many strokes (ghost). */
     val averageStrokes: Int = 5,
-    /** Een piek telt pas mee boven dit aandeel van de maximale handvatsnelheid. */
+    /** A peak only counts above this share of the maximum handle speed. */
     val peakMinFraction: Double = 0.1,
-    /** Heupgemiddelde met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. */
+    /** Hip mean with edge windows shifted inwards (recorded video), see `slidingMean`. */
     val edgeShift: Boolean = false,
 )
 
@@ -43,23 +43,23 @@ enum class SegmentName(val id: String) { Legs("legs"), Trunk("trunk"), Arms("arm
 
 val SEGMENTS: List<SegmentName> = SegmentName.entries
 
-/** Snelheden in torso-lengtes per seconde; positief = langs de bootas in de richting van de drive. */
+/** Speeds in torso lengths per second; positive = along the boat axis in the direction of the drive. */
 class SegmentSeries(
     val times: List<Double>,
     val legs: List<Double?>,
     val trunk: List<Double?>,
     val arms: List<Double?>,
-    /** legs + trunk + arms (handvat t.o.v. de voetenplank); null als een segment ontbreekt. */
+    /** legs + trunk + arms (handle relative to the foot stretcher); null if a segment is missing. */
     val handle: List<Double?>,
     val torsoPx: Double,
-    /** Per frame: de pols is afgeleid uit elleboog + onderarm (niet gemeten). */
+    /** Per frame: the wrist is derived from elbow + forearm (not measured). */
     val armsDerived: List<Boolean>,
-    /** Per frame: rechte afstand heup-enkel in T (zichtbaarheid >= 0,5), null als een van beide ontbreekt. Leeg in handgemaakte reeksen (dan geen strekmoment). */
+    /** Per frame: straight hip-ankle distance in T (visibility >= 0.5), null if either is missing. Empty in hand-made series (then no extension moment). */
     val reach: List<Double?> = emptyList(),
 )
 
 private fun fillAndSmooth(samples: List<Sample>, times: List<Double>, maxGap: Double, sigma: Double): List<Double?> {
-    // lineaire overbrugging van korte gaten op het frameraster, dan Gauss
+    // linear bridging of short gaps on the frame grid, then Gaussian
     val out = arrayOfNulls<Double>(times.size)
     if (samples.size < 3) return out.toList()
     val filled = ArrayList<Sample>()
@@ -80,7 +80,7 @@ private fun fillAndSmooth(samples: List<Sample>, times: List<Double>, maxGap: Do
     return out.toList()
 }
 
-/** Centrale differentie op het frameraster; null als een buur ontbreekt of te ver weg ligt. */
+/** Central difference on the frame grid; null if a neighbour is missing or too far away. */
 private fun derivative(times: List<Double>, v: List<Double?>, maxStep: Double): List<Double?> =
     v.indices.map { i ->
         val a = v.getOrNull(i - 1)
@@ -101,7 +101,7 @@ fun segmentSeries(
     height: Double,
     minVisibility: Double,
     p: SegmentParams = DEFAULT_SEGMENT_PARAMS,
-    /** Bootkader; met een hull-kader wordt de benenterm `hip - boot - anker` in bootcoördinaten, anders de referentie uit `p.reference`. */
+    /** Boat frame; with a hull frame the leg term `hip - boat - anchor` is in boat coordinates, otherwise the reference from `p.reference`. */
     boat: BoatFrame? = null,
 ): SegmentSeries {
     val useBoat = boat != null && boat.source != BoatKind.HipMean
@@ -113,7 +113,7 @@ fun segmentSeries(
     val trunkS = ArrayList<Sample>()
     val armsS = ArrayList<Sample>()
     val torsos = ArrayList<Double>()
-    // polsspoor: gemeten (jump- en onderarmtoets) met terugval op elleboog + onderarmlengte, bron per frame
+    // wrist track: measured (jump and forearm test) falling back to elbow + forearm length, source per frame
     val wrist = wristTrack(
         frames, personIndex, side, width, height, minVisibility,
         DEFAULT_WRIST_GATE.copy(wristJumpTorsos = p.wristJumpTorsos, wristBelowKneeTorsos = p.wristBelowKneeTorsos, forearmCheck = p.wristForearm),
@@ -143,17 +143,17 @@ fun segmentSeries(
         if (wr != null && torso > 1e-6) { wrX[i] = wr.x; if (wrist.source[i] == WristSource.Forearm) armsDerived[i] = true }
     }
     val torsoPx = if (torsos.isNotEmpty()) upperMedian(torsos) else 1.0
-    // bootreferentie: zware laagdoorlaat op het voetpunt (of heupgemiddelde over een haal), naar het frameraster geïnterpoleerd
+    // boat reference: heavy low-pass on the foot point (or hip mean over a stroke), interpolated to the frame grid
     var refSamples: List<Sample> = footS
     if (!useBoat && p.reference == SegmentReference.HipMean) {
         val hs = ArrayList<Sample>()
         for (i in 0 until n) { val h = hipX[i]; if (h != null) hs.add(Sample(times[i], h)) }
-        // schuivend gemiddelde over `boatWindowSec` (boxcar): middelt de periodieke beenbeweging weg, de boot- en camerabeweging blijft
+        // sliding mean over `boatWindowSec` (boxcar): averages out the periodic leg motion, the boat and camera motion remains
         val sm = slidingMean(hs.map { it.t }, hs.map { it.v }, p.boatWindowSec, p.edgeShift)
         refSamples = hs.mapIndexed { k, q -> Sample(q.t, sm[k]) }
     }
     val footSm: List<Sample> = if (refSamples.size >= 3) (if (p.reference == SegmentReference.HipMean) refSamples else gaussSmooth(refSamples, p.footSigmaSec)) else emptyList()
-    // hull-kader: voetanker = lokale mediaan van zekere enkels in bootcoördinaten (±anchorWindowSec), daarna zwaar gladgestreken
+    // hull frame: foot anchor = local median of reliable ankles in boat coordinates (±anchorWindowSec), then heavily smoothed
     var anchorBX: List<Double> = emptyList()
     if (useBoat) {
         val idxs = (0 until n).filter { ankleBX[it] != null }
@@ -198,12 +198,12 @@ class DriveProfile(
     val strokeIndex: Int,
     val catchSec: Double,
     val finishSec: Double,
-    /** Curven op `points` fasepunten (0..100% van de drive); null-waarden ontbreken. */
+    /** Curves at `points` phase points (0..100% of the drive); null values are missing. */
     val legs: List<Double?>,
     val trunk: List<Double?>,
     val arms: List<Double?>,
     val handle: List<Double?>,
-    /** Tijdstip van de piek per segment als % van de drive; null als er geen duidelijke piek is of de curve ontbreekt. */
+    /** Time of the peak per segment as % of the drive; null if there is no clear peak or the curve is missing. */
     val peakPct: Map<SegmentName, Double?>,
     val valid: Boolean,
 )
@@ -232,7 +232,7 @@ private fun smoothCurve(c: List<Double?>, half: Int = 2): List<Double?> =
 
 private fun List<Double?>.nonNull(): List<Double> = filterNotNull()
 
-/** Zet de segmentreeksen om naar profielen per drive. */
+/** Converts the segment series into per-drive profiles. */
 fun driveProfiles(series: SegmentSeries, drives: List<Drive>, p: SegmentParams = DEFAULT_SEGMENT_PARAMS): List<DriveProfile> =
     drives.mapIndexed { strokeIndex, d ->
         val pts = p.points
@@ -256,14 +256,14 @@ fun driveProfiles(series: SegmentSeries, drives: List<Drive>, p: SegmentParams =
             c.forEachIndexed { i, v -> if (v != null && (best < 0 || v > c[best]!!)) best = i }
             return if (best >= 0 && c[best]!! > p.peakMinFraction * maxHandle && maxHandle > 0) (100.0 * best) / (pts - 1) else null
         }
-        // benen en rug zijn nodig; ontbreken de armen, dan blijft het profiel geldig zonder armcurve
+        // legs and back are required; if the arms are missing the profile stays valid without an arm curve
         val valid = legs.any { it != null } && trunk.any { it != null }
         DriveProfile(strokeIndex, d.catchSec, d.finishSec, legs, trunk, arms, handle, mapOf(SegmentName.Legs to peak(legs), SegmentName.Trunk to peak(trunk), SegmentName.Arms to peak(arms)), valid)
     }
 
 class CurveSet(val legs: List<Double?>, val trunk: List<Double?>, val arms: List<Double?>)
 
-/** Gemiddelde profiel (per fasepunt) van de laatste `n` geldige profielen vóór en inclusief index `upTo`. */
+/** Mean profile (per phase point) of the last `n` valid profiles before and including index `upTo`. */
 fun averageProfile(profiles: List<DriveProfile>, upTo: Int, n: Int): CurveSet? {
     val use = profiles.take(upTo + 1).filter { it.valid }.takeLast(n)
     if (use.isEmpty()) return null
@@ -275,7 +275,7 @@ fun averageProfile(profiles: List<DriveProfile>, upTo: Int, n: Int): CurveSet? {
     return CurveSet(avg { it.legs }, avg { it.trunk }, avg { it.arms })
 }
 
-/** Drives uit een lijst catches en finishes: elke catch met de eerstvolgende finish erna vóór de volgende catch. */
+/** Drives from a list of catches and finishes: each catch with the first finish after it, before the next catch. */
 fun drivesFromEvents(catches: List<Double>, finishes: List<Double>, maxDriveSec: Double = 3.0): List<Drive> {
     val cs = catches.sorted()
     val fs = finishes.sorted()
@@ -288,11 +288,11 @@ fun drivesFromEvents(catches: List<Double>, finishes: List<Double>, maxDriveSec:
     return out
 }
 
-// ---- volledige slagcyclus: drive (catch -> finish) en recover (finish -> volgende catch) ----
+// ---- full stroke cycle: drive (catch -> finish) and recover (finish -> next catch) ----
 
 data class Cycle(val catchSec: Double, val finishSec: Double, val nextCatchSec: Double)
 
-/** Cycli uit catches en finishes: elke catch met de finish erna en de volgende catch; samen hoogstens `maxCycleSec`. */
+/** Cycles from catches and finishes: each catch with the finish after it and the next catch; together at most `maxCycleSec`. */
 fun cyclesFromEvents(catches: List<Double>, finishes: List<Double>, maxCycleSec: Double = 6.0): List<Cycle> {
     val cs = catches.sorted()
     val fs = finishes.sorted()
@@ -311,25 +311,25 @@ class CycleProfile(
     val catchSec: Double,
     val finishSec: Double,
     val nextCatchSec: Double,
-    /** Aandeel van de cyclus (0..1) waar de finish ligt: de drive-fractie (echte tijdsverhoudingen). */
+    /** Share of the cycle (0..1) at which the finish lies: the drive fraction (real time ratios). */
     val finishFrac: Double,
-    /** Curven op `cyclePoints` punten over de hele cyclus (0..100%, echte tijd); null = ontbreekt. */
-    /** De benen zijn 0 vanaf het strekmoment (`legsExtSec`). */
+    /** Curves at `cyclePoints` points over the whole cycle (0..100%, real time); null = missing. */
+    /** The legs are 0 from the extension moment (`legsExtSec`). */
     val legs: List<Double?>,
     val trunk: List<Double?>,
     val arms: List<Double?>,
-    /** Piektijd in de drive: % van de drive waar de snelheid (positief) het hoogst is. */
+    /** Peak time in the drive: % of the drive at which the speed (positive) is highest. */
     val peakDrivePct: Map<SegmentName, Double?>,
-    /** Piektijd in de recover: % van de recover waar de snelheid het meest negatief is. */
+    /** Peak time in the recover: % of the recover at which the speed is most negative. */
     val peakRecoveryPct: Map<SegmentName, Double?>,
     val valid: Boolean,
-    /** Aandeel van de armsamples in deze slag dat uit elleboog + onderarm is afgeleid. */
+    /** Share of the arm samples in this stroke that was derived from elbow + forearm. */
     val armsDerivedFraction: Double,
-    /** Betrouwbaarheid van het bootkader over deze slag. */
+    /** Reliability of the boat frame over this stroke. */
     val quality: StrokeQuality?,
-    /** "Niet toegewezen": de beensnelheid die na het strekmoment is weggevallen (legs + rest + trunk + arms = handvat). 0 zonder strekmoment. */
+    /** "Unassigned": the leg speed lost after the extension moment (legs + rest + trunk + arms = handle). 0 without extension moment. */
     val rest: List<Double?> = emptyList(),
-    /** Strekmoment van de benen (s, tijdas van de video) volgens het keerpuntvenster van de drive; null = niet vast te stellen (dan ongewijzigd, ≈). */
+    /** Extension moment of the legs (s, video time axis) according to the turning-point window of the drive; null = cannot be determined (then unchanged, ≈). */
     val legsExtSec: Double? = null,
     val legsExtUncertain: Boolean = true,
 ) {
@@ -360,7 +360,7 @@ fun cycleProfiles(
         }
         return if (ok.toDouble() / points >= p.minCoverage) smoothCurve(c, 3) else List(points) { null }
     }
-    // strekmoment op het keerpuntvenster van de drive (zelfde moment als de kentallen), daarna de benen n.v.t.
+    // extension moment on the turning-point window of the drive (same moment as the metrics), then legs n/a
     val turn = turningCycle(series, cy)
     val ext = legsExtension(series, turn?.catchSec ?: cy.catchSec, turn?.finishSec ?: cy.finishSec)
     val cut = cutLegs(series.times, series.legs, ext.sec, cy.finishSec, cy.nextCatchSec)
@@ -403,7 +403,7 @@ fun cycleProfiles(
 
 class CycleAverage(val legs: List<Double?>, val trunk: List<Double?>, val arms: List<Double?>, val finishFrac: Double, val rest: List<Double?> = emptyList(), val legsExtFrac: Double? = null)
 
-/** Gemiddelde (per punt) van de laatste `n` geldige cycli vóór en inclusief `upTo`. */
+/** Mean (per point) of the last `n` valid cycles before and including `upTo`. */
 fun averageCycle(profiles: List<CycleProfile>, upTo: Int, n: Int): CycleAverage? {
     val use = profiles.take(upTo + 1).filter { it.valid }.takeLast(n)
     if (use.isEmpty()) return null
@@ -417,9 +417,9 @@ fun averageCycle(profiles: List<CycleProfile>, upTo: Int, n: Int): CycleAverage?
 }
 
 /**
- * Volgordecontrole volgens de coach.
- * Drive (benen -> rug -> armen): "armen buigen te vroeg" als de armpiek vóór de benenpiek valt, "rug opent te vroeg" als de rugpiek vóór de benenpiek valt.
- * Recover: armen en rug mogen door elkaar lopen, de benen (slide) komen laatst: "slide te vroeg" als de benenpiek vóór de armen- of rugpiek valt.
+ * Sequence check according to the coach.
+ * Drive (legs -> back -> arms): "arms bend too early" if the arm peak falls before the leg peak, "back opens too early" if the back peak falls before the leg peak.
+ * Recover: arms and back may overlap, the legs (slide) come last: "slide too early" if the leg peak falls before the arm or back peak.
  */
 enum class DriveCheck(val id: String) { Ok("ok"), ArmsEarly("armsEarly"), TrunkEarly("trunkEarly"), ArmsAndTrunkEarly("armsAndTrunkEarly") }
 enum class RecoveryCheck(val id: String) { Ok("ok"), SlideEarly("slideEarly") }
@@ -441,24 +441,24 @@ fun sequenceChecks(c: CycleProfile): SequenceChecks {
     return SequenceChecks(drive, recovery)
 }
 
-// ---- volgorde en timing in ms (fase 4), correspondeert met sequenceTiming in lab/src/analysis/segments.ts ----
+// ---- sequence and timing in ms (phase 4), corresponds to sequenceTiming in lab/src/analysis/segments.ts ----
 
 data class SequenceParams(
-    /** Een afwijking in de volgorde wordt alleen gemeld als het verschil tussen de pieken minstens zoveel ms is. */
+    /** A deviation in the sequence is only reported if the difference between the peaks is at least this many ms. */
     val marginMs: Double = 50.0,
-    /** Start van een segment = het moment waarop zijn curve voor het eerst dit aandeel van de eigen piek (drive) of dal (recover) haalt. */
+    /** Start of a segment = the moment its curve first reaches this share of its own peak (drive) or trough (recover). */
     val onsetFraction: Double = 0.2,
-    /** Is meer dan dit aandeel van de armsamples afgeleid, dan worden geen uitspraken over de armen gedaan. */
+    /** If more than this share of the arm samples is derived, no statements are made about the arms. */
     val armsDerivedMax: Double = 0.5,
-    /** Een afwijking van minstens zoveel ms mag stellig worden gemeld (`firm`); tussen `marginMs` en `firmMs` alleen als "mogelijk". */
+    /** A deviation of at least this many ms may be reported firmly (`firm`); between `marginMs` and `firmMs` only as "possible". */
     val firmMs: Double = 100.0,
 )
 
 val DEFAULT_SEQUENCE_PARAMS = SequenceParams()
 
 /**
- * Drive (benen -> rug -> armen): TrunkBeforeLegs (rug opent te vroeg), ArmsBeforeLegs (armen buigen te vroeg).
- * Recover (armen en rug door elkaar, benen laatst): LegsBeforeArms, LegsBeforeTrunk (slide te vroeg).
+ * Drive (legs -> back -> arms): TrunkBeforeLegs (back opens too early), ArmsBeforeLegs (arms bend too early).
+ * Recover (arms and back overlapping, legs last): LegsBeforeArms, LegsBeforeTrunk (slide too early).
  */
 enum class SequenceFindingKind(val id: String) {
     TrunkBeforeLegs("trunkBeforeLegs"), ArmsBeforeLegs("armsBeforeLegs"), LegsBeforeArms("legsBeforeArms"), LegsBeforeTrunk("legsBeforeTrunk"),
@@ -474,7 +474,7 @@ class SegmentMs(val legs: Double?, val trunk: Double?, val arms: Double?) {
 class SequenceTiming(
     val driveMs: Double,
     val recoveryMs: Double,
-    /** Piektijd per segment in ms: drive vanaf de catch, recover vanaf de finish (null = geen duidelijke piek). */
+    /** Peak time per segment in ms: drive from the catch, recover from the finish (null = no clear peak). */
     val drivePeakMs: SegmentMs,
     val recoveryPeakMs: SegmentMs,
     val driveOnsetMs: SegmentMs,
@@ -486,7 +486,7 @@ class SequenceTiming(
     val statement: SequenceStatement,
 )
 
-/** Zie `sequenceTiming` in het lab en docs/analyse-algoritmes.md hoofdstuk 16. */
+/** See `sequenceTiming` in the lab and docs/analyse-algoritmes.md chapter 16. */
 fun sequenceTiming(c: CycleProfile, p: SequenceParams = DEFAULT_SEQUENCE_PARAMS): SequenceTiming {
     val points = c.legs.size
     val dur = (c.nextCatchSec - c.catchSec) * 1000

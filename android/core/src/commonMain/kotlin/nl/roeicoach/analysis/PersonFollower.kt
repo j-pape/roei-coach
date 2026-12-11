@@ -46,10 +46,10 @@ class FrameCropper {
 }
 
 /**
- * De volgcamera met identiteitsbewaking, per beeld: uitsnede van de Roi op volle resolutie, MediaPipe, terugzetten naar beeldcoördinaten,
- * de persoon het dichtst bij de vorige positie (sprongcontrole), herdetectie als de roeier kwijt is en stoppen als hij te lang kwijt is.
- * Gedeeld door de galerij (`VideoAnalyzer`) en de live-stand (`LiveEngine`): precies dezelfde code, dus dezelfde uitkomst.
- * Zie de uitleg bij [VideoAnalyzer] voor de identiteitsregels.
+ * The follow camera with identity tracking, per frame: crop of the Roi at full resolution, MediaPipe, mapping back to image coordinates,
+ * the person closest to the previous position (jump check), re-detection when the rower is lost and stopping when he has been lost too long.
+ * Shared by the gallery (`VideoAnalyzer`) and the live mode (`LiveEngine`): exactly the same code, hence the same result.
+ * See the explanation at [VideoAnalyzer] for the identity rules.
  */
 class PersonFollower(
     /** Creates the detectors (Android: MediaPipe, iOS: Swift bridge); `preferGpu` applies to the main detector. */
@@ -60,35 +60,35 @@ class PersonFollower(
     fps: Double,
     initialRoi: Roi,
     preferGpu: Boolean = false,
-    /** Pose-model, ook voor de herdetectie. Galerij/ploeg: [PoseUse.RecordedAnalysis] (heavy); live: full. */
+    /** Pose model, also for re-detection. Gallery/crew: [PoseUse.RecordedAnalysis] (heavy); live: full. */
     private val model: PoseModel = PoseModel.forUse(PoseUse.Live),
-    /** Live: de uitsnede mag tot [YuvCrop.ALIAS_MAX_SCALE] x verkleind worden in het snelle pad (de galerij houdt de supersampling). */
+    /** Live: the crop may be downscaled up to [YuvCrop.ALIAS_MAX_SCALE] x in the fast path (the gallery keeps the supersampling). */
     private val fastDownscale: Boolean = false,
     /**
-     * Ploegstand (fase 5a): identiteits- en herdetectiepoort in romplengtes (1,1 in plaats van 2,5; de plaatsafstand is 2,5-3 T) en een filter dat
-     * kandidaten buiten de slag van deze plaats weigert. Met `deferCommit` wordt het resultaat pas na [commit] verwerkt, zodat de ploeglus eerst
-     * kan beslissen of twee volgers op dezelfde persoon zitten.
+     * Crew mode (phase 5a): identity and re-detection gate in trunk lengths (1.1 instead of 2.5; the seat spacing is 2.5-3 T) and a filter that
+     * rejects candidates outside the stroke of this seat. With `deferCommit` the result is only processed after [commit], so that the crew loop can first
+     * decide whether two followers are on the same person.
      */
     private val crewGateTorsos: Double? = null,
     private val accept: ((Pose) -> Boolean)? = null,
     private val deferCommit: Boolean = false,
-    /** Zoveel beelden achtereen kwijt: stoppen. Plaatsen achter de slag in een ploeg stoppen nooit (ze blijven herdetecteren). */
+    /** This many frames in a row lost: stop. Seats behind the stroke in a crew never stop (they keep re-detecting). */
     private val abortAfter: Int = ABORT_AFTER,
 ) : AutoCloseable {
     class Step(
         val chosen: Pose?,
-        /** Het kader waarin `chosen` is gevonden (bij herdetectie het ruimere zoekkader). */
+        /** The frame in which `chosen` was found (on re-detection the wider search frame). */
         val usedRoi: Roi,
-        /** Het volgkader van dit beeld (voor de uitsnede), `usedRoi` is daar gelijk aan behalve bij herdetectie. */
+        /** The follow frame of this image (for the crop), `usedRoi` equals it except on re-detection. */
         val roi: Roi,
-        /** Lange zijde van de uitsnede in bronpixels. */
+        /** Long side of the crop in source pixels. */
         val cropSourcePx: Int,
-        /** De roeier is te lang kwijt: de analyse moet stoppen (identiteit niet meer te garanderen). */
+        /** The rower has been lost too long: the analysis must stop (identity can no longer be guaranteed). */
         val stopped: Boolean,
         val poseMs: Double,
         val cropMs: Double,
         val redetectMs: Double,
-        /** Verdeling (ms): de crop zelf, bitmap, MPImage bouwen, model, resultaat omzetten; de rest van de stap (identiteit, volgkader) en of het trage pad is gebruikt. */
+        /** Breakdown (ms): the crop itself, bitmap, building the MPImage, model, converting the result; the rest of the step (identity, follow frame) and whether the slow path was used. */
         val cropYuvMs: Double = 0.0, val cropBitmapMs: Double = 0.0, val mpImageMs: Double = 0.0, val detectMs: Double = 0.0, val convertMs: Double = 0.0,
         val restMs: Double = 0.0, val generalPath: Boolean = false, val lost: Boolean = false,
     )
@@ -119,7 +119,7 @@ class PersonFollower(
     var cropMax = 0; private set
     val torsos = ArrayList<Double>()
     val crops = ArrayList<Double>()
-    /** Romplengte in bronpixels van de laatste detectie (voor de grootte-waarschuwing live); 0 = nog niet bekend. */
+    /** Trunk length in source pixels of the last detection (for the live size warning); 0 = not yet known. */
     val lastTorsoPxNow: Double get() = lastTorsoPx
     val currentRoi: Roi get() = tracker.roi
     val missCount: Int get() = misses
@@ -152,20 +152,20 @@ class PersonFollower(
         val poseDt = MonoClock.nanoTime() - tp0 - prepNs
         cropNs += cropDt
         poseNs += poseDt
-        // identiteit: de persoon het dichtst bij de vorige positie (het midden van het volgkader)
+        // identity: the person closest to the previous position (the centre of the follow frame)
         val lost = misses >= LOST_AFTER && lastTorsoPx > 0
         val hx = if (lost) hint?.x ?: lastX else lastX
         val hy = if (lost) hint?.y ?: lastY else lastY
         val hinted = lost && hint != null
         val gate = if (lost) (if (hinted) HINT_GATE_TORSOS else (crewGateTorsos ?: REACQUIRE_GATE_TORSOS)) * lastTorsoPx else Double.MAX_VALUE
-        // ploegstand: de referentie is de laatst geziene positie van de persoon (niet het midden van het kader, dat achterloopt als de boot beweegt)
+        // crew mode: the reference is the last seen position of the person (not the centre of the frame, which lags behind when the boat moves)
         val refX = if (crewGateTorsos != null && detected > 0) lastX else roi.x + roi.w / 2
         val refY = if (crewGateTorsos != null && detected > 0) lastY else roi.y + roi.h / 2
         val near = if (gate == Double.MAX_VALUE) PersonPick.nearest(persons, refX, refY, vw, vh)
         else PersonPick.nearest(persons, hx, hy, vw, vh, gate)
         var chosen: Pose? = persons.getOrNull(near)
         if (chosen != null && misses == 0) {
-            // sprongcontrole: een andere persoon dan de gevolgde (bijv. in een ploeg) telt niet mee
+            // jump check: a person other than the one being followed (e.g. in a crew) does not count
             val c = PersonPick.centre(chosen, vw, vh)
             val t = torsoMeasure(chosen, 0.4, vw, vh)?.torsoPx ?: lastTorsoPx
             if (c != null && t > 0 && hypot((c.x - refX) * vw, (c.y - refY) * vh) > (crewGateTorsos ?: JUMP_GATE_TORSOS) * t) chosen = null
@@ -188,7 +188,7 @@ class PersonFollower(
                 if (wide == null) wide = detectors.create(model, DetectMode.IMAGE, 5, false)
                 val wb = wideCropper.crop(frame, region, rotation, vw, vh, WIDE_LONG_SIDE_PX)
                 val cands = wide!!.detect(wb, 0).map { mapPoseFromRoi(it, region) }
-                // bij het volledige beeld alleen binnen 8 romplengtes van de laatste positie (anders is het waarschijnlijk een ander)
+                // for the full image only within 8 trunk lengths of the last position (otherwise it is probably someone else)
                 val maxD = if (hinted) HINT_GATE_TORSOS * lastTorsoPx else if (crewGateTorsos != null && lastTorsoPx > 0) crewGateTorsos * lastTorsoPx else if (full && lastTorsoPx > 0) 8 * lastTorsoPx else Double.MAX_VALUE
                 val k = PersonPick.nearest(cands, hx, hy, vw, vh, maxD)
                 redetectDt = MonoClock.nanoTime() - tr0
@@ -218,10 +218,10 @@ class PersonFollower(
         tracker.update(chosen)
     }
 
-    /** Alleen met `deferCommit`: verwerkt het resultaat van [process]. `vetoed` = de ploeglus verklaart deze plaats dit beeld kwijt (zelfde persoon als een andere plaats). */
+    /** Only with `deferCommit`: processes the result of [process]. `vetoed` = the crew loop declares this seat lost for this frame (same person as another seat). */
     fun commit(step: Step, vetoed: Boolean = false) {
         if (vetoed && step.chosen != null) {
-            // de detectie telt niet: verwerk als gemis (zonder de herdetectie-bookkeeping te herhalen)
+            // the detection does not count: process as a miss (without repeating the re-detection bookkeeping)
             if (misses == 0) firstMissPts = lastPts
             misses++
             tracker.update(null)
@@ -230,12 +230,12 @@ class PersonFollower(
 
     private var lastPts = 0.0
     /**
-     * Ploegstand (5c): verwachte plek (genormaliseerd) van een kwijte plaats volgens het stijve zitplaatsmodel (de nog zichtbare plaatsen plus hun laatst gemeten
-     * onderlinge afstand). Zolang de plaats kwijt is geldt deze plek als referentie voor de poort en de herdetectie in plaats van de laatst geziene positie: bij een
-     * lange onderbreking (riet voor de camera, J03) beweegt de boot zich ten opzichte van het beeld en is de laatste plek verouderd.
+     * Crew mode (5c): expected position (normalised) of a lost seat according to the rigid seat model (the seats still visible plus their last measured
+     * mutual distance). As long as the seat is lost, this position serves as the reference for the gate and the re-detection instead of the last seen position: during a
+     * long interruption (reeds in front of the camera, J03) the boat moves relative to the image and the last position is outdated.
      */
     var hint: Pt? = null
-    /** Gemeten centrum (genormaliseerd) en romplengte van de laatste geaccepteerde detectie; voor het ploegmodel. */
+    /** Measured centre (normalised) and trunk length of the last accepted detection; for the crew model. */
     val lastCentre: Pt? get() = if (detected > 0) Pt(lastX, lastY) else null
 
     override fun close() {
@@ -249,17 +249,17 @@ class PersonFollower(
         private const val REDETECT_EVERY = 10
         private const val FULL_FRAME_AFTER = 30
         /**
-         * Eén persoon in de uitsnede, zoals het lab: meer personen (numPoses > 1) verandert de MediaPipe-uitkomst merkbaar (J06: 3 px mediane
-         * landmarkafwijking en slechtere SPM, tegen < 1 px bij numPoses = 1). Identiteit wordt bewaakt met een sprongcontrole en herdetectie.
+         * One person in the crop, like the lab: more persons (numPoses > 1) noticeably changes the MediaPipe result (J06: 3 px median
+         * landmark deviation and worse SPM, versus < 1 px with numPoses = 1). Identity is guarded with a jump check and re-detection.
          */
         private const val NUM_POSES = 1
-        /** Een persoon die verder dan zoveel romplengtes van het midden van het volgkader staat is een andere persoon (sprong), tenzij we al kwijt zijn. */
+        /** A person standing further than this many trunk lengths from the centre of the follow frame is another person (jump), unless we are already lost. */
         private const val JUMP_GATE_TORSOS = 2.5
-        /** Zoveel beelden achtereen kwijt (2 s): de positie zegt niets meer en een andere persoon zou worden gevolgd, dus stoppen en de coach laten kiezen. */
+        /** This many frames in a row lost (2 s): the position no longer says anything and another person would be followed, so stop and let the coach choose. */
         const val ABORT_AFTER = 60
-        /** Na verlies telt een kandidaat alleen als hij binnen zoveel romplengtes van de laatste positie ligt. */
+        /** After a loss a candidate only counts if it lies within this many trunk lengths of the last position. */
         private const val REACQUIRE_GATE_TORSOS = 2.5
-        /** Poort (romplengtes) rond de verwachte plek uit het zitplaatsmodel; de buurman zit op >= 2,5 T, de heup schuift +-1 T t.o.v. de gemiddelde plek. */
+        /** Gate (trunk lengths) around the expected position from the seat model; the neighbour sits at >= 2.5 T, the hip shifts +-1 T relative to the mean position. */
         private const val HINT_GATE_TORSOS = 1.5
     }
 }

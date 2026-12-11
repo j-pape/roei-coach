@@ -1,28 +1,28 @@
-// Klokmapping camera -> telefoon -> video (stap C). Alleen Kotlin, puur. Het erg-log gebruikt `elapsedRealtimeNanos` (de telefoonklok); de video heeft zijn eigen tijd (s vanaf
-// het eerste beeld van het zijspoor). De sidecar (schemaVersion 2) bewaart de absolute cameratijdstempel van dat eerste beeld, de bron van de camerastempels en een
-// referentiepaar (elapsedRealtimeNanos, System.nanoTime) dat op hetzelfde ogenblik is genomen. Hieruit volgt `PhoneVideoMap` voor `ErgSync`.
+// Clock mapping camera -> phone -> video (step C). Kotlin only, pure. The erg log uses `elapsedRealtimeNanos` (the phone clock); the video has its own time (s from
+// the first frame of the sidecar). The sidecar (schemaVersion 2) stores the absolute camera timestamp of that first frame, the source of the camera timestamps and a
+// reference pair (elapsedRealtimeNanos, System.nanoTime) taken at the same instant. From this follows `PhoneVideoMap` for `ErgSync`.
 package nl.roeicoach.core.erg
 
-/** SENSOR_INFO_TIMESTAMP_SOURCE: REALTIME = stempels in de `elapsedRealtimeNanos`-klok; UNKNOWN = een willekeurige monotone klok (meestal CLOCK_MONOTONIC = `System.nanoTime`). */
+/** SENSOR_INFO_TIMESTAMP_SOURCE: REALTIME = timestamps in the `elapsedRealtimeNanos` clock; UNKNOWN = an arbitrary monotonic clock (usually CLOCK_MONOTONIC = `System.nanoTime`). */
 enum class CameraTimestampSource { REALTIME, UNKNOWN }
 
-/** Uitkomst van de mapping: de verschuiving, de geschatte onzekerheid (ms, onzeker: te meten op een echt toestel) en een korte toelichting. */
+/** Outcome of the mapping: the offset, the estimated uncertainty (ms, uncertain: to be measured on a real device) and a short explanation. */
 class ClockMapping(val map: PhoneVideoMap, val uncertaintyMs: Double, val source: CameraTimestampSource, val note: String) {
-    /** Videotijd (s) van een telefoontijd in `elapsedRealtimeNanos`. */
+    /** Video time (s) of a phone time in `elapsedRealtimeNanos`. */
     fun videoSecOfPhoneNanos(phoneNanos: Long): Double = phoneNanos / 1e9 + map.videoMinusPhoneSec
 }
 
 object ErgClock {
-    /** Onzekerheid (ms) bij REALTIME: stempel = begin belichting, het erg-log = aankomst van het bericht (de fit en de koppeling vangen de rest op). Onzeker. */
+    /** Uncertainty (ms) for REALTIME: timestamp = start of exposure, the erg log = arrival of the message (the fit and the pairing absorb the rest). Uncertain. */
     const val UNCERTAINTY_REALTIME_MS = 50.0
 
-    /** Onzekerheid (ms) bij UNKNOWN: de verhouding van de cameraklok tot de telefoonklok is aangenomen (CLOCK_MONOTONIC), niet gemeten. Onzeker. */
+    /** Uncertainty (ms) for UNKNOWN: the relation of the camera clock to the phone clock is assumed (CLOCK_MONOTONIC), not measured. Uncertain. */
     const val UNCERTAINTY_UNKNOWN_MS = 300.0
 
     /**
-     * `frame0CameraNs`: absolute cameratijdstempel (ns) van het eerste beeld in de sidecar (videotijd 0). REALTIME: dat is al telefoontijd, dus `video = phone - frame0`.
-     * UNKNOWN: de cameraklok wordt als `System.nanoTime` opgevat en met het referentiepaar (genomen op één ogenblik) naar `elapsedRealtimeNanos` gezet:
-     * `phone = camera + (refElapsedRealtimeNs - refNanoTimeNs)`. Dit verschilt van REALTIME doordat `nanoTime` niet doortelt in diepe slaap (bij opname is het scherm aan).
+     * `frame0CameraNs`: absolute camera timestamp (ns) of the first frame in the sidecar (video time 0). REALTIME: that is already phone time, so `video = phone - frame0`.
+     * UNKNOWN: the camera clock is taken as `System.nanoTime` and mapped to `elapsedRealtimeNanos` with the reference pair (taken at one instant):
+     * `phone = camera + (refElapsedRealtimeNs - refNanoTimeNs)`. This differs from REALTIME because `nanoTime` does not keep counting in deep sleep (the screen is on while recording).
      */
     fun phoneVideoMap(frame0CameraNs: Long, source: CameraTimestampSource, refElapsedRealtimeNs: Long, refNanoTimeNs: Long): ClockMapping = when (source) {
         CameraTimestampSource.REALTIME ->
@@ -33,6 +33,6 @@ object ErgClock {
         }
     }
 
-    /** Leest de bronnaam uit de sidecar ("REALTIME", anders UNKNOWN). */
+    /** Reads the source name from the sidecar ("REALTIME", otherwise UNKNOWN). */
     fun sourceOf(name: String?): CameraTimestampSource = if (name == "REALTIME") CameraTimestampSource.REALTIME else CameraTimestampSource.UNKNOWN
 }

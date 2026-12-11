@@ -22,15 +22,15 @@ import nl.roeicoach.json.JsonObj
 import nl.roeicoach.json.javaRound
 import nl.roeicoach.json.roundTo
 
-/** Uitkomst van de erg-analyse van één log: de halen met hun videotijd en de synchronisatie. */
+/** Result of the erg analysis of one log: the strokes with their video time and the synchronisation. */
 class ErgComputed(val rows: List<ErgStrokeRow>, val sync: ErgSyncInfo)
 
 /**
- * Analyse van een ruw erg-log tegen de video: het log opnieuw door de parsers, dan [ErgSync] met de video-inpikken (de catch-tijden van de sessiehalen) en de klokmapping uit het zijspoor.
- * Puur (geen Android); deterministisch. PM5 (en demo): EXACT; FTMS (en demo): PER_STROKE. Het resultaat is zonder handmatige schuif. Altijd opnieuw te berekenen uit het ruwe log.
+ * Analysis of a raw erg log against the video: the log through the parsers again, then [ErgSync] with the video catches (the catch times of the session strokes) and the clock mapping from the sidecar.
+ * Pure (no Android); deterministic. PM5 (and demo): EXACT; FTMS (and demo): PER_STROKE. The result is without manual shift. Can always be recomputed from the raw log.
  */
 object ErgAnalysis {
-    /** Versie van deze analyse; bij ophogen worden bewaarde erg-sessies bij het openen opnieuw berekend uit het log. */
+    /** Version of this analysis; when it is raised, stored erg sessions are recomputed from the log on opening. */
     const val VERSION = 2
 
     fun modeOf(kind: ErgDeviceKind): ErgSyncMode = ErgCapabilities.of(kind).syncMode
@@ -62,16 +62,16 @@ object ErgAnalysis {
     }
 }
 
-/** Waar de ergometerdata op dit moment van de video staan (pure functie voor de speler). */
+/** Where the ergometer data are at this moment of the video (pure function for the player). */
 object ErgPlayerMap {
     enum class Phase { DRIVE, RECOVERY }
 
-    /** `row` = index in de rijen; `phase`/`driveFraction` alleen bij EXACT (PM5): 0..1 door de drive, of RECOVERY zonder fractie. Bij FTMS alleen `row`. */
+    /** `row` = index in the rows; `phase`/`driveFraction` only with EXACT (PM5): 0..1 through the drive, or RECOVERY without fraction. With FTMS only `row`. */
     class Pos(val row: Int, val phase: Phase?, val driveFraction: Double?)
 
     /**
-     * Videotijd -> haal en positie. `manualMs` verschuift de ergometerdata (plus = later in de video). Rijen zonder `videoStartSec` doen niet mee. Voor de eerste haal of ruim na de laatste
-     * (meer dan een haalperiode) is er niets: null.
+     * Video time -> stroke and position. `manualMs` shifts the ergometer data (plus = later in the video). Rows without `videoStartSec` do not take part. Before the first stroke or well after the last
+     * (more than a stroke period) there is nothing: null.
      */
     fun at(rows: List<ErgStrokeRow>, mode: ErgSyncMode, videoSec: Double, manualMs: Double): Pos? {
         val shift = manualMs / 1000.0
@@ -93,7 +93,7 @@ object ErgPlayerMap {
     }
 }
 
-/** JSON-codering van de erg-gegevens in de database. */
+/** JSON encoding of the erg data in the database. */
 object ErgJson {
     private fun num(x: Double?): Any = if (x == null || x.isNaN() || x.isInfinite()) JsonNull else roundTo(x, 6)
 
@@ -115,7 +115,7 @@ object ErgJson {
         )
     }
 
-    /** De klokgegevens van het zijspoor, bewaard bij de sessie zodat de analyse opnieuw te draaien is zonder het zijspoor. */
+    /** The clock data of the sidecar, stored with the session so that the analysis can be rerun without the sidecar. */
     fun clockFromJson(s: String?): SidecarClock? {
         if (s == null) return null
         val c = JsonObj(s).optJSONObject("clock") ?: return null
@@ -156,5 +156,5 @@ object ErgJson {
     )
 }
 
-/** Bestandsnamen van de erg-gegevens in de sessiemap. */
+/** File names of the erg data in the session folder. */
 object ErgSessionFiles { const val RAW_NAME = "erg-raw.jsonl.gz" }

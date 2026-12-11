@@ -1,6 +1,6 @@
-// Correspondeert met lab/src/analysis/cycle.ts
-// Haaldetectie op basis van heup- en kniehoek (cyclussignaal) met periodeschatting.
-// Camerapan en zoom hebben geen invloed: alleen hoeken tussen punten van hetzelfde lichaam.
+// Corresponds to lab/src/analysis/cycle.ts
+// Stroke detection based on hip and knee angle (cycle signal) with period estimation.
+// Camera pan and zoom have no influence: only angles between points of the same body.
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -11,14 +11,14 @@ class CycleInputs(
     val times: List<Double>,
     val knee: List<Double?>,
     val hip: List<Double?>,
-    /** Ellebooghoek, alleen met geldige (niet-verworpen) pols. */
+    /** Elbow angle, only with a valid (not rejected) wrist. */
     val elbow: List<Double?>,
-    /** direction * (pols.x - schouder.x) / torso; minimaal bij de finish. */
+    /** direction * (wrist.x - shoulder.x) / torso; minimal at the finish. */
     val wristShoulder: List<Double?>,
     val ankleVis: List<Double>,
 )
 
-/** Haalt de benodigde reeksen uit de gladgestreken landmarks. */
+/** Extracts the required series from the smoothed landmarks. */
 fun cycleInputs(
     frames: List<Frame>,
     personIndex: Int,
@@ -59,7 +59,7 @@ fun cycleInputs(
     return CycleInputs(times, knee, hip, elbow, wristShoulder, ankleVis)
 }
 
-/** Normalisatie: mediaan eraf, gedeeld door het bereik P5..P95. null bij te weinig spreiding. */
+/** Normalisation: median subtracted, divided by the P5..P95 range. null if the spread is too small. */
 private fun normaliser(values: List<Double?>): ((Double) -> Double)? {
     val v = values.filterNotNull().sorted()
     if (v.size < 8) return null
@@ -69,7 +69,7 @@ private fun normaliser(values: List<Double?>): ((Double) -> Double)? {
     return { x -> (x - med) / range }
 }
 
-/** Gefuseerd cyclussignaal: heup- en kniehoek (knie gewogen naar enkelzichtbaarheid). Minimaal bij de catch. */
+/** Fused cycle signal: hip and knee angle (knee weighted by ankle visibility). Minimal at the catch. */
 fun fuseCycle(inp: CycleInputs, p: CycleParams, minVisibility: Double): List<Double?> {
     val nh = normaliser(inp.hip)
     val nk = normaliser(inp.knee)
@@ -97,7 +97,7 @@ class PeriodEstimate(val timeSec: Double, val periodSec: Double, val autocorr: D
 private const val GRID_HZ = 30
 private const val MAX_INTERP_GAP_SEC = 0.25
 
-/** Periode per tijdvenster met een gemaskeerde, genormaliseerde autocorrelatie. */
+/** Period per time window with a masked, normalised autocorrelation. */
 fun estimatePeriods(samples: List<Sample>, p: CycleParams): List<PeriodEstimate> {
     if (samples.size < 20) return emptyList()
     val t0 = samples[0].t
@@ -167,7 +167,7 @@ fun estimatePeriods(samples: List<Sample>, p: CycleParams): List<PeriodEstimate>
             }
         }
         if (best < 0) continue
-        // parabolische verfijning
+        // parabolic refinement
         val y0 = R[best - 1]; val y1 = R[best]; val y2 = R[best + 1]
         val den = y0 - 2 * y1 + y2
         val off = if (den < 0) (0.5 * (y0 - y2)) / den else 0.0
@@ -176,7 +176,7 @@ fun estimatePeriods(samples: List<Sample>, p: CycleParams): List<PeriodEstimate>
     return out
 }
 
-/** JS `Math.round`: halve waarden naar boven. */
+/** JS `Math.round`: half values round up. */
 internal fun jsRound(x: Double): Int = floor(x + 0.5).toInt()
 
 internal fun periodAt(est: List<PeriodEstimate>, t: Double): Double? {
@@ -190,10 +190,10 @@ internal fun periodAt(est: List<PeriodEstimate>, t: Double): Double? {
     return est[est.size - 1].periodSec
 }
 
-/** Kandidaat-catch. Bewust een gewone klasse (identiteitsgelijkheid): kandidaten worden per object als gebruikt gemarkeerd. */
+/** Candidate catch. Deliberately a plain class (identity equality): candidates are marked as used per object. */
 class Cand(val t: Double, val v: Double, val prom: Double)
 
-/** Lokale minima met prominentie (hoogte tot de laagste omringende "pas" aan beide kanten). */
+/** Local minima with prominence (height down to the lowest surrounding "pass" on both sides). */
 private fun minima(sm: List<Sample>): List<Cand> {
     val out = ArrayList<Cand>()
     for (i in 1 until sm.size - 1) {
@@ -210,7 +210,7 @@ private fun minima(sm: List<Sample>): List<Cand> {
     return out
 }
 
-/** Catch-kandidaten: reeks minima met een onderlinge afstand van ongeveer de periode, robuust voor ontbrekende slagen. */
+/** Catch candidates: series of minima with a mutual distance of about the period, robust to missing strokes. */
 fun pickCatches(sm: List<Sample>, est: List<PeriodEstimate>, p: CycleParams): List<Cand> {
     val cands = minima(sm).filter { it.prom >= 0.5 * p.minProminence }
     val events = ArrayList<Cand>()
@@ -249,7 +249,7 @@ fun pickCatches(sm: List<Sample>, est: List<PeriodEstimate>, p: CycleParams): Li
         for (c in cands) {
             if (c in used || c.prom < p.minProminence) continue
             val T = periodAt(est, c.t) ?: continue
-            // alleen een nieuwe reeks beginnen op een plek die geen enkele bestaande reeks had kunnen bereiken
+            // only start a new series at a spot that no existing series could have reached
             if (events.any { abs(it.t - c.t) < (1 + p.spacingTolerance) * T }) continue
             if (seed == null || c.v < seed.v) seed = c
         }
@@ -274,7 +274,7 @@ private fun parabola(s: List<Sample>, i: Int): Double {
     return if (ts > a.t && ts < b.t) ts else c.t
 }
 
-/** Tijd van het extremum van `series` in [t0, t1]; null bij te weinig of te randgebonden data. */
+/** Time of the extremum of `series` in [t0, t1]; null if there is too little data or it is too close to the edge. */
 private fun extremumTime(
     times: List<Double>, series: List<Double?>, t0: Double, t1: Double, kind: String, sigma: Double, needCoverage: Double, edgeFraction: Double,
 ): Double? {
@@ -299,8 +299,8 @@ private fun extremumTime(
 }
 
 /**
- * Haaldetectie met heup- en kniehoek. Catch = minimum van de kniehoek (verfijnd met het heupminimum),
- * finish = minimum van de ellebooghoek / pols-schouderafstand, anders het heupmaximum (achteroverlig).
+ * Stroke detection with hip and knee angle. Catch = minimum of the knee angle (refined with the hip minimum),
+ * finish = minimum of the elbow angle / wrist-shoulder distance, otherwise the hip maximum (leaning back).
  */
 fun detectStrokesCycle(inp: CycleInputs, params: StrokeParams, minVisibility: Double): StrokeResult {
     val p = params.cycle

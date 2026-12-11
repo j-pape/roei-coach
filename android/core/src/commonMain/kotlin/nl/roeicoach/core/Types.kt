@@ -1,44 +1,44 @@
-// Correspondeert met lab/src/analysis/types.ts
-// Rekenkern: pure Kotlin/JVM, geen Android- of MediaPipe-afhankelijkheden. Parameters zijn in Kotlin altijd volledig
-// (de TS-functie `withDefaults` voor oude exportbestanden hoort bij het inlezen van JSON, niet bij de kern).
+// Corresponds to lab/src/analysis/types.ts
+// Calculation core: pure Kotlin/JVM, no Android or MediaPipe dependencies. Parameters in Kotlin are always complete
+// (the TS function `withDefaults` for old export files belongs to JSON import, not to the core).
 package nl.roeicoach.core
 
-/** Eén landmark: x,y genormaliseerd 0..1 (x naar rechts, y naar beneden), z, zichtbaarheid. */
+/** One landmark: x,y normalised 0..1 (x to the right, y downward), z, visibility. */
 data class Landmark(val x: Double, val y: Double, val z: Double, val v: Double)
 
-/** 33 landmarks van MediaPipe Pose. */
+/** 33 landmarks of MediaPipe Pose. */
 typealias Pose = List<Landmark>
 
-/** Eén persoon in één frame: ruwe en gladgestreken landmarks. */
+/** One person in one frame: raw and smoothed landmarks. */
 class PersonFrame(val raw: Pose, val smoothed: Pose)
 
-/** Uitsnede per persoon-slot (`personIndex` = index in `persons`). */
+/** Crop per person slot (`personIndex` = index in `persons`). */
 data class PersonRoi(val personIndex: Int, val roi: Roi)
 
-/** Bootverplaatsing uit het romp-volgen (translatie t.o.v. het eerste frame, volledig-frame-pixels, ruw). Zie hull.ts. */
+/** Boat displacement from hull tracking (translation relative to the first frame, full-frame pixels, raw). See hull.ts. */
 data class BoatSample(
     val tx: Double,
     val ty: Double,
-    /** false = geen betrouwbare meting (waarde = doorgeschoven schatting). */
+    /** false = no reliable measurement (value = carried-forward estimate). */
     val ok: Boolean,
     val inliers: Int,
 )
 
-/** Eén geanalyseerd frame. `persons` is leeg als er geen persoon is gevonden. */
+/** One analysed frame. `persons` is empty if no person was found. */
 class Frame(
-    /** Index op het analyseraster: nominale tijd = index / fps. */
+    /** Index on the analysis grid: nominal time = index / fps. */
     val index: Int,
-    /** Werkelijke mediatijd van het getoonde videoframe. */
+    /** Actual media time of the displayed video frame. */
     val timeSec: Double,
     val persons: List<PersonFrame>,
     val rois: List<PersonRoi>? = null,
-    /** Ruwe bootverplaatsing van het romp-volgen; null als dat niet draaide. */
+    /** Raw boat displacement from hull tracking; null if it was not running. */
     val boat: BoatSample? = null,
-    /** Ruwe bootverplaatsing van het getikte bootpunt (voetenbord of boeg); null zonder tik. */
+    /** Raw boat displacement of the tapped boat point (foot stretcher or bow); null without a tap. */
     val tap: BoatSample? = null,
 )
 
-/** Ruwe invoer van de pose-detector voor één frame (nog zonder smoothing). */
+/** Raw input from the pose detector for one frame (still without smoothing). */
 class RawFrame(
     val index: Int,
     val timeSec: Double,
@@ -56,31 +56,31 @@ enum class Side(val id: String) {
     }
 }
 
-/** +1 = voeten naar rechts (+x), -1 = naar links. */
+/** +1 = feet to the right (+x), -1 = to the left. */
 typealias Direction = Int
 
 data class OneEuroParams(
-    /** Minimale cutoff-frequentie in Hz. Lager = gladder, meer vertraging. */
+    /** Minimum cutoff frequency in Hz. Lower = smoother, more lag. */
     val minCutoffHz: Double,
-    /** Snelheidscoëfficiënt. Hoger = minder vertraging bij snelle bewegingen. */
+    /** Speed coefficient. Higher = less lag on fast movements. */
     val beta: Double,
-    /** Cutoff in Hz voor het filteren van de afgeleide. */
+    /** Cutoff in Hz for filtering the derivative. */
     val dCutoffHz: Double,
-    /** Opgenomen video: vooruit én achteruit filteren en middelen (zero-phase). Live: uit (causaal). */
+    /** Recorded video: filter forward and backward and average (zero-phase). Live: off (causal). */
     val twoPass: Boolean = false,
 )
 
 data class SignalParams(
-    /** Punten onder deze zichtbaarheid worden als ontbrekend (null) behandeld. */
+    /** Points below this visibility are treated as missing (null). */
     val minVisibility: Double,
-    /** null = 'auto': de zijde met de hoogste gemiddelde zichtbaarheid. */
+    /** null = 'auto': the side with the highest mean visibility. */
     val side: Side?,
 )
 
 enum class LegModelKind(val id: String) { Detected("detected"), Constrained("constrained") }
 enum class StrokeMethod(val id: String) { Hand("hand"), Cycle("cycle") }
 
-/** Parameters van de haaldetectie op basis van heup- en kniehoek (methode 'cycle'). */
+/** Parameters of stroke detection based on hip and knee angle (method 'cycle'). */
 data class CycleParams(
     val smoothingSigmaSec: Double,
     val periodWindowSec: Double,
@@ -110,11 +110,11 @@ data class StrokeParams(
     val minStrokeSec: Double,
     val maxStrokeSec: Double,
     val rollingStrokes: Int,
-    /** Waar catch en finish op liggen; standaard de handextrema. Zie [EventDefinition]; alleen met [StrokeMethod.Hand]. */
+    /** Where catch and finish are placed; default the hand extrema. See [EventDefinition]; only with [StrokeMethod.Hand]. */
     val eventDefinition: EventDefinition = EventDefinition.HAND_EXTREMA,
 )
 
-/** Instellingen van het bootkader (romp-volgen met terugvallen). */
+/** Settings of the boat frame (hull tracking with fallbacks). */
 data class BoatParams(
     val smoothingSigmaSec: Double,
     val minCoverage: Double,
@@ -129,9 +129,9 @@ data class BoatParams(
     val monotonicMin: Double,
     val ankleSpreadMaxT: Double,
     val minAnkleFrames: Int,
-    /** Heupgemiddelde-kader met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. */
+    /** Hip-mean frame with inward-shifted edge windows (recorded video), see `slidingMean`. */
     val edgeShift: Boolean = false,
-    /** Voetenbordcontrole op de spreiding van het gevolgde bootpunt zelf in plaats van de enkel (terugval: enkel). */
+    /** Foot stretcher check on the spread of the tracked boat point itself instead of the ankle (fallback: ankle). */
     val footPointSpread: Boolean = true,
 )
 
@@ -142,13 +142,13 @@ data class AnalysisParams(
     val strokes: StrokeParams,
 )
 
-/** Afgeleide signalen, één waarde per frame; null = niet te bepalen. */
+/** Derived signals, one value per frame; null = cannot be determined. */
 class Signals(
     val kneeAngleDeg: List<Double?>,
     val hipAngleDeg: List<Double?>,
     val trunkInclinationDeg: List<Double?>,
     val elbowAngleDeg: List<Double?>,
-    /** Hand ten opzichte van heup langs de bootas, in torso-lengtes; + = naar de voeten. */
+    /** Hand relative to hip along the boat axis, in torso lengths; + = toward the feet. */
     val handPosition: List<Double?>,
 )
 
@@ -163,7 +163,7 @@ class Track(
 
 data class StrokeEvent(
     val timeSec: Double,
-    /** Waarde van het gebruikte signaal op dat moment (NaN als onbekend). */
+    /** Value of the signal used at that moment (NaN if unknown). */
     val value: Double,
 )
 
@@ -172,18 +172,18 @@ data class Stroke(
     val catchTimeSec: Double,
     val finishTimeSec: Double,
     val nextCatchTimeSec: Double,
-    /** Catch tot volgende catch (s). */
+    /** Catch to next catch (s). */
     val durationSec: Double,
     val driveDurationSec: Double,
     val recoveryDurationSec: Double,
     val spm: Double,
-    /** Gemiddelde SPM over de laatste `rollingStrokes` halen, inclusief deze. */
+    /** Mean SPM over the last `rollingStrokes` strokes, including this one. */
     val rollingSpm: Double,
-    /** Robuuste SPM (§3b): catch-interval-SPM als die binnen `TEMPO_TOLERANCE` van de lokale autocorrelatieperiode ligt, anders de periode-SPM (zie Tempo.kt). */
+    /** Robust SPM (§3b): catch-interval SPM if it is within `TEMPO_TOLERANCE` of the local autocorrelation period, otherwise the period SPM (see Tempo.kt). */
     val spmRobust: Double = spm,
-    /** Voor deze haal is de periode-SPM gebruikt (tempo geschat). */
+    /** The period SPM was used for this stroke (tempo estimated). */
     val tempoEstimated: Boolean = false,
-    /** Voortschrijdende SPM (harmonisch over de laatste `rollingStrokes` aaneensluitende halen) van `spmRobust`. */
+    /** Rolling SPM (harmonic over the last `rollingStrokes` consecutive strokes) of `spmRobust`. */
     val rollingSpmRobust: Double = rollingSpm,
 )
 
@@ -202,7 +202,7 @@ val DEFAULT_BOAT_PARAMS = BoatParams(
     anchorWindowSec = 4.0,
     slideMinT = 0.8,
     slideMaxT = 1.7,
-    // knie-controles staan sinds 0.5.0 uit (niet-bindende waarden): de benen worden alleen beoordeeld op de afstand heup-voetenbord (slideShort/slideLong)
+    // knee checks have been off since 0.5.0 (non-binding values): the legs are only assessed on the hip-foot stretcher distance (slideShort/slideLong)
     finishKneeMinDeg = 0.0,
     catchKneeMaxDeg = 180.0,
     monotonicMin = 0.8,

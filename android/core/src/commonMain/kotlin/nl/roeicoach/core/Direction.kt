@@ -1,11 +1,11 @@
-// Correspondeert met lab/src/analysis/direction.ts
+// Corresponds to lab/src/analysis/direction.ts
 package nl.roeicoach.core
 
 import kotlin.math.abs
 
 data class SideScores(val left: Double, val right: Double)
 
-/** Gemiddelde zichtbaarheid (0..1) per zijde over alle frames met persoon `personIndex`: schouder, elleboog, pols, heup, knie, enkel. */
+/** Mean visibility (0..1) per side over all frames with person `personIndex`: shoulder, elbow, wrist, hip, knee, ankle. */
 fun sideVisibilityScores(frames: List<Frame>, personIndex: Int = 0): SideScores {
     var l = 0.0
     var r = 0.0
@@ -27,13 +27,13 @@ fun pickSide(scores: SideScores): Side = if (scores.right > scores.left) Side.Ri
 
 data class DirectionResult(
     val direction: Direction,
-    /** 0..1: 1 = in alle frames wijzen knie en enkel dezelfde kant op. */
+    /** 0..1: 1 = in all frames knee and ankle point the same way. */
     val confidence: Double,
 )
 
 /**
- * Bepaalt naar welke kant van het beeld de voeten van de roeier wijzen (+1 = naar rechts / +x, -1 = naar links).
- * Per frame, per zijde, per punt (knie, enkel) met zichtbaarheid >= minVisibility tellen we (x_punt - x_heup) in pixels op.
+ * Determines which side of the image the rower's feet point to (+1 = to the right / +x, -1 = to the left).
+ * Per frame, per side, per point (knee, ankle) with visibility >= minVisibility we sum (x_point - x_hip) in pixels.
  */
 fun detectDirection(frames: List<Frame>, width: Double, minVisibility: Double, personIndex: Int = 0): DirectionResult {
     var sum = 0.0

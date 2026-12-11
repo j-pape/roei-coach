@@ -11,7 +11,7 @@ class Pm5ParserTest {
     private fun dec(id: Int, b: ByteArray) = Pm5Parser.decode(id, b)
 
     @Test
-    fun uuidVolgtHetBasisPatroon() {
+    fun uuidFollowsTheBasePattern() {
         assertEquals("CE060035-43E5-11E4-916C-0800200C9A66", Pm5.uuid(0x35))
         assertEquals("CE060080-43E5-11E4-916C-0800200C9A66", Pm5.uuid(0x80))
         assertEquals("CE06003D-43E5-11E4-916C-0800200C9A66", Pm5.uuid(Pm5.FORCE_CURVE))
@@ -19,7 +19,7 @@ class Pm5ParserTest {
 
     @Test
     fun generalStatus19Bytes() {
-        // elapsed 123,45 s = 12345; afstand 250,5 m = 2505; rowing state 1, stroke state 2 (driving), drag 115
+        // elapsed 123.45 s = 12345; distance 250.5 m = 2505; rowing state 1, stroke state 2 (driving), drag 115
         val m = dec(0x31, Pm5Bytes.general(12345, 2505, strokeState = 2, drag = 115)) as Pm5Message.General
         assertEquals(123.45, m.elapsedSec, 1e-9)
         assertEquals(250.5, m.distanceM, 1e-9)
@@ -29,8 +29,8 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun workoutStateKomtInHetSample() {
-        // byte 8 van 0x0031 = workout state; 10 = WORKOUTSTATE_WORKOUTEND
+    fun workoutStateAppearsInTheSample() {
+        // byte 8 of 0x0031 = workout state; 10 = WORKOUTSTATE_WORKOUTEND
         val b = Pm5Bytes.general(100, 5).also { it[8] = 10 }
         val ev = Pm5Assembler().accept(pkt(0x31, b, 1.0)).filterIsInstance<Pm5Event.Sample>().single().sample
         assertEquals(10, ev.workoutState)
@@ -38,15 +38,15 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun additionalStatus1DirectEnMultiplexed() {
-        // snelheid 4,125 m/s, 24 spm, hartslag 142, pace 121,50 s, gemiddeld 125,00 s
+    fun additionalStatus1DirectAndMultiplexed() {
+        // speed 4.125 m/s, 24 spm, heart rate 142, pace 121.50 s, average 125.00 s
         val d = dec(0x32, Pm5Bytes.add1(1000, 4125, 24, 142, 12150, 12500)) as Pm5Message.Additional1
         assertEquals(4.125, d.speedMps, 1e-9)
         assertEquals(24, d.strokeRateSpm)
         assertEquals(142, d.heartRate)
         assertEquals(121.5, d.paceSec500!!, 1e-9)
         assertEquals(125.0, d.avgPaceSec500!!, 1e-9)
-        assertNull(d.avgPowerW) // alleen in de multiplexed variant
+        assertNull(d.avgPowerW) // only in the multiplexed variant
         assertEquals(17, Pm5Bytes.add1(1, 1, 1, 1, 1, 1).size)
 
         val raw = Pm5Bytes.add1(1000, 4125, 24, 142, 12150, 12500, mux = true, avgPower = 187)
@@ -58,14 +58,14 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun hartslag255EnNulZijnGeenWaarde() {
+    fun heartRate255AndZeroAreNoValue() {
         assertNull((dec(0x32, Pm5Bytes.add1(1, 1, 20, 255, 12000, 12000)) as Pm5Message.Additional1).heartRate)
         assertNull((dec(0x32, Pm5Bytes.add1(1, 1, 20, 0, 12000, 12000)) as Pm5Message.Additional1).heartRate)
         assertNull((dec(0x32, Pm5Bytes.add1(1, 1, 20, 150, 0, 0)) as Pm5Message.Additional1).paceSec500)
     }
 
     @Test
-    fun additionalStatus2DirectEnMultiplexedVerschillen() {
+    fun additionalStatus2DirectAndMultiplexedDiffer() {
         val d = dec(0x33, Pm5Bytes.add2(500, avgPower = 175)) as Pm5Message.Additional2
         assertEquals(20, Pm5Bytes.add2(500, 175).size)
         assertEquals(175, d.avgPowerW)
@@ -85,8 +85,8 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun strokeDataDirectEnMultiplexed() {
-        // einde drive: lengte 1,38 m, drivetijd 0,87 s, recovery 1,62 s, haalafstand 10,25 m, piek 2480 (248,0 lbf), gemiddeld 1130, arbeid 152,3 J, haal 41
+    fun strokeDataDirectAndMultiplexed() {
+        // end of drive: length 1.38 m, drive time 0.87 s, recovery 1.62 s, stroke distance 10.25 m, peak 2480 (248.0 lbf), average 1130, work 152.3 J, stroke 41
         val b = Pm5Bytes.stroke(5000, 800, 138, 87, 162, 1025, 2480, 1130, 1523, 41)
         assertEquals(20, b.size)
         val d = dec(0x35, b) as Pm5Message.StrokeData
@@ -110,7 +110,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun additionalStrokeDirectEnMultiplexed() {
+    fun additionalStrokeDirectAndMultiplexed() {
         val d = dec(0x36, Pm5Bytes.addStroke(5000, 182, 880, 41)) as Pm5Message.AdditionalStroke
         assertEquals(15, Pm5Bytes.addStroke(5000, 182, 880, 41).size)
         assertEquals(182, d.powerW)
@@ -125,37 +125,37 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun teKorteOfOnbekendeBerichtenGevenUnparsed() {
+    fun tooShortOrUnknownMessagesGiveUnparsed() {
         assertTrue(dec(0x35, ByteArray(19)) is Pm5Message.Unparsed)
         assertTrue(dec(0x31, ByteArray(0)) is Pm5Message.Unparsed)
         assertTrue(dec(Pm5.MULTIPLEXED, ByteArray(0)) is Pm5Message.Unparsed)
         assertTrue(dec(Pm5.MULTIPLEXED, bytes(le(0x35, 1), ByteArray(17))) is Pm5Message.Unparsed)
         assertTrue(dec(0x77, ByteArray(20)) is Pm5Message.Unparsed)
-        // de krachtcurve zit niet in de lijst van multiplexed ids
+        // the force curve is not in the list of multiplexed ids
         assertTrue(dec(Pm5.MULTIPLEXED, bytes(le(0x3D, 1), le(0x11, 1), le(0, 1), le(100, 2))) is Pm5Message.Unparsed)
-        assertTrue(dec(Pm5.FORCE_CURVE, bytes(le(0x13, 1), le(0, 1), le(5, 2))) is Pm5Message.Unparsed) // 3 punten beloofd, 1 geleverd
+        assertTrue(dec(Pm5.FORCE_CURVE, bytes(le(0x13, 1), le(0, 1), le(5, 2))) is Pm5Message.Unparsed) // 3 points promised, 1 delivered
     }
 
     @Test
-    fun krachtcurveBerichtNibblesEnLittleEndian() {
-        // hoog nibble 3 = totaal, laag nibble 2 = punten; volgnr 1; punten 0x0102 en 0xFF00 (LS dan MS)
+    fun forceCurveMessageNibblesAndLittleEndian() {
+        // high nibble 3 = total, low nibble 2 = points; sequence number 1; points 0x0102 and 0xFF00 (LS then MS)
         val m = dec(Pm5.FORCE_CURVE, byteArrayOf(0x32, 0x01, 0x02, 0x01, 0x00, 0xFF.toByte())) as Pm5Message.ForceCurvePacket
         assertEquals(3, m.totalPackets)
         assertEquals(1, m.sequence)
         assertEquals(listOf(0x0102, 0xFF00), m.points)
-        // alleen een kop (2 bytes, 0 punten) is toegestaan
+        // a header only (2 bytes, 0 points) is allowed
         assertEquals(emptyList<Int>(), (dec(Pm5.FORCE_CURVE, byteArrayOf(0x10, 0x00)) as Pm5Message.ForceCurvePacket).points)
     }
 
     @Test
-    fun firmwareEnCurveKeuze() {
+    fun firmwareAndCurveChoice() {
         val fw = Pm5Firmware.parse("8200-000468-459.037\u0000".encodeToByteArray())!!
         assertEquals(459, fw.version)
         assertEquals(37, fw.build)
         assertFalse(fw.newForceCurvePossible)
         assertTrue(Pm5Firmware.parse("8200-000468-459.062".encodeToByteArray())!!.newForceCurvePossible)
         assertNull(Pm5Firmware.parse("onbekend".encodeToByteArray()))
-        // 0x0043 gaat voor als hij bestaat; anders 0x003D; zonder lijst beslist de firmware
+        // 0x0043 takes precedence if it exists; otherwise 0x003D; without a list the firmware decides
         assertEquals(listOf(0x43, 0x3D), Pm5CurveChoice.candidates(setOf(0x3D, 0x43, 0x35), null))
         assertEquals(listOf(0x3D), Pm5CurveChoice.candidates(setOf(0x3D, 0x35), null))
         assertEquals(emptyList<Int>(), Pm5CurveChoice.candidates(setOf(0x35), null))
@@ -163,7 +163,7 @@ class Pm5ParserTest {
         assertEquals(listOf(0x43, 0x3D), Pm5CurveChoice.candidates(null, Pm5Firmware("x", 459, 62)))
     }
 
-    // ---- krachtcurve samenstellen ----
+    // ---- assembling the force curve ----
 
     private fun feed(a: ForceCurveAssembler, packets: List<ByteArray>, t0: Double = 1.0): List<CurveEvent> {
         val out = ArrayList<CurveEvent>()
@@ -175,7 +175,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun curveUitDrieBerichtenWordtSamengesteld() {
+    fun curveFromThreeMessagesIsAssembled() {
         val pts = Pm5Bytes.curve(20, 250)
         val packets = Pm5Bytes.curvePackets(pts) // 9 + 9 + 2
         assertEquals(3, packets.size)
@@ -189,7 +189,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun curveInOnordeEnMetVolgnummersVanafEenWordtOokSamengesteld() {
+    fun curveOutOfOrderAndWithSequenceNumbersFromOneIsAlsoAssembled() {
         val pts = Pm5Bytes.curve(20, 250)
         val packets = Pm5Bytes.curvePackets(pts, firstSeq = 1)
         val ev = feed(ForceCurveAssembler(Pm5.FORCE_CURVE), listOf(packets[1], packets[2], packets[0]))
@@ -198,10 +198,10 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun ontbrekendBerichtGeeftDroppedBijDeVolgendeCurve() {
+    fun missingMessageGivesDroppedAtTheNextCurve() {
         val a = ForceCurveAssembler(Pm5.FORCE_CURVE)
         val first = Pm5Bytes.curvePackets(Pm5Bytes.curve(20, 250))
-        assertTrue(feed(a, listOf(first[0], first[2])).isEmpty()) // bericht 1 kwijt: nog niets te melden
+        assertTrue(feed(a, listOf(first[0], first[2])).isEmpty()) // message 1 lost: nothing to report yet
         assertTrue(a.hasPending)
         val next = Pm5Bytes.curvePackets(Pm5Bytes.curve(20, 240))
         val ev = feed(a, next, t0 = 2.0)
@@ -214,7 +214,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun onvolledigeCurveVerlooptNaTeLangePauzeEnBijFlush() {
+    fun incompleteCurveExpiresAfterTooLongPauseAndOnFlush() {
         val a = ForceCurveAssembler(Pm5.FORCE_CURVE)
         feed(a, Pm5Bytes.curvePackets(Pm5Bytes.curve(20, 250)).take(2))
         assertTrue(a.expire(1.5e9.toLong()).isEmpty())
@@ -226,7 +226,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun curveVanEenBerichtEnTotaalNul() {
+    fun curveOfOneMessageAndTotalZero() {
         val a = ForceCurveAssembler(Pm5.FORCE_CURVE_NEW)
         val ev = feed(a, Pm5Bytes.curvePackets(listOf(1, 2, 3)))
         assertEquals(listOf(1, 2, 3), (ev.single() as CurveEvent.Complete).curve.points)
@@ -234,7 +234,7 @@ class Pm5ParserTest {
         assertEquals(CurveDropReason.MALFORMED, (bad.single() as CurveEvent.Dropped).reason)
     }
 
-    // ---- haal samenstellen ----
+    // ---- assembling a stroke ----
 
     private fun strokesOf(ev: List<Pm5Event>) = ev.filterIsInstance<Pm5Event.Stroke>().map { it.stroke }
 
@@ -242,7 +242,7 @@ class Pm5ParserTest {
         asm.accept(pkt(0x35, Pm5Bytes.stroke(elapsed, 100 * count, 140, 85, recovery, strokeDist, peak, 1100, 1500, count), t))
 
     @Test
-    fun haalMetCurveVermogenEnAanvullingNaRecovery() {
+    fun strokeWithCurvePowerAndSupplementAfterRecovery() {
         val asm = Pm5Assembler()
         asm.accept(pkt(0x31, Pm5Bytes.general(900, 10, drag = 120), 0.9))
         asm.accept(pkt(0x32, Pm5Bytes.add1(950, 4000, 22, 255, 12000, 12000), 0.95))
@@ -250,28 +250,28 @@ class Pm5ParserTest {
         val pts = Pm5Bytes.curve(20, 250)
         for ((i, b) in Pm5Bytes.curvePackets(pts).withIndex()) assertTrue(asm.accept(pkt(Pm5.FORCE_CURVE, b, 1.1 + i * 0.03)).isEmpty())
         asm.accept(pkt(0x36, Pm5Bytes.addStroke(1000, 180, 800, 1), 1.2))
-        // einde recovery: dezelfde haalteller, recovery en haalafstand bijgewerkt
+        // end of recovery: same stroke counter, recovery and stroke distance updated
         assertTrue(endDrive(asm, 1, 2.8, 1260, recovery = 150, strokeDist = 1000).isEmpty())
         val live = asm.currentStroke()!!
         assertEquals(1.5, live.recoveryTimeSec!!, 1e-9)
-        // volgende haal: de eerste wordt afgegeven
+        // next stroke: the first is emitted
         val out = strokesOf(endDrive(asm, 2, 3.6, 1700))
         assertEquals(1, out.size)
         val s = out[0]
         assertEquals(1, s.strokeCount)
-        assertEquals(1.0, s.phoneSec, 1e-9) // eerste bericht van de haal
+        assertEquals(1.0, s.phoneSec, 1e-9) // first message of the stroke
         assertEquals(10.0, s.pmTimeSec!!, 1e-9)
         assertEquals(0.85, s.driveTimeSec!!, 1e-9)
         assertEquals(9.15, s.curveStartPmSec!!, 1e-9)
         assertEquals(1.5, s.recoveryTimeSec!!, 1e-9)
         assertEquals(10.0, s.strokeDistanceM!!, 1e-9)
         assertEquals(1.4, s.driveLengthM!!, 1e-9)
-        assertEquals(250.0 * LBF_TO_N, s.peakForceN!!, 1e-6) // 2500 x 0,1 lbf
+        assertEquals(250.0 * LBF_TO_N, s.peakForceN!!, 1e-6) // 2500 x 0.1 lbf
         assertEquals(110.0 * LBF_TO_N, s.avgForceN!!, 1e-6)
         assertEquals(150.0, s.workJ!!, 1e-9)
         assertEquals(180, s.powerW)
         assertEquals(22.0, s.spm!!, 1e-9)
-        assertNull(s.heartRate) // 255 = geen
+        assertNull(s.heartRate) // 255 = none
         assertEquals(120, s.dragFactor)
         assertEquals(12000 / 100.0, s.splitSec500!!, 1e-9)
         val c = s.forceCurve!!
@@ -288,8 +288,8 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun krachteenheidWordtPerHaalUitDePiekkrachtAfgeleid() {
-        // curve in 0,1 lbf: maximum ~2480 bij piek 2500 -> verhouding ~1
+    fun forceUnitIsDerivedPerStrokeFromThePeakForce() {
+        // curve in 0.1 lbf: maximum ~2480 at peak 2500 -> ratio ~1
         val asm = Pm5Assembler()
         endDrive(asm, 1, 1.0, 1000, peak = 2500)
         for ((i, b) in Pm5Bytes.curvePackets(Pm5Bytes.curve(18, 2480)).withIndex()) asm.accept(pkt(Pm5.FORCE_CURVE, b, 1.1 + i * 0.03))
@@ -300,13 +300,13 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun onzekereEenheidValtTerugOpDeLaatsteZekereEnMeldtHet() {
+    fun uncertainUnitFallsBackToTheLastCertainOneAndReportsIt() {
         val asm = Pm5Assembler()
         endDrive(asm, 1, 1.0, 1000, peak = 2500)
         for ((i, b) in Pm5Bytes.curvePackets(Pm5Bytes.curve(18, 2480)).withIndex()) asm.accept(pkt(Pm5.FORCE_CURVE, b, 1.1 + i * 0.03))
-        val first = strokesOf(endDrive(asm, 2, 3.0, 1500, peak = 0)) // haal 1 afgegeven: eenheid DECI wordt onthouden
+        val first = strokesOf(endDrive(asm, 2, 3.0, 1500, peak = 0)) // stroke 1 emitted: unit DECI is remembered
         assertEquals(ForceUnit.DECI_LBF, first.single().forceCurve!!.unit.unit)
-        // haal 2: piek 0 -> geen verhouding mogelijk
+        // stroke 2: peak 0 -> no ratio possible
         for ((i, b) in Pm5Bytes.curvePackets(Pm5Bytes.curve(18, 600)).withIndex()) asm.accept(pkt(Pm5.FORCE_CURVE, b, 3.1 + i * 0.03))
         val s = asm.flush(5_000_000_000L).filterIsInstance<Pm5Event.Stroke>().single().stroke
         assertEquals(ForceUnit.DECI_LBF, s.forceCurve!!.unit.unit)
@@ -315,7 +315,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun curveVoorDeStrokeDataWachtOpDeHaal() {
+    fun curveBeforeTheStrokeDataWaitsForTheStroke() {
         val asm = Pm5Assembler()
         for ((i, b) in Pm5Bytes.curvePackets(Pm5Bytes.curve(20, 250)).withIndex()) asm.accept(pkt(Pm5.FORCE_CURVE, b, 0.9 + i * 0.02))
         assertNull(asm.currentStroke())
@@ -324,7 +324,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun nieuwFormaatGaatVoorEnKrijgtAfstandAlsX() {
+    fun newFormatTakesPrecedenceAndGetsDistanceAsX() {
         val asm = Pm5Assembler()
         endDrive(asm, 1, 1.0, 1000)
         val classic = Pm5Bytes.curve(20, 250)
@@ -342,7 +342,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun valtTerugOpKlassiekAlsGeenNieuweCurveKomt() {
+    fun fallsBackToClassicIfNoNewCurveArrives() {
         val asm = Pm5Assembler()
         endDrive(asm, 1, 1.0, 1000)
         for ((i, b) in Pm5Bytes.curvePackets(Pm5Bytes.curve(20, 250)).withIndex()) asm.accept(pkt(Pm5.FORCE_CURVE, b, 1.1 + i * 0.02))
@@ -351,21 +351,21 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun onvolledigeCurveWordtGemeldEnDeHaalBlijftZonderCurve() {
+    fun incompleteCurveIsReportedAndTheStrokeStaysWithoutCurve() {
         val asm = Pm5Assembler()
         endDrive(asm, 1, 1.0, 1000)
         val p = Pm5Bytes.curvePackets(Pm5Bytes.curve(20, 250))
         asm.accept(pkt(Pm5.FORCE_CURVE, p[0], 1.1))
         asm.accept(pkt(Pm5.FORCE_CURVE, p[2], 1.14))
-        // de curve van de volgende haal begint (volgnummer 0 nogmaals) -> de vorige is onvolledig
+        // the curve of the next stroke starts (sequence number 0 again) -> the previous one is incomplete
         val ev = asm.accept(pkt(Pm5.FORCE_CURVE, p[0], 3.5))
         val d = ev.filterIsInstance<Pm5Event.CurveDropped>().single().info
-        assertEquals(CurveDropReason.STALE, d.reason) // tussen de berichten zat meer dan de toegestane pauze
+        assertEquals(CurveDropReason.STALE, d.reason) // more than the allowed pause between the messages
         assertNull(asm.currentStroke()!!.forceCurve)
     }
 
     @Test
-    fun multiplexedHalenMetVermogenEnArbeid() {
+    fun multiplexedStrokesWithPowerAndWork() {
         val asm = Pm5Assembler()
         asm.accept(pkt(Pm5.MULTIPLEXED, Pm5Bytes.muxed(0x35, Pm5Bytes.stroke(1000, 100, 140, 85, 0, 0, 2500, 1100, 0, 1, mux = true)), 1.0))
         asm.accept(pkt(Pm5.MULTIPLEXED, Pm5Bytes.muxed(0x36, Pm5Bytes.addStroke(1000, 177, 800, 1, mux = true, work = 1620)), 1.05))
@@ -376,27 +376,27 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun nullenVoorDeEersteHaalGevenGeenHaal() {
+    fun zerosBeforeTheFirstStrokeGiveNoStroke() {
         val asm = Pm5Assembler()
         asm.accept(pkt(0x35, Pm5Bytes.stroke(10, 0, 0, 0, 0, 0, 0, 0, 0, 0), 0.1))
         assertNull(asm.currentStroke())
     }
 
-    // ---- haalteller ----
+    // ---- stroke counter ----
 
     @Test
-    fun tellerSprongWordtGemeld() {
+    fun counterJumpIsReported() {
         val asm = Pm5Assembler()
         endDrive(asm, 1, 1.0, 1000)
         endDrive(asm, 2, 3.0, 1300)
-        val ev = endDrive(asm, 5, 9.0, 1900) // 3 halen gemist
+        val ev = endDrive(asm, 5, 9.0, 1900) // 3 strokes missed
         assertTrue(ev.filterIsInstance<Pm5Event.Anomaly>().single().kind == ErgAnomaly.COUNT_JUMP)
         assertTrue(ErgAnomaly.COUNT_JUMP in asm.currentStroke()!!.anomalies)
     }
 
     @Test
-    fun omgewisseldeBytesWordenHerkend_enGecorrigeerdAlsGevraagd() {
-        // een apparaat dat MSB/LSB omwisselt stuurt 0x0100, 0x0200, 0x0300 voor haal 1, 2, 3
+    fun swappedBytesAreRecognised_andCorrectedIfRequested() {
+        // a device that swaps MSB/LSB sends 0x0100, 0x0200, 0x0300 for stroke 1, 2, 3
         fun run(order: CountByteOrder): Pm5Assembler {
             val asm = Pm5Assembler(order)
             for (k in 1..4) endDrive(asm, k * 256, k * 2.0, 1000 + k * 300)
@@ -404,7 +404,7 @@ class Pm5ParserTest {
         }
         val spec = run(CountByteOrder.SPEC_LO_HI)
         assertTrue(spec.swappedCountHits >= 3)
-        assertEquals(1024, spec.currentStroke()!!.strokeCount) // per spec ongewijzigd
+        assertEquals(1024, spec.currentStroke()!!.strokeCount) // unchanged per spec
         assertTrue(ErgAnomaly.COUNT_BYTE_ORDER_SUSPECT in spec.currentStroke()!!.anomalies)
         val swapped = run(CountByteOrder.SWAPPED)
         assertEquals(4, swapped.currentStroke()!!.strokeCount)
@@ -412,7 +412,7 @@ class Pm5ParserTest {
     }
 
     @Test
-    fun tellerControle() {
+    fun counterCheck() {
         val c = StrokeCountCheck()
         assertNull(c.check(10))
         assertNull(c.check(10))
@@ -422,11 +422,11 @@ class Pm5ParserTest {
         assertEquals(ErgAnomaly.COUNT_RESET, c.check(1))
         val w = StrokeCountCheck()
         w.check(0xFFFF)
-        assertNull(w.check(0)) // 16-bit overloop is +1
+        assertNull(w.check(0)) // 16-bit overflow is +1
     }
 
     @Test
-    fun onbekendeEnOnleesbareBerichtenWordenGemeldNietGegooid() {
+    fun unknownAndUnreadableMessagesAreReportedNotThrown() {
         val asm = Pm5Assembler()
         val ev = asm.accept(pkt(0x35, ByteArray(5), 1.0))
         assertNotNull(ev.filterIsInstance<Pm5Event.Undecoded>().singleOrNull())

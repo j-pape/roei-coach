@@ -1,6 +1,6 @@
-// Correspondeert met lab/src/drone/analyze.ts: pijplijn drone-modus (EXPERIMENTEEL, alleen skiff betrouwbaar).
-// romp volgen -> rig kalibreren -> riemhoek per dol volgen -> slagen, SPM, symmetrie, koers, voorcontrole.
-// Twee passes over de frames (frames worden niet allemaal bewaard): pass 1 = romp + steekproef voor de kalibratie, pass 2 = riemscores.
+// Corresponds to lab/src/drone/analyze.ts: drone mode pipeline (EXPERIMENTAL, only reliable for a single scull).
+// track hull -> calibrate rig -> track oar angle per oarlock -> strokes, SPM, symmetry, heading, pre-check.
+// Two passes over the frames (frames are not all kept): pass 1 = hull + sample for the calibration, pass 2 = oar scores.
 package nl.roeicoach.core.drone
 
 import nl.roeicoach.core.roundHalfUp
@@ -20,9 +20,9 @@ import kotlin.math.sin
 
 class DroneAnalyzer(
     private val config: DroneConfig,
-    /** Beginpositie van de boot (tik van de coach) in pixels; null = beeldmidden. */
+    /** Initial position of the boat (tap by the coach) in pixels; null = image centre. */
     private val hint: Vec2? = null,
-    /** Richting naar de boeg in beeld (rad); standaard omhoog. */
+    /** Direction towards the bow in the image (rad); default up. */
     private val bowHintRad: Double = -PI / 2,
     private val hullStride: Int? = null,
     private val onProgress: ((String) -> Unit)? = null,
@@ -42,7 +42,7 @@ class DroneAnalyzer(
             if (w.isEmpty()) Double.NaN else median(w)!!
         }
 
-        /** Poses per frame: detectie op stride, oriënteren naar de boeg, mediaan + gemiddelde, interpolatie naar elk frame; plus geldigheid per frame. */
+        /** Poses per frame: detection on stride, orient towards the bow, median + mean, interpolation to every frame; plus validity per frame. */
         fun smoothPoses(raw: List<BoatPose?>, stride: Int, fps: Double, bowHint: Double): Pair<List<BoatPose>, BooleanArray> {
             val n = raw.size
             val idx = (0 until n step stride).toList()
@@ -119,7 +119,7 @@ class DroneAnalyzer(
             return if (n > 0) tot / n else 0.0
         }
 
-        /** Rig kalibreren: schaal, dolafstand en positie langs de romp maximaliseren de lijnscore na aftrek van de tijdsmediaan per hoek. */
+        /** Calibrate rig: scale, oarlock distance and position along the hull maximise the line score after subtracting the time median per angle. */
         fun calibrateRig(samples: List<Sample>, cfg: DroneConfig, hullLenPx: Double): Pair<RigModel, Double> {
             fun mk(sigma: Double, v0: Double, pitch: Double, bow: OarSide) = RigModel(sigma, cfg.seats, cfg.rig, v0, pitch, 0.85 * sigma, 0.85 * sigma, bow)
             val sigma0 = hullLenPx / cfg.hullLengthM
@@ -140,7 +140,7 @@ class DroneAnalyzer(
             }
             var m = best!!
             var cur = objective(samples, m)
-            // de dol ligt bij een skiff ca. 0,85 m uit de middenlijn: verhouding dolafstand/schaal binnen 0,78 tot 0,95 (zonder grens is het optimum plat)
+            // in a single scull the oarlock is about 0.85 m from the centre line: ratio oarlock distance/scale within 0.78 to 0.95 (without a bound the optimum is flat)
             fun ratioOk(c: RigModel) = c.puStarboard / c.sigma in PU_RATIO_MIN..PU_RATIO_MAX && c.puPort / c.sigma in PU_RATIO_MIN..PU_RATIO_MAX
             fun tryM(c: RigModel) {
                 if (!ratioOk(c)) return
@@ -164,8 +164,8 @@ class DroneAnalyzer(
     }
 
     /**
-     * Analyseer een video. `frames` moet bij elke aanroep dezelfde frames opnieuw leveren (pass 1 en 2), één per tijdstap, elk als eigen GrayFrame-object.
-     * Voor een push-decoder (zoals MediaCodec in de app): gebruik [newRun] en roep zelf pass1/endPass1/pass2/finish aan.
+     * Analyse a video. `frames` must deliver the same frames again on each call (pass 1 and 2), one per time step, each as its own GrayFrame object.
+     * For a push decoder (such as MediaCodec in the app): use [newRun] and call pass1/endPass1/pass2/finish yourself.
      */
     fun analyze(fps: Double, frames: () -> Sequence<GrayFrame>): DroneResult {
         val run = newRun(fps)
@@ -175,7 +175,7 @@ class DroneAnalyzer(
         return run.finish()
     }
 
-    /** Een analyse in twee passes met frames die één voor één binnenkomen (push). Volgorde: pass1* , endPass1, pass2* (dezelfde frames), finish. */
+    /** An analysis in two passes with frames that arrive one by one (push). Order: pass1* , endPass1, pass2* (the same frames), finish. */
     fun newRun(fps: Double): Run = Run(fps)
 
     inner class Run(private val fps: Double) {
@@ -199,7 +199,7 @@ class DroneAnalyzer(
 
         private fun scaleOf(i: Int) = max(0.3, min(3.0, poses[i].lengthPx / hullLen))
 
-        /** Pass 1: romp volgen (elke `stride`-de frame) en een steekproef voor de kalibratie bewaren. */
+        /** Pass 1: track the hull (every `stride`-th frame) and keep a sample for the calibration. */
         fun pass1(f: GrayFrame) {
             if (n % stride == 0) {
                 val p = DroneHull.detect(f, prev)
@@ -212,7 +212,7 @@ class DroneAnalyzer(
             n++
         }
 
-        /** Na pass 1: poses gladstrijken, rig kalibreren. */
+        /** After pass 1: smooth poses, calibrate rig. */
         fun endPass1() {
             if (n < 10) throw IllegalArgumentException("te weinig frames")
             val detected = raw.count { it != null }
@@ -234,7 +234,7 @@ class DroneAnalyzer(
             blades = List(nOars) { ArrayList<FloatArray>() }
         }
 
-        /** Pass 2: riemscores per frame (dezelfde frames als pass 1, in dezelfde volgorde). */
+        /** Pass 2: oar scores per frame (the same frames as pass 1, in the same order). */
         fun pass2(f: GrayFrame) {
             if (m >= poses.size) return
             val pose = poses[m]
@@ -252,7 +252,7 @@ class DroneAnalyzer(
             m++
         }
 
-        /** Na pass 2: volgen (Viterbi), slagen, samenvatting en voorcontrole. */
+        /** After pass 2: tracking (Viterbi), strokes, summary and pre-check. */
         fun finish(): DroneResult {
             val nOars = unary.size
             val validM = valid.copyOf(m)
@@ -277,7 +277,7 @@ class DroneAnalyzer(
         }
     }
 
-    /** Alles na het volgen: slagen per plaats, synchronisatie, koers, voorcontrole. Los aanroepbaar met hoekreeksen uit een eerdere meting. */
+    /** Everything after tracking: strokes per seat, synchronisation, heading, pre-check. Can be called separately with angle series from an earlier measurement. */
     fun summarize(
         fps: Double, times: DoubleArray, rig: RigModel, hullLen: Double, poses: List<BoatPose>, valid: BooleanArray, oars: List<OarTrack>,
         warnings: List<String>, validShare: Double, scaleOf: (Int) -> Double,

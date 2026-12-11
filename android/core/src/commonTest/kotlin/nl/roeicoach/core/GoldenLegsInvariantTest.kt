@@ -5,9 +5,9 @@ import kotlin.test.Test
 import kotlin.math.hypot
 
 /**
- * Invariant-check op het daadwerkelijk getekende been (`displayLeg`, dezelfde functie die de overlay voedt) over ALLE frames van de
- * golden clips, zonder hull-volgen (zoals de app: bootreferentie = heupgemiddelde). Controleert heup-voet-afstand, constante dij en scheen,
- * knie omhoog en niet achter de heup, nooit voet = heup of (0,0). Vergelijkt ook met de lab-uitvoer van `legModel` (golden `legsHipMean`).
+ * Invariant check on the leg actually drawn (`displayLeg`, the same function that feeds the overlay) over ALL frames of the
+ * golden clips, without hull tracking (like the app: boat reference = hip average). Checks hip-foot distance, constant thigh and shank,
+ * knee up and not behind the hip, never foot = hip or (0,0). Also compares with the lab output of `legModel` (golden `legsHipMean`).
  */
 class GoldenLegsInvariantTest {
     @Test
@@ -19,13 +19,13 @@ class GoldenLegsInvariantTest {
             val w = doc["video"]["width"].dbl()
             val h = doc["video"]["height"].dbl()
             val base = Golden.params(doc["params"]["base"])
-            // zoals de app: geen romp-volgen
+            // like the app: no hull tracking
             val raw = Golden.rawFrames(doc["input"]).map { RawFrame(it.index, it.timeSec, it.persons, it.rois, null) }
             val frames = smoothFrames(raw, base.smoothing)
             val params = Golden.variant(base, StrokeMethod.Hand, LegModelKind.Detected)
             val d = derive(frames, VideoSize(w, h), params)
             val track = d.tracks[0]
-            // cycli zoals in het lab-scenario 'detected' (cyclusmethode), zodat het beenmodel exact met de lab-uitvoer te vergelijken is
+            // cycles as in the lab scenario 'detected' (cycle method), so the leg model can be compared exactly with the lab output
             val cycles = doc["expected"]["scenarios"]["detected"]["cycles"].arr().map { Cycle(it["catchSec"].dbl(), it["finishSec"].dbl(), it["nextCatchSec"].dbl()) }
             val model = if (cycles.isNotEmpty()) assessedProfiles(frames, 0, track.side, track.direction, w, h, base.signals.minVisibility, cycles, base.boat).legs
             else legModel(frames, 0, track.side, w, h, base.signals.minVisibility)
@@ -38,7 +38,7 @@ class GoldenLegsInvariantTest {
             var maxReach = 0.0
             val T = model.torsoPx
             val leg = ((model.thighT ?: 0.0) + (model.shankT ?: 0.0)) * T
-            // lab-vergelijking: golden legsHipMean (cycli uit de cyclusmethode, dus alleen indicatief bij andere cycli)
+            // lab comparison: golden legsHipMean (cycles from the cycle method, so only indicative with other cycles)
             val lab = doc["expected"]["scenarios"]["detected"]["legsHipMean"]
             val labFoot = lab["foot"].arr()
             var modelSame = 0
@@ -66,10 +66,10 @@ class GoldenLegsInvariantTest {
             }
             totalViolations += viol
             lines.add(
-                "${id.padEnd(4)} frames ${n.toString().padStart(4)} getekend model ${drawn.toString().padStart(4)} terugval gemeten ${fallback.toString().padStart(4)} overtredingen $viol | heup-voet/been min ${formatFixed(if (drawn > 0) minReach else 0.0, 2)} max ${formatFixed(maxReach, 2)} | legModel gelijk aan lab: $modelSame frames; getekende voet gelijk aan lab-model (<0,02 T): $footSame van $footCmp, max verschil ${formatFixed(maxFootDiffT, 2)} T",
+                "${id.padEnd(4)} frames ${n.toString().padStart(4)} drawn model ${drawn.toString().padStart(4)} fallback measured ${fallback.toString().padStart(4)} violations $viol | hip-foot/leg min ${formatFixed(if (drawn > 0) minReach else 0.0, 2)} max ${formatFixed(maxReach, 2)} | legModel equal to lab: $modelSame frames; drawn foot equal to lab model (<0.02 T): $footSame of $footCmp, max difference ${formatFixed(maxFootDiffT, 2)} T",
             )
         }
-        println("\n=== Been-invarianten (getekend been, zonder hull) ===\n" + lines.joinToString("\n") + "\n")
-        assertTrue(totalViolations == 0, "overtredingen: $totalViolations\n" + lines.joinToString("\n"))
+        println("\n=== Leg invariants (drawn leg, without hull) ===\n" + lines.joinToString("\n") + "\n")
+        assertTrue(totalViolations == 0, "violations: $totalViolations\n" + lines.joinToString("\n"))
     }
 }

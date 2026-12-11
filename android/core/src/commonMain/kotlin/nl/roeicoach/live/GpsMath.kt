@@ -4,12 +4,12 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
-/** Eén GPS-meting: tijd (s, monotoon), snelheid (m/s; null = het toestel gaf geen snelheid), nauwkeurigheid (m; null = onbekend), positie. */
+/** One GPS measurement: time (s, monotonic), speed (m/s; null = the device gave no speed), accuracy (m; null = unknown), position. */
 class GpsFix(val tSec: Double, val speedMps: Double?, val accuracyM: Double?, val lat: Double, val lon: Double)
 
-/** De getoonde GPS-waarden. `speedMps` null = (nog) geen bruikbare snelheid. */
+/** The displayed GPS values. `speedMps` null = no usable speed (yet). */
 class GpsReading(val speedMps: Double?, val weak: Boolean, val hasFix: Boolean) {
-    /** Tijd per 500 m in seconden, of null zonder snelheid (of stilstand). */
+    /** Time per 500 m in seconds, or null without speed (or standstill). */
     val splitSec: Double? get() = speedMps?.let { GpsMath.splitSec(it) }
     val kmh: Double? get() = speedMps?.let { it * 3.6 }
 
@@ -17,20 +17,20 @@ class GpsReading(val speedMps: Double?, val weak: Boolean, val hasFix: Boolean) 
 }
 
 object GpsMath {
-    /** Zoals toRadians in de JDK (17): graden x deze constante. */
+    /** Like toRadians in the JDK (17): degrees x this constant. */
     private const val DEG_TO_RAD = 0.017453292519943295
 
-    /** Tijd per 500 m (s) bij `speedMps`; null bij stilstand of onder [LiveParams.GPS_MIN_SPEED]. 4 m/s -> 125 s. */
+    /** Time per 500 m (s) at `speedMps`; null at standstill or below [LiveParams.GPS_MIN_SPEED]. 4 m/s -> 125 s. */
     fun splitSec(speedMps: Double): Double? = if (speedMps < LiveParams.GPS_MIN_SPEED) null else 500.0 / speedMps
 
-    /** "m:ss" met afronding op hele seconden (2:05). */
+    /** "m:ss" rounded to whole seconds (2:05). */
     fun formatSplit(sec: Double): String {
         val s = sec.roundToInt()
         val rest = s % 60
         return "${s / 60}:${if (rest < 10) "0" else ""}$rest"
     }
 
-    /** Afstand in meters tussen twee posities (equirectangulaire benadering, ruim goed genoeg voor 1 s tussen fixes). */
+    /** Distance in metres between two positions (equirectangular approximation, more than good enough for 1 s between fixes). */
     fun distanceM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val r = 6_371_000.0
         val x = (lon2 - lon1) * DEG_TO_RAD * cos(((lat1 + lat2) / 2) * DEG_TO_RAD)
@@ -40,9 +40,9 @@ object GpsMath {
 }
 
 /**
- * Gladstrijken van de GPS-snelheid: gemiddelde over de laatste [windowSec] seconden (de coach volgt de boot, de telefoonsnelheid is de
- * bootsnelheid). Heeft een fix geen snelheid, dan volgt die uit de afstand tot de vorige fix. "Zwak" bij een slechte nauwkeurigheid of een
- * verouderde fix.
+ * Smoothing of the GPS speed: average over the last [windowSec] seconds (the coach follows the boat, the phone speed is the
+ * boat speed). If a fix has no speed, it follows from the distance to the previous fix. "Weak" with poor accuracy or an
+ * outdated fix.
  */
 class SpeedSmoother(
     private val windowSec: Double = LiveParams.GPS_WINDOW_SEC,
@@ -66,7 +66,7 @@ class SpeedSmoother(
         lastAccuracy = fix.accuracyM
     }
 
-    /** De getoonde waarde op tijdstip `nowSec` (voor de veroudering). */
+    /** The displayed value at time `nowSec` (for the ageing). */
     fun reading(nowSec: Double): GpsReading {
         val l = last ?: return GpsReading.NONE
         val stale = nowSec - l.tSec > staleSec

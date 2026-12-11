@@ -18,7 +18,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Okio-opslag zonder database: het ruwe bestand, het zijspoor en het erg-log, op een nepbestandssysteem (draait op jvm en op de iOS-simulator). */
+/** Okio storage without a database: the raw file, the sidecar and the erg log, on a fake file system (runs on jvm and on the iOS simulator). */
 class FilesAndLogsTest {
     @Test fun rawStoreRoundTripKeepsFramesGpsAndMeta() {
         val fs = FakeFileSystem()
@@ -105,7 +105,7 @@ class FilesAndLogsTest {
         val p = "/s/erg-raw.jsonl.gz".toPath()
         fs.createDirectories(p.parent!!)
         val whole = member(header + "\n") + member((1..200).joinToString("") { "{\"type\":\"packet\",\"t\":$it,\"c\":5,\"d\":\"0a\"}\n" })
-        fs.write(p) { write(whole.copyOf(whole.size - 5)) } // staart van het laatste lid weg
+        fs.write(p) { write(whole.copyOf(whole.size - 5)) } // tail of the last member removed
         val log = ErgLog.read(fs, p)
         assertTrue(log.truncated)
         assertFalse(log.complete)

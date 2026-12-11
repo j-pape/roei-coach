@@ -1,7 +1,7 @@
-// Correspondeert met lab/src/analysis/landmarks.ts
+// Corresponds to lab/src/analysis/landmarks.ts
 package nl.roeicoach.core
 
-/** Indices van MediaPipe Pose (33 punten). */
+/** Indices of MediaPipe Pose (33 points). */
 object LM {
     const val nose = 0
     const val leftShoulder = 11

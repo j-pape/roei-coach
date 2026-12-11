@@ -1,10 +1,10 @@
-// Correspondeert met lab/src/analysis/hull.ts
-// Romp-volgen (translatie-alleen): bootverplaatsing per frame uit het beeld. Neemt grijswaardenbuffers (de luma, Y-plane, van het frame).
-// Pyramidale Lucas-Kanade op Shi-Tomasi-punten in een lichte strook rond de heup, lichaam uitgemaskerd, poort bij de voorspelling,
-// mediaan-consensus, `ok`-vlag per frame. Zie docs/analyse-algoritmes.md hoofdstuk 14.
+// Corresponds to lab/src/analysis/hull.ts
+// Hull tracking (translation only): boat displacement per frame from the video. Takes grayscale buffers (the luma, Y plane, of the frame).
+// Pyramidal Lucas-Kanade on Shi-Tomasi points in a light strip around the hip, body masked out, gate on the prediction,
+// median consensus, `ok` flag per frame. See docs/analyse-algoritmes.md chapter 14.
 //
-// Zelfde rekenvolgorde als de TypeScript-versie (waarden in Float32 waar het lab Float32Array gebruikt, sommen in Double), maar met
-// herbruikbare buffers en zonder allocaties per frame: dit draait op de telefoon voor elk beeld.
+// Same calculation order as the TypeScript version (values in Float32 where the lab uses Float32Array, sums in Double), but with
+// reusable buffers and no per-frame allocations: this runs on the phone for every frame.
 package nl.roeicoach.core
 
 import kotlin.math.ceil
@@ -15,7 +15,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Grijswaardenbeeld van een uitsnede (bytes 0..255); (ox, oy) = positie van pixel (0,0) in volledig-frame-pixels. */
+/** Grayscale image of a crop (bytes 0..255); (ox, oy) = position of pixel (0,0) in full-frame pixels. */
 class GrayImage(val data: ByteArray, val width: Int, val height: Int, val ox: Int, val oy: Int)
 
 class HullLevel {
@@ -32,7 +32,7 @@ class HullLevel {
         if (data.size < n) { data = FloatArray(n); gx = FloatArray(n); gy = FloatArray(n) }
     }
 
-    /** Scharr-gradiënten (genormaliseerd naar intensiteit per pixel); de rand blijft 0. */
+    /** Scharr gradients (normalised to intensity per pixel); the border stays 0. */
     fun computeGradients() {
         val w = w
         val h = h
@@ -49,7 +49,7 @@ class HullLevel {
     }
 }
 
-/** Beeldpiramide met herbruikbare buffers: `build` hergebruikt de arrays zolang de uitsnede niet groeit. */
+/** Image pyramid with reusable buffers: `build` reuses the arrays as long as the crop does not grow. */
 class Pyramid(private val maxLevels: Int = 4) {
     val levels: List<HullLevel> = List(maxLevels) { HullLevel() }
     var count = 0
@@ -93,17 +93,17 @@ class Pyramid(private val maxLevels: Int = 4) {
 }
 
 class LkOptions(
-    /** Halve venstergrootte in pixels (venster = 2*half+1). */
+    /** Half window size in pixels (window = 2*half+1). */
     val half: Int,
     val maxIter: Int,
     val eps: Double,
-    /** Minimale kleinste eigenwaarde (per pixel) van de structuurmatrix. */
+    /** Minimum smallest eigenvalue (per pixel) of the structure matrix. */
     val minEig: Double,
 )
 
 val DEFAULT_LK = LkOptions(half = 7, maxIter = 20, eps = 0.01, minEig = 1e-3)
 
-/** Werkbuffers voor `trackPoints` (venster-templates), herbruikt tussen aanroepen. */
+/** Work buffers for `trackPoints` (window templates), reused between calls. */
 class LkWorkspace(half: Int) {
     private val nWin = (2 * half + 1) * (2 * half + 1)
     val tmpI = FloatArray(nWin)
@@ -112,13 +112,13 @@ class LkWorkspace(half: Int) {
 }
 
 /**
- * Pyramidale Lucas-Kanade (alleen translatie). Punten en uitvoer in volledig-frame-pixels; `prev` en `cur` mogen een verschillende
- * uitsnede (oorsprong) hebben. ok=false als het punt buiten het beeld komt of de structuurmatrix slecht conditioneerd is.
+ * Pyramidal Lucas-Kanade (translation only). Points and output in full-frame pixels; `prev` and `cur` may have a different
+ * crop (origin). ok=false if the point leaves the image or the structure matrix is ill-conditioned.
  */
 fun trackPoints(
     prev: Pyramid, cur: Pyramid, n: Int, px: DoubleArray, py: DoubleArray, o: LkOptions,
     outX: DoubleArray, outY: DoubleArray, okOut: BooleanArray, ws: LkWorkspace,
-    /** Optionele startschatting per punt (volledig-frame-pixels), anders het punt zelf. */
+    /** Optional initial estimate per point (full-frame pixels), otherwise the point itself. */
     initX: DoubleArray? = null, initY: DoubleArray? = null,
 ) {
     val half = o.half
@@ -139,19 +139,19 @@ fun trackPoints(
             val s = (1 shl l).toDouble()
             val pl = prev.levels[l]
             val cl = cur.levels[l]
-            // niveau-coördinaten (pixelmiddens): u = (x - ox + 0.5)/s - 0.5
+            // level coordinates (pixel centres): u = (x - ox + 0.5)/s - 0.5
             val ux = (pxk - prev.ox + 0.5) / s - 0.5
             val uy = (pyk - prev.oy + 0.5) / s - 0.5
             var vx = dx / s
             var vy = dy / s
-            // het hele venster moet in het beeld liggen (anders is een sample NaN en is het venster slecht)
+            // the whole window must lie in the image (otherwise a sample is NaN and the window is bad)
             val bad = ux - half < 0 || uy - half < 0 || ux + half > pl.w - 1 || uy + half > pl.h - 1
             if (bad) {
                 if (l == 0) ok = false else { dx = vx * s; dy = vy * s }
                 l--
                 continue
             }
-            // structuurmatrix op het vorige beeld
+            // structure matrix on the previous image
             var gxx = 0.0
             var gxy = 0.0
             var gyy = 0.0
@@ -202,7 +202,7 @@ fun trackPoints(
             for (it in 0 until o.maxIter) {
                 var bx = 0.0
                 var by = 0.0
-                // huidige beeld op positie (uitgangspunt in cur-coördinaten)
+                // current image at position (starting point in cur coordinates)
                 val cux = (pxk - cur.ox + 0.5) / s - 0.5 + vx
                 val cuy = (pyk - cur.oy + 0.5) / s - 0.5 + vy
                 val fail = cux - half < 0 || cuy - half < 0 || cux + half > cwm1 || cuy + half > chm1
@@ -243,7 +243,7 @@ fun trackPoints(
     }
 }
 
-/** Werkbuffers voor `detectCorners` (integraalbeelden, eigenwaarden), herbruikt tussen aanroepen. */
+/** Work buffers for `detectCorners` (integral images, eigenvalues), reused between calls. */
 class CornerWorkspace {
     var sxx = DoubleArray(0)
     var sxy = DoubleArray(0)
@@ -255,8 +255,8 @@ class CornerWorkspace {
 }
 
 /**
- * Shi-Tomasi-hoeken (kleinste eigenwaarde van de structuurtensor over een blok) in de uitsnede; mask: 0 = niet toegestaan.
- * Hergebruikt de gradiënten van niveau 0 van de piramide van dezelfde uitsnede. Resultaat in `outX/outY` (volledig-frame-pixels), geeft het aantal.
+ * Shi-Tomasi corners (smallest eigenvalue of the structure tensor over a block) in the crop; mask: 0 = not allowed.
+ * Reuses the level-0 gradients of the pyramid of the same crop. Result in `outX/outY` (full-frame pixels), returns the count.
  */
 fun detectCorners(
     level0: HullLevel, ox: Int, oy: Int, mask: ByteArray, maxCorners: Int, outX: DoubleArray, outY: DoubleArray, ws: CornerWorkspace,
@@ -266,7 +266,7 @@ fun detectCorners(
     val h = level0.h
     if (maxCorners <= 0 || w < block + 4 || h < block + 4) return 0
     val r = block shr 1
-    // alleen het kader om de toegestane pixels is nodig (rijen en kolommen waar het masker niet 0 is), plus de blokmarge
+    // only the frame around the allowed pixels is needed (rows and columns where the mask is not 0), plus the block margin
     var mx0 = w; var mx1 = -1; var my0 = h; var my1 = -1
     for (y in r + 1 until h - r - 1) {
         val row = y * w
@@ -288,7 +288,7 @@ fun detectCorners(
     val need = W1 * (bh + 1)
     if (ws.sxx.size < need) { ws.sxx = DoubleArray(need); ws.sxy = DoubleArray(need); ws.syy = DoubleArray(need) }
     val sxx = ws.sxx; val sxy = ws.sxy; val syy = ws.syy
-    // integraalbeelden van Ix^2, IxIy, Iy^2 (rij 0 en kolom 0 zijn 0)
+    // integral images of Ix^2, IxIy, Iy^2 (row 0 and column 0 are 0)
     sxx.fill(0.0, 0, W1); sxy.fill(0.0, 0, W1); syy.fill(0.0, 0, W1)
     for (y in 0 until bh) {
         var rxx = 0.0; var rxy = 0.0; var ryy = 0.0
@@ -326,8 +326,8 @@ fun detectCorners(
     }
     if (maxEig <= 0) return 0
     val thr = quality * maxEig
-    // Kandidaten in aflopende eigenwaarde (gelijke waarden: lage index eerst, zoals de stabiele sortering in het lab). Eerst een hogere
-    // drempel: de gretige keuze stopt bij maxCorners, dus kandidaten onder de laatst bereikte waarde veranderen niets (zelfde uitkomst).
+    // Candidates in descending eigenvalue (equal values: low index first, like the stable sort in the lab). First a higher
+    // threshold: the greedy selection stops at maxCorners, so candidates below the last reached value change nothing (same result).
     val cell = max(1, minDistance)
     val gw = ceil(w.toDouble() / cell).toInt()
     val gh = ceil(h.toDouble() / cell).toInt()
@@ -335,7 +335,7 @@ fun detectCorners(
     var thr2 = max(thr, 0.2 * maxEig)
     var count = 0
     while (true) {
-        // kandidaten verzamelen
+        // collect candidates
         var nc = 0
         if (ws.keys.size < 1024) ws.keys = LongArray(1024)
         for (y in max(r + 1, my0) .. min(h - r - 2, my1)) {
@@ -385,52 +385,52 @@ fun detectCorners(
 
 // ---- tracker ----
 
-/** Omlijning van de lichaamspunten van de roeier (volledig-frame-pixels). */
+/** Outline of the rower's body points (full-frame pixels). */
 class BodyBox(val x0: Double, val y0: Double, val x1: Double, val y1: Double)
 
 class HullHint(
     val timeSec: Double,
-    /** Heup in volledig-frame-pixels, of null als er geen persoon is (dan geldt de laatste bekende positie). */
+    /** Hip in full-frame pixels, or null if there is no person (then the last known position applies). */
     val hip: Pt?,
-    /** Romplengte (schouder-heup) in pixels, of null (dan de laatste bekende). */
+    /** Trunk length (shoulder-hip) in pixels, or null (then the last known). */
     val torsoPx: Double?,
-    /** Omlijning van de lichaamspunten van de roeier, of null. */
+    /** Outline of the rower's body points, or null. */
     val body: BodyBox?,
 )
 
 data class HullParams(
     val maxPoints: Int,
-    /** Rijen van de strook: [heup_y - up*T, heup_y + down*T]; kolommen: heup_x +- half*T. */
+    /** Rows of the strip: [hip_y - up*T, hip_y + down*T]; columns: hip_x +- half*T. */
     val up: Double,
     val down: Double,
     val half: Double,
-    /** Marge (romplengtes) rond de lichaamsomlijning die uit het masker gaat. */
+    /** Margin (trunk lengths) around the body outline that is removed from the mask. */
     val bodyMargin: Double,
-    /** Percentiel (0..1) van de helderheid in de strook: alleen lichtere pixels (de romp) tellen. */
+    /** Percentile (0..1) of the brightness in the strip: only lighter pixels (the hull) count. */
     val brightPercentile: Double,
-    /** Poort (pixels) rond de voorspelling; minimaal, anders 1,5 * romplengte. */
+    /** Gate (pixels) around the prediction; minimum, otherwise 1.5 * trunk length. */
     val gatePx: Double,
-    /** Uitbijterdrempel (px) rond de mediaan, aantal rondes, minimaal aantal inliers. */
+    /** Outlier threshold (px) around the median, number of rounds, minimum number of inliers. */
     val inlierPx: Double,
     val rounds: Int,
     val minInliers: Int,
-    /** Minimaal vertrouwen (aandeel inliers/15 * exp(-mad/2)) voor ok. */
+    /** Minimum confidence (share of inliers/15 * exp(-mad/2)) for ok. */
     val minConf: Double,
-    /** Voor-/achterwaartse controle (px). */
+    /** Forward/backward check (px). */
     val fbPx: Double,
-    /** Venster (s) van het causale heupgemiddelde als grove voorspelling. */
+    /** Window (s) of the causal hip average as a rough prediction. */
     val priorWindowSec: Double,
-    /** Marge (px) rond de strook in de uitsnede, voor de LK-zoekruimte. */
+    /** Margin (px) around the strip in the crop, for the LK search space. */
     val padPx: Int,
-    /** Doorgeschoven schatting pas vervangen door de absolute voorspelling na een gat van zoveel seconden (0 = direct). */
+    /** Carried-over estimate replaced by the absolute prediction only after a gap of this many seconds (0 = immediately). */
     val absFallbackAfterSec: Double,
-    /** Aantal niveaus van de beeldpiramide (4 = lab-standaard; minder is sneller). */
+    /** Number of levels of the image pyramid (4 = lab default; fewer is faster). */
     val pyramidLevels: Int,
-    /** Achterwaartse controle (fbPx) aan; uit = alleen de voorwaartse meting. */
+    /** Backward check (fbPx) on; off = forward measurement only. */
     val backCheck: Boolean,
-    /** Startschatting per punt = de laatste verplaatsing van de boot (constante snelheid): minder iteraties, kleiner zoekbereik. */
+    /** Initial estimate per point = the last displacement of the boat (constant velocity): fewer iterations, smaller search range. */
     val predictMotion: Boolean,
-    /** Alleen bij een getikt bootpunt: straal (romplengtes) van de schijf rond het punt waarin hoeken worden gezocht. */
+    /** Only for a tapped boat point: radius (trunk lengths) of the disc around the point in which corners are searched. */
     val tapRadiusT: Double,
     val lk: LkOptions,
 )
@@ -440,18 +440,18 @@ val DEFAULT_HULL = HullParams(
     minInliers = 4, minConf = 0.15, fbPx = 1.5, priorWindowSec = 2.4, padPx = 80, absFallbackAfterSec = 0.0, pyramidLevels = 4, backCheck = true, predictMotion = false, tapRadiusT = 0.8, lk = DEFAULT_LK,
 )
 
-/** Parameters voor het volgen van een getikt bootpunt: kleine schijf rond het punt, minder punten, kleinere marge. */
+/** Parameters for tracking a tapped boat point: small disc around the point, fewer points, smaller margin. */
 val DEFAULT_TAP_TRACK = DEFAULT_HULL.copy(maxPoints = 60, padPx = 48, absFallbackAfterSec = 1.5)
 
-/** Voorinstelling voor de telefoon: 60 punten, 2 piramideniveaus en een startschatting uit de laatste verplaatsing (zelfde uitkomst op de testclips, veel sneller). */
+/** Preset for the phone: 60 points, 2 pyramid levels and an initial estimate from the last displacement (same result on the test clips, much faster). */
 val APP_HULL = DEFAULT_HULL.copy(maxPoints = 60, pyramidLevels = 2, predictMotion = true)
 val APP_TAP_TRACK = DEFAULT_TAP_TRACK.copy(pyramidLevels = 2, predictMotion = true)
 
 class HullSample(
-    /** Verplaatsing van de boot t.o.v. het eerste frame, in volledig-frame-pixels (ruw, ongladgestreken). */
+    /** Displacement of the boat relative to the first frame, in full-frame pixels (raw, unsmoothed). */
     val tx: Double,
     val ty: Double,
-    /** true = gemeten; false = geen betrouwbare meting (waarde = doorgeschoven schatting). */
+    /** true = measured; false = no reliable measurement (value = carried-over estimate). */
     val ok: Boolean,
     val inliers: Int,
 )
@@ -464,7 +464,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
     private var lastStepX = 0.0
     private var lastStepY = 0.0
     private val cap = p.maxPoints + 8
-    // punten: beeldpositie en bootpositie (boot = beeld - t)
+    // points: image position and boat position (boat = image - t)
     private var nPts = 0
     private var ix = DoubleArray(cap)
     private var iy = DoubleArray(cap)
@@ -484,7 +484,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
     private var lastTorso = 50.0
     private var lastBody: BodyBox? = null
     private var frames = 0
-    // werkbuffers
+    // work buffers
     private val ws = LkWorkspace(p.lk.half)
     private val cws = CornerWorkspace()
     private val fwdX = DoubleArray(cap); private val fwdY = DoubleArray(cap); private val fwdOk = BooleanArray(cap)
@@ -498,7 +498,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
     private var tmpMaskBuf = ByteArray(0)
     private val freshX = DoubleArray(cap); private val freshY = DoubleArray(cap)
 
-    /** Uitsnede (volledig-frame) die de aanroeper moet aanleveren voor dit frame, op basis van de laatst bekende heup. */
+    /** Crop (full frame) the caller must supply for this frame, based on the last known hip. */
     fun cropRegion(hip: Pt?, torsoPx: Double?, frameW: Int, frameH: Int): CropRegion? {
         val h = hip ?: lastHip ?: return null
         val T = torsoPx ?: lastTorso
@@ -517,7 +517,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
     }
 
     private fun prior(time: Double): Pt {
-        // causaal gemiddelde van de heup over priorWindowSec
+        // causal average of the hip over priorWindowSec
         val w = p.priorWindowSec
         var n = 0
         var sx = 0.0
@@ -533,7 +533,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
         return if (n % 2 == 1) a[m] else (a[m - 1] + a[m]) / 2
     }
 
-    /** Tijd (ms) van de laatste `update` in onderdelen, voor de analyse-info. */
+    /** Time (ms) of the last `update` per part, for the analysis info. */
     var lastPyramidNs = 0L; private set
     var lastTrackNs = 0L; private set
     var lastSeedNs = 0L; private set
@@ -583,7 +583,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
             }
             nPts = m
             if (nPts >= 8) {
-                // absolute poort: verplaatsing t.o.v. het eerste frame ligt binnen de poort rond de beweging van het heupgemiddelde (geen drift)
+                // absolute gate: displacement relative to the first frame lies within the gate around the motion of the hip average (no drift)
                 val r0 = refFirst ?: ref
                 val predX = ref.x - r0.x
                 val predY = ref.y - r0.y
@@ -620,7 +620,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
                     for (k in 0 until nPts) { inl[k] = cand[k] && hypot(dX[k] - tmX, dY[k] - tmY) < p.inlierPx; if (inl[k]) nf++ }
                     if (nf >= p.minInliers) {
                         mask = inl
-                        // mad (mediane afwijking van de inliers; bovenste mediaan) vóór het filteren van de punten
+                        // mad (median deviation of the inliers; upper median) before filtering the points
                         var c2 = 0
                         for (k in 0 until nPts) if (mask[k]) tmpB[c2++] = hypot(dX[k] - tmX, dY[k] - tmY)
                         tmpB.sort(0, c2)
@@ -644,19 +644,19 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
         val t2 = MonoClock.nanoTime()
         lastTrackNs = t2 - t1
         if (frames > 0 && !good) {
-            // geen betrouwbare meting: extrapoleer met de beweging van het heupgemiddelde en zaai opnieuw
+            // no reliable measurement: extrapolate with the motion of the hip average and re-seed
             nPts = 0
             val rg = refAtLastGood ?: ref
             val holdX = lastGoodX + (ref.x - rg.x)
             val holdY = lastGoodY + (ref.y - rg.y)
-            // na een lang gat (bijv. roeier uit beeld) is de doorgeschoven schatting verouderd: val dan terug op de absolute voorspelling
+            // after a long gap (e.g. rower out of view) the carried-over estimate is stale: then fall back to the absolute prediction
             val r0 = refFirst ?: ref
             val absX = ref.x - r0.x
             val absY = ref.y - r0.y
             val longGap = hint.timeSec - lastGoodTime >= p.absFallbackAfterSec
             if (hint.hip != null && longGap && hypot(holdX - absX, holdY - absY) > 0.5 * max(p.gatePx, 1.5 * T)) { tx = absX; ty = absY } else { tx = holdX; ty = holdY }
         }
-        // aanvullen
+        // replenish
         val lh = lastHip
         if (nPts < 0.7 * p.maxPoints && lh != null) {
             val n = img.width * img.height
@@ -672,7 +672,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
         }
         lastSeedNs = MonoClock.nanoTime() - t2
         lastStepX = tx - tBeforeX; lastStepY = ty - tBeforeY
-        // wissel: de huidige piramide wordt de vorige
+        // swap: the current pyramid becomes the previous one
         val sw = prev; prev = cur; cur = sw
         havePrev = true
         frames++
@@ -687,7 +687,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
         }
     }
 
-    /** Masker (uitsnede-coördinaten) bij een getikt punt: een schijf rond de voorspelde plek van het punt. */
+    /** Mask (crop coordinates) for a tapped point: a disc around the predicted location of the point. */
     private fun tapMask(img: GrayImage, T: Double) {
         maskBuf.fill(0, 0, img.width * img.height)
         val cx = tap!!.x + tx - img.ox
@@ -700,7 +700,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
         }
     }
 
-    /** Masker (uitsnede-coördinaten) in `maskBuf`: lichte pixels (de romp) in de strook rond de heup, minus het lichaam van de roeier. */
+    /** Mask (crop coordinates) in `maskBuf`: light pixels (the hull) in the strip around the hip, minus the rower's body. */
     private fun hullMask(img: GrayImage, hip: Pt, T: Double) {
         val p = this.p
         val w = img.width
@@ -721,7 +721,7 @@ class HullTracker(private val p: HullParams = DEFAULT_HULL, private val tap: Pt?
         val bright = brightBuf
         val tmp = tmpMaskBuf
         for (y in y0 until y1) for (x in x0 until x1) bright[y * w + x] = if ((img.data[y * w + x].toInt() and 0xFF) > thr) 1 else 0
-        // 5x5-dilatie (separabel), begrensd tot de strook
+        // 5x5 dilation (separable), bounded to the strip
         for (y in y0 until y1) for (x in x0 until x1) {
             var v: Byte = 0
             var k = -2

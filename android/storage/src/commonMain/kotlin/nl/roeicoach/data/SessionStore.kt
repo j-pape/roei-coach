@@ -34,23 +34,23 @@ import okio.Path.Companion.toPath
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-/** Een heropende sessie: de rij uit de database, het opnieuw opgebouwde analyseresultaat en de afgeleide kentallen. */
+/** A reopened session: the row from the database, the rebuilt analysis result and the derived metrics. */
 class OpenedSession(val entity: SessionEntity, val result: AnalysisResult, val derived: SessionDerived)
 
-/** Een heropende ploegsessie: de sessie van de slag, de plaatsen en de ploeguitkomst. */
+/** A reopened crew session: the stroke seat's session, the seats and the crew outcome. */
 class OpenedCrew(val entity: SessionEntity, val seats: List<SeatEntity>, val crew: CrewResult)
 
-/** Naam van een plaats: slag, boeg (laatste) en de tussenliggende op nummer. */
+/** Name of a seat: stroke, bow (last) and the ones in between by number. */
 fun seatLabel(k: Int, n: Int): String = when {
     k == 0 -> "slag"
     k == n - 1 -> "boeg"
     else -> "${n - k}"
 }
 
-/** Instellingen van de analyse die nodig zijn om de rekenkern bij het heropenen op dezelfde manier te draaien. */
+/** Analysis settings needed to run the compute core the same way when reopening. */
 class SessionSettings(
     val method: StrokeMethod, val mode: AnalysisMode, val delegate: String, val hullTracking: Boolean,
-    /** Waar catch en finish op liggen; wordt per sessie bewaard zodat heropenen nooit stilzwijgend van definitie wisselt. Sessies van voor 0.8.0 hebben het veld niet: handextrema. */
+    /** What catch and finish are placed on; stored per session so reopening never silently changes definition. Sessions from before 0.8.0 lack the field: hand extrema. */
     val events: EventDefinition = EventDefinition.HAND_EXTREMA,
 ) {
     fun toJson(): String = JsonObj().put("method", method.id).put("mode", mode.name.lowercase()).put("delegate", delegate).put("hullTracking", hullTracking).put("events", events.id).toString()
@@ -69,71 +69,71 @@ class SessionSettings(
 }
 
 /**
- * Bewaart en opent sessies: de database (Room) voor de samenvatting en de kerngegevens per haal, en per sessie een map met het ruwe per-frame-bestand
- * ([RawStore]) en een miniatuur. Een sessie verwijderen haalt de rij en de map weg; de video zelf blijft staan.
+ * Stores and opens sessions: the database (Room) for the summary and the core data per stroke, and per session a folder with the raw per-frame file
+ * ([RawStore]) and a thumbnail. Deleting a session removes the row and the folder; the video itself stays.
  *
- * Dit is de interface voor de gedeelde code (ViewModels in `:shared`); [FileSessionStore] is de implementatie op Room en Okio voor Android en iOS. Paden zijn Okio-[Path]s
- * relatief aan [root] (de sessiemap van de app, op Android `filesDir/sessions`); de bestandsnamen en mapindeling zijn dezelfde als vóór fase 9b-5.
+ * This is the interface for the shared code (ViewModels in `:shared`); [FileSessionStore] is the implementation on Room and Okio for Android and iOS. Paths are Okio [Path]s
+ * relative to [root] (the app's session folder, on Android `filesDir/sessions`); the file names and folder layout are the same as before phase 9b-5.
  */
 interface SessionStore {
-    /** Het bestandssysteem waarop [root] staat (`FileSystem.SYSTEM`, of een nepsysteem in tests). */
+    /** The file system [root] lives on (`FileSystem.SYSTEM`, or a fake system in tests). */
     val fileSystem: FileSystem
 
-    /** De sessiemap: per sessie een submap (`<uuid>/raw.json.gz`, `thumb.jpg`, `erg-raw.jsonl.gz`, `seat<k>.json.gz`, `drone.json.gz`). */
+    /** The session folder: one subfolder per session (`<uuid>/raw.json.gz`, `thumb.jpg`, `erg-raw.jsonl.gz`, `seat<k>.json.gz`, `drone.json.gz`). */
     val root: Path
 
     fun observe(): Flow<List<SessionEntity>>
     suspend fun list(): List<SessionEntity>
 
     fun fileOf(entity: SessionEntity): Path
-    /** De miniatuur van de sessie, of null als er geen is (of het bestand ontbreekt). */
+    /** The session's thumbnail, or null if there is none (or the file is missing). */
     fun thumbOf(entity: SessionEntity): Path?
     fun ergFileOf(entity: SessionEntity): Path?
 
-    /** Een nieuwe, unieke submapnaam voor een sessie. */
+    /** A new, unique subfolder name for a session. */
     fun newFolderName(): String
 
-    /** Voegt een sessierij met haar halen toe (voor opslag buiten [save]: de drone-sessie); geeft het id. */
+    /** Adds a session row with its strokes (for storage outside [save]: the drone session); returns the id. */
     suspend fun insert(entity: SessionEntity, strokes: List<StrokeEntity> = emptyList()): Long
 
     /**
-     * Bewaart de analyse als sessie en geeft het id. `startSec` is het tijdstip in de video waar de analyse begon, `thumbJpeg` een optioneel voorbeeldbeeld (JPEG-bytes; het
-     * coderen van een beeld is platformwerk en gebeurt door de aanroeper).
+     * Stores the analysis as a session and returns the id. `startSec` is the time in the video where the analysis began, `thumbJpeg` an optional preview image (JPEG bytes; encoding
+     * an image is platform work and is done by the caller).
      */
     suspend fun save(
         result: AnalysisResult, videoUri: String, source: String, settings: SessionSettings, thumbJpeg: ByteArray? = null, name: String? = null, riderHeightCm: Int? = null,
-        /** Ploegsessie: de ruwe uitkomst van alle plaatsen (`result` is de slag) en de bootsoort. */
+        /** Crew session: the raw outcome of all seats (`result` is the stroke seat) and the boat type. */
         crewRaw: CrewRaw? = null, boatType: String? = null, oar: List<OarSide> = emptyList(),
-        /** [ANALYSIS_PENDING] voor een live-opname die nog met het zware model geanalyseerd moet worden. */
+        /** [ANALYSIS_PENDING] for a live recording that still has to be analysed with the heavy model. */
         analysisState: String = ANALYSIS_DONE,
     ): Long
 
     /**
-     * Vervangt het resultaat van een bestaande sessie door een nieuwe analyse (de zware analyse achteraf van een live-opname): het ruwe bestand, de samenvatting en de halen worden
-     * overschreven, de sessie wordt "geanalyseerd". Naam, lengte, miniatuur, bron en erg-gegevens blijven; bij een erg-sessie worden de erg-rijen en de synchronisatie opnieuw
-     * berekend op de nieuwe video-inpikken. Geeft false als de sessie niet (meer) bestaat.
+     * Replaces the result of an existing session with a new analysis (the heavy after-the-fact analysis of a live recording): the raw file, the summary and the strokes are
+     * overwritten, the session becomes "analysed". Name, length, thumbnail, source and erg data remain; for an erg session the erg rows and the synchronisation are recomputed
+     * on the new video catches. Returns false if the session no longer exists.
      */
     suspend fun replaceResult(id: Long, result: AnalysisResult, settings: SessionSettings): Boolean
 
-    /** Heropent een sessie: leest het ruwe bestand en draait alleen de rekenkern (geen beeldverwerking). */
+    /** Reopens a session: reads the raw file and runs only the compute core (no image processing). */
     suspend fun open(id: Long): OpenedSession?
 
-    /** Heropent een ploegsessie: leest het ruwe bestand van elke plaats en draait alleen de rekenkern. Null als het geen ploegsessie is. */
+    /** Reopens a crew session: reads the raw file of each seat and runs only the compute core. Null if it is not a crew session. */
     suspend fun openCrew(id: Long): OpenedCrew?
 
-    /** De erg-gegevens van een sessie uit de database (rijen en berekende synchronisatie); null zonder erg-opname of zonder leesbare gegevens. */
+    /** The erg data of a session from the database (rows and computed synchronisation); null without an erg recording or without readable data. */
     suspend fun loadErg(e: SessionEntity): ErgSessionData?
 
     /**
-     * Koppelt een erg-log aan een sessie: het log wordt naar de sessiemap gekopieerd (`<map>/erg-raw.jsonl.gz`) en het origineel verwijderd, de klokgegevens van het zijspoor gaan in de
-     * synchronisatie-JSON (zodat herberekenen zonder zijspoor kan) en de analyse draait (halen, synchronisatie met de video-inpikken van de sessie).
+     * Links an erg log to a session: the log is copied to the session folder (`<folder>/erg-raw.jsonl.gz`) and the original deleted, the clock data of the sidecar goes into the
+     * synchronisation JSON (so recomputing works without a sidecar) and the analysis runs (strokes, synchronisation with the session's video catches).
      */
     suspend fun attachErg(id: Long, log: Path, clock: SidecarClock?, kind: ErgDeviceKind, deviceName: String, firmware: String?)
 
-    /** Rekent de erg-analyse van een sessie opnieuw uit het ruwe log (en de video-inpikken uit de bewaarde halen); de handmatige schuif blijft. Geeft false zonder log. */
+    /** Recomputes the erg analysis of a session from the raw log (and the video catches from the stored strokes); the manual slider remains. Returns false without a log. */
     suspend fun recomputeErg(id: Long): Boolean
 
-    /** Bewaart de handmatige synchronisatieschuif (ms) van een sessie; de speler leest hem bij het openen. */
+    /** Stores the manual synchronisation offset (ms) of a session; the player reads it when opening. */
     suspend fun setErgManual(id: Long, ms: Double)
 
     suspend fun seats(id: Long): List<SeatEntity>
@@ -141,26 +141,26 @@ interface SessionStore {
     suspend fun session(id: Long): SessionEntity?
     suspend fun rename(id: Long, name: String?)
 
-    /** Bewaart de keuze van de coach voor het gemiddelde (null = automatisch) en werkt de samenvatting voor het vergelijken van sessies bij. */
+    /** Stores the coach's choice for the mean (null = automatic) and updates the summary used for comparing sessions. */
     suspend fun setSelection(id: Long, manual: List<Int>?, d: SessionDerived)
     suspend fun setRiderHeight(id: Long, cm: Int?)
 
-    /** Verwijdert de sessie uit de app (rij, ruwe bestand, miniatuur). De video zelf blijft staan. */
+    /** Removes the session from the app (row, raw file, thumbnail). The video itself stays. */
     suspend fun delete(id: Long)
     suspend fun count(): Int
 
-    /** Verwijdert alle sessies uit de app (rijen, ruwe bestanden, miniaturen). De video's zelf blijven staan. */
+    /** Removes all sessions from the app (rows, raw files, thumbnails). The videos themselves stay. */
     suspend fun deleteAll()
 
-    /** Bewaart de kant van de riem van één plaats (boordroeien); de uitkomst wordt bij het heropenen uit de ruwe gegevens opnieuw berekend. */
+    /** Stores the oar side of one seat (sweep rowing); the outcome is recomputed from the raw data when reopening. */
     suspend fun setSeatOar(id: Long, seat: Int, side: OarSide)
 }
 
 /**
- * De standaardimplementatie van [SessionStore]: Room voor de rijen, Okio voor de bestanden.
+ * The default implementation of [SessionStore]: Room for the rows, Okio for the files.
  *
- * `sidecarDir`: map met de zijsporen en erg-logs van de live-opnames (`<naam>.roei.json`, `<naam>.erg-raw.jsonl.gz`); die gaan bij het verwijderen van een live-sessie mee.
- * `appVersion` komt in de rij (`appVersion`); `onWarning` krijgt meldingen die de app mag loggen (een mislukte erg-bevinding blokkeert het openen niet).
+ * `sidecarDir`: folder with the sidecars and erg logs of the live recordings (`<name>.roei.json`, `<name>.erg-raw.jsonl.gz`); these go along when a live session is deleted.
+ * `appVersion` goes into the row (`appVersion`); `onWarning` receives messages the app may log (a failed erg finding does not block opening).
  */
 class FileSessionStore(
     private val db: AppDatabase,
@@ -214,7 +214,7 @@ class FileSessionStore(
             boatType = boatType, analysisState = analysisState,
         )
         if (crewRaw == null) return@withContext dao.saveSession(s, d.strokes.map { strokeEntity(it) })
-        // ploeg: een ruw bestand per plaats (de slag deelt dat van de sessie)
+        // crew: one raw file per seat (the stroke seat shares the session's)
         val n = crewRaw.seats.size
         val seats = crewRaw.seats.mapIndexed { k, r ->
             var rel = ""
@@ -265,12 +265,12 @@ class FileSessionStore(
         val params = DEFAULT_PARAMS.copy(strokes = DEFAULT_PARAMS.strokes.copy(method = st.method, eventDefinition = st.events))
         var r = AnalysisResult.compute(e.videoName, bundle.raw, params, st.mode)
         if (bundle.gps.isNotEmpty()) r = r.withGps(bundle.gps)
-        // ergometer: bij een oudere versie van de erg-analyse eerst opnieuw berekenen uit het ruwe log
+        // ergometer: for an older version of the erg analysis, first recompute from the raw log
         var ent = e
         if (e.ergFile != null && e.ergAnalysisVersion < ErgAnalysis.VERSION) { recomputeErg(id); ent = dao.session(id) ?: e }
         val derived = SessionAnalytics.derive(r, ent.riderHeightCm, SessionJson.selectionFrom(ent.selectionJson))
-        // gecombineerde analyse (stap E): bevindingen uit de erg-rijen en de videoanalyse; niet bewaard, altijd actueel
-        loadErg(ent)?.let { erg -> r = r.withErg(erg.withCombined(runCatching { ErgFindingsBuilder.build(erg, derived) }.onFailure { onWarning("erg-bevindingen mislukt", it) }.getOrNull())) }
+        // combined analysis (step E): findings from the erg rows and the video analysis; not stored, always current
+        loadErg(ent)?.let { erg -> r = r.withErg(erg.withCombined(runCatching { ErgFindingsBuilder.build(erg, derived) }.onFailure { onWarning("erg findings failed", it) }.getOrNull())) }
         OpenedSession(ent, r, derived)
     }
 
@@ -301,7 +301,7 @@ class FileSessionStore(
         target.parent?.let { fs.createDirectories(it) }
         val same = log.normalized() == target.normalized()
         if (!same) fs.copy(log, target)
-        // eerst de sync-JSON met alleen de klok (de analyse vult hem aan); daarna rekenen
+        // first the sync JSON with only the clock (the analysis fills it in); then compute
         dao.setErg(id, kind.name, deviceName, firmware, ErgAnalysis.modeOf(kind).name, JsonObj().put("clock", clockJson(clock)).toString(), rel, 0)
         recomputeErg(id)
         if (!same) fs.delete(log)
@@ -339,9 +339,9 @@ class FileSessionStore(
         val e = dao.session(id)
         dao.delete(id)
         if (e != null) {
-            // de sessiemap (ruw bestand, miniatuur, erg-log): alleen een submap rechtstreeks onder de sessiemap
+            // the session folder (raw file, thumbnail, erg log): only a subfolder directly under the session folder
             (root / e.rawFile).parent?.takeIf { it.parent == root }?.let { fs.deleteRecursively(it) }
-            // het zijspoor en de erg-log van een live-opname in de app-map; de kopieën in gedeelde opslag (Documents/Roei-coach, Movies/Roei-coach) blijven staan
+            // the sidecar and erg log of a live recording in the app folder; the copies in shared storage (Documents/Roei-coach, Movies/Roei-coach) remain
             if (e.source == SOURCE_LIVE) sidecarDir?.let { sd ->
                 val base = e.videoName.removeSuffix(".mp4")
                 for (name in listOf("$base.roei.json", "$base.erg-raw.jsonl.gz")) fs.delete(sd / name)
@@ -356,7 +356,7 @@ class FileSessionStore(
     override suspend fun setSeatOar(id: Long, seat: Int, side: OarSide) = dao.setSeatOar(id, seat, side.id)
 }
 
-/** JSON-codering van de kentallen, het O-diagram, het segmentprofiel en de volgorde-timing in de database. */
+/** JSON encoding of the metrics, the O-diagram, the segment profile and the sequence timing in the database. */
 object SessionJson {
     private fun num(x: Double?): Any = if (x == null || x.isNaN() || x.isInfinite()) JsonNull else roundTo(x, 6)
 

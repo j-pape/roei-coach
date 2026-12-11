@@ -14,7 +14,7 @@ class TrailTest {
         assertEquals(150, last.index)
         assertEquals(0.0, last.ageSec, 1e-12)
         assertEquals(1.0, last.alpha, 1e-12)
-        // het oudste beeld is net jonger dan de haalduur: dekking klein maar > 0
+        // the oldest frame is just younger than the stroke duration: coverage small but > 0
         assertTrue(w.first().alpha > 0 && w.first().alpha < 0.02)
         for (s in w) assertEquals(1.0 - s.ageSec / 2.0, s.alpha, 1e-12)
     }
@@ -23,7 +23,7 @@ class TrailTest {
     fun framesOlderThanOneStrokeAreDropped() {
         val w = TrailMath.window(times, 5.0, 2.0)
         assertTrue(w.all { it.ageSec < 2.0 })
-        // 2,0 s = 60 beelden: leeftijd 2,0 (index 90) valt af, index 91 blijft
+        // 2.0 s = 60 frames: age 2.0 (index 90) drops off, index 91 stays
         assertEquals(91, w.first().index)
         assertEquals(60, w.size)
     }
@@ -68,19 +68,19 @@ class TrailTest {
 
     @Test
     fun syntheticPanAndZoomGivesStationaryTrailInCropSpace() {
-        // roeier vast in kaderruimte (0.6, 0.5); het kader pant en zoomt (schaal 0.4 -> 0.3), dus de roeier beweegt door het beeld
+        // rower fixed in frame space (0.6, 0.5); the frame pans and zooms (scale 0.4 -> 0.3), so the rower moves through the image
         val u0 = 0.6; val v0 = 0.5
         fun crop(k: Int) = Roi(0.10 + 0.01 * k, 0.20 + 0.002 * k, 0.40 - 0.002 * k, 0.30 - 0.0015 * k)
         val now = crop(40)
         for (k in 0..39) {
             val rec = crop(k)
-            // positie van de roeier in het beeld van frame k
+            // position of the rower in the image of frame k
             val ix = rec.x + u0 * rec.w; val iy = rec.y + v0 * rec.h
             val a = TrailMath.anchor(ix, iy, rec, now)
-            // op het huidige kader staat het punt op dezelfde plek in kaderruimte
+            // on the current frame the point is at the same place in frame space
             assertEquals(u0, (a.u - now.x) / now.w, 1e-12)
             assertEquals(v0, (a.v - now.y) / now.h, 1e-12)
-            // zonder verankering zou het spoor wegsmeren
+            // without anchoring the trail would smear out
             if (k < 39) assertTrue(kotlin.math.abs(ix - (now.x + u0 * now.w)) > 1e-3)
         }
     }

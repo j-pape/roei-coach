@@ -1,35 +1,35 @@
-// Correspondeert met lab/src/analysis/strokeEvents.ts
+// Corresponds to lab/src/analysis/strokeEvents.ts
 package nl.roeicoach.core
 
 import kotlin.math.abs
 
 /**
- * Waar catch en finish op liggen (`StrokeParams.eventDefinition`).
+ * Where catch and finish are located (`StrokeParams.eventDefinition`).
  *
- * - [HAND_EXTREMA] (standaard): extrema van de handpositie (handen het verst naar voren / achteren). Dat is 215 tot 250 ms (catch) en 270 tot 295 ms
- *   (finish) later dan blad in/uit het water volgens de coach, en niet voor elke roeier even veel.
- * - [BLADE]: catch = grootste stijgsnelheid, finish = grootste daalsnelheid van de polshoogte boven de heup (zie [refineStrokeEvents]).
- *   Alleen gevalideerd met `StrokeMethod.Hand`; bij `StrokeMethod.Cycle` doet de optie niets.
+ * - [HAND_EXTREMA] (default): extrema of the hand position (hands furthest forward / backward). That is 215 to 250 ms (catch) and 270 to 295 ms
+ *   (finish) later than blade in/out of the water according to the coach, and not equally much for every rower.
+ * - [BLADE]: catch = greatest rising speed, finish = greatest falling speed of the wrist height above the hip (see [refineStrokeEvents]).
+ *   Only validated with `StrokeMethod.Hand`; with `StrokeMethod.Cycle` the option does nothing.
  */
 enum class EventDefinition(val id: String) { HAND_EXTREMA("hand"), BLADE("blade") }
 
-/** Parameters van [refineStrokeEvents]. */
+/** Parameters of [refineStrokeEvents]. */
 data class BladeEventParams(
-    /** Gauss-gladstrijking (s) van de handhoogte vóór het differentiëren. */
+    /** Gaussian smoothing (s) of the hand height before differentiating. */
     val smoothingSigmaSec: Double = 0.08,
-    /** Zoekvenster voor de catch rond het anker (maximum van de handpositie): `catchBackSec` ervoor tot `catchFwdSec` erna. */
+    /** Search window for the catch around the anchor (maximum of the hand position): `catchBackSec` before it to `catchFwdSec` after it. */
     val catchBackSec: Double = 0.6,
     val catchFwdSec: Double = 0.45,
-    /** Idem voor de finish (minimum van de handpositie). */
+    /** Same for the finish (minimum of the hand position). */
     val finishBackSec: Double = 0.6,
     val finishFwdSec: Double = 0.2,
-    /** Samples verder uit elkaar dan dit (s) worden niet gebruikt voor een afgeleide of parabool. */
+    /** Samples further apart than this (s) are not used for a derivative or parabola. */
     val maxGapSec: Double = 0.25,
 )
 
 val DEFAULT_BLADE_EVENTS = BladeEventParams()
 
-/** Hoogte van de pols boven de heup in romplengtes (omhoog = positief), per frame; null bij onvoldoende zichtbaarheid. */
+/** Height of the wrist above the hip in trunk lengths (up = positive), per frame; null with insufficient visibility. */
 fun handHeightSeries(frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, minVisibility: Double): List<Double?> {
     val idx = sideIndices(side)
     return frames.map { f ->
@@ -44,7 +44,7 @@ fun handHeightSeries(frames: List<Frame>, personIndex: Int, side: Side, width: D
     }
 }
 
-/** Centrale differentie op de gladgestreken samples; NaN waar de buren verder dan `maxGapSec` liggen. */
+/** Central difference on the smoothed samples; NaN where the neighbours are further apart than `maxGapSec`. */
 private fun derivative(sm: List<Sample>, maxGapSec: Double): List<Sample> =
     sm.mapIndexed { i, s ->
         val a = sm[maxOf(0, i - 1)]
@@ -53,7 +53,7 @@ private fun derivative(sm: List<Sample>, maxGapSec: Double): List<Sample> =
         Sample(s.t, if (dt > 0 && dt < maxGapSec) (b.v - a.v) / dt else Double.NaN)
     }
 
-/** Extremum (max of min) binnen [t0, t1], met parabool door de drie buurpunten verfijnd; NaN als er niets geldigs ligt. */
+/** Extremum (max or min) within [t0, t1], refined with a parabola through the three neighbouring points; NaN if nothing valid lies there. */
 private fun extremumTime(s: List<Sample>, t0: Double, t1: Double, max: Boolean, maxGapSec: Double): Double {
     var best = -1
     for (i in s.indices) {
@@ -78,9 +78,9 @@ private fun extremumTime(s: List<Sample>, t0: Double, t1: Double, max: Boolean, 
 private class Anchor(val isCatch: Boolean, val e: StrokeEvent)
 
 /**
- * Verplaatst elke catch naar de grootste stijgsnelheid en elke finish naar de grootste daalsnelheid van de handhoogte, binnen een venster rond het
- * oorspronkelijke event. Vindt een event niets, of zou de volgorde catch < finish < catch breken, dan blijft het oorspronkelijke tijdstip staan.
- * De halen worden daarna opnieuw samengesteld (SPM en voortschrijdende SPM uit de nieuwe catches).
+ * Moves every catch to the greatest rising speed and every finish to the greatest falling speed of the hand height, within a window around the
+ * original event. If an event finds nothing, or would break the order catch < finish < catch, the original time stays.
+ * The strokes are then reassembled (SPM and rolling SPM from the new catches).
  */
 fun refineStrokeEvents(
     times: List<Double>,
@@ -104,7 +104,7 @@ fun refineStrokeEvents(
         else extremumTime(d, a.e.timeSec - p.finishBackSec, a.e.timeSec + p.finishFwdSec, false, p.maxGapSec)
         if (r.isFinite()) r else a.e.timeSec
     }
-    // volgorde bewaken: wie zijn voorganger niet passeert (strikt later) blijft, anders terug naar het anker (eerst zichzelf, dan de voorganger)
+    // guard the order: whoever does not pass its predecessor (strictly later) stays, otherwise back to the anchor (first itself, then the predecessor)
     for (i in 1 until t.size) {
         if (t[i] > t[i - 1]) continue
         t[i] = all[i].e.timeSec
@@ -116,5 +116,5 @@ fun refineStrokeEvents(
     return StrokeResult(catches, finishes, assembleStrokes(catches, finishes, strokeParams))
 }
 
-/** Zet de eventdefinitie van een parameterset: de ene instelling waarmee de app tussen handextrema en blad kan wisselen (werkt voor de galerij én live). */
+/** Sets the event definition of a parameter set: the one setting with which the app can switch between hand extrema and blade (works for the gallery and live). */
 fun AnalysisParams.withEventDefinition(def: EventDefinition): AnalysisParams = copy(strokes = strokes.copy(eventDefinition = def))

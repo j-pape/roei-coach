@@ -1,32 +1,32 @@
-// Ploeg-volgen (fase 5a): regels voor het volgen van meerdere roeiers in één boot. Pure Kotlin; de MediaPipe-koppeling staat in :app (CrewAnalyzer).
-// Ontwerp (docs/analyse-algoritmes.md hoofdstuk 18): een eigen volgkader per plaats; identiteitspoort 1,1 T (plaatsafstand is 2,5-3 T);
-// stijf ploegmodel (elke plaats houdt een vaste positie langs de bootas t.o.v. de gedeelde bootreferentie); de volgorde langs de as blijft gelijk.
+// Crew tracking (phase 5a): rules for tracking several rowers in one boat. Pure Kotlin; the MediaPipe link is in :app (CrewAnalyzer).
+// Design (docs/analyse-algoritmes.md chapter 18): a separate tracking frame per seat; identity gate 1.1 T (seat spacing is 2.5-3 T);
+// rigid crew model (each seat keeps a fixed position along the boat axis relative to the shared boat reference); the order along the axis stays the same.
 package nl.roeicoach.core
 
 import kotlin.math.abs
 import kotlin.math.hypot
 
 object CrewTrackParams {
-    /** Identiteits- en herdetectiepoort in ploegstand (romplengtes T); in de enkelvoudige stand 2,5 T. */
+    /** Identity and re-detection gate in crew mode (trunk lengths T); in single mode 2.5 T. */
     const val IDENTITY_GATE_T = 1.1
     /**
-     * Toegestane afwijking (T) van de heup t.o.v. zijn mediane plek in bootcoördinaten: daarbuiten is het een andere persoon. De slag zelf is 0,8-1,7 T (BoatParams), de
-     * mediaan ligt niet in het midden en het romp-volgen ruist, dus 1,7 T; de buurman zit op 2,5-4 T min zijn eigen slag (>= 2,2 T).
+     * Allowed deviation (T) of the hip from its median place in boat coordinates: beyond that it is another person. The stroke itself is 0.8-1.7 T (BoatParams), the
+     * median is not in the middle and the hull tracking is noisy, so 1.7 T; the neighbour sits at 2.5-4 T minus its own stroke (>= 2.2 T).
      */
     const val SLIDE_HALF_T = 1.4
     const val SLIDE_MARGIN_T = 0.3
-    /** Twee volgers dichter dan dit (T) bij elkaar volgen dezelfde persoon. */
+    /** Two trackers closer than this (T) to each other follow the same person. */
     const val MIN_SEPARATION_T = 1.0
-    /** Afstand tussen opeenvolgende plaatsen (T) voor het voorstel. */
+    /** Distance between consecutive seats (T) for the proposal. */
     const val SEAT_SPACING_T = 3.0
-    /** Een voorstel wordt op de dichtstbijzijnde detectie gezet die zoveel T (min, max) van de vorige plaats naar de boeg ligt (J06 meet 3,3-4,1 T). */
+    /** A proposal is placed on the nearest detection that lies this many T (min, max) from the previous seat towards the bow (J06 measures 3.3-4.1 T). */
     const val PROPOSE_MIN_T = 2.0
     const val PROPOSE_MAX_T = 5.0
 }
 
 /**
- * Stijf ploegmodel van één plaats: de heup in bootcoördinaten (beeld minus bootverplaatsing, x in pixels) beweegt binnen de slag rond een vaste plek.
- * `anchor` is de lopende mediaan van de gezien heuppositie; tot er [MIN_SAMPLES] zijn is de plaats nog niet beperkt (vastgelegd bij het zaaien).
+ * Rigid crew model of one seat: the hip in boat coordinates (image minus boat displacement, x in pixels) moves within the stroke around a fixed place.
+ * `anchor` is the running median of the seen hip position; until there are [MIN_SAMPLES] the seat is not yet constrained (fixed at seeding).
  */
 class SeatRange(seedBoatX: Double) {
     private val xs = ArrayList<Double>().also { it.add(seedBoatX) }
@@ -34,7 +34,7 @@ class SeatRange(seedBoatX: Double) {
 
     fun inRange(hipBoatX: Double, torsoPx: Double): Boolean = abs(hipBoatX - anchor) <= (CrewTrackParams.SLIDE_HALF_T + CrewTrackParams.SLIDE_MARGIN_T) * torsoPx
 
-    /** Neemt een geaccepteerde meting op (de mediaan over de laatste 150 metingen volgt langzame drift van de bootreferentie). */
+    /** Records an accepted measurement (the median over the last 150 measurements follows slow drift of the boat reference). */
     fun add(hipBoatX: Double) {
         xs.add(hipBoatX)
         if (xs.size > 150) xs.removeAt(0)
@@ -43,10 +43,10 @@ class SeatRange(seedBoatX: Double) {
 }
 
 /**
- * Twee of meer volgers die op dezelfde persoon uitkomen (afstand < MIN_SEPARATION_T x romplengte): de volger die slechter bij zijn voorspelling
- * past (grotere afstand tot de voorspelde positie) wordt kwijt verklaard. `centres`/`predicted` in pixels, null = geen detectie. Geeft per plaats
- * true als die plaats kwijt verklaard moet worden. Ook de volgorde langs de as moet gelijk blijven: kruist een plaats de volgorde, dan geldt
- * hetzelfde (de slechtst passende van het kruisende paar).
+ * Two or more trackers that end up on the same person (distance < MIN_SEPARATION_T x trunk length): the tracker that fits its prediction
+ * worse (larger distance to the predicted position) is declared lost. `centres`/`predicted` in pixels, null = no detection. Returns per seat
+ * true if that seat must be declared lost. The order along the axis must also stay the same: if a seat crosses the order, the same applies
+ * (the worst-fitting of the crossing pair).
  */
 fun resolveSeatConflicts(centres: List<Pt?>, predicted: List<Pt?>, torsoPx: List<Double>, direction: Int): BooleanArray {
     val n = centres.size
@@ -58,19 +58,19 @@ fun resolveSeatConflicts(centres: List<Pt?>, predicted: List<Pt?>, torsoPx: List
         if (lost[i] || lost[j]) continue
         val t = minOf(torsoPx[i], torsoPx[j])
         val converged = hypot(a.x - b.x, a.y - b.y) < CrewTrackParams.MIN_SEPARATION_T * t
-        // plaats i staat dichter bij de slag (lagere index) dan j: langs de bootas (richting = naar de voeten = naar de spiegel) hoort x_i "verder naar de voeten" te liggen
+        // seat i is closer to the stroke (lower index) than j: along the boat axis (direction = towards the feet = towards the stern) x_i should lie "further towards the feet"
         val crossed = direction * (a.x - b.x) < 0
         if (converged || crossed) { if (fit(i) <= fit(j)) lost[j] = true else lost[i] = true }
     }
     return lost
 }
 
-/** Een voorgestelde plaats: het verwachte midden (genormaliseerd) en of er een detectie op ligt (`found`). */
+/** A proposed seat: the expected centre (normalised) and whether a detection lies on it (`found`). */
 class SeatProposal(val seat: Int, val x: Double, val y: Double, val found: Boolean)
 
 /**
- * Stelt de overige plaatsen voor uit een brede detectie op het eerste beeld: vanaf de slag (plaats 0) om de 3 T richting de boeg (tegengesteld aan de
- * richting van de voeten: de roeiers zitten met het gezicht naar de spiegel). Elke stap pakt de dichtstbijzijnde detectie 2-5 T naar de boeg, anders blijft de verwachte plek staan (`found` false). Nooit de slag zelf kiezen: de slag is altijd de aangetikte persoon.
+ * Proposes the remaining seats from a wide detection on the first image: from the stroke seat (seat 0) every 3 T towards the bow (opposite to the
+ * direction of the feet: the rowers sit facing the stern). Each step takes the nearest detection 2-5 T towards the bow, otherwise the expected place stays (`found` false). Never pick the stroke seat itself: the stroke seat is always the tapped person.
  */
 fun proposeSeats(detections: List<Pose>, strokeX: Double, strokeY: Double, strokeTorsoPx: Double, direction: Int, width: Double, height: Double, seats: Int): List<SeatProposal> {
     val out = ArrayList<SeatProposal>()
@@ -84,7 +84,7 @@ fun proposeSeats(detections: List<Pose>, strokeX: Double, strokeY: Double, strok
         var best: Pt? = null
         var bd = Double.MAX_VALUE
         for (c in cs) {
-            val dx = direction * (prevX - c.x) * width // positief = naar de boeg
+            val dx = direction * (prevX - c.x) * width // positive = towards the bow
             val d = hypot((c.x - prevX) * width, (c.y - prevY) * height)
             if (dx > 0 && d >= CrewTrackParams.PROPOSE_MIN_T * strokeTorsoPx && d <= CrewTrackParams.PROPOSE_MAX_T * strokeTorsoPx && d < bd) { bd = d; best = c }
         }

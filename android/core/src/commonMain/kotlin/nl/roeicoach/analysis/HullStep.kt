@@ -10,39 +10,39 @@ import nl.roeicoach.core.Pt
 import nl.roeicoach.video.LumaCrop
 import nl.roeicoach.video.YuvFrame
 
-/** Tijd van de pixelstap (ns totaal) en aantal verwerkte beelden, voor de analyse-info. */
+/** Time of the pixel step (ns total) and number of processed frames, for the analysis info. */
 class HullTiming(
     val hullNs: Long, val hullCropNs: Long, val hullFrames: Int,
     val tapNs: Long, val tapFrames: Int,
-    /** Onderdelen van de romp-stap (ns totaal): piramide, volgen (LK + consensus), zaaien (masker + hoeken). */
+    /** Parts of the hull step (ns total): pyramid, tracking (LK + consensus), seeding (mask + corners). */
     val pyramidNs: Long, val trackNs: Long, val seedNs: Long,
 )
 
 /**
- * Pixelstap per beeld: knipt uit de luma van het gedecodeerde frame de uitsnede rond de roeier (romp-strook) en rond het getikte bootpunt,
- * en geeft ze aan de trackers uit :core (`HullTracker`, dezelfde code als de golden-test). De hint (heup, romplengte, lichaamsomlijning)
- * komt uit de pose van hetzelfde beeld.
+ * Pixel step per frame: cuts from the luma of the decoded frame the crop around the rower (hull strip) and around the tapped boat point,
+ * and hands them to the trackers from :core (`HullTracker`, the same code as the golden test). The hint (hip, trunk length, body outline)
+ * comes from the pose of the same frame.
  *
- * `tapNorm`: het getikte bootpunt (voetenbord of boeg), genormaliseerd in het getoonde beeld, op het eerste beeld van de analyse.
+ * `tapNorm`: the tapped boat point (foot stretcher or bow), normalised in the displayed image, on the first frame of the analysis.
  */
 class HullStep(private val vw: Int, private val vh: Int, private val rotation: Int, tapNorm: Pt?) {
     private val hull = HullTracker(APP_HULL)
     private var tap = tapNorm?.let { HullTracker(APP_TAP_TRACK, Pt(it.x * vw, it.y * vh)) }
-    /** Optelling voor een herzaaid bootpunt: de nieuwe volger begint bij nul, de keten (bootverplaatsing) loopt door vanaf de laatste waarde. */
+    /** Offset for a re-seeded boat point: the new follower starts at zero, the chain (boat displacement) continues from the last value. */
     private var tapBase = Pt(0.0, 0.0)
     private var lastTap: BoatSample? = null
     private var tapBadRun = 0
-    /** Getikt of automatisch gezaaid? Alleen bij automatisch zijn herzaaien en [autoSeedPx] van toepassing. */
+    /** Tapped or automatically seeded? Only for automatic do re-seeding and [autoSeedPx] apply. */
     private var tapIsAuto = false
-    /** Plek (pixels van het getoonde beeld) van de eerste automatische zaaiing; null = (nog) niet gezaaid of getikt. */
+    /** Position (pixels of the displayed image) of the first automatic seeding; null = not (yet) seeded or tapped. */
     var autoSeedPx: Pt? = null; private set
     var reseeds = 0; private set
-    /** Er draait een bootpuntvolger. */
+    /** A boat-point follower is running. */
     val tapActive: Boolean get() = tap != null
-    /** De bootpuntvolger had de laatste [LOST_AFTER_FRAMES] metingen achtereen geen betrouwbare meting: tijd om te herzaaien. */
+    /** The boat-point follower had no reliable measurement for the last [LOST_AFTER_FRAMES] measurements in a row: time to re-seed. */
     val tapLost: Boolean get() = tap != null && tapBadRun >= LOST_AFTER_FRAMES
 
-    /** Zaait een bootpuntvolger op `px` (pixels van het getoonde beeld, het huidige beeld); bij herzaaien loopt de keten door. */
+    /** Seeds a boat-point follower at `px` (pixels of the displayed image, the current frame); on re-seeding the chain continues. */
     fun seedTap(px: Pt, auto: Boolean = true) {
         val old = tap != null
         if (old) { lastTap?.let { tapBase = Pt(it.tx, it.ty) }; reseeds++ } else { tapBase = Pt(0.0, 0.0); autoSeedPx = px }
@@ -60,10 +60,10 @@ class HullStep(private val vw: Int, private val vh: Int, private val rotation: I
     private var trackNs = 0L
     private var seedNs = 0L
 
-    /** `fillPrev`: de interpolatie voor het vorige (overgeslagen) beeld, die de aanroeper in dat RawFrame zet. */
+    /** `fillPrev`: the interpolation for the previous (skipped) frame, which the caller puts in that RawFrame. */
     class Result(val boat: BoatSample?, val tap: BoatSample?, val fillPrev: BoatSample? = null, val hullSkipped: Boolean = false)
 
-    /** Hoe vaak het romp-volgen draait: elk beeld, elk 2e beeld, of elk 2e beeld zolang het bootpunt betrouwbaar is (zie [LiveParams]). */
+    /** How often the hull tracking runs: every frame, every 2nd frame, or every 2nd frame as long as the boat point is reliable (see [LiveParams]). */
     enum class Stride { Every, Half, Adaptive }
     var stride = Stride.Every
     private var frameNo = 0
@@ -102,7 +102,7 @@ class HullStep(private val vw: Int, private val vh: Int, private val rotation: I
             Stride.Adaptive -> tapReliable() && !prevSkipped
         }
         frameNo++
-        // het bootpunt eerst, zodat de betrouwbaarheid van dit beeld al meetelt voor het volgende
+        // the boat point first, so that the reliability of this frame already counts for the next
         val t = tap?.let { run(it, frame, hint, false) }
         if (t != null) {
             lastTap = t; tapBadRun = if (t.ok) 0 else tapBadRun + 1
@@ -121,7 +121,7 @@ class HullStep(private val vw: Int, private val vh: Int, private val rotation: I
     val timing: HullTiming get() = HullTiming(hullNs, hullCropNs, hullFrames, tapNs, tapFrames, pyramidNs, trackNs, seedNs)
 
     companion object {
-        /** 1,5 s zonder betrouwbare meting bij 30 fps. */
+        /** 1.5 s without reliable measurement at 30 fps. */
         const val LOST_AFTER_FRAMES = 45
     }
 }

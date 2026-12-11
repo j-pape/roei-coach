@@ -10,7 +10,7 @@ class FtmsRowerParserTest {
     private fun frame(flags: Int, vararg fields: ByteArray) = bytes(le(flags, 2), *fields)
     private fun rp(b: ByteArray, t: Double) = pkt(Ftms.ROWER_DATA, b, t)
 
-    /** Echt-achtige ComModule-frame: flags 0x0B2C = afstand, pace, vermogen, energie, hartslag, verstreken tijd (+ haaltempo en -teller omdat bit 0 = 0), 20 bytes. */
+    /** Realistic ComModule frame: flags 0x0B2C = distance, pace, power, energy, heart rate, elapsed time (+ stroke rate and count because bit 0 = 0), 20 bytes. */
     private fun comModule(count: Int, spm2: Int = 48, power: Int = 180, pace: Int = 135, hr: Int = 142, elapsed: Int = 301) = frame(
         0x0B2C, le(spm2, 1), le(count, 2), le(1234, 3), le(pace, 2), le(power and 0xFFFF, 2), le(52, 2), le(600, 2), le(10, 1), le(hr, 1), le(elapsed, 2),
     )
@@ -44,17 +44,17 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun alleVeldenVolgensDeVolgordeVanDeBits() {
+    fun allFieldsInTheOrderOfTheBits() {
         val b = frame(
-            0x1FFE, le(46, 1), le(0x1234, 2), // bit 0 = 0: haaltempo (0,5 spm) en teller
-            le(50, 1), // bit 1: gemiddeld haaltempo 25,0
-            le(70000, 3), // bit 2: afstand
-            le(125, 2), le(130, 2), // bit 3, 4: pace, gemiddelde pace
-            le(200, 2), le(190, 2), // bit 5, 6: vermogen, gemiddeld vermogen
-            le(7, 1), // bit 7: weerstandsniveau (uint8 volgens GSS)
-            le(300, 2), le(900, 2), le(15, 1), // bit 8: energie totaal, per uur, per minuut
-            le(150, 1), le(85, 1), // bit 9: hartslag, bit 10: MET 8,5
-            le(1800, 2), le(600, 2), // bit 11: verstreken, bit 12: resterend
+            0x1FFE, le(46, 1), le(0x1234, 2), // bit 0 = 0: stroke rate (0.5 spm) and count
+            le(50, 1), // bit 1: average stroke rate 25.0
+            le(70000, 3), // bit 2: distance
+            le(125, 2), le(130, 2), // bit 3, 4: pace, average pace
+            le(200, 2), le(190, 2), // bit 5, 6: power, average power
+            le(7, 1), // bit 7: resistance level (uint8 per GSS)
+            le(300, 2), le(900, 2), le(15, 1), // bit 8: energy total, per hour, per minute
+            le(150, 1), le(85, 1), // bit 9: heart rate, bit 10: MET 8.5
+            le(1800, 2), le(600, 2), // bit 11: elapsed, bit 12: remaining
         )
         val f = FtmsRowerParser.parse(b)!!
         assertFalse(f.truncated)
@@ -77,7 +77,7 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun minimaleFlagsGevenAlleenHaaltempoEnTeller() {
+    fun minimalFlagsGiveOnlyStrokeRateAndCount() {
         val f = FtmsRowerParser.parse(frame(0x0000, le(40, 1), le(9, 2)))!!
         assertEquals(20.0, f.strokeRateSpm!!, 1e-9)
         assertEquals(9, f.strokeCount)
@@ -88,8 +88,8 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun moreDataFrameHeeftGeenHaalvelden() {
-        // bit 0 = 1: geen haaltempo en teller, wel afstand (bit 2) en vermogen (bit 5)
+    fun moreDataFrameHasNoStrokeFields() {
+        // bit 0 = 1: no stroke rate and count, but distance (bit 2) and power (bit 5)
         val f = FtmsRowerParser.parse(frame(0x0001 or 0x0004 or 0x0020, le(500, 3), le(150, 2)))!!
         assertTrue(f.moreData)
         assertNull(f.strokeRateSpm)
@@ -99,14 +99,14 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun negatiefVermogenIsSint16() {
+    fun negativePowerIsSint16() {
         val f = FtmsRowerParser.parse(frame(0x0020, le(40, 1), le(1, 2), le(-35 and 0xFFFF, 2)))!!
         assertEquals(-35, f.powerW)
         assertEquals(-1, FtmsRowerParser.parse(frame(0x0040, le(40, 1), le(1, 2), le(0xFFFF, 2)))!!.avgPowerW)
     }
 
     @Test
-    fun paceNulEnFfffZijnGeenWaardeHartslagNulOok() {
+    fun paceZeroAndFfffAreNoValueHeartRateZeroToo() {
         val a = FtmsRowerParser.parse(frame(0x0008 or 0x0010 or 0x0200, le(40, 1), le(1, 2), le(0, 2), le(0xFFFF, 2), le(0, 1)))!!
         assertNull(a.paceSec500)
         assertNull(a.avgPaceSec500)
@@ -117,7 +117,7 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun energieOnbeschikbaarIsNull() {
+    fun energyUnavailableIsNull() {
         val f = FtmsRowerParser.parse(frame(0x0100, le(40, 1), le(1, 2), le(0xFFFF, 2), le(0xFFFF, 2), le(0xFF, 1)))!!
         assertNull(f.energyTotalKcal)
         assertNull(f.energyPerHourKcal)
@@ -125,9 +125,9 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun afgekaptBerichtGeeftDeVeldenDieErWelWaren() {
+    fun truncatedMessageGivesTheFieldsThatWereThere() {
         val full = comModule(57)
-        val f = FtmsRowerParser.parse(full.copyOf(11))!! // vermogen (2 bytes) past er niet meer in
+        val f = FtmsRowerParser.parse(full.copyOf(11))!! // power (2 bytes) no longer fits
         assertTrue(f.truncated)
         assertEquals(57, f.strokeCount)
         assertEquals(1234, f.totalDistanceM)
@@ -139,7 +139,7 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun samenvoegenMoreDataMetVolgendBericht() {
+    fun mergingMoreDataWithNextMessage() {
         val m = FtmsMerger()
         val a = FtmsRowerParser.parse(frame(0x0001 or 0x0004, le(500, 3)))!!
         val b = FtmsRowerParser.parse(frame(0x0020, le(40, 1), le(12, 2), le(150, 2)))!!
@@ -156,19 +156,19 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun onvolledigeReeksWordtAlsOnvolledigAfgegevenZonderHaalvelden() {
+    fun incompleteSeriesIsReleasedAsIncompleteWithoutStrokeFields() {
         val m = FtmsMerger(maxGapNanos = 2_000_000_000L)
         val a = FtmsRowerParser.parse(frame(0x0001 or 0x0004, le(500, 3)))!!
         assertTrue(m.accept(a, 1_000_000_000L).isEmpty())
         val next = FtmsRowerParser.parse(frame(0x0004, le(40, 1), le(12, 2), le(510, 3)))!!
-        val out = m.accept(next, 9_000_000_000L) // veel later
+        val out = m.accept(next, 9_000_000_000L) // much later
         assertEquals(2, out.size)
         assertTrue(out[0].incomplete)
         assertNull(out[0].frame.strokeCount)
         assertEquals(500, out[0].frame.totalDistanceM)
         assertFalse(out[1].incomplete)
         assertEquals(510, out[1].frame.totalDistanceM)
-        // flush van een lopende reeks
+        // flush of a running series
         assertTrue(m.accept(a, 20_000_000_000L).isEmpty())
         assertTrue(m.flush().single().incomplete)
     }
@@ -176,9 +176,9 @@ class FtmsRowerParserTest {
     private fun strokesOf(ev: List<FtmsEvent>) = ev.filterIsInstance<FtmsEvent.Stroke>().map { it.stroke }
 
     @Test
-    fun halenUitTellerStijgingMetTelefoontijd() {
+    fun strokesFromCounterIncreaseWithPhoneTime() {
         val s = FtmsRowerSession()
-        assertTrue(strokesOf(s.accept(rp(comModule(10), 1.0))).isEmpty()) // beginstand
+        assertTrue(strokesOf(s.accept(rp(comModule(10), 1.0))).isEmpty()) // initial state
         assertTrue(strokesOf(s.accept(rp(comModule(10), 2.0))).isEmpty())
         val st = strokesOf(s.accept(rp(comModule(11, spm2 = 50, power = 210), 3.0))).single()
         assertEquals(3.0, st.phoneSec, 1e-9)
@@ -187,23 +187,23 @@ class FtmsRowerParserTest {
         assertEquals(25.0, st.spm!!, 1e-9)
         assertEquals(135.0, st.splitSec500!!, 1e-9)
         assertEquals(142, st.heartRate)
-        assertNull(st.pmTimeSec) // de tijd op het apparaat is niet bruikbaar
+        assertNull(st.pmTimeSec) // the time on the device is not usable
         assertNull(st.forceCurve)
-        // teller 65535 -> 0 is +1
+        // counter 65535 -> 0 is +1
         val w = FtmsRowerSession()
         w.accept(rp(comModule(0xFFFF), 1.0))
         assertEquals(1, strokesOf(w.accept(rp(comModule(0), 3.0))).size)
     }
 
     @Test
-    fun sprongEnTerugzettenWordenGemeldZonderTeVerzinnen() {
+    fun jumpAndResetAreReportedWithoutInventing() {
         val s = FtmsRowerSession()
         s.accept(rp(comModule(10), 1.0))
         val ev = s.accept(rp(comModule(13), 5.0))
-        val st = strokesOf(ev).single() // één haal, de tijden van de gemiste zijn onbekend
+        val st = strokesOf(ev).single() // one stroke, the times of the missed ones are unknown
         assertTrue(ErgAnomaly.COUNT_JUMP in st.anomalies)
         assertTrue(ev.filterIsInstance<FtmsEvent.Anomaly>().single().kind == ErgAnomaly.COUNT_JUMP)
-        // nieuwe training: teller begint opnieuw; geen haal bij het terugzetten, wel bij de volgende
+        // new workout: counter starts over; no stroke at the reset, but at the next one
         val r = s.accept(rp(comModule(0), 20.0))
         assertTrue(strokesOf(r).isEmpty())
         assertTrue(r.filterIsInstance<FtmsEvent>().any { it is FtmsEvent.Anomaly })
@@ -211,16 +211,16 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun tijdOpHetApparaatSpringtTerugMaarDeHalenBlijvenKloppen() {
+    fun timeOnTheDeviceJumpsBackButTheStrokesStayCorrect() {
         val s = FtmsRowerSession()
         s.accept(rp(comModule(1, elapsed = 100), 1.0))
-        val ev = s.accept(rp(comModule(2, elapsed = 40), 3.0)) // ComModule-sprong terug
+        val ev = s.accept(rp(comModule(2, elapsed = 40), 3.0)) // ComModule jump back
         assertEquals(3.0, strokesOf(ev).single().phoneSec, 1e-9)
         assertEquals(40, (ev.first() as FtmsEvent.Sample).sample.elapsedSec)
     }
 
     @Test
-    fun hetMoreDataPaarGeeftEenSampleEnEenHaal() {
+    fun theMoreDataPairGivesASampleAndAStroke() {
         val s = FtmsRowerSession()
         s.accept(rp(frame(0x0000, le(40, 1), le(5, 2)), 1.0))
         val e1 = s.accept(rp(frame(0x0001 or 0x0004, le(800, 3)), 2.0))
@@ -233,7 +233,7 @@ class FtmsRowerParserTest {
     }
 
     @Test
-    fun anderKarakteristiekOfTeKortIsUndecoded() {
+    fun otherCharacteristicOrTooShortIsUndecoded() {
         val s = FtmsRowerSession()
         assertTrue(s.accept(pkt(0x2ACD, ByteArray(10), 1.0)).single() is FtmsEvent.Undecoded)
         assertTrue(s.accept(rp(ByteArray(1), 1.0)).single() is FtmsEvent.Undecoded)

@@ -18,7 +18,7 @@ class CropTransformTest {
         assertEquals(1080, CropTransform.displayHeight(1920, 1080, 180))
     }
 
-    /** Hoekpunten: bij 90 graden kloksgewijs komt het linksboven van de bron rechtsboven in het getoonde beeld. */
+    /** Corner points: at 90 degrees clockwise the top left of the source ends up top right in the displayed image. */
     @Test
     fun cornersRoundTrip() {
         close(CropTransform.displayToSource(1.0, 0.0, 90), 0.0, 0.0)
@@ -34,11 +34,11 @@ class CropTransformTest {
         assertArrayClose(doubleArrayOf(960.0, 270.0, 1152.0, 486.0), r, 1e-9)
     }
 
-    /** Een kader rechtsboven in een portretbeeld (bron 1920x1080 liggend, 90 graden) ligt in de bron linksboven. */
+    /** A frame top right in a portrait image (source 1920x1080 landscape, 90 degrees) lies top left in the source. */
     @Test
     fun sourceRectRotated90() {
         val r = CropTransform.sourceRect(Roi(0.8, 0.0, 0.2, 0.1), 1920, 1080, 90)
-        // getoond 1080 x 1920; de bron is (x, y) = (v, 1-u): x 0..0.1, y 0..0.2
+        // displayed 1080 x 1920; the source is (x, y) = (v, 1-u): x 0..0.1, y 0..0.2
         assertArrayClose(doubleArrayOf(0.0, 0.0, 0.1 * 1920, 0.2 * 1080), r, 1e-9)
     }
 }

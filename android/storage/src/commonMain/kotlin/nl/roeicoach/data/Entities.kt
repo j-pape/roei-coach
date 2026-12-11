@@ -7,64 +7,64 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * Een bewaarde analyse ("sessie"): een galerij-analyse of een live-opname. De volledige per-frame-uitkomst staat in een bestand naast de database
- * (`rawFile`, zie [RawStore]); hier staat wat nodig is voor de lijst, het overzicht en het vergelijken met andere sessies.
- * Versie 2 van het schema (1 -> 2: `selectionJson`); wijzigingen gaan via een migratie in [Migrations].
+ * A saved analysis ("session"): a gallery analysis or a live recording. The full per-frame outcome lives in a file next to the database
+ * (`rawFile`, see [RawStore]); this holds what is needed for the list, the overview and comparing with other sessions.
+ * Version 2 of the schema (1 -> 2: `selectionJson`); changes go through a migration in [Migrations].
  */
 @Entity(tableName = "sessions")
 data class SessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** Tijdstip van de analyse (ms sinds 1970). */
+    /** Time of the analysis (ms since 1970). */
     val createdAt: Long,
-    /** "gallery" of "live". */
+    /** "gallery" or "live". */
     val source: String,
     val videoUri: String,
     val videoName: String,
-    /** Naam door de coach gegeven (bijv. de roeier); null = toon de videonaam. */
+    /** Name given by the coach (e.g. the rower); null = show the video name. */
     val name: String? = null,
-    /** Lengte van de roeier in cm (optioneel): voor het omrekenen van T (romplengte) naar meters. */
+    /** Height of the rower in cm (optional): for converting T (trunk length) to metres. */
     val riderHeightCm: Int? = null,
     val videoWidth: Int,
     val videoHeight: Int,
     val videoRotation: Int,
     val durationSec: Double,
     val fps: Double,
-    /** Startkader van de volgcamera (genormaliseerd) en het tijdstip waarop de analyse begon. */
+    /** Start frame of the tracking camera (normalised) and the time at which the analysis began. */
     val roiX: Double, val roiY: Double, val roiW: Double, val roiH: Double,
     val startSec: Double,
-    /** Voetenbord: "auto", "tap" (door de coach getikt) of "none". Met het punt in pixels van het getoonde beeld. */
+    /** Foot stretcher: "auto", "tap" (tapped by the coach) or "none". With the point in pixels of the displayed image. */
     val footMode: String,
     val footTapX: Double?, val footTapY: Double?,
-    /** Analyse-instellingen als JSON (methode, modus, romp-volgen, delegate, ...). */
+    /** Analysis settings as JSON (method, mode, hull tracking, delegate, ...). */
     val settingsJson: String,
     val appVersion: String,
-    /** Versie van de rekenregels waarmee de samenvatting en de kentallen zijn berekend ([SessionStore.ANALYSIS_VERSION]). */
+    /** Version of the calculation rules with which the summary and the metrics were computed ([SessionStore.ANALYSIS_VERSION]). */
     val analysisVersion: Int,
-    /** Bestand met de ruwe per-frame-analyse, relatief aan de sessiemap van de app. */
+    /** File with the raw per-frame analysis, relative to the session folder of the app. */
     val rawFile: String,
     val thumbFile: String?,
-    // samenvatting (lijst)
+    // summary (list)
     val strokeCount: Int,
     val reliableCount: Int,
     val meanSpm: Double?,
     val spmStd: Double?,
     val hasGps: Boolean,
-    /** Mediane romplengte in beeldpixels (kwaliteit van het beeld). */
+    /** Median trunk length in image pixels (quality of the image). */
     val torsoPx: Double?,
-    /** Gemiddelde kentallen over de betrouwbare halen (id -> waarde), de spreiding en het gemiddelde O-diagram, als JSON; voor het vergelijken van sessies. */
+    /** Mean metrics over the reliable strokes (id -> value), the spread and the mean O-diagram, as JSON; for comparing sessions. */
     val kpiMeanJson: String?,
     val kpiSpreadJson: String?,
     val odiagramJson: String?,
-    /** Door de coach gekozen halen voor het gemiddelde (JSON-array van indexen); null = automatisch (de 5 meest consistente). Sinds schema 2. */
+    /** Strokes chosen by the coach for the mean (JSON array of indices); null = automatic (the 5 most consistent). Since schema 2. */
     val selectionJson: String? = null,
-    /** Bootsoort van een ploegsessie ("1x", "2x", "4x", en sinds 0.5.1 "2-", "4-", "4+", "8+"); null = een gewone sessie van één roeier. De sessie zelf is dan de slag (plaats 0). Sinds schema 3. */
+    /** Boat type of a crew session ("1x", "2x", "4x", and since 0.5.1 "2-", "4-", "4+", "8+"); null = an ordinary session of a single rower. The session itself is then the stroke seat (seat 0). Since schema 3. */
     val boatType: String? = null,
-    /** Kijkhoek van de opname: "zijaanzicht" (standaard) of "bovenaanzicht" (drone, experimenteel). Sinds schema 5. */
+    /** Viewing angle of the recording: "zijaanzicht" (side view, default) or "bovenaanzicht" (top view, drone, experimental). Since schema 5. */
     @ColumnInfo(defaultValue = "zijaanzicht") val viewMode: String = VIEW_SIDE,
     /**
-     * Ergometer (schema 6, alleen bij een opname in de Ergometer-stand; anders allemaal null/0): soort apparaat (`ErgDeviceKind`, bv. "PM5" of "DEMO_PM5"), naam, firmware, de
-     * synchronisatiemethode ("EXACT" of "PER_STROKE"), de berekende synchronisatie als JSON (offset, drift, kwaliteit, klokgegevens van het zijspoor), de handmatige schuif in ms
-     * (apart bewaard: de speler wijzigt die), het ruwe log relatief aan de sessiemap (`erg-raw.jsonl.gz`) en de versie van de erg-analyse waarmee de rijen in `erg_strokes` zijn berekend.
+     * Ergometer (schema 6, only for a recording in Ergometer mode; otherwise all null/0): kind of device (`ErgDeviceKind`, e.g. "PM5" or "DEMO_PM5"), name, firmware, the
+     * synchronisation method ("EXACT" or "PER_STROKE"), the computed synchronisation as JSON (offset, drift, quality, clock data of the side track), the manual offset in ms
+     * (stored separately: the player changes it), the raw log relative to the session folder (`erg-raw.jsonl.gz`) and the version of the erg analysis with which the rows in `erg_strokes` were computed.
      */
     val ergKind: String? = null,
     val ergName: String? = null,
@@ -75,19 +75,19 @@ data class SessionEntity(
     val ergFile: String? = null,
     @ColumnInfo(defaultValue = "0") val ergAnalysisVersion: Int = 0,
     /**
-     * Stand van de analyse (schema 7): [ANALYSIS_DONE] (standaard; ook alle sessies van voor 0.8.0) of [ANALYSIS_PENDING] = een opname uit Live of de Ergometer-stand die nog niet met het zware model
-     * is geanalyseerd. Het resultaat in de rij en het ruwe bestand is dan alleen het live-resultaat; de lijst en het sessiescherm tonen "nog niet geanalyseerd" met een knop "Analyseer".
+     * State of the analysis (schema 7): [ANALYSIS_DONE] (default; also all sessions from before 0.8.0) or [ANALYSIS_PENDING] = a recording from Live or Ergometer mode that has not yet been analysed with the heavy model.
+     * The result in the row and the raw file is then only the live result; the list and the session screen show "nog niet geanalyseerd" (not yet analysed) with an "Analyseer" (Analyse) button.
      */
     @ColumnInfo(defaultValue = "done") val analysisState: String = ANALYSIS_DONE,
 ) {
-    /** Wacht op de analyse van de opgeslagen video (zie [analysisState]). */
+    /** Waiting for the analysis of the saved video (see [analysisState]). */
     val needsAnalysis: Boolean get() = analysisState == ANALYSIS_PENDING
 }
 
 const val ANALYSIS_DONE = "done"
 const val ANALYSIS_PENDING = "pending"
 
-/** Bron van een sessie: een analyse van een video uit de galerij, of een live-opname. */
+/** Source of a session: an analysis of a video from the gallery, or a live recording. */
 const val SOURCE_GALLERY = "gallery"
 const val SOURCE_LIVE = "live"
 
@@ -102,40 +102,40 @@ const val VIEW_TOP = "bovenaanzicht"
 data class StrokeEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val sessionId: Long,
-    /** Volgnummer in de sessie (0-gebaseerd). */
+    /** Sequence number in the session (0-based). */
     val idx: Int,
     val catchSec: Double,
     val finishSec: Double,
     val nextCatchSec: Double,
     val spm: Double,
     val reliable: Boolean,
-    /** Redenen van "onzeker" (codes van de haalbeoordeling), komma-gescheiden. */
+    /** Reasons for "uncertain" (codes of the stroke assessment), comma-separated. */
     val reasons: String,
-    /** Bootbron van de haal: "hull", "tap" of "hipMean". */
+    /** Boat source of the stroke: "hull", "tap" or "hipMean". */
     val boatSource: String?,
-    /** Volgorde-oordeel in de drive en de recover ("ok", "early", "unknown") en de zekerheid ("firm", "tentative", "none"). */
+    /** Sequence verdict in the drive and the recovery ("ok", "early", "unknown") and the certainty ("firm", "tentative", "none"). */
     val driveOrder: String?,
     val recoveryOrder: String?,
     val orderStatement: String?,
-    /** Volgorde-timing in ms (piek- en starttijden, afwijkingen) als JSON. */
+    /** Sequence timing in ms (peak and start times, deviations) as JSON. */
     val sequenceJson: String?,
-    /** Segmentprofiel (benen, rug, armen) op 101 punten van catch tot volgende catch, als JSON `{"legs":[..],"trunk":[..],"arms":[..]}` (null = ontbreekt). */
+    /** Segment profile (legs, back, arms) on 101 points from catch to next catch, as JSON `{"legs":[..],"trunk":[..],"arms":[..]}` (null = missing). */
     val profileJson: String?,
-    /** Kentallen van de haal (id -> waarde) als JSON; null als de haal geen geldige handvatbaan heeft. */
+    /** Metrics of the stroke (id -> value) as JSON; null if the stroke has no valid handle path. */
     val kpiJson: String?,
     val kneeCatchDeg: Double?,
     val kneeFinishDeg: Double?,
     val trunkCatchDeg: Double?,
     val trunkFinishDeg: Double?,
-    /** Sliderlengte (heupverplaatsing in de drive) in T. */
+    /** Slide length (hip displacement in the drive) in T. */
     val slideT: Double?,
     val gpsSpeedMps: Double?,
     val gpsSplitSec: Double?,
 )
 
 /**
- * Plaats in een ploegsessie (schema 3). Plaats 0 is de slag en deelt het ruwe bestand van de sessie (`rawFile` leeg); de andere plaatsen hebben elk hun eigen
- * `raw.json.gz` in de sessiemap. `direction`, `vetoed` en `missing` zijn de uitkomsten van het ploeg-volgen die de rekenkern bij het heropenen nodig heeft.
+ * Seat in a crew session (schema 3). Seat 0 is the stroke seat and shares the raw file of the session (`rawFile` empty); the other seats each have their own
+ * `raw.json.gz` in the session folder. `direction`, `vetoed` and `missing` are the outcomes of the crew tracking that the calculation core needs on reopening.
  */
 @Entity(
     tableName = "seats",
@@ -145,7 +145,7 @@ data class StrokeEntity(
 data class SeatEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val sessionId: Long,
-    /** 0 = slag, daarna richting de boeg. */
+    /** 0 = stroke seat, then toward the bow. */
     val seat: Int,
     val label: String,
     val rawFile: String,
@@ -153,13 +153,13 @@ data class SeatEntity(
     val vetoed: Int,
     val missing: Int,
     val detectedFraction: Double,
-    /** Kant van de riem (boordroeien, schema 4): "port" (bakboord), "starboard" (stuurboord) of "none" (skullen). */
+    /** Side of the oar (sweep rowing, schema 4): "port", "starboard" or "none" (sculling). */
     @androidx.room.ColumnInfo(defaultValue = "none") val oarSide: String = "none",
 )
 
 /**
- * Eén haal van de ergometer (schema 6). Alles wat het apparaat niet leverde is null. `videoStartSec` = begin van de haal in videotijd (PM5: begin van de krachtcurve; FTMS: geschatte inpik),
- * zonder de handmatige schuif; `videoStrokeIdx` = de gekoppelde haal uit de video-analyse (index in `strokes.idx`). De krachtcurve staat als compacte JSON in `curveJson`.
+ * One stroke of the ergometer (schema 6). Everything the device did not supply is null. `videoStartSec` = start of the stroke in video time (PM5: start of the force curve; FTMS: estimated catch),
+ * without the manual offset; `videoStrokeIdx` = the linked stroke from the video analysis (index in `strokes.idx`). The force curve is stored as compact JSON in `curveJson`.
  */
 @Entity(
     tableName = "erg_strokes",
@@ -185,12 +185,12 @@ data class ErgStrokeEntity(
     val spm: Double?,
     val heartRate: Int?,
     val dragFactor: Int?,
-    /** Afwijkingen (`ErgAnomaly`), komma-gescheiden. */
+    /** Anomalies (`ErgAnomaly`), comma-separated. */
     val anomalies: String,
     val videoStartSec: Double?,
     val videoStrokeIdx: Int?,
     val curveJson: String?,
 )
 
-/** Standaardwaarden van [SessionEntity] voor tests en migraties. */
+/** Default values of [SessionEntity] for tests and migrations. */
 object SessionEntityDefaults { const val viewMode = VIEW_SIDE }

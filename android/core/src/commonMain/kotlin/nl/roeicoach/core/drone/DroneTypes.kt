@@ -1,14 +1,14 @@
-// Drone-modus (fase 5b, bovenaanzicht, EXPERIMENTEEL, alleen skiff): types. Port van lab/src/drone/types.ts.
-// Conventies: beeld x rechts / y omlaag (pixels); bootkader u = stuurboord, v = boeg;
-// riemhoek volgens Kleshnev: 0 graden = loodrecht op de boot, positief = blad naar achteren, catch = meest negatief, finish = meest positief.
+// Drone mode (phase 5b, top view, EXPERIMENTAL, skiff only): types. Port of lab/src/drone/types.ts.
+// Conventions: image x right / y down (pixels); boat frame u = starboard, v = bow;
+// oar angle according to Kleshnev: 0 degrees = perpendicular to the boat, positive = blade towards the stern, catch = most negative, finish = most positive.
 package nl.roeicoach.core.drone
 
 data class Vec2(val x: Double, val y: Double)
 
-/** Stuurboord = rechts kijkend naar de boeg (+1), bakboord = links (-1). */
+/** Starboard = right when looking towards the bow (+1), port = left (-1). */
 enum class OarSide(val sign: Int) { PORT(-1), STARBOARD(1) }
 
-/** Grijswaardenbeeld, rij voor rij; `data[y * w + x]` is een ongetekende byte. Het frame mag niet hergebruikt worden na `next()` (de analyse bewaart verwijzingen). */
+/** Grayscale image, row by row; `data[y * w + x]` is an unsigned byte. The frame must not be reused after `next()` (the analysis keeps references). */
 class GrayFrame(val w: Int, val h: Int, val data: ByteArray) {
     fun at(i: Int): Int = data[i].toInt() and 0xFF
 }
@@ -16,13 +16,13 @@ class GrayFrame(val w: Int, val h: Int, val data: ByteArray) {
 data class BoatPose(
     val cx: Double,
     val cy: Double,
-    /** Richting naar de boeg in beeld, radialen (atan2(dy, dx), y omlaag). */
+    /** Direction towards the bow in the image, radians (atan2(dy, dx), y down). */
     val axisRad: Double,
     val lengthPx: Double,
     val widthPx: Double,
-    /** 0..1: zekerheid van de rompdetectie. */
+    /** 0..1: certainty of the hull detection. */
     val quality: Double,
-    /** Mediane helderheid van de rompdelen boven het lokale gemiddelde (grijswaarden). */
+    /** Median brightness of the hull parts above the local mean (gray values). */
     val contrast: Double,
 )
 
@@ -47,11 +47,11 @@ data class OarStroke(
     val finishDeg: Double,
     /** finish - catch (graden). */
     val arcDeg: Double,
-    /** Tijd tot de volgende catch (s), null bij de laatste haal. */
+    /** Time to the next catch (s), null for the last stroke. */
     val periodSec: Double?,
 )
 
-/** Hoekreeks van één riem; `angleDeg[i]` is NaN als niet gemeten. */
+/** Angle series of one oar; `angleDeg[i]` is NaN if not measured. */
 class OarTrack(
     val seat: Int,
     val side: OarSide,
@@ -88,7 +88,7 @@ class DroneResult(
     val refLengthPx: Double,
     val poses: List<BoatPose>,
     val valid: BooleanArray,
-    /** Koers (graden, doorlopend) van de rompas in beeld; NaN als de romp niet betrouwbaar is. */
+    /** Heading (degrees, continuous) of the hull axis in the image; NaN if the hull is not reliable. */
     val headingDeg: DoubleArray,
     val oars: List<OarTrack>,
     val spm: Double?,

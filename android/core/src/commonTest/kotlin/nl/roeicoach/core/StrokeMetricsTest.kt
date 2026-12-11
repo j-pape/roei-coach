@@ -13,7 +13,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
-/** Spiegel van lab/tests/strokeMetrics.test.ts en sequence.test.ts: dezelfde synthetische sinusbaan met analytische verwachtingen. */
+/** Mirror of lab/tests/strokeMetrics.test.ts and sequence.test.ts: the same synthetic sine track with analytical expectations. */
 class StrokeMetricsTest {
     private val fps = 30
     private val dr = 1.0
@@ -46,7 +46,7 @@ class StrokeMetricsTest {
 
     private fun near(expected: Double, actual: Double?, tol: Double) {
         assertNotNull(actual)
-        assertTrue(kotlin.math.abs(expected - actual!!) <= tol, "verwacht $expected +- $tol, kreeg $actual")
+        assertTrue(kotlin.math.abs(expected - actual!!) <= tol, "expected $expected +- $tol, got $actual")
     }
 
     @Test
@@ -125,8 +125,8 @@ class StrokeMetricsTest {
         val place = dr * acos(1 - 0.05 * PI / dr) / PI * 1000
         val extract = rc * acos(1 - 0.05 * PI / dr) / PI * 1000
         assertTrue(r.valid)
-        assertTrue(abs(r.kpis["placementMs"]!! - place) < 3, "plaatsing ${r.kpis["placementMs"]} vs $place")
-        assertTrue(abs(r.kpis["extractionMs"]!! - extract) < 3, "uitdraai ${r.kpis["extractionMs"]} vs $extract")
+        assertTrue(abs(r.kpis["placementMs"]!! - place) < 3, "placement ${r.kpis["placementMs"]} vs $place")
+        assertTrue(abs(r.kpis["extractionMs"]!! - extract) < 3, "extraction ${r.kpis["extractionMs"]} vs $extract")
     }
 
     @Test
@@ -155,7 +155,7 @@ class StrokeMetricsTest {
         assertEquals(PhaseCalibrations.HAND, PhaseCalibrations.forMethod(StrokeMethod.Hand))
     }
 
-    // ---- volgorde en timing ----
+    // ---- sequence and timing ----
 
     private val points = 201
     private val c0 = 10.0
@@ -194,10 +194,10 @@ class StrokeMetricsTest {
         assertEquals(SequenceVerdict.Early, trunk.drive)
         assertEquals(listOf(SequenceFindingKind.TrunkBeforeLegs), trunk.driveFindings.map { it.kind })
         near(80.0, trunk.driveFindings[0].leadMs, 1.0)
-        assertFalse(trunk.driveFindings[0].firm) // 80 ms: alleen "mogelijk"
+        assertFalse(trunk.driveFindings[0].firm) // 80 ms: only "possible"
         assertTrue(sequenceTiming(profile(listOf(40.0, 60.0, 30.0), listOf(80.0, 50.0, 20.0))).driveFindings[0].firm) // 100 ms
         assertEquals(listOf(SequenceFindingKind.ArmsBeforeLegs), sequenceTiming(profile(listOf(40.0, 60.0, 30.0), listOf(80.0, 50.0, 20.0))).driveFindings.map { it.kind })
-        assertEquals(SequenceVerdict.Ok, sequenceTiming(profile(listOf(40.0, 38.0, 75.0), listOf(80.0, 50.0, 20.0))).drive) // 20 ms: binnen de marge
+        assertEquals(SequenceVerdict.Ok, sequenceTiming(profile(listOf(40.0, 38.0, 75.0), listOf(80.0, 50.0, 20.0))).drive) // 20 ms: within the margin
         val slide = sequenceTiming(profile(listOf(25.0, 50.0, 75.0), listOf(20.0, 50.0, 80.0)))
         assertEquals(SequenceVerdict.Early, slide.recovery)
         assertEquals(2, slide.recoveryFindings.size)

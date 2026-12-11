@@ -1,7 +1,7 @@
-// Correspondeert met lab/src/analysis/strokeAssess.ts
-// Plausibiliteit van het bootkader per slag: een onafhankelijke vertrouwensbron naast de eigen ok-vlag van het romp-volgen
-// (dat kan met overtuiging fout zitten). Per slag worden het hull-kader en het heupgemiddelde-kader beide getoetst; het hull-kader
-// wint als het slaagt, het heupgemiddelde als alleen dat slaagt, en anders is de slag onzeker.
+// Corresponds to lab/src/analysis/strokeAssess.ts
+// Plausibility of the boat frame per stroke: an independent source of trust next to the own ok flag of the hull tracking
+// (which can be convincingly wrong). Per stroke the hull frame and the hip-average frame are both tested; the hull frame
+// wins if it passes, the hip average if only that one passes, and otherwise the stroke is uncertain.
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -9,7 +9,7 @@ import kotlin.math.acos
 import kotlin.math.PI
 import kotlin.math.hypot
 
-/** Codes van de controles; de teksten staan in de UI (strings.xml). */
+/** Codes of the checks; the texts live in the UI (strings.xml). */
 enum class CheckCode(val id: String) {
     SlideShort("slideShort"), SlideLong("slideLong"), LegsNotExtended("legsNotExtended"), CatchTooOpen("catchTooOpen"),
     HipNotMonotonic("hipNotMonotonic"), AnchorMoves("anchorMoves"), FewMeasurements("fewMeasurements"), LegsUncertain("legsUncertain"),
@@ -17,7 +17,7 @@ enum class CheckCode(val id: String) {
 
 class PlausibilityResult(val codes: MutableList<CheckCode>, val metrics: QualityMetrics)
 
-/** Mediaan met de bovenste middelste waarde (zoals in strokeAssess.ts); null bij een lege lijst. */
+/** Median taking the upper middle value (as in strokeAssess.ts); null for an empty list. */
 private fun medianUpper(a: List<Double>): Double? = if (a.isEmpty()) null else a.sorted()[a.size shr 1]
 
 private fun kneeAngle(hip: Pt, knee: Pt, foot: Pt): Double {
@@ -31,8 +31,8 @@ private fun kneeAngle(hip: Pt, knee: Pt, foot: Pt): Double {
 }
 
 /**
- * Toetst één slag in één bootkader. Heupverplaatsing en -monotonie in bootcoördinaten (heup - kader), kniehoeken uit het been-IK-model
- * met dat kader, en de spreiding van de zekere enkels in bootcoördinaten (het voetpunt moet stilstaan).
+ * Tests one stroke in one boat frame. Hip displacement and monotonicity in boat coordinates (hip - frame), knee angles from the leg IK model
+ * with that frame, and the spread of the certain ankles in boat coordinates (the foot point must stand still).
  */
 fun strokePlausibility(
     frames: List<Frame>, personIndex: Int, side: Side, direction: Direction, width: Double, height: Double,
@@ -54,7 +54,7 @@ fun strokePlausibility(
     var monotonic: Double? = null
     var ankleSpreadT: Double? = null
     val codes = ArrayList<CheckCode>()
-    // voortgang in de driverichting (boot-x van de heup, positief = van de voeten af)
+    // progress in the drive direction (boat x of the hip, positive = away from the feet)
     val prog = ArrayList<Sample>()
     for (i in drive) { val h = hipAt(i); if (h != null) prog.add(Sample(times[i], (-direction * (h.x - boat.offset[i].x)) / T)) }
     if (prog.size >= 5) {
@@ -83,7 +83,7 @@ fun strokePlausibility(
     catchKneeDeg = angAt(cy.catchSec)
     if (finishKneeDeg != null && finishKneeDeg < p.finishKneeMinDeg) codes.add(CheckCode.LegsNotExtended)
     if (catchKneeDeg != null && catchKneeDeg > p.catchKneeMaxDeg) codes.add(CheckCode.CatchTooOpen)
-    // voetenbord: spreiding van het gevolgde bootpunt (tap-meting) t.o.v. de romp in de boot; zonder gemeten punt (of zonder romp-kader) de enkel
+    // foot stretcher: spread of the tracked boat point (tap measurement) relative to the hull in the boat; without a measured point (or without a hull frame) the ankle
     var pointDone = false
     if (p.footPointSpread && boat.source == BoatKind.Hull) {
         val dx = ArrayList<Double>()
@@ -96,7 +96,7 @@ fun strokePlausibility(
             pointDone = true
         }
     }
-    // voetanker: zekere enkels in bootcoördinaten (alleen als de enkel betrouwbaar is)
+    // foot anchor: certain ankles in boat coordinates (only if the ankle is reliable)
     val ax = ArrayList<Double>()
     for (i in whole) {
         val q = frames[i].persons.getOrNull(personIndex)?.smoothed
@@ -113,13 +113,13 @@ fun strokePlausibility(
 
 class AssessedStrokes(
     val profiles: List<CycleProfile>,
-    /** Hull-kader (of de terugval daarvan) voor de hele clip, het kader uit het getikte punt (null zonder tik) en het heupgemiddelde-kader. */
+    /** Hull frame (or its fallback) for the whole clip, the frame from the tapped point (null without a tap) and the hip-average frame. */
     val boat: BoatFrame,
     val tapBoat: BoatFrame?,
     val hipBoat: BoatFrame,
-    /** Het beenmodel zoals getoond: per slag hull-anker, getikt punt of terugval op het heupgemiddelde (zie Legs.kt). */
+    /** The leg model as shown: per stroke hull anchor, tapped point or fallback to the hip average (see Legs.kt). */
     val legs: LegModel,
-    /** De segmentreeks waaruit het profiel van elke slag komt (gekozen bron per slag); voor de kentallen (StrokeMetrics.kt). */
+    /** The segment series from which the profile of each stroke comes (chosen source per stroke); for the metrics (StrokeMetrics.kt). */
     val series: List<SegmentSeries> = emptyList(),
 )
 
@@ -128,17 +128,17 @@ private class MeasuredBoat(val kind: BoatKind, val boat: BoatFrame, val ser: Seg
 }
 
 /**
- * Profielen per slag met kwaliteit en gekozen bron. Per slag worden de gemeten kaders in prioriteit getoetst (romp, dan het getikte
- * punt: ok-aandeel + plausibiliteit); het eerste dat slaagt wint (bron 'hull' of 'tap'). Faalt elk gemeten kader maar slaagt het
- * heupgemiddelde-kader op alle controles, dan wordt het profiel uit het heupgemiddelde genomen (bron 'hipMean'); anders blijft het profiel
- * van het eerste gemeten kader staan en is de slag onzeker (`reliable = false`) met de gefaalde controles in `checks`.
- * `tapPoint` = het getikte voetpunt (volledig-frame-pixels op het eerste frame), alleen voor het voetanker van het beenmodel.
+ * Profiles per stroke with quality and chosen source. Per stroke the measured frames are tested in priority order (hull, then the tapped
+ * point: ok share + plausibility); the first that passes wins (source 'hull' or 'tap'). If every measured frame fails but the
+ * hip-average frame passes all checks, the profile is taken from the hip average (source 'hipMean'); otherwise the profile of the
+ * first measured frame stays and the stroke is uncertain (`reliable = false`) with the failed checks in `checks`.
+ * `tapPoint` = the tapped foot point (full-frame pixels on the first frame), only for the foot anchor of the leg model.
  */
 fun assessedProfiles(
     frames: List<Frame>, personIndex: Int, side: Side, direction: Direction, width: Double, height: Double, minVisibility: Double,
     cycles: List<Cycle>, bp: BoatParams = DEFAULT_BOAT_PARAMS, segP: SegmentParams = DEFAULT_SEGMENT_PARAMS, legP: LegModelParams = DEFAULT_LEG_PARAMS,
     tapPoint: Pt? = null,
-    /** Bron-naam en confidence-schaal van het getikte-punt-kader (automatisch gezaaid bootpunt: "tap-auto", lager vertrouwen). */
+    /** Source name and confidence scale of the tapped-point frame (automatically seeded boat point: "tap-auto", lower trust). */
     tapSourceLabel: String? = null,
     tapConfidenceScale: Double = 1.0,
 ): AssessedStrokes {
@@ -148,7 +148,7 @@ fun assessedProfiles(
     val times = frames.map { it.timeSec }
     val catches = cycles.map { it.catchSec }
     val extra = LegExtra(tapBoat, tapPoint)
-    // gemeten kaders in prioriteitsvolgorde, elk met zijn eigen zuivere beenmodel (zonder terugval: anders maskeert de terugval de controle zelf)
+    // measured frames in priority order, each with its own pure leg model (without fallback: otherwise the fallback masks the check itself)
     val measured = listOf(BoatKind.Hull to boat, BoatKind.Tap to tapBoat)
         .filter { (kind, b) -> b != null && b.source == kind }
         .map { (kind, b) ->
@@ -169,7 +169,7 @@ fun assessedProfiles(
     val pDefault = measured.firstOrNull()?.profiles
         ?: cycleProfiles(serHull0, cycles, segP, CYCLE_POINTS) { c -> strokeQuality(boat, times, c.catchSec, c.finishSec, c.nextCatchSec, bp) }
     val pHip = cycleProfiles(serHip, cycles, segP, CYCLE_POINTS, null)
-    // anker per slag (de voeten): gekozen referentie en onzekerheid, los van de bronkeuze voor de segmentprofielen
+    // anchor per stroke (the feet): chosen reference and uncertainty, independent of the source choice for the segment profiles
     fun legsOf(cy: Cycle): LegsQuality? {
         val st = lmShow.strokes.firstOrNull { abs(it.startSec - cy.catchSec) < 1e-6 }
         return if (st != null) LegsQuality(st.source, st.uncertain) else null
@@ -180,7 +180,7 @@ fun assessedProfiles(
         chosen.add(measured.firstOrNull()?.ser ?: serHull0)
         val legs = legsOf(cy)
         val q = ph.quality!!.copy(legs = legs)
-        // geen enkel bootkader geeft een mogelijk been (heup-voet-afstand buiten het bereik van het been): de slag is onzeker
+        // no measured boat frame gives a possible leg (hip-foot distance outside the range of the leg): the stroke is uncertain
         fun finish(r: CycleProfile): CycleProfile {
             if (legs?.uncertain != true || r.quality == null) return r
             return r.copy(quality = r.quality.copy(reliable = false, checks = (r.quality.checks ?: emptyList()) + CheckCode.LegsUncertain.id))

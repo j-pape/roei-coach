@@ -1,6 +1,6 @@
-// :storage = opslag en database (fase 9b-5): Room KMP (sessies en halen), Okio-bestandsopslag (ruw bestand, zijspoor, erg-log) en de kleine JSON-laag daarvoor.
-// Geen Compose: alleen :core plus Room/Okio. Targets: android (framework-SQLite, het bestaande gedrag), jvm (voor tests: gebundelde SQLite op Linux),
-// iosArm64/iosSimulatorArm64 (gebundelde SQLite), linuxX64 (alleen om Kotlin/Native lokaal te toetsen).
+// :storage = storage and database (phase 9b-5): Room KMP (sessions and strokes), Okio file storage (raw file, sidecar, erg log) and the small JSON layer for that.
+// No Compose: only :core plus Room/Okio. Targets: android (framework SQLite, the existing behaviour), jvm (for tests: bundled SQLite on Linux),
+// iosArm64/iosSimulatorArm64 (bundled SQLite), linuxX64 (only to check Kotlin/Native locally).
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -13,7 +13,7 @@ kotlin {
     androidLibrary {
         namespace = "nl.roeicoach.storage"
         compileSdk {
-            version = release(37) { minorApiLevel = 1 } // gelijk aan :app en :shared
+            version = release(37) { minorApiLevel = 1 } // same as :app and :shared
         }
         minSdk = 29
     }
@@ -22,7 +22,7 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
-    // Alleen om Kotlin/Native ook zonder Mac te kunnen controleren (compileren en de tests draaien in Docker/Linux); niet in de app.
+    // Only to be able to check Kotlin/Native without a Mac too (compiling and running the tests happen in Docker/Linux); not in the app.
     linuxX64()
 
     compilerOptions {
@@ -54,12 +54,12 @@ kotlin {
 }
 
 ksp {
-    // schema's van de Room-database in git, voor migratietests (zie data/AppDatabase.kt); dezelfde map en bestandsnamen als vóór de verhuizing uit :app
+    // schemas of the Room database in git, for migration tests (see data/AppDatabase.kt); same directory and file names as before the move out of :app
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {
-    // Room-compiler per target (KSP); de iOS-configuraties bestaan alleen als het target op dit platform actief is (op Linux slaat Kotlin ze over)
+    // Room compiler per target (KSP); the iOS configurations only exist if the target is active on this platform (on Linux Kotlin skips them)
     add("kspAndroid", libs.room.compiler)
     add("kspJvm", libs.room.compiler)
     listOf("kspIosArm64", "kspIosSimulatorArm64", "kspLinuxX64").forEach { name ->

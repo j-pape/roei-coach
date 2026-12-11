@@ -1,17 +1,17 @@
-// Correspondeert met lab/src/analysis/pipeline.ts
+// Corresponds to lab/src/analysis/pipeline.ts
 package nl.roeicoach.core
 
 class VideoSize(val width: Double, val height: Double)
 
 class Derived(
     val tracks: List<Track>,
-    /** Halen van track 0 (de enige persoon voorlopig). */
+    /** Strokes of track 0 (the only person for now). */
     val strokes: StrokeResult,
 )
 
 val EMPTY_STROKES = StrokeResult(emptyList(), emptyList(), emptyList())
 
-/** Afgeleide data uit gladgestreken frames: zijde, richting, signalen, halen. */
+/** Derived data from smoothed frames: side, direction, signals, strokes. */
 fun derive(frames: List<Frame>, size: VideoSize, params: AnalysisParams): Derived {
     val slots = frames.fold(0) { n, f -> maxOf(n, f.persons.size) }
     val tracks = ArrayList<Track>()
@@ -55,7 +55,7 @@ fun derive(frames: List<Frame>, size: VideoSize, params: AnalysisParams): Derive
         }
     }
     if (first != null && strokes.strokes.isNotEmpty()) {
-        // robuuste SPM: periode uit de autocorrelatie van het cyclussignaal (ook bij de handmethode), zie Tempo.kt
+        // robust SPM: period from the autocorrelation of the cycle signal (also with the manual method), see Tempo.kt
         val c = params.strokes.cycle
         val inp = cycleInputs(
             frames, first.personIndex, first.side, first.direction, size.width, size.height, params.signals.minVisibility,
@@ -72,7 +72,7 @@ fun derive(frames: List<Frame>, size: VideoSize, params: AnalysisParams): Derive
 
 class Analysis(val frames: List<Frame>, val derived: Derived)
 
-/** Volledige keten: One Euro op de ruwe landmarks, daarna `derive`. */
+/** Full chain: One Euro on the raw landmarks, then `derive`. */
 fun analyse(raw: List<RawFrame>, size: VideoSize, params: AnalysisParams): Analysis {
     val frames = smoothFrames(raw, params.smoothing)
     return Analysis(frames, derive(frames, size, params))

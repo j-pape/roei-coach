@@ -6,11 +6,11 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * Fase 3, prestatie en kwaliteit van de live-aanpak op de golden data (dezelfde invoer als de app: ruwe landmarks + romp- en bootpunt-metingen):
- *  1. rekentijd van de rekenkern op een glijdend venster (de live-momentopname), per stap;
- *  2. gesimuleerde subsampling van het romp-volgen (elk 2e beeld, met interpolatie van het overgeslagen beeld, zie [fillSkippedBoat])
- *     tegenover de volle rate: betrouwbare halen en terugval van het been. Rapport in build/golden-report/live-window.txt.
- * Let op: dit simuleert alleen de rekenkern (gaten opvullen). Het echte effect op de pixelvolger zelf staat in de README (emulatormeting).
+ * Phase 3, performance and quality of the live approach on the golden data (same input as the app: raw landmarks + hull and boat point measurements):
+ *  1. computation time of the calculation core on a sliding window (the live snapshot), per step;
+ *  2. simulated subsampling of the hull tracking (every 2nd frame, with interpolation of the skipped frame, see [fillSkippedBoat])
+ *     versus the full rate: reliable strokes and fallback of the leg. Report in build/golden-report/live-window.txt.
+ * Note: this only simulates the calculation core (filling gaps). The real effect on the pixel tracker itself is in the README (emulator measurement).
  */
 class LiveWindowBenchTest {
     private class Clip(val id: String, val raw: List<RawFrame>, val w: Double, val h: Double, val params: ModeParams, val tap: Pt?)
@@ -40,7 +40,7 @@ class LiveWindowBenchTest {
         )
     }
 
-    /** Elk `stride`-e beeld krijgt een romp-meting, de rest wordt geïnterpoleerd uit de buren (zoals `HullStep`). */
+    /** Every `stride`-th frame gets a hull measurement, the rest is interpolated from the neighbours (like `HullStep`). */
     private fun subsample(raw: List<RawFrame>, stride: Int): List<RawFrame> {
         if (stride <= 1) return raw
         val keep = raw.indices.filter { it % stride == 0 }
@@ -54,7 +54,7 @@ class LiveWindowBenchTest {
                 out[i] = RawFrame(f.index, f.timeSec, f.persons, f.rois, s, f.tap)
             }
         }
-        // slot na de laatste meting: geen meting (de kern overbrugt dat)
+        // slot after the last measurement: no measurement (the core bridges that)
         for (i in keep.last() + 1 until raw.size) out[i] = RawFrame(raw[i].index, raw[i].timeSec, raw[i].persons, raw[i].rois, null, raw[i].tap)
         return out
     }
@@ -62,10 +62,10 @@ class LiveWindowBenchTest {
     @Test
     fun windowTimingAndSubsampling() {
         val report = StringBuilder()
-        report.appendLine("Live-venster en romp-subsampling (golden J06, J07; kern in LIVE-modus)")
+        report.appendLine("Live window and hull subsampling (golden J06, J07; core in LIVE mode)")
         for (id in listOf("J06", "J07")) {
             val c = load(id)
-            // 1. rekentijd op een venster van 8 s (240 beelden), eindigend op verschillende tijden
+            // 1. computation time on a window of 8 s (240 frames), ending at different times
             val win = 240
             val times = ArrayList<Triple<Double, Double, Double>>()
             repeat(3) { warm ->
@@ -84,12 +84,12 @@ class LiveWindowBenchTest {
                     end += 60
                 }
             }
-            report.appendLine("$id venster ${win} beelden (8 s): analyse+derive %.1f ms, beoordeling+beenmodel %.1f ms, totaal %.1f ms (gem. over %d vensters, JVM)".format(
+            report.appendLine("$id window ${win} frames (8 s): analysis+derive %.1f ms, assessment+leg model %.1f ms, total %.1f ms (avg over %d windows, JVM)".format(
                 times.map { it.first }.average(), times.map { it.second }.average(), times.map { it.third }.average(), times.size))
             // 2. subsampling
             for (stride in listOf(1, 2, 3)) {
                 val r = run(c, subsample(c.raw, stride))
-                report.appendLine("$id romp elk ${stride}e beeld: halen ${r.strokes}, betrouwbaar ${r.reliable} (romp ${r.hull}, tap ${r.tap}, heupgem. ${r.hip}), onzeker ${r.unsure}, beenreferentie heupgemiddelde ${"%.0f".format(100 * r.hipMeanLegFrames)}% van de beelden, SPM ${"%.1f".format(r.spm)}")
+                report.appendLine("$id hull every ${stride}th frame: strokes ${r.strokes}, reliable ${r.reliable} (hull ${r.hull}, tap ${r.tap}, hip mean ${r.hip}), uncertain ${r.unsure}, leg reference hip mean ${"%.0f".format(100 * r.hipMeanLegFrames)}% of the frames, SPM ${"%.1f".format(r.spm)}")
             }
         }
         File("build/golden-report").mkdirs()
@@ -107,7 +107,7 @@ class LiveWindowBenchTest {
         assertEquals(12.0, m.tx, 1e-12)
         assertEquals(-3.0, m.ty, 1e-12)
         assertEquals(20, m.inliers)
-        // een buurmeting die niet ok is maakt ook het opgevulde beeld niet ok
+        // a neighbouring measurement that is not ok also makes the filled frame not ok
         assertTrue(!fillSkippedBoat(a, BoatSample(14.0, -2.0, false, 0)).ok)
     }
 }

@@ -21,19 +21,19 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /**
- * Beeldverwerking voor een ploeg (fase 5a): per plaats een eigen [PersonFollower] (numPoses = 1, eigen volgkader), één romp-volgen voor de boot (met de
- * pose van de slag als hint), en de ploegregels uit :core (`CrewTrack.kt`): identiteitspoort 1,1 T, stijf plaatsmodel (de heup blijft binnen de slag van de
- * plaats t.o.v. de bootreferentie), en bij twee volgers op dezelfde persoon of een gekruiste volgorde verliest de slechtst passende.
- * Geen enkele plaats breekt de analyse af: een kwijte plaats probeert via de identiteitspoort terug te komen en het gat blijft zichtbaar (beelden zonder persoon).
+ * Image processing for a crew (phase 5a): per seat its own [PersonFollower] (numPoses = 1, own tracking frame), one hull tracker for the boat (with the
+ * pose of the stroke seat as a hint), and the crew rules from :core (`CrewTrack.kt`): identity gate 1.1 T, rigid seat model (the hip stays within the stroke of the
+ * seat relative to the boat reference), and when two followers are on the same person or the order is crossed, the worse-fitting one loses.
+ * No seat aborts the analysis: a lost seat tries to come back via the identity gate and the gap stays visible (frames without a person).
  */
 object CrewExtractor {
-    /** Traagheid van het gemiddelde van de onderlinge plaatsafstand (per beeld). */
+    /** Inertia of the mean of the mutual seat distance (per frame). */
     private const val REL_ALPHA = 0.05
 
     suspend fun extract(
         source: FrameSource,
         detectors: PoseDetectorFactory,
-        /** Startkaders per plaats; plaats 0 = de slag, daarna richting de boeg. */
+        /** Start frames per seat; seat 0 = the stroke seat, then toward the bow. */
         seeds: List<Roi>,
         startSec: Double = 0.0,
         fps: Double = RiderExtractor.FPS,
@@ -60,13 +60,13 @@ object CrewExtractor {
         val vetoed = IntArray(n)
         val missing = IntArray(n)
         val rejected = IntArray(n)
-        // stijf ploegmodel: de afstand van een plaats tot de slag (langs het beeld) blijft binnen de slag; relatief aan de slag omdat het romp-volgen over 10 s tot 100 px driften kan
+        // rigid crew model: the distance of a seat to the stroke seat (along the image) stays within the stroke; relative to the stroke seat because hull tracking can drift up to 100 px over 10 s
         var strokeHipNow: Double? = null
         val started = (MonoClock.nanoTime() / 1_000_000)
         var decW = 0
         var decH = 0
         val followers = ArrayList<PersonFollower>()
-        // stijf zitplaatsmodel: gemiddelde onderlinge afstand (pixels) van elke plaats t.o.v. elke andere, bijgewerkt in beelden waarin beide gezien zijn; geeft een kwijte plaats een verwachte plek
+        // rigid seat model: mean mutual distance (pixels) of each seat relative to every other, updated in frames where both are seen; gives a lost seat an expected position
         val rel = Array(n) { arrayOfNulls<Pt>(n) }
         fun hipPx(p: Pose): Double? {
             val l = p[LM.leftHip]; val r = p[LM.rightHip]
@@ -103,7 +103,7 @@ object CrewExtractor {
                     steps.add(st)
                     if (k == 0) strokeHipNow = st.chosen?.let { hipPx(it) }
                 }
-                if (steps[0].stopped) { stopped = true; return@decodeRaster } // alleen bij één plaats; in een ploeg breekt geen enkele plaats de analyse af
+                if (steps[0].stopped) { stopped = true; return@decodeRaster } // only for a single seat; in a crew no seat aborts the analysis
                 val centres = steps.map { s -> s.chosen?.let { PersonPick.centre(it, vw, vh) }?.let { Pt(it.x * vw, it.y * vh) } }
                 val torso = followers.map { if (it.lastTorsoPxNow > 0) it.lastTorsoPxNow else 60.0 }
                 val lost = if (n > 1) resolveSeatConflicts(centres, prev, torso, direction) else BooleanArray(n)

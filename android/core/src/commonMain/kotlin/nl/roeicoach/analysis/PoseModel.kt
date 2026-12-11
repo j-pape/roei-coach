@@ -2,36 +2,36 @@ package nl.roeicoach.analysis
 
 import kotlin.concurrent.Volatile
 
-/** Waarvoor een pose-model gebruikt wordt; [PoseModel.forUse] bepaalt per doel het model (een plek, voor Android en iOS). */
+/** What a pose model is used for; [PoseModel.forUse] determines the model per purpose (one place, for Android and iOS). */
 enum class PoseUse {
-    /** Analyse van een opgenomen video (galerij, ploeg). */
+    /** Analysis of a recorded video (gallery, crew). */
     RecordedAnalysis,
-    /** De live-stand. */
+    /** The live mode. */
     Live,
-    /** Personen zoeken op een beeld (kiezen van de roeier, ploegzaaiing, herdetectie). */
+    /** Finding people in an image (choosing the rower, crew seeding, re-detection). */
     FindPersons,
 }
 
 /**
- * Pose-modellen (MediaPipe Pose Landmarker, float16). Op Android zitten ze als asset in de APK (de Gradle-taken `fetchPoseModelFull` en `fetchPoseModelHeavy` voegen ze toe, niet in git),
- * op iOS als app-resource. Heavy is nauwkeuriger (lab-meting: rug-bijdrage ca. 7-9 % in plaats van ca. 15 % fout) maar ca. 3x trager per beeld; daarom
- * gebruikt alleen de analyse van opgenomen video heavy en blijven de live-stand en het zoeken van personen op full (besluit 0.7.2, docs/fase-9b-plan.md).
+ * Pose models (MediaPipe Pose Landmarker, float16). On Android they are an asset in the APK (the Gradle tasks `fetchPoseModelFull` and `fetchPoseModelHeavy` add them, not in git),
+ * on iOS as an app resource. Heavy is more accurate (lab measurement: back contribution ca. 7-9 % instead of ca. 15 % error) but ca. 3x slower per frame; therefore
+ * only the analysis of recorded video uses heavy, and the live mode and finding people stay on full (decision 0.7.2, docs/fase-9b-plan.md).
  */
 enum class PoseModel(val modelName: String) {
     FULL("pose_landmarker_full"),
     HEAVY("pose_landmarker_heavy");
 
-    /** Bestandsnaam van het model, zonder map. */
+    /** File name of the model, without directory. */
     val fileName: String get() = "$modelName.task"
 
-    /** Pad van het model als Android-asset. */
+    /** Path of the model as Android asset. */
     val asset: String get() = "models/$fileName"
 
     companion object {
-        /** Model voor de analyse van opgenomen video (galerij, ploeg). Alleen DebugAutoRun (debuggable builds, `--es debug_model full`) zet dit om voor tijdsvergelijkingen. */
+        /** Model for the analysis of recorded video (gallery, crew). Only DebugAutoRun (debuggable builds, `--es debug_model full`) switches this for timing comparisons. */
         @Volatile var analysis: PoseModel = HEAVY
 
-        /** Het model voor een doel: opgenomen video [analysis] (standaard heavy), live en personen zoeken full. */
+        /** The model for a purpose: recorded video [analysis] (default heavy), live and finding people full. */
         fun forUse(use: PoseUse): PoseModel = when (use) {
             PoseUse.RecordedAnalysis -> analysis
             PoseUse.Live, PoseUse.FindPersons -> FULL

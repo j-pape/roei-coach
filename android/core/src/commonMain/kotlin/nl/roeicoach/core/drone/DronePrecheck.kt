@@ -1,5 +1,5 @@
-// Correspondeert met lab/src/drone/precheck.ts: eerlijke voorcontrole voor het bovenaanzicht (EXPERIMENTEEL, alleen skiff).
-// Onder de drempels: "onzeker", geen hoeken tonen. Ploegen: nog niet betrouwbaar.
+// Corresponds to lab/src/drone/precheck.ts: honest pre-check for the top view (EXPERIMENTAL, skiff only).
+// Below the thresholds: "uncertain", show no angles. Crews: not yet reliable.
 package nl.roeicoach.core.drone
 
 import nl.roeicoach.core.formatFixed
@@ -22,7 +22,7 @@ data class PrecheckInput(
 )
 
 object DronePrecheck {
-    const val MIN_PX_PER_M = 18.5 // ca. 19 px/m
+    const val MIN_PX_PER_M = 18.5 // approx. 19 px/m
     const val MIN_VALID_SHARE = 0.9
     const val MIN_COVERAGE = 0.85
     const val MAX_SYMMETRY_RMS_DEG = 12.0
@@ -33,10 +33,10 @@ object DronePrecheck {
     const val CREW_TEXT = "Ploegen: nog niet betrouwbaar, zie opnamehandleiding."
     const val HEADING_LABEL = "Koersvastheid t.o.v. het beeld (drone volgt mee: sturen niet zichtbaar)"
 
-    /** Hoeken worden ook bij "ok" met een benaderingsteken getoond: de handmeting gaf 3 tot 7 graden mediane fout (docs/fase-5b-drone.md). */
+    /** Angles are also shown with an approximation sign at "ok": the manual measurement gave 3 to 7 degrees median error (docs/fase-5b-drone.md). */
     const val ANGLE_PREFIX = "≈"
 
-    /** Hulptekst in de app (opnamehandleiding). */
+    /** Help text in the app (recording guide). */
     val HELP_NL: List<String> = listOf(
         "Bovenaanzicht is experimenteel en werkt alleen voor een skiff.",
         "Vlieg recht boven de boot, camera loodrecht omlaag, de drone vliegt mee met de boeg ongeveer omhoog in beeld.",

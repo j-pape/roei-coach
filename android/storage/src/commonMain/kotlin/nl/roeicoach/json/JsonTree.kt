@@ -3,18 +3,18 @@ package nl.roeicoach.json
 import okio.Buffer
 
 /**
- * Kleine JSON-boom in common voor de korte JSON-teksten die in de database staan (kentallen, O-diagram, instellingen, erg-synchronisatie) en voor de drone-bestanden.
- * Deze klassen vervangen `org.json.JSONObject`/`JSONArray` en geven **dezelfde tekst** als de Android-implementatie van org.json (waar `:app` tot fase 9b-4 mee schreef):
- * sleutels in invoegvolgorde, geen witruimte, hele getallen zonder ".0" (`3.0` wordt `3`), `/` ontsnapt als `\/`, `-0.0` als `-0`. `JsonCompatTest` in `:app` vergelijkt
- * dit tegen de echte Android-klassen. Lezen is soepel zoals org.json (getallen en tekst worden zo nodig omgezet).
+ * Small JSON tree in common for the short JSON texts stored in the database (metrics, O-diagram, settings, erg synchronisation) and for the drone files.
+ * These classes replace `org.json.JSONObject`/`JSONArray` and produce **the same text** as the Android implementation of org.json (which `:app` wrote with until phase 9b-4):
+ * keys in insertion order, no whitespace, whole numbers without ".0" (`3.0` becomes `3`), `/` escaped as `\/`, `-0.0` as `-0`. `JsonCompatTest` in `:app` compares
+ * this against the real Android classes. Reading is lenient like org.json (numbers and text are converted as needed).
  */
 class JsonException(message: String) : RuntimeException(message)
 
-/** De JSON-`null` (zoals `JSONObject.NULL`): bij `put` met de waarde `null` zelf verdwijnt de sleutel, net als in org.json. */
+/** The JSON `null` (like `JSONObject.NULL`): `put` with the value `null` itself removes the key, just like in org.json. */
 object JsonNull { override fun toString() = "null" }
 
 private fun numberToString(d: Double): String {
-    if (d.isNaN() || d.isInfinite()) throw JsonException("JSON staat geen NaN of oneindig toe: $d")
+    if (d.isNaN() || d.isInfinite()) throw JsonException("JSON does not allow NaN or infinity: $d")
     if (d.toBits() == (-0.0).toBits()) return "-0"
     val l = d.toLong()
     return if (d == l.toDouble()) l.toString() else d.toString()
@@ -82,17 +82,17 @@ class JsonObj() {
 
     constructor(text: String) : this() {
         val v = parseJson(text)
-        if (v !is JsonObj) throw JsonException("geen object: $text")
+        if (v !is JsonObj) throw JsonException("not an object: $text")
         map.putAll(v.map)
     }
 
-    /** `null` haalt de sleutel weg (zoals org.json); gebruik [JsonNull] voor een echte `null` in de uitvoer. */
+    /** `null` removes the key (like org.json); use [JsonNull] for a real `null` in the output. */
     fun put(name: String, value: Any?): JsonObj { if (value == null) map.remove(name) else map[name] = value; return this }
     fun put(name: String, value: Int): JsonObj { map[name] = value.toLong(); return this }
     fun put(name: String, value: Long): JsonObj { map[name] = value; return this }
     fun put(name: String, value: Boolean): JsonObj { map[name] = value; return this }
     fun put(name: String, value: Double): JsonObj {
-        if (value.isNaN() || value.isInfinite()) throw JsonException("JSON staat geen NaN of oneindig toe: $value")
+        if (value.isNaN() || value.isInfinite()) throw JsonException("JSON does not allow NaN or infinity: $value")
         map[name] = value; return this
     }
 
@@ -101,15 +101,15 @@ class JsonObj() {
     fun length() = map.size
     fun keys(): List<String> = map.keys.toList()
 
-    private fun need(name: String): Any? = map[name] ?: throw JsonException("ontbrekende waarde voor $name")
+    private fun need(name: String): Any? = map[name] ?: throw JsonException("missing value for $name")
 
-    fun getString(name: String): String = toText(need(name)) ?: throw JsonException("geen tekst: $name")
-    fun getInt(name: String): Int = (toLong(need(name)) ?: throw JsonException("geen getal: $name")).toInt()
-    fun getLong(name: String): Long = toLong(need(name)) ?: throw JsonException("geen getal: $name")
-    fun getDouble(name: String): Double = toDouble(need(name)) ?: throw JsonException("geen getal: $name")
-    fun getBoolean(name: String): Boolean = toBool(need(name)) ?: throw JsonException("geen waarheidswaarde: $name")
-    fun getJSONObject(name: String): JsonObj = need(name) as? JsonObj ?: throw JsonException("geen object: $name")
-    fun getJSONArray(name: String): JsonArr = need(name) as? JsonArr ?: throw JsonException("geen lijst: $name")
+    fun getString(name: String): String = toText(need(name)) ?: throw JsonException("not text: $name")
+    fun getInt(name: String): Int = (toLong(need(name)) ?: throw JsonException("not a number: $name")).toInt()
+    fun getLong(name: String): Long = toLong(need(name)) ?: throw JsonException("not a number: $name")
+    fun getDouble(name: String): Double = toDouble(need(name)) ?: throw JsonException("not a number: $name")
+    fun getBoolean(name: String): Boolean = toBool(need(name)) ?: throw JsonException("not a boolean: $name")
+    fun getJSONObject(name: String): JsonObj = need(name) as? JsonObj ?: throw JsonException("not an object: $name")
+    fun getJSONArray(name: String): JsonArr = need(name) as? JsonArr ?: throw JsonException("not a list: $name")
 
     fun optString(name: String, fallback: String = ""): String = toText(map[name]) ?: fallback
     fun optInt(name: String, fallback: Int = 0): Int = toLong(map[name])?.toInt() ?: fallback
@@ -140,7 +140,7 @@ class JsonArr() {
 
     constructor(text: String) : this() {
         val v = parseJson(text)
-        if (v !is JsonArr) throw JsonException("geen lijst: $text")
+        if (v !is JsonArr) throw JsonException("not a list: $text")
         list.addAll(v.list)
     }
 
@@ -151,21 +151,21 @@ class JsonArr() {
     fun put(value: Long): JsonArr { list.add(value); return this }
     fun put(value: Boolean): JsonArr { list.add(value); return this }
     fun put(value: Double): JsonArr {
-        if (value.isNaN() || value.isInfinite()) throw JsonException("JSON staat geen NaN of oneindig toe: $value")
+        if (value.isNaN() || value.isInfinite()) throw JsonException("JSON does not allow NaN or infinity: $value")
         list.add(value); return this
     }
 
     fun length() = list.size
     fun isNull(i: Int): Boolean { val v = list.getOrNull(i); return v == null || v === JsonNull }
 
-    private fun at(i: Int): Any? = list.getOrNull(i) ?: throw JsonException("ontbrekende waarde op $i")
+    private fun at(i: Int): Any? = list.getOrNull(i) ?: throw JsonException("missing value at $i")
 
-    fun getString(i: Int): String = toText(at(i)) ?: throw JsonException("geen tekst op $i")
-    fun getInt(i: Int): Int = (toLong(at(i)) ?: throw JsonException("geen getal op $i")).toInt()
-    fun getLong(i: Int): Long = toLong(at(i)) ?: throw JsonException("geen getal op $i")
-    fun getDouble(i: Int): Double = toDouble(at(i)) ?: throw JsonException("geen getal op $i")
-    fun getJSONObject(i: Int): JsonObj = at(i) as? JsonObj ?: throw JsonException("geen object op $i")
-    fun getJSONArray(i: Int): JsonArr = at(i) as? JsonArr ?: throw JsonException("geen lijst op $i")
+    fun getString(i: Int): String = toText(at(i)) ?: throw JsonException("not text at $i")
+    fun getInt(i: Int): Int = (toLong(at(i)) ?: throw JsonException("not a number at $i")).toInt()
+    fun getLong(i: Int): Long = toLong(at(i)) ?: throw JsonException("not a number at $i")
+    fun getDouble(i: Int): Double = toDouble(at(i)) ?: throw JsonException("not a number at $i")
+    fun getJSONObject(i: Int): JsonObj = at(i) as? JsonObj ?: throw JsonException("not an object at $i")
+    fun getJSONArray(i: Int): JsonArr = at(i) as? JsonArr ?: throw JsonException("not a list at $i")
 
     internal fun writeTo(sb: StringBuilder) {
         sb.append('[')
@@ -176,7 +176,7 @@ class JsonArr() {
     override fun toString(): String = StringBuilder().also { writeTo(it) }.toString()
 }
 
-/** Leest een JSON-tekst in een [JsonObj]/[JsonArr]/waarde. Gehele getallen komen als `Long`, de rest als `Double`. */
+/** Reads a JSON text into a [JsonObj]/[JsonArr]/value. Whole numbers come out as `Long`, the rest as `Double`. */
 fun parseJson(text: String): Any? {
     val p = JsonPull(Buffer().writeUtf8(text))
     val v = readValue(p)
@@ -203,7 +203,7 @@ private fun readValue(p: JsonPull): Any? = when (p.peek()) {
     JsonToken.NULL -> { p.nextNull(); JsonNull }
     JsonToken.NUMBER -> {
         val s = p.nextString()
-        s.toLongOrNull() ?: s.toDoubleOrNull() ?: throw JsonException("geen getal: $s")
+        s.toLongOrNull() ?: s.toDoubleOrNull() ?: throw JsonException("not a number: $s")
     }
-    else -> throw JsonException("onverwacht JSON-token")
+    else -> throw JsonException("unexpected JSON token")
 }
