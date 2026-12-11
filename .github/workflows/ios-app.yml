@@ -246,7 +246,7 @@ jobs:
               assert int(frames) == 60, frames
               assert int(detected) >= 50, f"too few frames with a pose: {detected}"
               assert stopped == "null", stopped
-              assert sel.group(5) != "null", "no rider window was chosen"
+              # (roi=null with needsTap=NoPerson is expected here: the person is small, so the app asks for a tap; the CI then taps in the middle of the image, where the person is)
               assert len(poses) >= 2, "no ANALYSE_POSE lines"
               for f, p in poses.items():
                   assert len(p) == 33
@@ -263,7 +263,7 @@ jobs:
               dist = [math.hypot(x1 - x2, y1 - y2) for (x1, y1), (x2, y2) in zip(a, b)]
               mean, mx = sum(dist) / 33, max(dist)
               print(f"comparison frame {f}: mean deviation {mean:.4f}, largest {mx:.4f} (normalised; 0.01 = {0.01 * 1920:.0f} px wide)")
-              assert mean < 0.03 and mx < 0.12, f"deviation between upright and rotated too large at frame {f}"
+              assert mean < 0.005 and mx < 0.03, f"deviation between upright and rotated too large at frame {f}"
               worst_mean = max(worst_mean, mean)
           print(f"ANALYSE_COMPARISON ok, worst mean deviation {worst_mean:.4f}")
           PY
