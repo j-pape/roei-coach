@@ -1,5 +1,6 @@
 package nl.roeicoach.sessions
 
+import kotlinx.cinterop.ExperimentalForeignApi
 import nl.roeicoach.analysis.CrewReference
 import nl.roeicoach.analysis.CrewResult
 import nl.roeicoach.data.OpenedSession
@@ -31,6 +32,7 @@ class IosFrameProvider(private val uri: String) : ErgFrameProvider {
 /** The PDF report in a file on iOS: the layout of [ReportPdf] on [IosPdfWriter]. */
 object IosReportPdf {
     /** The folder for files that are shared (in the temporary folder of the app, which iOS may clean up). */
+    @OptIn(ExperimentalForeignApi::class)
     fun sharedDir(): String {
         val dir = NSTemporaryDirectory() + "shared"
         NSFileManager.defaultManager.createDirectoryAtPath(dir, true, null, null)

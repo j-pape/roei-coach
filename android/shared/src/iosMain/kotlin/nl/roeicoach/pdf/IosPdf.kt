@@ -27,11 +27,11 @@ import platform.CoreGraphics.CGContextScaleCTM
 import platform.CoreGraphics.CGContextTranslateCTM
 import platform.CoreGraphics.CGImageAlphaInfo
 import platform.CoreGraphics.CGImageRelease
+import platform.CoreGraphics.CGLineCap
+import platform.CoreGraphics.CGLineJoin
 import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
 import platform.CoreGraphics.kCGBitmapByteOrder32Little
-import platform.CoreGraphics.kCGLineCapRound
-import platform.CoreGraphics.kCGLineJoinRound
 import platform.Foundation.NSString
 import platform.UIKit.NSFontAttributeName
 import platform.UIKit.NSForegroundColorAttributeName
@@ -114,7 +114,7 @@ internal fun drawBitmapOnPage(bmp: ImageBitmap, x: Float, y: Float, w: Float, h:
 class IosPdfPage internal constructor() : PdfPage {
     private fun applyPaint(path: UIBezierPath, p: PdfPaint) {
         path.lineWidth = p.strokeWidth.toDouble()
-        if (p.round) { path.lineCapStyle = kCGLineCapRound; path.lineJoinStyle = kCGLineJoinRound }
+        if (p.round) { path.lineCapStyle = CGLineCap.kCGLineCapRound; path.lineJoinStyle = CGLineJoin.kCGLineJoinRound }
         if (p.style == PdfStyle.Stroke) { uiColor(p.color, p.alpha).setStroke(); path.stroke() } else { uiColor(p.color, p.alpha).setFill(); path.fill() }
     }
 
@@ -146,7 +146,7 @@ class IosPdfPage internal constructor() : PdfPage {
         path.moveToPoint(CGPointMake(x0.toDouble(), y0.toDouble()))
         path.addLineToPoint(CGPointMake(x1.toDouble(), y1.toDouble()))
         path.lineWidth = p.strokeWidth.toDouble()
-        if (p.round) { path.lineCapStyle = kCGLineCapRound; path.lineJoinStyle = kCGLineJoinRound }
+        if (p.round) { path.lineCapStyle = CGLineCap.kCGLineCapRound; path.lineJoinStyle = CGLineJoin.kCGLineJoinRound }
         uiColor(p.color, p.alpha).setStroke()
         path.stroke()
     }
