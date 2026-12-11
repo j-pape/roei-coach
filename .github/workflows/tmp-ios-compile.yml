@@ -36,7 +36,10 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
       - name: Compile :shared for the iOS simulator
-        run: ./gradlew --no-daemon --console=plain :shared:compileKotlinIosSimulatorArm64 2>&1 | tee /tmp/compile.log | tail -n 80
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --console=plain :shared:compileKotlinIosSimulatorArm64 2>&1 | tee /tmp/compile.log | tail -n 80
       - name: Compiler errors
         if: failure()
-        run: grep -E "^e: |What went wrong" -A3 /tmp/compile.log | head -80 || true
+        run: |
+          grep -E "^e: |What went wrong" -A3 /tmp/compile.log | head -80 || true
