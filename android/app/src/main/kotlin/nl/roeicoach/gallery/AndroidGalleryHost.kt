@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Handler
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.compose.ui.graphics.ImageBitmap
@@ -15,6 +16,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import kotlinx.coroutines.Dispatchers
@@ -72,10 +74,34 @@ class ExoVideoPlayer(val exo: ExoPlayer) : VideoPlayer {
         get() = exo.repeatMode == Player.REPEAT_MODE_ALL
         set(v) { exo.repeatMode = if (v) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF }
     override val isEnded: Boolean get() = exo.playbackState == Player.STATE_ENDED
-    override fun seekToMs(ms: Long) = exo.seekTo(ms)
+    private var seekDone: (() -> Unit)? = null
+    private val seekListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) { if (playbackState == Player.STATE_READY) finishSeek() }
+    }
+    private val handler = Handler(exo.applicationLooper)
+    private val seekTimeout = Runnable { finishSeek() }
+
+    init { exo.addListener(seekListener) }
+
+    /** Calls the callback of the running seek (once). A seek that is superseded by a newer one is finished too. */
+    private fun finishSeek() {
+        handler.removeCallbacks(seekTimeout)
+        val d = seekDone ?: return
+        seekDone = null
+        d()
+    }
+
+    /** Scrubbing: nearest sync frame (fast); release and programmatic seeks: exact. Done = playback ready again, or after 150 ms at the latest (a seek inside the buffer may not leave READY). */
+    override fun seekToMs(ms: Long, exact: Boolean, onDone: () -> Unit) {
+        finishSeek()
+        exo.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
+        seekDone = onDone
+        exo.seekTo(ms)
+        handler.postDelayed(seekTimeout, 150)
+    }
     override fun play() = exo.play()
     override fun pause() = exo.pause()
-    override fun release() = exo.release()
+    override fun release() { handler.removeCallbacks(seekTimeout); exo.removeListener(seekListener); exo.release() }
 }
 
 /** De Android-invulling van [GalleryHost]: de bestaande code (ExoPlayer, MediaPipe, MediaCodec, MediaStore, FileProvider) onveranderd. */

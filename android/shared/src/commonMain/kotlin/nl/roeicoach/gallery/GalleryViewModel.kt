@@ -59,7 +59,12 @@ interface VideoPlayer {
     fun setSpeed(speed: Float)
     var repeatAll: Boolean
     val isEnded: Boolean
-    fun seekToMs(ms: Long)
+    /**
+     * Seeks to [ms]. [exact] false is for scrubbing: a fast seek to a nearby keyframe or quick frame. [onDone] is called when the seek has finished (on the main thread; also when it was superseded by a newer seek).
+     */
+    fun seekToMs(ms: Long, exact: Boolean, onDone: () -> Unit)
+    /** Exact seek (programmatic jumps, stroke step, loop). */
+    fun seekToMs(ms: Long) = seekToMs(ms, true) {}
     fun play() { playWhenReady = true }
     fun pause() { playWhenReady = false }
     fun release()
@@ -95,7 +100,7 @@ class ClockVideoPlayer(private val durationMs: Long) : VideoPlayer {
     override var repeatAll: Boolean
         get() = repeat
         set(v) { rebase(); repeat = v }
-    override fun seekToMs(ms: Long) { basePos = ms.coerceIn(0L, if (durationMs > 0) durationMs else ms); baseTime = elapsedMs() }
+    override fun seekToMs(ms: Long, exact: Boolean, onDone: () -> Unit) { basePos = ms.coerceIn(0L, if (durationMs > 0) durationMs else ms); baseTime = elapsedMs(); onDone() }
     override fun release() { playing = false }
 }
 
@@ -127,6 +132,9 @@ interface GalleryHost {
 
     /** Kan de analysevideo (MP4 met overlay) geëxporteerd worden? Niet in de eerste iOS-versie. */
     val canExport: Boolean
+
+    /** The name to show for a chosen video (iOS: the original name, since the copy is named after a UUID); null: the screen's own title. */
+    fun videoName(uri: String): String? = null
 
     /** Een speler voor de video; `durationSec` is de duur volgens de analyse (voor spelers zonder echt beeld). `muted` voor de inset-speler. */
     fun createPlayer(uri: String, durationSec: Double, muted: Boolean): VideoPlayer
@@ -192,7 +200,7 @@ sealed interface GalleryState {
     ) : GalleryState
 
     /** Alleen als een platform niet kan analyseren (terugval; sinds 9c-2 kan iOS dat wel): de gekozen video wordt zonder analyse getoond, met een melding. */
-    class Viewing(val uri: String, val video: VideoInfo) : GalleryState
+    class Viewing(val uri: String, val video: VideoInfo, val name: String? = null) : GalleryState
 
     class Analysing(val uri: String, val done: Int, val total: Int, val startMs: Long = 0L) : GalleryState
 
@@ -362,7 +370,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
                 val info = withContext(Dispatchers.IO) { host.probe(uri) }
                 if (!host.canAnalyse) {
                     // geen analyse op dit platform (terugval; iOS kan sinds 9c-2 analyseren): de video is wel te bekijken
-                    _state.value = GalleryState.Viewing(uri, info)
+                    _state.value = GalleryState.Viewing(uri, info, host.videoName(uri))
                     return@launch
                 }
                 showFrame(uri, info, minOf(1.0, info.durationSec / 2), null)

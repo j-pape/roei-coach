@@ -43,19 +43,20 @@ fun ViewerScreen(s: GalleryState.Viewing, player: VideoPlayer, onClose: () -> Un
     var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOfFirst { it == player.speed }.coerceAtLeast(0)) }
     var repeatAll by remember { mutableStateOf(player.repeatAll) }
     LaunchedEffect(repeatAll) { player.repeatAll = repeatAll }
+    val scrub = rememberScrub(player)
     LaunchedEffect(player) {
         while (true) {
             withFrameNanos { }
-            position = player.positionMs / 1000.0
+            position = scrub.displayMs(player.positionMs) / 1000.0
             playing = player.isPlaying
         }
     }
     val duration = s.video.durationSec
     val surface = LocalVideoSurface.current
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ScreenHeader(stringResource(Res.string.viewer_title), onClose)
+        ScreenHeader(s.name ?: stringResource(Res.string.viewer_title), onClose)
         surface(player, Modifier.fillMaxWidth().aspectRatio(s.video.width.toFloat() / s.video.height).background(Color.Black))
-        SeekBar(player, position, duration, emptyList(), { position = it })
+        SeekBar(scrub, position, duration, emptyList(), { position = it })
         Controls(
             player, playing, position, duration, speedIndex, { speedIndex = it }, if (repeatAll) RepeatKind.All else RepeatKind.Off,
             { repeatAll = !repeatAll },

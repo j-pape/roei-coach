@@ -56,7 +56,10 @@ import nl.roeicoach.analysis.refShares
 import nl.roeicoach.core.BoatKind
 import nl.roeicoach.core.Stroke
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.delay
+import nl.roeicoach.ui.elapsedMs
 import nl.roeicoach.video.LoopLogic
+import nl.roeicoach.video.ScrubController
 import nl.roeicoach.video.PlaybackMath
 import nl.roeicoach.video.RepeatKind
 import nl.roeicoach.ui.AppButton
@@ -182,19 +185,20 @@ fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset
     val repeatNow by androidx.compose.runtime.rememberUpdatedState(repeat)
     val loopNow by androidx.compose.runtime.rememberUpdatedState(loopStroke)
     LaunchedEffect(repeat) { player.repeatAll = repeat == RepeatKind.All }
+    val scrub = rememberScrub(player)
     LaunchedEffect(player, inset) {
         while (true) {
             androidx.compose.runtime.withFrameNanos { }
-            position = player.positionMs / 1000.0
+            position = scrub.displayMs(player.positionMs) / 1000.0
             playing = player.isPlaying
             // haal herhalen: na de volgende catch terug naar de catch van de gekozen haal (bij de laatste haal na het einde van de video)
-            if (player.playWhenReady) {
+            if (player.playWhenReady && !scrub.active) {
                 LoopLogic.loopTarget(repeatNow, position, strokesForLoop, loopNow.takeIf { it >= 0 }, result.video.durationSec)?.let { player.seekToMs((it * 1000).toLong()) }
             }
             // de inset-player loopt gelijk met de hoofdplayer
             if (inset.playWhenReady != player.playWhenReady) inset.playWhenReady = player.playWhenReady
             if (inset.speed != player.speed) inset.setSpeed(player.speed)
-            if (kotlin.math.abs(inset.positionMs - player.positionMs) > 100) inset.seekToMs(player.positionMs)
+            if (kotlin.math.abs(inset.positionMs - player.positionMs) > 100) inset.seekToMs(player.positionMs, !scrub.active) {}
         }
     }
     // ergometer (alleen bij een opname in de Ergometer-stand): handmatige synchronisatieschuif, per sessie bewaard
@@ -248,7 +252,7 @@ fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset
             Box(modifier = Modifier.weight(1.5f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                 Column {
                     video(Modifier.fillMaxWidth().aspectRatio(ar))
-                    SeekBar(player, position, duration, catches, { position = it })
+                    SeekBar(scrub, position, duration, catches, { position = it })
                 }
             }
             Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,7 +264,7 @@ fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset
         Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ScreenHeader(result.fileName, onClose)
             video(Modifier.fillMaxWidth().aspectRatio(ar))
-            SeekBar(player, position, duration, catches, { position = it })
+            SeekBar(scrub, position, duration, catches, { position = it })
             controls(Modifier.weight(1f))
         }
     }
@@ -407,23 +411,31 @@ internal fun Controls(
  * Eigen tekenwerk (Canvas + tik/sleep) zodat de balk zo dun kan zijn als gewenst.
  */
 @Composable
-internal fun SeekBar(player: VideoPlayer, position: Double, duration: Double, catches: List<Double>, onSeek: (Double) -> Unit) {
+internal fun SeekBar(scrub: ScrubController, position: Double, duration: Double, catches: List<Double>, onSeek: (Double) -> Unit) {
     var dragging by remember { mutableStateOf(false) }
     val max = duration.coerceAtLeast(0.1)
     val primary = MaterialTheme.colorScheme.primary
     val inactive = MaterialTheme.colorScheme.outlineVariant
-    fun seekTo(x: Float, width: Int) {
+    val last = remember { LongArray(1) }
+    fun timeAt(x: Float, width: Int): Long {
         val t = (x / width).coerceIn(0f, 1f) * max
-        player.seekToMs((t * 1000).toLong())
+        last[0] = (t * 1000).toLong()
         onSeek(t)
+        return last[0]
     }
+    // while dragging, pending (throttled) seeks are also sent when the finger stands still
+    LaunchedEffect(dragging) {
+        while (dragging) { scrub.pump(); delay(16) }
+    }
+    DisposableEffect(scrub) { onDispose { if (scrub.active) scrub.end(last[0]) } }
     androidx.compose.foundation.Canvas(
         Modifier.fillMaxWidth().height(24.dp)
-            .pointerInput(max) { detectTapGestures { seekTo(it.x, size.width) } }
+            .pointerInput(max) { detectTapGestures { scrub.end(timeAt(it.x, size.width)) } }
             .pointerInput(max) {
                 detectHorizontalDragGestures(
-                    onDragStart = { dragging = true; seekTo(it.x, size.width) }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false },
-                ) { change, _ -> seekTo(change.position.x, size.width) }
+                    onDragStart = { dragging = true; scrub.begin(timeAt(it.x, size.width)) },
+                    onDragEnd = { dragging = false; scrub.end(last[0]) }, onDragCancel = { dragging = false; scrub.end(last[0]) },
+                ) { change, _ -> scrub.drag(timeAt(change.position.x, size.width)) }
             },
     ) {
         val y = size.height / 2
@@ -624,3 +636,8 @@ private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions:
         else -> {}
     }
 }
+
+/** The scrub controller of a player: throttled inexact seeks while dragging, one exact seek on release (see [ScrubController]). */
+@Composable
+internal fun rememberScrub(player: VideoPlayer): ScrubController =
+    remember(player) { ScrubController({ ms, exact, done -> player.seekToMs(ms, exact, done) }, ::elapsedMs) }

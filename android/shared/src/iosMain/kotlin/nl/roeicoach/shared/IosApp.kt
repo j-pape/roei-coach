@@ -20,6 +20,7 @@ import nl.roeicoach.gallery.GalleryState
 import nl.roeicoach.gallery.IosVideoStore
 import nl.roeicoach.gallery.GalleryViewModel
 import nl.roeicoach.gallery.copyPickedVideo
+import nl.roeicoach.video.ScrubController
 import nl.roeicoach.gallery.iosVideoSurface
 import nl.roeicoach.gallery.showIosVideoPicker
 import nl.roeicoach.sessions.SessionsViewModel
@@ -136,6 +137,20 @@ private suspend fun driveDemoPlayer(gallery: GalleryViewModel, uri: String, defa
         p.seekToMs((sec * 1000).toLong())
         delay(2500)
         logInfo("RoeiCoach", "DEMO_SEEK want_ms=${(sec * 1000).toLong()} pos_ms=${p.positionMs} playing=${p.isPlaying} speed=${p.speed}")
+    }
+    if (defaults.boolForKey("demoscrub")) {
+        // fast drags (one every 8 ms for 2 s, 1 s to 11 s) followed by a release at 7.3 s: throttled inexact seeks, then exactly one exact seek
+        var inexact = 0
+        var exactSeeks = 0
+        val ctl = ScrubController({ ms, exact, done -> if (exact) exactSeeks++ else inexact++; p.seekToMs(ms, exact, done) }, nl.roeicoach.ui::elapsedMs)
+        p.pause()
+        val t0 = nl.roeicoach.ui.elapsedMs()
+        ctl.begin(1000)
+        for (i in 1..250) { ctl.drag(1000L + i * 40L); ctl.pump(); delay(8) }
+        val dragMs = nl.roeicoach.ui.elapsedMs() - t0
+        ctl.end(7300)
+        delay(2500)
+        logInfo("RoeiCoach", "DEMO_SCRUB drags=250 drag_ms=$dragMs inexact=$inexact exact=$exactSeeks pos_ms=${p.positionMs} target=${ctl.targetMs} active=${ctl.active}")
     }
     if (defaults.boolForKey("demoplay")) {
         val from = p.positionMs

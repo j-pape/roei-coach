@@ -7,7 +7,12 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import nl.roeicoach.data.appSupportDir
 import nl.roeicoach.ui.logError
 import nl.roeicoach.ui.logInfo
+import nl.roeicoach.ui.formatDateTimeNl
+import platform.AVFoundation.AVURLAsset
+import platform.AVFoundation.creationDate
+import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
+import platform.Foundation.timeIntervalSince1970
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUUID
@@ -68,7 +73,7 @@ private class PickerDelegate(private val onPicked: (String) -> Unit) : NSObject(
         if (result == null) { activeDelegate = null; return } // geannuleerd
         // de terugroep komt op een achtergrondrij; het tijdelijke bestand bestaat alleen tijdens de terugroep, dus daar kopiëren
         result.itemProvider.loadFileRepresentationForTypeIdentifier("public.movie") { url, error ->
-            val copied = if (url != null) copyPickedVideo(url) else null
+            val copied = if (url != null) copyPickedVideo(url, pickedVideoName(result.itemProvider.suggestedName, url)) else null
             if (copied == null) logError("RoeiCoach", "video kopiëren mislukt: ${error?.localizedDescription}", null)
             dispatch_async(dispatch_get_main_queue()) {
                 if (copied != null) onPicked(copied) else activeDelegate = null
@@ -77,9 +82,9 @@ private class PickerDelegate(private val onPicked: (String) -> Unit) : NSObject(
     }
 }
 
-/** Kopieert het tijdelijke bestand van de kiezer naar de app-opslag; geeft het nieuwe pad, of null als het niet lukt. Ook gebruikt door de CI-demo (`-screen pick`) met een bestand uit de bundle. */
+/** Kopieert het tijdelijke bestand van de kiezer naar de app-opslag (en bewaart de weergavenaam ernaast, zie [IosVideoStore.setName]); geeft het nieuwe pad, of null als het niet lukt. Ook gebruikt door de CI-demo (`-screen pick`) met een bestand uit de bundle. */
 @OptIn(ExperimentalForeignApi::class)
-fun copyPickedVideo(src: NSURL): String? {
+fun copyPickedVideo(src: NSURL, displayName: String? = null): String? {
     val fm = NSFileManager.defaultManager
     val dir = appSupportDir().toString() + "/videos"
     fm.createDirectoryAtPath(dir, withIntermediateDirectories = true, attributes = null, error = null)
@@ -88,6 +93,19 @@ fun copyPickedVideo(src: NSURL): String? {
     val destUrl = NSURL.fileURLWithPath(dest)
     if (!fm.copyItemAtURL(src, destUrl, error = null)) return null
     destUrl.setResourceValue(true, forKey = NSURLIsExcludedFromBackupKey, error = null)
-    logInfo("RoeiCoach", "VIDEO_PICKED $dest")
+    if (displayName != null) IosVideoStore.setName(dest, displayName)
+    logInfo("RoeiCoach", "VIDEO_PICKED $dest name=$displayName")
     return dest
+}
+
+/**
+ * The name to show for a picked video: the provider's suggested name (the original name, PHPicker passes no file name), else a readable name from the creation date
+ * of the video ("Video 11 dec 2026 14:05"), else the date of today.
+ */
+@OptIn(ExperimentalForeignApi::class)
+internal fun pickedVideoName(suggested: String?, tempUrl: NSURL): String {
+    suggested?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+    val created = AVURLAsset.URLAssetWithURL(tempUrl, null).creationDate?.dateValue
+    val ms = ((created ?: NSDate()).timeIntervalSince1970 * 1000.0).toLong()
+    return "Video " + formatDateTimeNl(ms)
 }

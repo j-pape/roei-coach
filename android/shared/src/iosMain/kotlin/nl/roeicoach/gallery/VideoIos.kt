@@ -32,6 +32,9 @@ import platform.AVFoundation.volume
 import platform.CoreGraphics.CGRectMake
 import platform.CoreMedia.CMTimeGetSeconds
 import platform.CoreMedia.CMTimeMake
+import platform.CoreMedia.kCMTimePositiveInfinity
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
@@ -45,7 +48,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 // De iOS-invulling van de speler (fase 9c-1): AVPlayer achter de gedeelde `VideoPlayer`-interface, het beeld in een `UIKitView` en het lezen van de videogegevens.
-// Het gedrag is gelijk aan `ExoVideoPlayer` op Android: zoeken is altijd exact (nultolerantie), herhalen loopt naar het begin terug, het tempo blijft bij pauzeren behouden.
+// Het gedrag is gelijk aan `ExoVideoPlayer` op Android: zoeken is exact (nultolerantie), behalve tijdens het slepen van de zoekbalk (zie `seekToMs`), herhalen loopt naar het begin terug, het tempo blijft bij pauzeren behouden.
 
 /** Een video-URI op iOS is het pad van een bestand (of een `file://`-URL). Het pad van de app-container kan na een herinstallatie anders zijn: dan zoeken we hetzelfde bestand onder de huidige map. */
 @OptIn(ExperimentalForeignApi::class)
@@ -104,11 +107,16 @@ class IosVideoPlayer(url: NSURL, muted: Boolean) : VideoPlayer {
         set(v) { repeat = v }
     override val isEnded: Boolean get() = ended
 
-    /** Altijd exact (nultolerantie), ook bij scrubben en de haalstap; ExoPlayer zoekt standaard ook exact. */
-    override fun seekToMs(ms: Long) {
+    /**
+     * Exact (zero tolerance) for programmatic seeks and on release of the seek bar; while scrubbing, infinite tolerance so AVPlayer may take the nearest keyframe (fast on 4K 60 fps).
+     * AVPlayer calls the completion handler also when the seek was superseded; [onDone] runs on the main queue.
+     */
+    override fun seekToMs(ms: Long, exact: Boolean, onDone: () -> Unit) {
         ended = false
-        val zero = CMTimeMake(0, 1000)
-        avPlayer.seekToTime(CMTimeMake(ms.coerceAtLeast(0L), 1000), toleranceBefore = zero, toleranceAfter = zero) { _ -> }
+        val tol = if (exact) CMTimeMake(0, 1000) else kCMTimePositiveInfinity
+        avPlayer.seekToTime(CMTimeMake(ms.coerceAtLeast(0L), 1000), toleranceBefore = tol, toleranceAfter = tol) { _ ->
+            dispatch_async(dispatch_get_main_queue()) { onDone() }
+        }
         applyRate()
     }
 
