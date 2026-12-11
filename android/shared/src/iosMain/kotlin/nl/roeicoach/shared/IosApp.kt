@@ -20,6 +20,7 @@ import nl.roeicoach.gallery.GalleryState
 import nl.roeicoach.gallery.IosVideoStore
 import nl.roeicoach.gallery.GalleryViewModel
 import nl.roeicoach.gallery.copyPickedVideo
+import nl.roeicoach.ui.elapsedMs
 import nl.roeicoach.video.ScrubController
 import nl.roeicoach.gallery.iosVideoSurface
 import nl.roeicoach.gallery.showIosVideoPicker
@@ -142,7 +143,7 @@ private suspend fun driveDemoPlayer(gallery: GalleryViewModel, uri: String, defa
         // fast drags (one every 8 ms for 2 s, 1 s to 11 s) followed by a release at 7.3 s: throttled inexact seeks, then exactly one exact seek
         var inexact = 0
         var exactSeeks = 0
-        val ctl = ScrubController({ ms, exact, done -> if (exact) exactSeeks++ else inexact++; p.seekToMs(ms, exact, done) }, nl.roeicoach.ui::elapsedMs)
+        val ctl = ScrubController({ ms, exact, done -> if (exact) exactSeeks++ else inexact++; p.seekToMs(ms, exact, done) }, ::elapsedMs)
         p.pause()
         val t0 = nl.roeicoach.ui.elapsedMs()
         ctl.begin(1000)
