@@ -1,13 +1,11 @@
 package nl.roeicoach.gallery
 
 import kotlinx.cinterop.ExperimentalForeignApi
+import okio.FileSystem
+import okio.Path.Companion.toPath
 import nl.roeicoach.data.SessionStore
 import nl.roeicoach.data.appSupportDir
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
-import platform.Foundation.stringWithContentsOfFile
-import platform.Foundation.writeToFile
 
 /**
  * Cleaning up the copies of chosen videos (`<Application Support>/videos`, see [copyPickedVideo]). A copy stays as long as a session refers to it
@@ -25,15 +23,16 @@ object IosVideoStore {
     fun setName(videoPath: String, name: String) {
         val fm = NSFileManager.defaultManager
         fm.createDirectoryAtPath(namesDir(), withIntermediateDirectories = true, attributes = null, error = null)
-        @Suppress("CAST_NEVER_SUCCEEDS")
-        (name as NSString).writeToFile("${namesDir()}/${videoPath.substringAfterLast('/')}.txt", atomically = true, encoding = NSUTF8StringEncoding, error = null)
+        FileSystem.SYSTEM.write("${namesDir()}/${videoPath.substringAfterLast('/')}.txt".toPath()) { writeUtf8(name) }
     }
 
     /** The display name of a copy, or null if none was stored (older copies, the CI demos): callers then fall back to the file name. */
     @OptIn(ExperimentalForeignApi::class)
     fun nameFor(uri: String): String? {
         val file = resolveIosVideoPath(uri).substringAfterLast('/')
-        return NSString.stringWithContentsOfFile("${namesDir()}/$file.txt", NSUTF8StringEncoding, null)?.trim()?.takeIf { it.isNotEmpty() }
+        val path = "${namesDir()}/$file.txt".toPath()
+        if (!FileSystem.SYSTEM.exists(path)) return null
+        return FileSystem.SYSTEM.read(path) { readUtf8() }.trim().takeIf { it.isNotEmpty() }
     }
 
     /** Removes the copies without a session. Returns (removed, kept). */

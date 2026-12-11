@@ -10,6 +10,7 @@ import nl.roeicoach.ui.logInfo
 import nl.roeicoach.ui.formatDateTimeNl
 import platform.AVFoundation.AVURLAsset
 import platform.AVFoundation.creationDate
+import platform.AVFoundation.dateValue
 import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
 import platform.Foundation.timeIntervalSince1970

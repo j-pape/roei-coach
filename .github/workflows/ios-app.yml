@@ -78,6 +78,10 @@ jobs:
           xcodebuild -project RoeiCoach.xcodeproj -scheme RoeiCoach -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build | tee build/xcodebuild.log | tail -n 60
+      - name: Show compiler errors of the build
+        if: failure()
+        working-directory: iosApp
+        run: grep -E "^e: |error:|What went wrong" -A2 build/xcodebuild.log | head -60 || true
       - name: Simulator starten en app installeren
         working-directory: iosApp
         run: |
