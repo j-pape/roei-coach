@@ -4,6 +4,24 @@ import androidx.compose.ui.graphics.ImageBitmap
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import nl.roeicoach.analysis.AnalysisResult
+import nl.roeicoach.analysis.CrewExtractor
+import nl.roeicoach.analysis.DetectMode
+import nl.roeicoach.analysis.PoseModel
+import nl.roeicoach.analysis.PoseUse
+import nl.roeicoach.analysis.RiderExtractor
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.ptr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import nl.roeicoach.core.torsoMeasure
+import nl.roeicoach.gallery.IosFrameSource
+import nl.roeicoach.gallery.IosVideoStore
+import nl.roeicoach.gallery.iosPreviewFrame
+import nl.roeicoach.gallery.iosThumbnailJpeg
+import nl.roeicoach.gallery.toArgbImage
+import nl.roeicoach.shared.pose.IosPoseDetectorFactory
+import nl.roeicoach.ui.logInfo
+import nl.roeicoach.ui.logWarn
 import nl.roeicoach.analysis.CrewRaw
 import nl.roeicoach.analysis.CrewReference
 import nl.roeicoach.analysis.CrewResult
@@ -38,6 +56,7 @@ import nl.roeicoach.gallery.RiderRequest
 import nl.roeicoach.gallery.VideoPlayer
 import nl.roeicoach.gallery.iosVideoExists
 import nl.roeicoach.gallery.iosVideoUrl
+import nl.roeicoach.gallery.resolveIosVideoPath
 import nl.roeicoach.gallery.probeIosVideo
 import nl.roeicoach.sessions.Reference
 import nl.roeicoach.sessions.SessionsHost
@@ -49,7 +68,7 @@ import nl.roeicoach.ui.str
 import nl.roeicoach.video.AutoPick
 import nl.roeicoach.video.VideoInfo
 
-// De iOS-invulling van de platforminterfaces van fase 9b-6. Wat nog geen iOS-code heeft (analyseren 9c-2, pdf en delen 9c-3, camera 9c-4,
+// The iOS implementation of the platform interfaces of phase 9b-6 (analysing since 9c-2). What has no iOS code yet (pdf and sharing 9c-3, camera 9c-4,
 // Bluetooth 9c-5) meldt "niet beschikbaar"; de schermen laten die knoppen dan uit. Opslag, ViewModels, schermen en rekenwerk zijn wel gedeeld en werken met de nepdata.
 
 private fun notYet(what: String): Nothing = throw UnsupportedOperationException("$what is op iOS nog niet beschikbaar (volgt in 9c)")
@@ -61,32 +80,86 @@ class IosSessionsHost : SessionsHost {
     override val canShareReport: Boolean = false
     override suspend fun shareReport(o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts) = notYet("Het pdf-rapport")
     override suspend fun openDrone(store: SessionStore, gallery: nl.roeicoach.gallery.GalleryViewModel, id: Long): Boolean = false
+
+    /** A video copy stays as long as a session refers to it; after a session is deleted the copy that no longer belongs to anything is removed. */
+    override suspend fun afterDelete(store: SessionStore) {
+        val (removed, kept) = IosVideoStore.cleanup(store)
+        logInfo("RoeiCoach", "VIDEO_CLEANUP removed=$removed kept=$kept")
+    }
 }
 
 class IosGalleryHost : GalleryHost {
     override val isDebuggable: Boolean = false
     override fun analysisInfo(result: AnalysisResult): String =
-        "bestand: ${result.fileName}\nbeelden: ${result.frames.size}\nhalen: ${result.strokeList.size}\nduur: ${fmt(result.video.durationSec, 1)} s\nrekenkern: ${result.coreMs} ms"
-    override val canAnalyse: Boolean = false
+        "file: ${result.fileName}\nframes: ${result.frames.size}\nstrokes: ${result.strokeList.size}\nduration: ${fmt(result.video.durationSec, 1)} s\ncore: ${result.coreMs} ms" +
+            "\nimage processing: ${result.raw.elapsedMs} ms (${result.raw.timing.decoderName}, ${result.raw.timing.delegate})"
+
+    // Analysing on iOS (phase 9c-2): the same orchestration as Android (`RiderExtractor`, `CrewExtractor` in :core), with AVAssetReader as FrameSource and MediaPipe via the Swift bridge.
+    override val canAnalyse: Boolean = true
     override val supportsDrone: Boolean = false
     override val canExport: Boolean = false
 
-    /** AVPlayer (9c-1). Bestaat het videobestand niet (de nepdata van `-demo` heeft er geen), dan loopt een speler met een eigen klok, zodat de overlay loopt op een egale achtergrond. */
+    /** AVPlayer (9c-1). If the video file does not exist (the fake data of `-demo` has none), a player with its own clock runs, so the overlay runs on a plain background. */
     override fun createPlayer(uri: String, durationSec: Double, muted: Boolean): VideoPlayer =
         if (iosVideoExists(uri)) IosVideoPlayer(iosVideoUrl(uri), muted) else ClockVideoPlayer((durationSec * 1000).toLong())
 
-    override suspend fun probe(uri: String): VideoInfo = probeIosVideo(uri)
-    override suspend fun previewFrame(uri: String, timeSec: Double): ImageBitmap = notYet("Een beeld uit de video")
-    override suspend fun autoDecide(preview: ImageBitmap, info: VideoInfo): AutoPick.Decision = notYet("Automatisch een roeier kiezen")
-    override suspend fun findPoses(preview: ImageBitmap, max: Int): List<Pose> = notYet("Personen zoeken")
-    override suspend fun analyseRider(req: RiderRequest, onProgress: (done: Int, total: Int) -> Unit): AnalysisResult = notYet("Analyseren")
-    override suspend fun analyseCrew(uri: String, seeds: List<Roi>, startSec: Double, preferGpu: Boolean, params: AnalysisParams, mode: AnalysisMode, oar: List<OarSide>, heightCm: Int?, onProgress: (done: Int, total: Int) -> Unit): Pair<CrewRaw, CrewResult> = notYet("Een ploeg analyseren")
+    override suspend fun probe(uri: String): VideoInfo {
+        IosVideoStore.active = uri
+        return probeIosVideo(uri)
+    }
+
+    override suspend fun previewFrame(uri: String, timeSec: Double): ImageBitmap = iosPreviewFrame(uri, timeSec)
+
+    /** Find persons on the full preview image (model full, IMAGE mode, up to 5 persons) and let [AutoPick] decide whether the app may choose itself; same steps as Android. */
+    override suspend fun autoDecide(preview: ImageBitmap, info: VideoInfo): AutoPick.Decision = try {
+        val persons = detectPersons(preview, 5)
+        val cands = persons.mapNotNull { p ->
+            val m = torsoMeasure(p, 0.4, info.width.toDouble(), info.height.toDouble()) ?: return@mapNotNull null
+            AutoPick.Candidate(m.x, m.y, m.torsoPx / info.height)
+        }
+        AutoPick.decide(cands)
+    } catch (e: Exception) {
+        logWarn("RoeiCoach", "automatic rider choice failed", e)
+        AutoPick.Decision.NeedsTap(AutoPick.NeedsTapReason.NoPerson)
+    }
+
+    override suspend fun findPoses(preview: ImageBitmap, max: Int): List<Pose> = detectPersons(preview, max)
+
+    private suspend fun detectPersons(preview: ImageBitmap, max: Int): List<Pose> = withContext(Dispatchers.Default) {
+        val image = preview.toArgbImage()
+        IosPoseDetectorFactory.create(PoseModel.forUse(PoseUse.FindPersons), DetectMode.IMAGE, max, false).use { it.detect(image, 0) }
+    }
+
+    override suspend fun analyseRider(req: RiderRequest, onProgress: (done: Int, total: Int) -> Unit): AnalysisResult = withContext(Dispatchers.Default) {
+        val source = IosFrameSource(req.uri)
+        val raw = RiderExtractor.extract(source, IosPoseDetectorFactory, req.roi, req.startSec, preferGpu = req.preferGpu, footTap = req.footTap, hullTracking = req.hullTracking, autoFoot = req.autoFoot, hullStride = req.hullStride, onProgress = onProgress)
+        logInfo("RoeiCoach", "ANALYSE_TIMING frames=${raw.frames.size} detected=${raw.detectedFrames} totalMs=${raw.elapsedMs} " +
+            "perFrameMs=${if (raw.frames.isEmpty()) 0 else raw.elapsedMs / raw.frames.size} poseMs=${raw.timing.poseMs} cropMs=${raw.timing.cropMs} decodeMs=${raw.timing.decodeMs} " +
+            "copyMs=${(source.copyMsTotal).toLong()} delegate=${raw.timing.delegate} peakMemMb=${peakMemoryMb()}")
+        AnalysisResult.compute(displayName(req.uri), raw, req.params, req.mode)
+    }
+
+    override suspend fun analyseCrew(uri: String, seeds: List<Roi>, startSec: Double, preferGpu: Boolean, params: AnalysisParams, mode: AnalysisMode, oar: List<OarSide>, heightCm: Int?, onProgress: (done: Int, total: Int) -> Unit): Pair<CrewRaw, CrewResult> =
+        withContext(Dispatchers.Default) {
+            val raw = CrewExtractor.extract(IosFrameSource(uri), IosPoseDetectorFactory, seeds, startSec, preferGpu = preferGpu, onProgress = onProgress)
+            raw to CrewResult.compute(displayName(uri), raw, params, mode, oar, heightCm)
+        }
+
     override suspend fun analyseDrone(uri: String, info: VideoInfo, startSec: Double, tap: Pt, onProgress: (done: Int, total: Int) -> Unit): DroneHandle = notYet("De drone-modus")
-    override suspend fun thumbnail(uri: String, startSec: Double): ByteArray? = null
+    override suspend fun thumbnail(uri: String, startSec: Double): ByteArray? = withContext(Dispatchers.Default) { iosThumbnailJpeg(uri, startSec) }
     override suspend fun saveDrone(store: SessionStore, handle: DroneHandle, uri: String, startSec: Double): Long = notYet("De drone-modus")
     override suspend fun shareCrewReport(store: SessionStore, sessionId: Long, boatType: String, crew: CrewResult, highlight: Int?, references: List<CrewReference>) = notYet("Het ploegrapport")
     override suspend fun shareDroneReport(handle: DroneHandle) = notYet("De drone-modus")
     override suspend fun exportVideo(uri: String, result: AnalysisResult, opts: ExportOptions, onProgress: (done: Int, total: Int) -> Unit): ExportedVideo = notYet("Video exporteren")
+
+    private fun displayName(uri: String): String = resolveIosVideoPath(uri).substringAfterLast('/')
+}
+
+/** Peak resident memory of the process in MB (for the timing indication in the log); -1 if it cannot be read. */
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+fun peakMemoryMb(): Long = kotlinx.cinterop.memScoped {
+    val ru = alloc<platform.posix.rusage>()
+    if (platform.posix.getrusage(platform.posix.RUSAGE_SELF, ru.ptr) == 0) ru.ru_maxrss / (1024 * 1024) else -1L // in bytes on Darwin
 }
 
 /** Zoekt niets: Bluetooth op de iPhone komt in 9c-5. */

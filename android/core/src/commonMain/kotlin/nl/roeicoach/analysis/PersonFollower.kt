@@ -1,9 +1,7 @@
 package nl.roeicoach.analysis
 
-import android.content.Context
-import android.graphics.Bitmap
-import com.google.mediapipe.tasks.vision.core.RunningMode
 import nl.roeicoach.core.DEFAULT_ROI_PARAMS
+import nl.roeicoach.core.MonoClock
 import nl.roeicoach.core.Pose
 import nl.roeicoach.core.Pt
 import nl.roeicoach.core.Roi
@@ -16,38 +14,35 @@ import nl.roeicoach.core.torsoMeasure
 import nl.roeicoach.video.PersonPick
 import nl.roeicoach.video.YuvCrop
 import nl.roeicoach.video.YuvFrame
+import kotlin.math.hypot
 
-/** Bitmap + pixelbuffer die hergebruikt worden zolang de uitsnede even groot blijft. */
-internal class Cropper {
-    private var bitmap: Bitmap? = null
-    private var pixels = IntArray(0)
+/** The pixel buffer that is reused as long as the crop keeps the same size (the platform converts the pixels to its own image type, see [PoseDetector]). */
+class FrameCropper {
+    private var image: ArgbImage? = null
 
-    /** Tijd (ns) van de laatste aanroep: YUV -> ARGB (de crop zelf) en Bitmap (aanmaken en setPixels); en of het trage algemene pad is gebruikt. */
+    /** Time (ns) of the last call: YUV -> ARGB (the crop itself) and preparing the buffer; and whether the slow general path was used. */
     var lastYuvNs = 0L; private set
     var lastBitmapNs = 0L; private set
     var lastGeneral = false; private set
 
-    fun crop(frame: YuvFrame, roi: Roi, rotation: Int, vw: Double, vh: Double, longSide: Double, allowAlias: Boolean = false): Bitmap {
-        val tb0 = System.nanoTime()
+    fun crop(frame: YuvFrame, roi: Roi, rotation: Int, vw: Double, vh: Double, longSide: Double, allowAlias: Boolean = false): ArgbImage {
+        val tb0 = MonoClock.nanoTime()
         val size = cropSizePx(roi, vw, vh, longSide)
-        var b = bitmap
+        var b = image
         if (b == null || b.width != size.width || b.height != size.height) {
-            b?.recycle()
-            b = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
-            bitmap = b
-            pixels = IntArray(size.width * size.height)
+            b = ArgbImage(size.width, size.height, IntArray(size.width * size.height))
+            image = b
         }
-        val ty0 = System.nanoTime()
+        val ty0 = MonoClock.nanoTime()
         lastGeneral = YuvCrop.usesGeneralPath(frame, roi, rotation, size.width, size.height, allowAlias)
-        YuvCrop.cropToArgb(frame, roi, rotation, size.width, size.height, pixels, allowAlias)
-        val ty1 = System.nanoTime()
-        b!!.setPixels(pixels, 0, size.width, 0, 0, size.width, size.height)
+        YuvCrop.cropToArgb(frame, roi, rotation, size.width, size.height, b.pixels, allowAlias)
+        val ty1 = MonoClock.nanoTime()
         lastYuvNs = ty1 - ty0
-        lastBitmapNs = (ty0 - tb0) + (System.nanoTime() - ty1)
+        lastBitmapNs = ty0 - tb0
         return b
     }
 
-    fun release() { bitmap?.recycle(); bitmap = null }
+    fun release() { image = null }
 }
 
 /**
@@ -57,7 +52,8 @@ internal class Cropper {
  * Zie de uitleg bij [VideoAnalyzer] voor de identiteitsregels.
  */
 class PersonFollower(
-    private val context: Context,
+    /** Creates the detectors (Android: MediaPipe, iOS: Swift bridge); `preferGpu` applies to the main detector. */
+    private val detectors: PoseDetectorFactory,
     private val vw: Double,
     private val vh: Double,
     private val rotation: Int,
@@ -99,10 +95,10 @@ class PersonFollower(
 
     private val ctx = RoiTrackerContext(vw, vh, fps)
     private var tracker = RoiTracker(initialRoi, DEFAULT_ROI_PARAMS, ctx)
-    private val main = Cropper()
-    private val wideCropper = Cropper()
-    private var wide: PoseRunner? = null
-    private val pose = PoseRunner(context, model, preferGpu = preferGpu, numPoses = NUM_POSES)
+    private val main = FrameCropper()
+    private val wideCropper = FrameCropper()
+    private var wide: PoseDetector? = null
+    private val pose = detectors.create(model, DetectMode.VIDEO, NUM_POSES, preferGpu)
     val delegateUsed: String get() = pose.delegateUsed
 
     private var misses = 0
@@ -129,13 +125,13 @@ class PersonFollower(
     val missCount: Int get() = misses
 
     fun process(frame: YuvFrame, pts: Double, timestampMs: Long): Step {
-        val t0 = System.nanoTime()
+        val t0 = MonoClock.nanoTime()
         val st = processInner(frame, pts, timestampMs)
-        val total = (System.nanoTime() - t0) / 1e6
+        val total = (MonoClock.nanoTime() - t0) / 1e6
         val known = st.cropMs + st.poseMs + st.redetectMs
         return Step(
             st.chosen, st.usedRoi, st.roi, st.cropSourcePx, st.stopped, st.poseMs, st.cropMs, st.redetectMs,
-            main.lastYuvNs / 1e6, main.lastBitmapNs / 1e6, pose.lastBuildNs / 1e6, pose.lastDetectNs / 1e6, pose.lastConvertNs / 1e6,
+            main.lastYuvNs / 1e6, (main.lastBitmapNs + pose.lastPrepareNs) / 1e6, pose.lastBuildNs / 1e6, pose.lastDetectNs / 1e6, pose.lastConvertNs / 1e6,
             maxOf(0.0, total - known), main.lastGeneral, st.chosen == null,
         )
     }
@@ -143,15 +139,18 @@ class PersonFollower(
     private fun processInner(frame: YuvFrame, pts: Double, timestampMs: Long): Step {
         lastPts = pts
         val roi = tracker.roi
-        val tc0 = System.nanoTime()
-        val bmp = main.crop(frame, roi, rotation, vw, vh, LONG_SIDE_PX, fastDownscale)
-        val cropDt = System.nanoTime() - tc0
-        cropNs += cropDt
+        val tc0 = MonoClock.nanoTime()
+        val img = main.crop(frame, roi, rotation, vw, vh, LONG_SIDE_PX, fastDownscale)
+        val cropDt0 = MonoClock.nanoTime() - tc0
         val srcPx = CropMath.sourceLongSidePx(roi, frame.width, frame.height, rotation)
         cropMin = minOf(cropMin, srcPx); cropMax = maxOf(cropMax, srcPx); crops.add(srcPx.toDouble())
-        val tp0 = System.nanoTime()
-        val persons = pose.detect(bmp, timestampMs).map { mapPoseFromRoi(it, roi) }.let { l -> accept?.let { f -> l.filter(f) } ?: l }
-        val poseDt = System.nanoTime() - tp0
+        val tp0 = MonoClock.nanoTime()
+        val persons = pose.detect(img, timestampMs).map { mapPoseFromRoi(it, roi) }.let { l -> accept?.let { f -> l.filter(f) } ?: l }
+        // preparing the image for the model (on Android: filling the Bitmap) counts as crop time, as it did before the crop and the detector were split
+        val prepNs = pose.lastPrepareNs
+        val cropDt = cropDt0 + prepNs
+        val poseDt = MonoClock.nanoTime() - tp0 - prepNs
+        cropNs += cropDt
         poseNs += poseDt
         // identiteit: de persoon het dichtst bij de vorige positie (het midden van het volgkader)
         val lost = misses >= LOST_AFTER && lastTorsoPx > 0
@@ -169,7 +168,7 @@ class PersonFollower(
             // sprongcontrole: een andere persoon dan de gevolgde (bijv. in een ploeg) telt niet mee
             val c = PersonPick.centre(chosen, vw, vh)
             val t = torsoMeasure(chosen, 0.4, vw, vh)?.torsoPx ?: lastTorsoPx
-            if (c != null && t > 0 && kotlin.math.hypot((c.x - refX) * vw, (c.y - refY) * vh) > (crewGateTorsos ?: JUMP_GATE_TORSOS) * t) chosen = null
+            if (c != null && t > 0 && hypot((c.x - refX) * vw, (c.y - refY) * vh) > (crewGateTorsos ?: JUMP_GATE_TORSOS) * t) chosen = null
         }
         var usedRoi = roi
         var redetectDt = 0L
@@ -185,14 +184,14 @@ class PersonFollower(
                 val full = misses - LOST_AFTER >= FULL_FRAME_AFTER - LOST_AFTER
                 val region = if (full) Roi(0.0, 0.0, 1.0, 1.0)
                 else clampRoi(Roi(hx - 1.5 * lastRoi.w, hy - 1.5 * lastRoi.h, 3 * lastRoi.w, 3 * lastRoi.h))
-                val tr0 = System.nanoTime()
-                if (wide == null) wide = PoseRunner(context, model, mode = RunningMode.IMAGE, numPoses = 5)
+                val tr0 = MonoClock.nanoTime()
+                if (wide == null) wide = detectors.create(model, DetectMode.IMAGE, 5, false)
                 val wb = wideCropper.crop(frame, region, rotation, vw, vh, WIDE_LONG_SIDE_PX)
                 val cands = wide!!.detect(wb, 0).map { mapPoseFromRoi(it, region) }
                 // bij het volledige beeld alleen binnen 8 romplengtes van de laatste positie (anders is het waarschijnlijk een ander)
                 val maxD = if (hinted) HINT_GATE_TORSOS * lastTorsoPx else if (crewGateTorsos != null && lastTorsoPx > 0) crewGateTorsos * lastTorsoPx else if (full && lastTorsoPx > 0) 8 * lastTorsoPx else Double.MAX_VALUE
                 val k = PersonPick.nearest(cands, hx, hy, vw, vh, maxD)
-                redetectDt = System.nanoTime() - tr0
+                redetectDt = MonoClock.nanoTime() - tr0
                 redetectNs += redetectDt
                 if (k >= 0) {
                     chosen = cands[k]
@@ -257,7 +256,7 @@ class PersonFollower(
         /** Een persoon die verder dan zoveel romplengtes van het midden van het volgkader staat is een andere persoon (sprong), tenzij we al kwijt zijn. */
         private const val JUMP_GATE_TORSOS = 2.5
         /** Zoveel beelden achtereen kwijt (2 s): de positie zegt niets meer en een andere persoon zou worden gevolgd, dus stoppen en de coach laten kiezen. */
-        private const val ABORT_AFTER = 60
+        const val ABORT_AFTER = 60
         /** Na verlies telt een kandidaat alleen als hij binnen zoveel romplengtes van de laatste positie ligt. */
         private const val REACQUIRE_GATE_TORSOS = 2.5
         /** Poort (romplengtes) rond de verwachte plek uit het zitplaatsmodel; de buurman zit op >= 2,5 T, de heup schuift +-1 T t.o.v. de gemiddelde plek. */

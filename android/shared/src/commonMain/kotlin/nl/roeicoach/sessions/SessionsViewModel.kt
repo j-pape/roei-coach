@@ -54,6 +54,9 @@ interface SessionsHost {
 
     /** Opent een drone-sessie (bovenaanzicht); false als dat op dit platform niet kan. */
     suspend fun openDrone(store: SessionStore, gallery: GalleryViewModel, id: Long): Boolean
+
+    /** After deleting one or all sessions: the platform can clean up its own files (iOS: the session's video copy). Android: nothing. */
+    suspend fun afterDelete(store: SessionStore) {}
 }
 
 /** Stand van de analyse-stand: sessielijst, het geopende overzicht, de keuzes in de grafieken en het delen van het rapport. */
@@ -176,7 +179,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
     }
 
     /** Verwijdert alle bewaarde analyses (de video's blijven staan). */
-    fun deleteAll() = viewModelScope.launch { store.deleteAll(); closeSession(); refId = null }
+    fun deleteAll() = viewModelScope.launch { store.deleteAll(); host.afterDelete(store); closeSession(); refId = null }
 
     fun closeSession() { current = null; failed = false; playing = false; selectedStroke = null; pendingOpen = null }
 
@@ -210,6 +213,7 @@ class SessionsViewModel(val store: SessionStore, val host: SessionsHost, val app
 
     fun delete(id: Long) = viewModelScope.launch {
         store.delete(id)
+        host.afterDelete(store)
         if (current?.entity?.id == id) closeSession()
         if (refId == id) refId = null
         extraIds = extraIds - id

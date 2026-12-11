@@ -3,35 +3,32 @@ import Shared
 
 @main
 struct RoeiCoachApp: App {
-    // HAALBAARHEIDSPROEVEN (fase 9b-1a): met het startargument `-spike pose` of `-spike overlay` draait een proef in plaats van het gewone scherm.
-    private let spike: String? = UserDefaults.standard.string(forKey: "spike")
-    // Alleen voor de CI-schermafdrukken: `-screen home|help|settings|sessions|report|report-erg|gallery|player|crew|erg` opent dat scherm direct (zonder argument: het gewone startscherm).
+    // CI screenshots only: `-screen home|help|settings|sessions|report|report-erg|gallery|player|crew|erg|pick|analyse` opens that screen directly (without argument: the normal start screen).
     private let screen: String? = UserDefaults.standard.string(forKey: "screen")
-    // Alleen voor de CI-schermafdrukken: `-demo YES` zet nepsessies (in code gemaakt, geen echte beelden) in de opslag.
+    // CI screenshots only: `-demo YES` puts fake sessions (made in code, no real footage) in storage.
     private let demo: Bool = UserDefaults.standard.bool(forKey: "demo")
     private let version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
     init() {
-        // de brug: de Swift-implementatie van de pose-herkenner aan Kotlin overhandigen
-        PoseBridge.shared.detector = SwiftPoseDetector()
+        // the bridge: hand the Swift implementation of the pose detector (MediaPipe) to Kotlin
+        PoseBridge.shared.factory = SwiftPoseBackendFactory()
     }
 
     var body: some Scene {
         WindowGroup {
-            ComposeView(spike: spike, screen: screen, version: version, demo: demo).ignoresSafeArea()
+            ComposeView(screen: screen, version: version, demo: demo).ignoresSafeArea()
         }
     }
 }
 
-/// Hangt de Compose-UIViewController uit :shared in de SwiftUI-hiërarchie.
+/// Hangs the Compose UIViewController from :shared in the SwiftUI hierarchy.
 struct ComposeView: UIViewControllerRepresentable {
-    let spike: String?
     let screen: String?
     let version: String
     let demo: Bool
 
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController(spike: spike, screen: screen, version: version, demo: demo)
+        MainViewControllerKt.MainViewController(screen: screen, version: version, demo: demo)
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

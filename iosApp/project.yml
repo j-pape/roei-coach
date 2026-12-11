@@ -11,7 +11,7 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
 packages:
-  # HAALBAARHEIDSPROEF (fase 9b-1a): MediaPipe Tasks voor iOS als Swift-package (binaire xcframeworks; minimaal iOS 15). Zelfde versie als de Android-app (tag v1.2.3).
+  # MediaPipe Tasks for iOS as a Swift package (binary xcframeworks; minimum iOS 15), used by the pose bridge (Sources/Pose). Same version as the Android app (tag v1.2.3).
   # Bewust op revisie (de commit van tag v1.2.3) en niet op versie: het package gebruikt unsafeFlags (-all_load), en Xcode weigert die bij een
   # package dat op versie wordt opgehaald ("uses unsafe build flags"). Google beschrijft dit in de Package.swift zelf.
   MediaPipeTasks:
@@ -25,7 +25,7 @@ targets:
       - Sources
       - Assets.xcassets # app-icoon (1024 px, zonder alfa; gegenereerd uit docs/play-store/assets/icon-512-bron.svg)
       - PrivacyInfo.xcprivacy # privacy-manifest (verplicht voor de App Store)
-      - path: Resources # testbestanden van de spikes, in CI opgehaald (iosApp/scripts/fetch-spike-assets.sh); niet in git
+      - path: Resources # the two pose models (iosApp/scripts/fetch-models.sh, also in the TestFlight build) and in the simulator CI the test videos (fetch-test-assets.sh); not in git
         optional: true
     dependencies:
       - package: MediaPipeTasks

@@ -191,7 +191,7 @@ sealed interface GalleryState {
         val footMode: Boolean = false,
     ) : GalleryState
 
-    /** Alleen op platforms die (nog) niet kunnen analyseren (iOS tot 9c-2): de gekozen video wordt zonder analyse getoond, met een melding. */
+    /** Alleen als een platform niet kan analyseren (terugval; sinds 9c-2 kan iOS dat wel): de gekozen video wordt zonder analyse getoond, met een melding. */
     class Viewing(val uri: String, val video: VideoInfo) : GalleryState
 
     class Analysing(val uri: String, val done: Int, val total: Int, val startMs: Long = 0L) : GalleryState
@@ -361,7 +361,7 @@ class GalleryViewModel(val store: SessionStore, val host: GalleryHost, val setti
             try {
                 val info = withContext(Dispatchers.IO) { host.probe(uri) }
                 if (!host.canAnalyse) {
-                    // geen analyse op dit platform (iOS tot 9c-2): de video is wel te bekijken
+                    // geen analyse op dit platform (terugval; iOS kan sinds 9c-2 analyseren): de video is wel te bekijken
                     _state.value = GalleryState.Viewing(uri, info)
                     return@launch
                 }
