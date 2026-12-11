@@ -78,6 +78,11 @@ jobs:
           xcodebuild -project RoeiCoach.xcodeproj -scheme RoeiCoach -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build | tee build/xcodebuild.log | tail -n 60
+      - name: Show compiler errors of the build
+        if: failure()
+        working-directory: iosApp
+        run: |
+          grep -E "^e: |error:|What went wrong" -A2 build/xcodebuild.log | head -60 || true
       - name: Simulator starten en app installeren
         working-directory: iosApp
         run: |
@@ -136,6 +141,18 @@ jobs:
           grep -q "DEMO_SEEK want_ms=5000 pos_ms=5000 " app-console-video-player-seek5.log
           shot video-player-seek12 -screen player -demovideo YES -demoseek 12.5
           grep -q "DEMO_SEEK want_ms=12500 pos_ms=12500 " app-console-video-player-seek12.log
+          # scrub sequence: 250 fast drags in 2 s (throttled to at most ~15 inexact seeks per second), then a release at 7.3 s with one exact seek; the position must be exactly 7300 ms
+          shot video-player-scrub -screen player -demovideo YES -demoscrub YES
+          python3 - <<'PY'
+          import re
+          m = re.search(r"DEMO_SCRUB drags=250 drag_ms=(\d+) inexact=(\d+) exact=(\d+) pos_ms=(\d+) target=(\S+) active=(\S+)", open("app-console-video-player-scrub.log").read())
+          assert m, "no DEMO_SCRUB line"
+          drag_ms, inexact, exact, pos, target, active = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)), m.group(5), m.group(6)
+          print("scrub: drag", drag_ms, "ms, inexact seeks", inexact, "exact", exact, "position", pos)
+          assert pos == 7300, pos
+          assert exact == 1 and target == "null" and active == "false", (exact, target, active)
+          assert 3 <= inexact <= drag_ms / 66 + 3, inexact
+          PY
           shot video-player-playing -screen player -demovideo YES -demoplay YES -demospeed 0.25
           grep "DEMO_PLAY" app-console-video-player-playing.log
           # 3 s afspelen op 0,25x is ca. 750 ms vooruit: ruim meer dan 400 en minder dan 1500

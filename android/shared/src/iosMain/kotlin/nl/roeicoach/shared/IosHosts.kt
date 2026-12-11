@@ -152,7 +152,9 @@ class IosGalleryHost : GalleryHost {
     override suspend fun shareDroneReport(handle: DroneHandle) = notYet("De drone-modus")
     override suspend fun exportVideo(uri: String, result: AnalysisResult, opts: ExportOptions, onProgress: (done: Int, total: Int) -> Unit): ExportedVideo = notYet("Video exporteren")
 
-    private fun displayName(uri: String): String = resolveIosVideoPath(uri).substringAfterLast('/')
+    private fun displayName(uri: String): String = IosVideoStore.nameFor(uri) ?: resolveIosVideoPath(uri).substringAfterLast('/')
+
+    override fun videoName(uri: String): String? = IosVideoStore.nameFor(uri)
 }
 
 /** Peak resident memory of the process in MB (for the timing indication in the log); -1 if it cannot be read. */
