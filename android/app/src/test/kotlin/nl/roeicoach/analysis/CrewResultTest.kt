@@ -20,8 +20,8 @@ import org.robolectric.annotation.Config
 import kotlin.math.abs
 
 /**
- * Ploeguitkomst (5c) op J06: slag uit golden/J06.json, boeg uit golden/J06-crew.json (hetzelfde bootkader). Toetst de referentie (slag / ploeggemiddelde), de segmentverschillen,
- * het boordroeien (kant per plaats, pols weg uit de timing) en dat een uniforme boordploeg geen vals alarm geeft.
+ * Crew result (5c) on J06: stroke from golden/J06.json, bow from golden/J06-crew.json (same boat frame). Tests the reference (stroke / crew average), the segment differences,
+ * sweep rowing (side per seat, wrist left out of the timing) and that a uniform sweep crew gives no false alarm.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -51,18 +51,18 @@ class CrewResultTest {
         assertNotNull(s.derived)
         assertEquals(12, s.segmentSummaries.size)
         for ((k, sum) in s.segmentSummaries) assertTrue("$k ${sum.kind}", sum.kind != CrewSessionKind.Statement)
-        // per haal nooit stellig
+        // never a firm statement per stroke
         for (r in s.strokes) for (st in listOf(r.catchStatement, r.finishStatement)) assertTrue(st.kind == CrewKind.None || st.kind == CrewKind.Within || st.kind == CrewKind.Possible)
-        // twee plaatsen: geen ploeggemiddelde, de referentie valt terug op de slag
+        // two seats: no crew average, the reference falls back to the stroke
         assertTrue(!c.hasCrewReference)
         assertNull(c.timeline(CrewReference.Stroke, 0))
         assertEquals(c.seats[1].catchSummary, c.timeline(CrewReference.Crew, 1)!!.catchSummary)
-        // J06: het oordeel is "binnen de meetmarge" (zoals in de eerdere meting)
+        // J06: the verdict is "within the measurement margin" (as in the earlier measurement)
         assertEquals(CrewVerdict.Within, c.verdict(1))
     }
 
     @Test fun crewMedianMakesTheStrokeDeviationVisible() {
-        // plaats 1 en 2 zijn dezelfde boeg (offset ca. -35 ms t.o.v. de slag): de ploegmediaan ligt bij de boegen en de slag wijkt er +35 ms van af
+        // seats 1 and 2 are the same bow (offset approx. -35 ms relative to the stroke): the crew median is at the bows and the stroke deviates from it by +35 ms
         val bow = bowRaw()
         val c = compute(listOf(stroke, bow, bow))
         assertTrue(c.hasCrewReference)
@@ -73,7 +73,7 @@ class CrewResultTest {
         assertEquals(-ref, st.catchSummary!!.medianMs!!, 1e-6)
         assertEquals(0.0, b.catchSummary!!.medianMs!!, 1e-6)
         assertEquals(b.catchSummary!!.medianMs, c.timeline(CrewReference.Crew, 2)!!.catchSummary!!.medianMs)
-        // ook hier nooit stelliger dan "binnen de meetmarge" bij ca. 35 ms
+        // here too never firmer than "within the measurement margin" at approx. 35 ms
         assertTrue(st.catchRows.all { it.kind != CrewKind.Possible || abs(it.offsetMs!!) >= 50 })
     }
 
@@ -85,7 +85,7 @@ class CrewResultTest {
         assertEquals(0, c.groups[0].refSeat)
         assertTrue(!c.groups[0].far)
         assertEquals(0, c.seats[1].group)
-        // niets weggelaten voor skullen: kentallen en segmenten bestaan
+        // nothing left out for sculling: key figures and segments exist
         assertNotNull(c.seats[1].derived)
         assertEquals(12, c.seats[1].segmentSummaries.size)
         assertEquals("2 (slag)", nl.roeicoach.gallery.CrewTexts.title(c, 0))
@@ -93,17 +93,17 @@ class CrewResultTest {
 
     @Test fun sweepSplitsInTwoGroupsAndFarSideKeepsOnlyHipAndTrunk() {
         val bow = bowRaw()
-        // J06: richting +1 (voeten rechts, spiegel rechts): de camera ziet bakboord. Starboard-groep (0, 2) hangt aan de afgekeerde kant; bakboord (1) is een groep van één roeier.
+        // J06: direction +1 (feet right, mirror right): the camera sees port. Starboard group (0, 2) is on the far side; port (1) is a group of one rower.
         val c = compute(listOf(stroke, bow, bow), listOf(OarSide.Starboard, OarSide.Port, OarSide.Starboard))
         assertTrue(c.sweep)
         assertEquals(listOf(listOf(0, 2), listOf(1)), c.groups.map { it.seats })
         assertEquals(listOf(true, false), c.groups.map { it.far })
         assertEquals(listOf(0, 1), c.groups.map { it.refSeat })
-        // een groep van één roeier: geen vergelijking, geen tijdlijn
+        // a group of one rower: no comparison, no timeline
         assertTrue(!c.groups[1].comparable)
         assertNull(c.timeline(CrewReference.Stroke, 1))
         assertTrue(c.seats[1].strokes.isEmpty())
-        // afgekeerd: de timing bestaat (heup en romp) en blijft binnen de meetmarge, nooit stellig; al het andere is niet berekend ("niet te beoordelen vanaf deze kant")
+        // far side: the timing exists (hip and trunk) and stays within the measurement margin, never firm; everything else is not computed ("cannot be assessed from this side")
         val far = c.seats[2]
         assertTrue(far.armsBiased && far.farSide)
         assertNotNull(far.catchSummary!!.medianMs)
@@ -111,7 +111,7 @@ class CrewResultTest {
         assertNull(far.derived); assertNull(far.placementMs); assertNull(far.extractionMs)
         assertTrue(far.segments.isEmpty() && far.segmentSummaries.isEmpty())
         assertNull(c.seats[0].derived)
-        // de zichtbare groep (alleen plaats 1) heeft de volledige analyse
+        // the visible group (seat 1 only) has the full analysis
         assertNotNull(c.seats[1].derived)
         assertEquals("Stuurboord: slag = plaats 3", nl.roeicoach.gallery.CrewTexts.groupTitle(c.groups[0], c))
         assertEquals("Bakboord: slag = plaats 2", nl.roeicoach.gallery.CrewTexts.groupTitle(c.groups[1], c))
@@ -119,16 +119,16 @@ class CrewResultTest {
 
     @Test fun sweepFourSeatsComparesWithinTheGroupOnly() {
         val bow = bowRaw()
-        // 4-: groepen (0, 2) en (1, 3); plaats 2 t.o.v. plaats 0 (kopie van de slag: offset ca. 0), plaats 3 t.o.v. plaats 1 (boeg-kopieen); nooit tussen de groepen
+        // 4-: groups (0, 2) and (1, 3); seat 2 relative to seat 0 (copy of the stroke: offset approx. 0), seat 3 relative to seat 1 (bow copies); never between the groups
         val c = compute(listOf(stroke, bow, stroke, bow), nl.roeicoach.core.defaultOarSides(4))
         assertEquals(listOf(listOf(0, 2), listOf(1, 3)), c.groups.map { it.seats })
         assertNull(c.timeline(CrewReference.Stroke, 0)); assertNull(c.timeline(CrewReference.Stroke, 1))
         assertNotNull(c.timeline(CrewReference.Stroke, 2)); assertNotNull(c.timeline(CrewReference.Stroke, 3))
         for (k in listOf(2, 3)) {
             val sum = c.seats[k].catchSummary!!
-            assertTrue("plaats $k ${sum.kind} ${sum.medianMs}", sum.kind == CrewSessionKind.Within && abs(sum.medianMs!!) < 15)
+            assertTrue("seat $k ${sum.kind} ${sum.medianMs}", sum.kind == CrewSessionKind.Within && abs(sum.medianMs!!) < 15)
         }
-        // ploeggemiddelde: geen groep heeft drie roeiers; de referentie valt terug op de slag van de groep
+        // crew average: no group has three rowers; the reference falls back to the group's stroke
         assertTrue(!c.hasCrewReference)
         assertEquals(c.seats[2].catchSummary, c.timeline(CrewReference.Crew, 2)!!.catchSummary)
         assertNull(c.timeline(CrewReference.Crew, 0))
@@ -141,23 +141,23 @@ class CrewResultTest {
         assertTrue(c.groups.all { it.hasMedian })
         for (k in 0 until 6) {
             val t = c.timeline(CrewReference.Crew, k)
-            assertNotNull("plaats $k", t)
-            // de uitkomsten blijven nooit stellig; afgekeerd (stuurboord, plaatsen 1, 3, 5) hoogstens "mogelijk"
+            assertNotNull("seat $k", t)
+            // the outcomes are never firm; far side (starboard, seats 1, 3, 5) at most "possible"
             for (sum in listOfNotNull(t!!.catchSummary, t.finishSummary)) assertTrue(sum.kind != CrewSessionKind.Statement)
         }
-        // groep van de bakboordplaatsen 0, 2, 4: 0 en 2 zijn de slag-reeks, 4 de boeg-reeks: de mediaan ligt bij de slag-reeks, dus de boeg wijkt af
+        // group of the port seats 0, 2, 4: 0 and 2 are the stroke series, 4 the bow series: the median is at the stroke series, so the bow deviates
         val bowOffset = c.timeline(CrewReference.Stroke, 4)!!.catchSummary!!.medianMs!!
-        // (de mediaan per haal laat halen weg waar een plaats niet gemeten is: dichtbij, niet identiek)
+        // (the median per stroke drops strokes where a seat was not measured: close, not identical)
         assertEquals(bowOffset, c.timeline(CrewReference.Crew, 4)!!.catchSummary!!.medianMs!!, 15.0)
     }
 
     @Test fun uniformSweepCrewGivesNoFalseAlarm() {
-        // elke plaats is een kopie van de slag (offsets exact 0): geen "mogelijk" of stellig, per plaats noch per segment
+        // every seat is a copy of the stroke (offsets exactly 0): no "possible" or firm, neither per seat nor per segment
         val c = compute(List(4) { stroke }, nl.roeicoach.core.defaultOarSides(4))
         for (k in 2 until 4) {
             val s = c.seats[k]
-            assertTrue("plaats $k ${c.verdict(k)}", c.verdict(k) == CrewVerdict.Within || c.verdict(k) == CrewVerdict.Uncertain)
-            for ((key, sum) in s.segmentSummaries) assertTrue("plaats $k $key ${sum.kind} ${sum.medianMs}", sum.kind == CrewSessionKind.Within || sum.kind == CrewSessionKind.None)
+            assertTrue("seat $k ${c.verdict(k)}", c.verdict(k) == CrewVerdict.Within || c.verdict(k) == CrewVerdict.Uncertain)
+            for ((key, sum) in s.segmentSummaries) assertTrue("seat $k $key ${sum.kind} ${sum.medianMs}", sum.kind == CrewSessionKind.Within || sum.kind == CrewSessionKind.None)
         }
         for (k in 0 until 4) assertTrue(c.verdict(CrewReference.Crew, k) != CrewVerdict.Possible && c.verdict(CrewReference.Crew, k) != CrewVerdict.Statement)
         assertTrue(!c.strokeDeviatesFromMedian)

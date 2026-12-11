@@ -1,12 +1,12 @@
 package nl.roeicoach.ui
 
 /**
- * Het platformobject waarmee instellingen worden opgehaald: op Android de `Context` (typealias), op iOS een leeg object ([IosPlatformContext]).
- * Zo blijft `AppSettings.get(context)` op alle plekken in :app gelijk.
+ * The platform object used to retrieve settings: on Android the `Context` (typealias), on iOS an empty object ([IosPlatformContext]).
+ * This keeps `AppSettings.get(context)` the same in all places in :app.
  */
 expect abstract class PlatformContext
 
-/** Eenvoudige sleutel-waardeopslag voor de instellingen: SharedPreferences op Android, NSUserDefaults op iOS. */
+/** Simple key-value storage for the settings: SharedPreferences on Android, NSUserDefaults on iOS. */
 interface KeyValueStore {
     fun getBoolean(key: String, default: Boolean): Boolean
     fun getInt(key: String, default: Int): Int
@@ -16,5 +16,5 @@ interface KeyValueStore {
     fun putString(key: String, value: String)
 }
 
-/** De gedeelde [AppSettings] van dit platform (één exemplaar per proces). */
+/** The shared [AppSettings] of this platform (one instance per process). */
 internal expect fun sharedAppSettings(context: PlatformContext): AppSettings

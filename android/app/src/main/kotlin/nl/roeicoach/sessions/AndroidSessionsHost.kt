@@ -20,7 +20,7 @@ import nl.roeicoach.shared.resources.ov_share_chooser
 import nl.roeicoach.ui.appVersion
 import java.io.File
 
-/** De Android-invulling van [SessionsHost]: de bestaande opname-, analyse-, pdf- en deelcode (MediaPipe, `PdfDocument`, `FileProvider`) onveranderd. */
+/** The Android implementation of [SessionsHost]: the existing recording, analysis, PDF and sharing code (MediaPipe, `PdfDocument`, `FileProvider`) unchanged. */
 class AndroidSessionsHost(private val app: Application) : SessionsHost {
     override fun videoAvailable(videoUri: String): Boolean = try {
         app.contentResolver.openFileDescriptor(Uri.parse(videoUri), "r")?.use { true } ?: false
@@ -40,7 +40,7 @@ class AndroidSessionsHost(private val app: Application) : SessionsHost {
             val dir = File(app.cacheDir, "shared").apply { mkdirs() }
             val base = o.entity.displayName().replace(Regex("[^A-Za-z0-9_-]"), "_")
             val f = File(dir, "$base-rapport.pdf")
-            // erg-sectie: stilstaande beelden uit de video van de sessie (alleen bij een sessie met ergometer)
+            // erg section: still frames from the video of the session (only for a session with an ergometer)
             val frames = if (o.result.erg != null) MediaFrameProvider(app, o.entity.videoUri) else null
             try { ReportPdf.write(f, o, selected, ref, extras, texts, ergFrames = frames) } finally { frames?.close() }
             if (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) f.copyTo(File(app.getExternalFilesDir(null), "$base-rapport.pdf"), true)
@@ -57,12 +57,12 @@ class AndroidSessionsHost(private val app: Application) : SessionsHost {
     }
 }
 
-/** Opent het deelmenu voor een pdf (ACTION_SEND met een FileProvider-URI), zoals het rapport altijd deed. */
+/** Opens the share sheet for a PDF (ACTION_SEND with a FileProvider URI), as the report always did. */
 fun sharePdf(app: Application, file: File, chooserTitle: String) {
     val uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", file)
     val send = Intent(Intent.ACTION_SEND).apply { type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri); clipData = ClipData.newRawUri("", uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     app.startActivity(Intent.createChooser(send, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
-/** De sessies-ViewModel voor Android, zoals voorheen met alleen de `Application`. */
+/** The sessions ViewModel for Android, as before with only the `Application`. */
 fun SessionsViewModel(app: Application): SessionsViewModel = SessionsViewModel(SessionStore(app), AndroidSessionsHost(app), appVersion(app))

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Alleen wat Android zelf uit res/values nodig heeft: app_name voor het manifest (android:label). Alle andere teksten staan sinds fase 9b-3 in
-     :shared (shared/src/commonMain/composeResources/values/strings.xml, Compose Resources; alleen Nederlands) en worden met Res.string.* gebruikt.
-     app_name staat ook in :shared (de Home-titel); StringsSharedTest bewaakt dat beide gelijk zijn. -->
+<!-- Only what Android itself needs from res/values: app_name for the manifest (android:label). All other texts have lived in
+     :shared since phase 9b-3 (shared/src/commonMain/composeResources/values/strings.xml, Compose Resources; Dutch only) and are used through Res.string.*.
+     app_name is also in :shared (the Home title); StringsSharedTest guards that both are equal. -->
 <resources>
     <string name="app_name">Roei-coach</string>
 </resources>

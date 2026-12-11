@@ -33,7 +33,7 @@ import nl.roeicoach.shared.resources.live_level_hard
 import nl.roeicoach.shared.resources.live_level_ok
 import nl.roeicoach.shared.resources.live_level_soft
 
-/** Analyse-info voor de live-stand, in dezelfde stijl als die van de galerij (platte tekst, kopieerbaar) en met dezelfde labels waar mogelijk. */
+/** Analysis info for the live mode, in the same style as that of the gallery (plain text, copyable) and with the same labels where possible. */
 object LiveInfo {
     fun text(context: Context, vm: LiveViewModel): String {
         fun s(id: org.jetbrains.compose.resources.StringResource, vararg a: Any) = str(id, *a)

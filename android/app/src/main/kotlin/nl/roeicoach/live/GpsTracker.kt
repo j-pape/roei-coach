@@ -16,8 +16,8 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
 /**
- * GPS-snelheid, alleen op de voorgrond (ACCESS_FINE_LOCATION, geen achtergrondlocatie): Fused Location Provider, en zonder Google Play-services
- * (of als die ontbreken) de GPS-provider van het toestel. Elke fix gaat naar [onFix] (op de hoofddraad).
+ * GPS speed, foreground only (ACCESS_FINE_LOCATION, no background location): Fused Location Provider, and without Google Play services
+ * (or if those are missing) the device's GPS provider. Every fix goes to [onFix] (on the main thread).
  */
 class GpsTracker(private val context: Context, private val onFix: (GpsFix, Location) -> Unit) {
     private var fusedCallback: LocationCallback? = null

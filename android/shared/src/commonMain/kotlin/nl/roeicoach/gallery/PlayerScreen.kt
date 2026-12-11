@@ -137,30 +137,30 @@ internal val SPEEDS = floatArrayOf(1f, 0.5f, 0.25f)
 private val FOLLOW_TICK = Color(0xFFFFEB3B)
 
 /**
- * Afspelen (Media3 ExoPlayer) met skelet-overlay, HUD (tijd, SPM) en een flits bij catch en finish. De player leeft in de ViewModel
- * (`player`), dus draaien van het scherm laat de weergave op dezelfde positie en met dezelfde status (spelen/pauze) doorgaan.
- * Staand: video boven, info eronder. Liggend: video links over de hele hoogte, bediening en haallijst rechts.
+ * Playback (Media3 ExoPlayer) with skeleton overlay, HUD (time, SPM) and a flash at catch and finish. The player lives in the ViewModel
+ * (`player`), so rotating the screen lets the playback continue at the same position and with the same state (playing/paused).
+ * Portrait: video on top, info below. Landscape: video on the left over the full height, controls and stroke list on the right.
  */
 @Composable
 fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset: VideoPlayer, onClose: () -> Unit, onReselect: () -> Unit, vm: GalleryViewModel) {
     var position by remember { mutableDoubleStateOf(player.positionMs / 1000.0) }
     var playing by remember { mutableStateOf(player.isPlaying) }
     var speedIndex by remember { mutableIntStateOf(SPEEDS.indexOfFirst { it == player.speed }.coerceAtLeast(0)) }
-    // beenweergave: het beenmodel (vast voetanker, constante beenlengtes) of de gemeten knie en enkel
+    // leg display: the leg model (fixed foot anchor, constant leg lengths) or the measured knee and ankle
     val appSettings = vm.settings
     var legMode by rememberSaveable { mutableStateOf(LegMode.Hybrid) }
-    // skelet: alleen de zichtbare kant (standaard) of beide kanten
+    // skeleton: only the visible side (default) or both sides
     var bothSides by rememberSaveable { mutableStateOf(false) }
-    // het getrackte bootpunt (voetenbord) klein in beeld: optioneel aan/uit (alleen als de coach er een heeft aangewezen)
+    // the tracked boat point (foot stretcher) small in the frame: optionally on/off (only if the coach has designated one)
     var showTap by rememberSaveable { mutableStateOf(true) }
-    // spoor: Normaal / Hand-modus / Rug-modus (zoals de andere weergave-instellingen alleen voor deze sessie van het scherm onthouden)
+    // trail: Normal / Hand mode / Back mode (like the other display settings remembered only for this session of the screen)
     var trail by rememberSaveable { mutableStateOf(appSettings.trail) }
     var showExportOptions by rememberSaveable { mutableStateOf(false) }
     ExportUi(vm, showExportOptions, { showExportOptions = false }, legMode, bothSides, trail)
-    // hoofdbeeld: de ingezoomde roeier (standaard) of het volle beeld; overleeft draaien van het scherm
+    // main view: the zoomed rower (default) or the full frame; survives screen rotation
     var zoomMain by rememberSaveable { mutableStateOf(true) }
-    // herhalen: uit / hele video / huidige haal (catch tot volgende catch); `loopStroke` = de te herhalen haal (index) of -1
-    // vanuit het sessie-overzicht begint het scherm op een gekozen haal met herhalen aan
+    // repeat: off / whole video / current stroke (catch to next catch); `loopStroke` = the stroke to repeat (index) or -1
+    // from the session overview the screen starts on a chosen stroke with repeat on
     val startLoop = remember { vm.initialLoopStroke.takeIf { it in result.strokeList.indices } ?: -1 }
     var repeatOrdinal by rememberSaveable { mutableIntStateOf(if (startLoop >= 0) RepeatKind.Stroke.ordinal else 0) }
     var loopStroke by rememberSaveable { mutableIntStateOf(startLoop) }
@@ -171,7 +171,7 @@ fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset
             player.playWhenReady = true
         }
     }
-    // "toon moment" (erg-bevinding): naar die videotijd springen en pauzeren
+    // "toon moment" (erg finding): jump to that video time and pause
     val startSeek = remember { vm.initialSeekSec }
     LaunchedEffect(startSeek) {
         if (startSeek >= 0) {
@@ -191,17 +191,17 @@ fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset
             androidx.compose.runtime.withFrameNanos { }
             position = scrub.displayMs(player.positionMs) / 1000.0
             playing = player.isPlaying
-            // haal herhalen: na de volgende catch terug naar de catch van de gekozen haal (bij de laatste haal na het einde van de video)
+            // repeat stroke: after the next catch go back to the catch of the chosen stroke (for the last stroke after the end of the video)
             if (player.playWhenReady && !scrub.active) {
                 LoopLogic.loopTarget(repeatNow, position, strokesForLoop, loopNow.takeIf { it >= 0 }, result.video.durationSec)?.let { player.seekToMs((it * 1000).toLong()) }
             }
-            // de inset-player loopt gelijk met de hoofdplayer
+            // the inset player runs in sync with the main player
             if (inset.playWhenReady != player.playWhenReady) inset.playWhenReady = player.playWhenReady
             if (inset.speed != player.speed) inset.setSpeed(player.speed)
             if (kotlin.math.abs(inset.positionMs - player.positionMs) > 100) inset.seekToMs(player.positionMs, !scrub.active) {}
         }
     }
-    // ergometer (alleen bij een opname in de Ergometer-stand): handmatige synchronisatieschuif, per sessie bewaard
+    // erg (only for a recording in the Ergometer mode): manual synchronisation slider, stored per session
     var ergManual by remember(result) { mutableDoubleStateOf(result.erg?.manualOffsetMs ?: 0.0) }
     val duration = result.video.durationSec
     val catches = remember(result) { result.strokes.catches.map { it.timeSec } }
@@ -219,7 +219,7 @@ fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset
         val n = repeat.next()
         repeatOrdinal = n.ordinal
         if (n == RepeatKind.Stroke && loopStroke < 0) loopStroke = LoopLogic.defaultStroke(result.strokeList, position) ?: -1
-        // zonder halen kan "haal herhalen" niets doen: dan door naar uit
+        // without strokes "haal herhalen" can do nothing: then continue to off
         if (n == RepeatKind.Stroke && loopStroke < 0) repeatOrdinal = RepeatKind.Off.ordinal
     }
     val controls: @Composable ColumnScope.(Modifier) -> Unit = { m ->
@@ -233,7 +233,7 @@ fun PlayerScreen(uri: String, result: AnalysisResult, player: VideoPlayer, inset
                 StrokeRow(
                     result, i, s, active = s === stroke, looping = repeat == RepeatKind.Stroke && loopStroke == i,
                     onClick = {
-                        // een haalrij kiest die haal om te herhalen
+                        // a stroke row selects that stroke to repeat
                         loopStroke = i
                         repeatOrdinal = RepeatKind.Stroke.ordinal
                         player.seekToMs((s.catchTimeSec * 1000).toLong())
@@ -278,7 +278,7 @@ private fun VideoWithOverlay(
 ) {
     val flash = PlaybackMath.flashAt(catches, finishes, position)
     val win = followWindow(result, position)
-    // hoofdbeeld: de ingezoomde roeier (volgcamera-venster) of het volle beeld; het kleine venster toont het andere
+    // main view: the zoomed rower (tracking-camera window) or the full frame; the small window shows the other
     val mainWin = if (zoomMain) win else null
     val smallWin = if (zoomMain) null else win
     Box(modifier = modifier.background(Color.Black)) {
@@ -299,7 +299,7 @@ private fun VideoWithOverlay(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp).alpha(flash.strength),
             )
         }
-        // HUD linksboven: compact (tijd en SPM op één regel)
+        // HUD top left: compact (time and SPM on one line)
         Row(
             modifier = Modifier.align(Alignment.TopStart).padding(4.dp).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -311,7 +311,7 @@ private fun VideoWithOverlay(
             )
         }
         if (result.gps.isNotEmpty()) {
-            // GPS uit het zijspoor van de live-opname: split per 500 m en km/u op deze afspeeltijd (onder de tijd en SPM)
+            // GPS from the side track of the live recording: split per 500 m and km/h at this playback time (below the time and SPM)
             val g = remember(result, position.toInt()) { nl.roeicoach.live.GpsPlayback.at(result.gps, position) }
             Text(
                 (g.splitSec?.let { nl.roeicoach.live.GpsMath.formatSplit(it) } ?: "\u2014") + "/500  " + (g.kmh?.let { fmt(it, 1) } ?: "\u2014") + " km/u",
@@ -319,7 +319,7 @@ private fun VideoWithOverlay(
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 32.dp).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 1.dp),
             )
         }
-        // klein venster linksonder (vaste plek): een tik wisselt het met het hoofdbeeld. Krachtbron rechtsonder (alleen liggend; staand onder de video).
+        // small window bottom left (fixed spot): a tap swaps it with the main view. Power source bottom right (landscape only; portrait below the video).
         val ar = result.video.width.toFloat() / result.video.height
         Box(
             modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).fillMaxWidth(if (landscape) 0.30f else 0.34f)
@@ -335,15 +335,15 @@ private fun VideoWithOverlay(
 }
 
 /**
- * Het volgcamera-venster (`wideWindow` uit :core: 16 x 9 romplengtes, ruim genoeg voor het blad) op afspeeltijd `t`. Het volgkader is al
- * gladgestreken (alfa-bèta-filter in :core); tussen twee analyseframes (30 Hz) wordt lineair geïnterpoleerd, zodat het venster niet verspringt.
- * Null zonder volgkader of vóór het beginbeeld van de analyse.
+ * The tracking-camera window (`wideWindow` from :core: 16 x 9 trunk lengths, wide enough for the blade) at playback time `t`. The tracking box is already
+ * smoothed (alpha-beta filter in :core); between two analysis frames (30 Hz) it is interpolated linearly, so the window does not jump.
+ * Null without a tracking box or before the first frame of the analysis.
  */
 fun followWindow(result: AnalysisResult, t: Double): nl.roeicoach.core.Roi? {
     val track = result.track ?: return null
     if (t < result.raw.startSec - 0.1 || result.times.isEmpty()) return null
     val i = nl.roeicoach.video.FrameRaster.frameIndexAt(result.times, t)
-    fun roiAt(k: Int) = result.raw.frames.getOrNull(k)?.rois?.firstOrNull()?.roi  // direct (result.rois bouwt elke keer de hele lijst)
+    fun roiAt(k: Int) = result.raw.frames.getOrNull(k)?.rois?.firstOrNull()?.roi  // direct (result.rois rebuilds the whole list each time)
     val r0 = roiAt(i) ?: return null
     fun wide(r: nl.roeicoach.core.Roi) = nl.roeicoach.core.wideWindow(
         r, nl.roeicoach.core.DEFAULT_ROI_PARAMS.roiWidthTorsos, track.direction, result.video.width.toDouble(), result.video.height.toDouble(),
@@ -354,9 +354,9 @@ fun followWindow(result: AnalysisResult, t: Double): nl.roeicoach.core.Roi? {
 }
 
 /**
- * Videolaag: de speler op een TextureView. Zonder venster het hele beeld (de container heeft de beeldverhouding van de video); met venster
- * zo vergroot en verschoven dat alleen dat venster zichtbaar is (`CoverTransform`). De TextureView is in schermpixels even groot als het
- * vergrote beeld en wordt door de speler uit de 1080p-bron getekend: geen extra schaling via een kleinere texture.
+ * Video layer: the player on a TextureView. Without a window the whole frame (the container has the aspect ratio of the video); with a window
+ * enlarged and shifted so that only that window is visible (`CoverTransform`). The TextureView is the same size in screen pixels as the
+ * enlarged frame and is drawn by the player from the 1080p source: no extra scaling via a smaller texture.
  */
 @Composable
 private fun VideoLayer(player: VideoPlayer, win: nl.roeicoach.core.Roi?, result: AnalysisResult, modifier: Modifier) {
@@ -377,7 +377,7 @@ private fun VideoLayer(player: VideoPlayer, win: nl.roeicoach.core.Roi?, result:
 internal fun Controls(
     player: VideoPlayer, playing: Boolean, position: Double, duration: Double, speedIndex: Int, onSpeed: (Int) -> Unit, repeat: RepeatKind, onRepeat: () -> Unit,
 ) {
-    // compacte rij: afspelen/pauze (icoon), herhalen (icoon, drie standen), snelheid (tekst) en de tijd
+    // compact row: play/pause (icon), repeat (icon, three modes), speed (text) and the time
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         androidx.compose.material3.FilledIconButton(onClick = { if (player.isPlaying) player.pause() else { if (player.isEnded) player.seekToMs(0); player.play() } }) {
             androidx.compose.material3.Icon(
@@ -407,8 +407,8 @@ internal fun Controls(
 }
 
 /**
- * Dunne zoekbalk over de volle breedte onder de video: smalle track, kleine duim die groter wordt tijdens slepen, en streepjes voor de catch-momenten.
- * Eigen tekenwerk (Canvas + tik/sleep) zodat de balk zo dun kan zijn als gewenst.
+ * Thin seek bar over the full width below the video: narrow track, small thumb that grows while dragging, and ticks for the catch moments.
+ * Custom drawing (Canvas + tap/drag) so the bar can be as thin as desired.
  */
 @Composable
 internal fun SeekBar(scrub: ScrubController, position: Double, duration: Double, catches: List<Double>, onSeek: (Double) -> Unit) {
@@ -509,7 +509,7 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
             stringResource(Res.string.stroke_row, i + 1, fmt(s.spmRobust, 1), fmt(s.catchTimeSec, 2), fmt(s.finishTimeSec, 2)),
             style = MaterialTheme.typography.bodyMedium,
         )
-        // handvat-timing (geen blad): plaatsingstijd (catch, indicatief) en uitdraaitijd (finish); alleen als het keerpunt van de haal te vinden is
+        // handle timing (no blade): placement time (catch, indicative) and extraction time (finish); only if the turning point of the stroke can be found
         val ht = androidx.compose.runtime.remember(r, i) {
             val ser = r.assessed?.series?.getOrNull(i)
             val cy = r.cycles.getOrNull(i)
@@ -524,7 +524,7 @@ private fun StrokeRow(r: AnalysisResult, i: Int, s: Stroke, active: Boolean, loo
     }
 }
 
-/** Naam van de bootreferentie-bron voor in de lijst ('romp', 'voetenbord', 'heupgem.'). */
+/** Name of the boat reference source for the list ('romp', 'voetenbord', 'heupgem.'). */
 fun boatSourceName(k: BoatKind): org.jetbrains.compose.resources.StringResource = when (k) {
     BoatKind.Hull -> Res.string.boat_src_hull
     BoatKind.Tap -> Res.string.boat_src_tap
@@ -548,7 +548,7 @@ fun formatTime(sec: Double): String {
     return m.toString() + ":" + fmt(sec - m * 60, 1).padStart(4, '0')
 }
 
-/** Inklapbaar blok met de analyse-info (standaard zichtbaar in debug-builds) en een knop om alles als platte tekst te kopiëren. */
+/** Collapsible block with the analysis info (visible by default in debug builds) and a button to copy everything as plain text. */
 @Composable
 private fun InfoCard(result: AnalysisResult, vm: GalleryViewModel) {
     val actions = LocalPlatformActions.current
@@ -571,7 +571,7 @@ private fun InfoCard(result: AnalysisResult, vm: GalleryViewModel) {
     }
 }
 
-/** Export-dialogen: opties (720p of 1080p), voortgang met annuleren, en na afloop het deelmenu. */
+/** Export dialogs: options (720p or 1080p), progress with cancel, and afterwards the share menu. */
 @Composable
 private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions: () -> Unit, legsModel: LegMode, bothSides: Boolean, trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal) {
     val state by vm.exportState.collectAsState()
@@ -617,7 +617,7 @@ private fun ExportUi(vm: GalleryViewModel, showOptions: Boolean, onCloseOptions:
             )
         }
         is ExportState.Done -> {
-            // één keer automatisch het deelmenu openen; daarna blijft een knop in het dialoogvenster
+            // open the share menu automatically once; after that a button remains in the dialog
             androidx.compose.runtime.LaunchedEffect(s.path) { if (!s.shared) { vm.markShared(); actions.shareFile(s.path, "video/mp4", str(Res.string.export_share_title)) } }
             androidx.compose.material3.AlertDialog(
                 onDismissRequest = vm::dismissExport,

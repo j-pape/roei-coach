@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** De gedeelde AppSettings op SharedPreferences "settings" met dezelfde sleutels als vóór fase 9b-2: bestaande gebruikersinstellingen blijven behouden. */
+/** The shared AppSettings on SharedPreferences "settings" with the same keys as before phase 9b-2: existing user settings are preserved. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AppSettingsTest {
@@ -29,7 +29,7 @@ class AppSettingsTest {
     }
 
     @Test fun readsValuesWrittenByTheOldAppSettings() {
-        // zo schreef de oude AppSettings in :app (sleutels en types)
+        // this is how the old AppSettings in :app wrote (keys and types)
         prefs().edit().clear().putBoolean("gpu", true).putInt("height", 183).putString("trail", "Back").putBoolean("ergSounds", false).putBoolean("bladeEvents", true).commit()
         val s = AppSettings(SharedPreferencesStore(prefs()))
         assertTrue(s.useGpu); assertEquals(183, s.heightCm); assertEquals(TrailMode.Back, s.trail)

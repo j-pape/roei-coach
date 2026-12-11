@@ -56,9 +56,9 @@ import nl.roeicoach.ui.str
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Ergometer-stand: (a) apparaat kiezen en verbinden, daarna (b) de Live-camera: roeier aantikken (zoals in Live) en een naam invullen, (c) opnemen (video en Bluetooth tegelijk),
- * (d) stoppen en (e) naar de analyse. De camera- en opnamelogica is die van Live en blijft in :app (`camera`; op iOS `null` tot 9c-4: dan is "Verder" uitgeschakeld);
- * gps staat uit. `bluetooth` geeft de toestemming en toestand van het platform (op iOS een stub tot 9c-5).
+ * Ergometer mode: (a) choose a device and connect, then (b) the Live camera: tap the rower (as in Live) and fill in a name, (c) record (video and Bluetooth at the same time),
+ * (d) stop and (e) to the analysis. The camera and recording logic is that of Live and stays in :app (`camera`; on iOS `null` until 9c-4: then "Verder" is disabled);
+ * gps is off. `bluetooth` gives the permission and state of the platform (on iOS a stub until 9c-5).
  */
 @Composable
 fun ErgScreen(

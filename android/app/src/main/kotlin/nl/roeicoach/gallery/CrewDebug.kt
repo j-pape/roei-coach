@@ -15,14 +15,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Debug-run van een ploeganalyse zonder UI (alleen debuggable builds): `--es debug_crew x,y,w,h/x,y,w,h/...` (slag eerst) naast `debug_video`. Schrijft `export/<naam>-crew.json`. */
+/** Debug run of a crew analysis without UI (debuggable builds only): `--es debug_crew x,y,w,h/x,y,w,h/...` (stroke first) next to `debug_video`. Writes `export/<name>-crew.json`. */
 object CrewDebug {
     private const val TAG = "RoeiCrew"
     private fun r(x: Double, d: Int = 6): Double = if (x.isNaN() || x.isInfinite()) 0.0 else Math.round(x * Math.pow(10.0, d.toDouble())) / Math.pow(10.0, d.toDouble())
 
     suspend fun run(app: Application, uri: Uri, seeds: List<Roi>, startSec: Double, name: String, offline: Boolean, oar: List<nl.roeicoach.core.OarSide> = emptyList()) {
         val t0 = SystemClock.elapsedRealtime()
-        val raw = withContext(Dispatchers.Default) { CrewAnalyzer.extract(app, uri, seeds, startSec) { d, t -> if (d % 100 == 0) Log.i(TAG, "voortgang $d/$t") } }
+        val raw = withContext(Dispatchers.Default) { CrewAnalyzer.extract(app, uri, seeds, startSec) { d, t -> if (d % 100 == 0) Log.i(TAG, "progress $d/$t") } }
         val tExtract = SystemClock.elapsedRealtime() - t0
         val c0 = SystemClock.elapsedRealtime()
         val res = withContext(Dispatchers.Default) { CrewResult.compute(uri.lastPathSegment ?: name, raw, VideoAnalyzer.PARAMS, if (offline) AnalysisMode.Offline else AnalysisMode.Live, oar) }

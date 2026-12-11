@@ -1,5 +1,5 @@
-# Build-omgeving voor de Android-app en de Kotlin-analysekern (alles via de commandoregel, geen Android Studio nodig).
-# Gebruik: zie android/compose.yaml en de README.
+# Build environment for the Android app and the Kotlin analysis core (everything from the command line, no Android Studio needed).
+# Usage: see android/compose.yaml and the README.
 FROM eclipse-temurin:21-jdk-noble
 
 ARG CMDLINE_TOOLS=16111833
@@ -14,7 +14,7 @@ ENV ANDROID_HOME=/opt/android-sdk \
 RUN apt-get update && apt-get install -y --no-install-recommends unzip curl ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 
-# gebruiker met dezelfde uid als de host, zodat bestanden in de gemounte map niet van root zijn
+# user with the same uid as the host, so files in the mounted directory are not owned by root
 RUN (id ubuntu >/dev/null 2>&1 && userdel -r ubuntu || true) \
     && useradd -m -u ${UID} -s /bin/bash dev \
     && mkdir -p ${ANDROID_HOME} /home/dev/.gradle /home/dev/.android /home/dev/.konan && chown -R dev:dev ${ANDROID_HOME} /home/dev

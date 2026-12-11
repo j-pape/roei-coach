@@ -10,11 +10,11 @@ import nl.roeicoach.core.StrokeMethod
 import java.io.File
 
 /**
- * Alleen in debuggable builds: start een analyse vanuit een intent, voor de vergelijking met het lab (adb, zonder de photo picker).
+ * Debuggable builds only: starts an analysis from an intent, for the comparison with the lab (adb, without the photo picker).
  *   adb shell am start -n nl.roeicoach/.MainActivity --es debug_video /sdcard/Android/data/nl.roeicoach/files/J07.mp4 \
  *       --es debug_roi 0.57,0.46,0.13,0.2 --es debug_method cycle --es debug_export J07-cycle \
- *       [--es debug_foot 0.6615,0.5704|off]   (getikt bootpunt, genormaliseerd; standaard zaait de app het bootpunt zelf, off = uit)  [--es debug_model full]   (analysemodel; standaard heavy)  [--es debug_hull off]   (romp-volgen uit)
- * Het resultaat staat daarna in /sdcard/Android/data/nl.roeicoach/files/export/<naam>.json.
+ *       [--es debug_foot 0.6615,0.5704|off]   (tapped boat point, normalised; by default the app seeds the boat point itself, off = off)  [--es debug_model full]   (analysis model; default heavy)  [--es debug_hull off]   (hull tracking off)
+ * The result is then in /sdcard/Android/data/nl.roeicoach/files/export/<name>.json.
  */
 object DebugAutoRun {
     fun handle(context: Context, intent: Intent, vm: GalleryViewModel): Boolean {
@@ -25,7 +25,7 @@ object DebugAutoRun {
         intent.getStringExtra("debug_crew")?.let { spec ->
             val seeds = spec.split("/").map { q -> q.split(",").map { it.trim().toDouble() }.let { Roi(it[0], it[1], it[2], it[3]) } }
             val oar = intent.getStringExtra("debug_oar")?.let { o -> if (o == "alt") nl.roeicoach.core.defaultOarSides(seeds.size) else o.split(",").map { nl.roeicoach.core.OarSide.of(when (it.trim()) { "p" -> "port"; "s" -> "starboard"; else -> "none" }) } } ?: emptyList()
-            // `--es debug_boat 4x`: loopt de echte UI-route (opslaan als ploegsessie en het ploegscherm tonen) in plaats van alleen een JSON te schrijven
+            // `--es debug_boat 4x`: runs the real UI route (save as a crew session and show the crew screen) instead of only writing a JSON
             val boat = intent.getStringExtra("debug_boat")
             if (boat != null) { vm.runCrewAnalysis(Uri.fromFile(File(path)).toString(), seeds, intent.getStringExtra("debug_start")?.toDouble() ?: 0.0, boat, oar); return true }
             vm.debugCrew(Uri.fromFile(File(path)).toString(), seeds, intent.getStringExtra("debug_start")?.toDouble() ?: 0.0, intent.getStringExtra("debug_export") ?: "crew", intent.getStringExtra("debug_mode") == "offline", oar)

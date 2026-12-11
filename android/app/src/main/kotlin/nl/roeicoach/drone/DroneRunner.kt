@@ -21,33 +21,33 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Uitkomst van een drone-analyse (bovenaanzicht, experimenteel): het resultaat uit :core plus wat nodig is om het te tonen en te bewaren. */
+/** Outcome of a drone analysis (top view, experimental): the result from :core plus what is needed to show and save it. */
 class DroneOutcome(
     val result: DroneResult,
     val video: VideoInfo,
     val fileName: String,
     val startSec: Double,
-    /** Bootsoort van de voorinstelling (alleen "1x" wordt aangeboden). */
+    /** Boat type of the preset (only "1x" is offered). */
     val preset: String,
-    /** Tik op de boot (genormaliseerd in het getoonde beeld). */
+    /** Tap on the boat (normalised in the displayed image). */
     val tapU: Double,
     val tapV: Double,
-    /** Afmetingen van het analyseraster (het getoonde beeld, eventueel verkleind). */
+    /** Dimensions of the analysis grid (the displayed image, possibly downscaled). */
     val rasterW: Int,
     val rasterH: Int,
     val elapsedMs: Long,
 ) : nl.roeicoach.gallery.DroneHandle
 
 /**
- * Drone-analyse in twee passes over de gedecodeerde video: grijswaarden op het analyseraster -> [DroneAnalyzer] (:core). Het analyseraster heeft de
- * beeldfrequentie van de bron (60 fps blijft 60: de riem beweegt tot ca. 8 graden per beeld bij 30 fps), de breedte wordt verkleind tot hooguit [MAX_WIDTH].
+ * Drone analysis in two passes over the decoded video: grayscale on the analysis grid -> [DroneAnalyzer] (:core). The analysis grid has the
+ * frame rate of the source (60 fps stays 60: the oar moves up to about 8 degrees per frame at 30 fps), the width is reduced to at most [MAX_WIDTH].
  */
 object DroneRunner {
-    /** Hooguit zo lang wordt geanalyseerd (de analyse duurt ongeveer even lang als de video; zie docs/fase-5b-drone.md). */
+    /** At most this long is analysed (the analysis takes about as long as the video; see docs/fase-5b-drone.md). */
     const val MAX_SEC = 60.0
     const val MAX_WIDTH = 1280
 
-    /** Beeldfrequentie uit de tijdstempels van de eerste beelden (59,94 wordt 60); terugval op de hint van het containerformaat. */
+    /** Frame rate from the timestamps of the first frames (59.94 becomes 60); falls back to the container format's hint. */
     fun estimateFps(context: Context, uri: Uri, hint: Double): Double {
         val ex = MediaExtractor()
         try {
@@ -112,7 +112,7 @@ object DroneRunner {
         return DroneOutcome(result, info, fileName, startSec, preset, tap.x, tap.y, rw, rh, SystemClock.elapsedRealtime() - t0)
     }
 
-    /** Luma van het gedecodeerde frame als grijsbeeld in de getoonde richting (rotatie toegepast), `factor` keer verkleind (gemiddelde per blok). */
+    /** Luma of the decoded frame as a grayscale image in the displayed orientation (rotation applied), reduced `factor` times (average per block). */
     fun toGray(f: YuvFrame, rotation: Int, factor: Int): GrayFrame {
         val rot = ((rotation % 360) + 360) % 360
         val dispW = CropTransform.displayWidth(f.width, f.height, rot)

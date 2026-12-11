@@ -19,8 +19,8 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * De nepdata van de iOS-schermafdrukken (`DemoData`, in :shared) draait hier op de JVM met de gewone rekenkern en opslag: vier sessies, elk te heropenen; de ergsessie heeft
- * erg-gegevens en de ploegsessie een ploeg. Zo is te zien dat de schermafdrukken op iOS echte inhoud tonen en niet leeg zijn.
+ * The fake data for the iOS screenshots (`DemoData`, in :shared) runs here on the JVM with the regular calculation core and storage: four sessions, each reopenable; the erg session has
+ * erg data and the crew session has a crew. This shows that the screenshots on iOS display real content and are not empty.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -43,10 +43,10 @@ class DemoDataTest {
         assertEquals(listOf("Demo 20 spm", "Demo 24 spm", "Demo ergometer", "Demo ploeg 2x"), ids.map { store.session(it)!!.name })
         for (id in ids.take(3)) {
             val o = store.open(id)!!
-            assertTrue("sessie $id heeft halen", o.result.strokeList.size >= 5)
+            assertTrue("session $id has strokes", o.result.strokeList.size >= 5)
             assertTrue(o.derived.strokes.isNotEmpty())
         }
-        // opnieuw zaaien wist eerst: geen dubbele sessies
+        // seeding again wipes first: no duplicate sessions
         assertEquals(4, DemoData.seed(store).size)
         assertEquals(4, store.count())
     }
@@ -54,7 +54,7 @@ class DemoDataTest {
     @Test fun ergSessionHasErgDataAndCrewSessionACrew() = runBlocking {
         val ids = DemoData.seed(store)
         val erg = store.open(ids[2])!!.result.erg
-        assertNotNull("erg-gegevens", erg)
+        assertNotNull("erg data", erg)
         assertTrue(erg!!.rows.isNotEmpty())
         assertNull(store.open(ids[0])!!.result.erg)
         val crew = store.openCrew(ids[3])!!

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Geëxporteerde analysevideo's (cache) en ruwe ergometerdata (app-map) worden alleen via het deelmenu aan andere apps getoond. -->
+<!-- Exported analysis videos (cache) and raw ergometer data (app folder) are only offered to other apps through the share sheet. -->
 <paths>
     <cache-path name="shared" path="shared/" />
-    <!-- Ruwe ergometerdata (gz-JSONL) om te delen: losse logs en later de sessiemappen -->
+    <!-- Raw ergometer data (gz-JSONL) to share: standalone logs and later the session folders -->
     <files-path name="erg" path="erg/" />
     <files-path name="sessions" path="sessions/" />
 </paths>

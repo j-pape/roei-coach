@@ -41,7 +41,7 @@ import nl.roeicoach.shared.resources.info_time
 import nl.roeicoach.shared.resources.info_time_split
 import nl.roeicoach.shared.resources.info_video
 
-/** Tellingen van het getekende been: uit het beenmodel of terugval op de gemeten knie en enkel (frames met roeier). */
+/** Counts of the drawn leg: from the leg model or falling back to the measured knee and ankle (frames with a rower). */
 class LegCounts(val model: Int, val fallback: Int)
 
 fun AnalysisResult.legCounts(): LegCounts {
@@ -58,7 +58,7 @@ fun AnalysisResult.legCounts(): LegCounts {
     return LegCounts(model, fb)
 }
 
-/** Aantal halen per gekozen bootreferentie: (romp, voetenbord, heupgemiddelde) betrouwbaar, en het aantal onzekere halen. */
+/** Number of strokes per chosen boat reference: (hull, foot stretcher, hip average) reliable, and the number of uncertain strokes. */
 class StrokeSources(val hull: Int, val tap: Int, val hipMean: Int, val unsure: Int)
 
 fun AnalysisResult.strokeSources(): StrokeSources {
@@ -67,13 +67,13 @@ fun AnalysisResult.strokeSources(): StrokeSources {
     return StrokeSources(n(BoatKind.Hull), n(BoatKind.Tap), n(BoatKind.HipMean), q.count { !it.reliable } + (strokeList.size - q.size))
 }
 
-/** Aandeel beelden waarin de pixelstap een betrouwbare meting gaf (ok-vlag): romp en getikt punt. */
+/** Share of frames in which the pixel step gave a reliable measurement (ok flag): hull and tapped point. */
 fun AnalysisResult.measuredShare(): Pair<Double, Double> {
     val n = raw.frames.size.coerceAtLeast(1).toDouble()
     return raw.frames.count { it.boat?.ok == true } / n to raw.frames.count { it.tap?.ok == true } / n
 }
 
-/** Analyse-info als platte tekst (voor het info-blok en "Kopiëren"); labels uit strings.xml. */
+/** Analysis info as plain text (for the info block and "Kopiëren"); labels from strings.xml. */
 object AnalysisInfo {
     fun isDebuggable(context: Context): Boolean = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 

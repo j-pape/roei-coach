@@ -8,16 +8,16 @@ import java.io.IOException
 import java.io.OutputStreamWriter
 import java.util.zip.GZIPOutputStream
 
-/** Kopregel van een ruwe-datalog: wie, welke firmware, wat het apparaat kan, en de begintijden (telefoonklok en kloktijd). */
+/** Header line of a raw data log: who, which firmware, what the device can do, and the start times (phone clock and wall-clock time). */
 data class ErgLogHeader(val deviceName: String, val kind: String, val firmware: String?, val capabilities: ErgCapabilities, val startPhoneNanos: Long, val startEpochMillis: Long, val appVersion: String = "")
 
 /**
- * Schrijft ALLE ruwe berichten streamend naar een gz-JSONL-bestand (één JSON-object per regel). Na elke regel wordt de gzip-stroom "sync-geflusht" (en maximaal elke 2 s naar schijf
- * gesynchroniseerd), dus bij een crash of kill is alles tot het laatste bericht uit te lezen, ook zonder gzip-staart ([ErgLog.read] vangt het afgebroken einde op).
- * Het bestand bestaat uit **aaneengesloten gzip-leden** (elk lid wordt na [MEMBER_LINES] regels of [MEMBER_MS] ms afgesloten met een staart; aaneengeschakelde leden zijn geldig gzip): alleen het
- * laatste lid kan na een crash onaf zijn. Wie het bestand deelt terwijl de opname loopt, gebruikt [snapshotTo]: sluit het lopende lid af en kopieert, zodat standaardtools (zcat, gzip -t) het lezen.
+ * Writes ALL raw messages streaming to a gz-JSONL file (one JSON object per line). After every line the gzip stream is "sync-flushed" (and synchronised to disk at most every 2 s),
+ * so after a crash or kill everything up to the last message can be read, even without a gzip trailer ([ErgLog.read] handles the truncated end).
+ * The file consists of **concatenated gzip members** (each member is closed with a trailer after [MEMBER_LINES] lines or [MEMBER_MS] ms; concatenated members are valid gzip): only the
+ * last member can be unfinished after a crash. Whoever shares the file while the recording is running uses [snapshotTo]: it closes the running member and copies, so standard tools (zcat, gzip -t) can read it.
  * Regels: `{"type":"header",...}`, `{"type":"packet","t":<phoneNanos>,"c":<id>,"d":"<hex>"}`, `{"type":"note","t":..,"text":..}`, `{"type":"info","t":..,"key":..,"value":..}`, `{"type":"end","t":..}`.
- * Alle methoden zijn gesynchroniseerd (aanroepen vanaf elke thread). Het pad komt van de aanroeper (opslag in de sessiemap volgt in stap D).
+ * All methods are synchronised (callable from any thread). The path comes from the caller (storage in the session folder follows in step D).
  */
 class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Long = System::currentTimeMillis) : AutoCloseable, ErgLogSink {
     var file: File = file
@@ -52,7 +52,7 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
         line("{\"type\":\"packet\",\"t\":${p.phoneNanos},\"c\":${p.characteristic},\"d\":\"${hex(p.bytes)}\"}")
     }
 
-    /** Hernoemt het bestand terwijl het open is (Linux: de open stroom schrijft gewoon door). Geeft false als het niet lukte; `file` blijft dan het oude pad. */
+    /** Renames the file while it is open (Linux: the open stream just keeps writing). Returns false if it failed; `file` then stays the old path. */
     @Synchronized
     fun renameTo(target: File): Boolean {
         if (closed) return false
@@ -65,7 +65,7 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
     @Synchronized override fun note(phoneNanos: Long, text: String) = line("{\"type\":\"note\",\"t\":$phoneNanos,\"text\":${q(text)}}")
     @Synchronized override fun info(phoneNanos: Long, key: String, value: String) = line("{\"type\":\"info\",\"t\":$phoneNanos,\"key\":${q(key)},\"value\":${q(value)}}")
 
-    /** Begint zo nodig een nieuw gzip-lid. */
+    /** Starts a new gzip member if needed. */
     private fun ensureMember() {
         if (writer != null) return
         val g = GZIPOutputStream(fos, 8192, true)
@@ -74,7 +74,7 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
         memberStartMs = nowMs(); memberLines = 0
     }
 
-    /** Sluit het lopende gzip-lid af (met staart); het volgende bericht begint een nieuw lid. */
+    /** Closes the running gzip member (with trailer); the next message starts a new member. */
     private fun sealMember() {
         val w = writer ?: return
         try { w.flush(); gz?.finish(); fos.flush() } catch (_: IOException) {}
@@ -92,12 +92,12 @@ class ErgRecorder(file: File, header: ErgLogHeader, private val nowMs: () -> Lon
             val now = nowMs()
             if (memberLines >= MEMBER_LINES || now - memberStartMs >= MEMBER_MS) sealMember()
             if (now - lastSync >= 2000) { fos.fd.sync(); lastSync = now }
-        } catch (_: IOException) { /* schijf vol of weg: de opname gaat door, de log houdt op */ }
+        } catch (_: IOException) { /* disk full or gone: the recording continues, the log stops */ }
     }
 
     /**
-     * Maakt een geldige gzip-kopie van het log zoals het nu is (het lopende lid wordt afgesloten) voor het delen terwijl de opname nog loopt; de opname schrijft daarna gewoon door in
-     * het eigen bestand. Geeft false als het kopiëren mislukte.
+     * Makes a valid gzip copy of the log as it is now (the running member is closed) for sharing while the recording is still running; the recording then just keeps writing to
+     * its own file. Returns false if the copy failed.
      */
     @Synchronized
     fun snapshotTo(target: File): Boolean {

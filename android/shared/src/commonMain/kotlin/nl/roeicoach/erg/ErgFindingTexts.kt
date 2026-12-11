@@ -30,7 +30,7 @@ import nl.roeicoach.shared.resources.erg_seg_trunk
 import nl.roeicoach.ui.fmt
 import nl.roeicoach.ui.str
 
-/** Tekst bij een bevinding (kern geeft alleen sleutels en getallen). Getallen en procenten worden hier opgemaakt en als tekst doorgegeven, zodat de teksten geen "%%" hoeven te bevatten. */
+/** Text for a finding (core only gives keys and numbers). Numbers and percentages are formatted here and passed on as text, so the texts do not need to contain "%%". */
 object ErgFindingTexts {
     private fun pct(x: Double) = fmt(x, 0) + "%"
     private fun n0(x: Double) = fmt(x, 0)
@@ -41,7 +41,7 @@ object ErgFindingTexts {
         when (id) { "reachT" -> Res.string.erg_feat_reach; "trunkOpenT" -> Res.string.erg_feat_trunk_open; "legsTrunkMs" -> Res.string.erg_feat_legs_trunk; else -> Res.string.erg_feat_ratio },
     )
 
-    /** Werkwoordsvorm bij het segment: de rug is enkelvoud (vertraagt, versnelt), de benen en de armen meervoud (vertragen, versnellen). */
+    /** Verb form for the segment: the trunk is singular (slows down, speeds up), the legs and the arms plural (slow down, speed up). */
     private fun decelVerb(id: String?) = if (id == "trunk") "vertraagt" else "vertragen"
     private fun accelVerb(id: String?) = if (id == "trunk") "versnelt" else "versnellen"
 

@@ -133,9 +133,9 @@ import nl.roeicoach.shared.resources.side_starboard
 import nl.roeicoach.ui.str
 
 /**
- * Ploegscherm (fase 5a): de video met een skelet per plaats in de kleur van de plaats, de tijdlijn per haal (offset van elke plaats t.o.v. de slag met banden
- * van 50 en 100 ms), een kaart per plaats met oordeel en consistentie, en de curven van heup, romp en handvat van alle plaatsen op één tijdas.
- * Alles heet "lichaam/handvat-timing (geen bladmeting)".
+ * Crew screen (phase 5a): the video with a skeleton per seat in the seat's colour, the timeline per stroke (offset of each seat relative to stroke seat with bands
+ * of 50 and 100 ms), a card per seat with verdict and consistency, and the curves of hip, trunk and handle of all seats on one time axis.
+ * Everything is called "lichaam/handvat-timing (geen bladmeting)".
  */
 @Composable
 fun CrewScreen(s: GalleryState.CrewDone, player: VideoPlayer, onClose: () -> Unit, vm: GalleryViewModel) {
@@ -146,9 +146,9 @@ fun CrewScreen(s: GalleryState.CrewDone, player: VideoPlayer, onClose: () -> Uni
     var stroke by remember { mutableIntStateOf(0) }
     val defaultTrail = vm.settings.trail
     var trail by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(defaultTrail) }
-    // 5c: één roeier uitlichten, de referentie van tijdlijn en samenvatting, en de keuzes voor de segmenttabel en het O-diagram
+    // 5c: highlight one rower, the reference of timeline and summary, and the choices for the segment table and the O diagram
     var highlight by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
-    // 6.1: referentie (slag van de groep / ploeggemiddelde van de groep), geselecteerde haal en O-diagram-keuzes per groep; de segmentgebeurtenis is voor alle groepen gelijk
+    // 6.1: reference (stroke seat of the group / crew average of the group), selected stroke and O-diagram choices per group; the segment event is the same for all groups
     var refChoice by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var strokeChoice by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var odSeats by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -168,7 +168,7 @@ fun CrewScreen(s: GalleryState.CrewDone, player: VideoPlayer, onClose: () -> Uni
     Column(modifier = Modifier.fillMaxSize().then(if (landscape) Modifier else Modifier.verticalScroll(rememberScrollState())), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenHeader(stringResource(Res.string.crew_title, s.boatType), onClose)
         Text(CrewTexts.LABEL, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    // bij het openen naar het eerste beeld van de analyse: eerder is er geen skelet
+    // on opening, go to the first frame of the analysis: before that there is no skeleton
     LaunchedEffect(s.uri) { player.seekToMs((crew.stroke.result.raw.startSec * 1000).toLong().coerceAtLeast(0)) }
     val videoBlock: @Composable () -> Unit = {
         Column(modifier = if (landscape) Modifier.fillMaxSize() else Modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -176,7 +176,7 @@ fun CrewScreen(s: GalleryState.CrewDone, player: VideoPlayer, onClose: () -> Uni
             Box(modifier = (if (landscape) Modifier else Modifier.fillMaxWidth()).aspectRatio(aspect).background(Color.Black)) {
                 LocalVideoSurface.current(player, Modifier.fillMaxSize())
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    // uitgelicht: de andere plaatsen eerst (gedimd en dun), de uitgelichte plaats als laatste, vol en dik
+                    // highlighted: the other seats first (dimmed and thin), the highlighted seat last, solid and thick
                     val order = crew.seats.indices.sortedBy { if (it == hl) 1 else 0 }
                     for (k in order) drawSeatTrail(crew.seats[k].result, pos, CrewTexts.seatColor(k, hl), trail, crewStrokeDuration(crew, pos), CrewTexts.seatWidth(k, hl), crew.stroke.result)
                     for (k in order) drawSeatSkeleton(crew.seats[k].result, pos, CrewTexts.seatColor(k, hl), CrewTexts.seatWidth(k, hl), halo = k == hl)
@@ -195,14 +195,14 @@ fun CrewScreen(s: GalleryState.CrewDone, player: VideoPlayer, onClose: () -> Uni
         }
     }
     val details: @Composable () -> Unit = {
-        // ---- uitlichten (5c)
+        // ---- highlighting (5c)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Text(stringResource(Res.string.crew_highlight_label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterVertically))
             AppChip(hl == null, { highlight = null }, stringResource(Res.string.crew_none))
             for (k in 0 until n) AppChip(hl == k, { highlight = if (hl == k) null else k; if (hl != k && !crew.isGroupRef(k)) odSeats = putInt(odSeats, crew.seats[k].group, k) }, CrewTexts.short(crew, k), color = CrewTexts.color(k), bold = hl == k)
         }
         if (hl != null) Text(stringResource(Res.string.crew_highlight_note, CrewTexts.title(crew, hl)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // ---- boordroeien: kant van de riem per plaats en de uitleg van de groepen (6.1)
+        // ---- sweep rowing: side of the oar per seat and the explanation of the groups (6.1)
         if (crew.sweep) {
             Text(CrewTexts.GROUP_NOTE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OarSidesCard(crew, s, vm)
@@ -242,16 +242,16 @@ fun CrewScreen(s: GalleryState.CrewDone, player: VideoPlayer, onClose: () -> Uni
     }
 }
 
-/** Teksten in de grafieken (die niet composable tekenen), vooraf uit de resources gehaald. */
+/** Texts in the charts (which do not draw composably), fetched from the resources beforehand. */
 class CrewChartLabels(val later: String, val earlier: String, val aboveLater: String)
 
-/** Duur van de huidige haal (catch tot volgende catch) van de slag op tijd `t`; terugval 60 / SPM van de sessie. */
+/** Duration of the current stroke (catch to next catch) of the stroke seat at time `t`; fallback 60 / SPM of the session. */
 fun crewStrokeDuration(crew: CrewResult, t: Double): Double = nl.roeicoach.core.TrailMath.durationAt(crew.stroke.result.cycles, t, crew.stroke.meanSpm)
 
 @Composable
 private fun CrewCard(title: String, accent: Color? = null, content: @Composable () -> Unit) = AppCard(title, accent = accent, content = content)
 
-/** Kant van de riem per plaats (boordroeien): wisselen verdeelt de plaatsen opnieuw in groepen en rekent de ploeganalyse opnieuw uit de bewaarde gegevens, zonder de video opnieuw te analyseren. */
+/** Side of the oar per seat (sweep rowing): switching redivides the seats into groups and recomputes the crew analysis from the stored data, without analysing the video again. */
 @Composable
 private fun OarSidesCard(crew: CrewResult, s: GalleryState.CrewDone, vm: GalleryViewModel) {
     val busy = vm.crewRecomputing
@@ -270,8 +270,8 @@ private fun OarSidesCard(crew: CrewResult, s: GalleryState.CrewDone, vm: Gallery
 }
 
 /**
- * Eén groep roeiers met de riem aan dezelfde kant (6.1; bij skullen de hele ploeg): kop met de referentieplaats, referentiekeuze, tijdlijn, kaarten, segmenttabel, O-diagram, web en curven.
- * Alles t.o.v. de achterste plaats van de groep; een groep aan de afgekeerde kant laat alles behalve de heup- en rompuitkomsten weg ("niet te beoordelen vanaf deze kant").
+ * One group of rowers with the oar on the same side (6.1; for sculling the whole crew): header with the reference seat, reference choice, timeline, cards, segment table, O diagram, web and curves.
+ * Everything relative to the rearmost seat of the group; a group on the far side omits everything except the hip and trunk results ("niet te beoordelen vanaf deze kant").
  */
 @Composable
 private fun GroupBlock(
@@ -292,11 +292,11 @@ private fun GroupBlock(
     }
     if (!g.comparable) {
         Text(CrewTexts.title(crew, g.refSeat) + ": " + CrewTexts.NO_COMPARISON, style = MaterialTheme.typography.bodyMedium)
-        // een roeier aan de zichtbare kant heeft wel een eigen analyse (O-diagram en web, zonder vergelijking); aan de afgekeerde kant niet
+        // a rower on the visible side does have an analysis of their own (O diagram and web, without comparison); on the far side not
         if (g.far) NotAssessableCard(stringResource(Res.string.crew_far_card_title)) else SoloCards(crew, g.refSeat, odKind, onOdKind)
         return
     }
-    // ---- referentie (5c)
+    // ---- reference (5c)
     if (g.hasMedian) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Text(stringResource(Res.string.crew_ref_label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.align(Alignment.CenterVertically))
@@ -304,7 +304,7 @@ private fun GroupBlock(
         }
     } else if (sweep) Text(CrewTexts.MEDIAN_UNAVAILABLE, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(CrewTexts.refExplain(ref, if (sweep) CrewTexts.seatNo(g.refSeat, crew.seats.size) else null), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    // ---- tijdlijn
+    // ---- timeline
     CrewCard(stringResource(Res.string.crew_timeline_title, CrewTexts.refLabel(ref))) {
         Text(stringResource(Res.string.crew_timeline_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         for (k in shown) {
@@ -324,11 +324,11 @@ private fun GroupBlock(
             ) { drawTimeline(g.cycles, stroke, tl, CrewTexts.seatColor(k, hl), ref, hl == k, chartLabels) }
         }
     }
-    // ---- kaart per plaats
+    // ---- card per seat
     for (k in shown) SeatCard(crew, g, k, ref, hl)
     if (ref == CrewReference.Stroke && crew.isOutlier(g)) Text(CrewTexts.OUTLIER, color = nl.roeicoach.ui.theme.Semantic.Warn, style = MaterialTheme.typography.titleSmall)
     if (ref == CrewReference.Crew && crew.deviatesFromMedian(g)) Text(CrewTexts.OUTLIER_MEDIAN, color = nl.roeicoach.ui.theme.Semantic.Warn, style = MaterialTheme.typography.titleSmall)
-    // ---- lichaam-timing per segment (5c), O-diagram en web per roeier t.o.v. de referentie van de groep (5c)
+    // ---- body timing per segment (5c), O diagram and web per rower relative to the group's reference (5c)
     if (g.far) {
         NotAssessableCard(stringResource(Res.string.crew_far_card_title))
     } else {
@@ -336,7 +336,7 @@ private fun GroupBlock(
         OdPerSeatCard(crew, g, odSeat, onOdSeat, odKind, onOdKind)
         WebPerSeatCard(crew, g, hl)
     }
-    // ---- curven
+    // ---- curves
     CrewCard(stringResource(Res.string.crew_curves_title, stroke + 1)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.material3.TextButton(onClick = { onStroke((stroke - 1).coerceAtLeast(0)) }) { Text(stringResource(Res.string.crew_prev)) }
@@ -354,7 +354,7 @@ private fun GroupBlock(
     }
 }
 
-/** O-diagram van één roeier zonder vergelijking (groep van één roeier aan de zichtbare kant): alleen de eigen curve. Geen web: zonder referentie zegt die niets. */
+/** O diagram of a single rower without comparison (group of one rower on the visible side): only their own curve. No web: without a reference it says nothing. */
 @Composable
 private fun SoloCards(crew: CrewResult, k: Int, kind: Int, onKind: (Int) -> Unit) {
     val st = chartStyle()
@@ -401,7 +401,7 @@ private fun SeatCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupResult,
     }
 }
 
-/** Tabel van de sessie-uitkomst per segment en gebeurtenis, en per haal stippen voor de gekozen gebeurtenis (alleen "binnen de meetmarge" of "mogelijk", nooit stellig). */
+/** Table of the session result per segment and event, and dots per stroke for the chosen event (only "binnen de meetmarge" or "mogelijk", never assertive). */
 @Composable
 private fun SegmentCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupResult, metric: SegMetric, onMetric: (SegMetric) -> Unit, selected: Int, hl: Int?, chartLabels: CrewChartLabels) {
     CrewCard(CrewTexts.SEGMENT_TITLE) {
@@ -429,7 +429,7 @@ private fun SegmentCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupResu
             }
         }
         Text(CrewTexts.SEGMENT_LEGEND, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // stippen per haal
+        // dots per stroke
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
             for (m in SegMetric.entries) AppChip(metric == m, { onMetric(m) }, CrewTexts.metricLabel(m))
         }
@@ -443,7 +443,7 @@ private fun SegmentCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupResu
     }
 }
 
-/** O-diagram: het gemiddelde van de gekozen halen van een plaats over dat van de referentie van de groep (grijs), met de plaatskleur; per curve (handvat, benen, rug, armen). */
+/** O diagram: the average of the chosen strokes of a seat over that of the group's reference (grey), with the seat colour; per curve (handle, legs, back, arms). */
 @Composable
 private fun OdPerSeatCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupResult, seatIdx: Int, onSeat: (Int) -> Unit, kind: Int, onKind: (Int) -> Unit) {
     val n = crew.seats.size
@@ -478,7 +478,7 @@ private fun OdPerSeatCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupRe
     }
 }
 
-/** Web: de kentallen van elke plaats als % van de referentie van de groep (de referentie is de middelste ring, 100%); de uitgelichte plaats dik en gekleurd. */
+/** Web: the metrics of each seat as % of the group's reference (the reference is the middle ring, 100%); the highlighted seat thick and coloured. */
 @Composable
 private fun WebPerSeatCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupResult, hl: Int?) {
     val st = chartStyle()
@@ -503,15 +503,15 @@ private fun WebPerSeatCard(crew: CrewResult, g: nl.roeicoach.analysis.CrewGroupR
     }
 }
 
-// ---- tekenen ----
+// ---- drawing ----
 
 private val GRID = Color(0x33888888)
 
 private fun DrawScope.drawTimeline(cycles: List<nl.roeicoach.core.Cycle>, selected: Int, tl: nl.roeicoach.analysis.SeatTimeline, col: Color, ref: CrewReference, thick: Boolean, labels: CrewChartLabels) {
     val w = size.width
     val h = size.height
-    val range = 160.0 // ms zichtbaar boven en onder de 0-lijn
-    // vlak met de punten: eigen strook boven (bereiklabel) en onder (bereiklabel en haalnummers), zodat punten nooit over de tekst vallen
+    val range = 160.0 // ms visible above and below the 0 line
+    // area with the points: own strip above (range label) and below (range label and stroke numbers), so points never land on the text
     val top = 14.dp.toPx()
     val bottom = h - 28.dp.toPx()
     val r = if (thick) 6.dp.toPx() else 4.5.dp.toPx()
@@ -519,7 +519,7 @@ private fun DrawScope.drawTimeline(cycles: List<nl.roeicoach.core.Cycle>, select
     val mid = (top + bottom) / 2
     val half = (bottom - top) / 2
     fun y(ms: Double) = (mid - (ms.coerceIn(-range, range) / range) * (half - r)).toFloat()
-    // banden: ±100 ms lichter, ±50 ms grijs
+    // bands: ±100 ms lighter, ±50 ms grey
     drawRect(Color(0x0A808080), Offset(0f, top), androidx.compose.ui.geometry.Size(w, bottom - top))
     drawRect(Color(0x14808080), Offset(0f, y(100.0)), androidx.compose.ui.geometry.Size(w, y(-100.0) - y(100.0)))
     drawRect(Color(0x30808080), Offset(0f, y(50.0)), androidx.compose.ui.geometry.Size(w, y(-50.0) - y(50.0)))
@@ -529,7 +529,7 @@ private fun DrawScope.drawTimeline(cycles: List<nl.roeicoach.core.Cycle>, select
     val cw = w / cnt
     if (selected in 0 until cnt) drawRect(Color(0x22FFC107), Offset(cw * selected, 0f), androidx.compose.ui.geometry.Size(cw, h))
     val npColor = Color(0xFF6B7280); val npSize = 10.sp.toPx()
-    // buiten het bereik: een driehoek aan de rand van het vlak (vol = catch, ring = finish), nooit een punt over de as
+    // outside the range: a triangle at the edge of the area (solid = catch, ring = finish), never a point over the axis
     fun mark(cx: Float, ms: Double, filled: Boolean) {
         if (kotlin.math.abs(ms) <= range) {
             if (filled) drawCircle(col, r, Offset(cx, y(ms))) else drawCircle(col, r, Offset(cx, y(ms)), style = Stroke(sw))
@@ -552,7 +552,7 @@ private fun DrawScope.drawTimeline(cycles: List<nl.roeicoach.core.Cycle>, select
     label("-${range.toInt()} ms (${labels.earlier} $who)", 2.dp.toPx(), h - 16.dp.toPx(), npColor, npSize)
 }
 
-/** Per haal een stip voor benen, rug en armen (drie rijen): het verschil t.o.v. de slag (ms) voor de gekozen gebeurtenis. Grijs = binnen 50 ms, gekleurd = mogelijk; nooit stellig. */
+/** Per stroke a dot for legs, back and arms (three rows): the difference relative to the stroke seat (ms) for the chosen event. Grey = within 50 ms, coloured = possible; never assertive. */
 private fun DrawScope.drawSegmentDots(cnt: Int, seat: nl.roeicoach.analysis.CrewSeatResult, metric: SegMetric, selected: Int, col: Color, labels: CrewChartLabels) {
     if (cnt == 0) return
     val labelW = 44.dp.toPx()
@@ -585,8 +585,8 @@ private fun DrawScope.drawCurves(crew: CrewResult, g: nl.roeicoach.analysis.Crew
     val pts = 120
     val w = size.width
     val h = size.height
-    // elke plaats rond het eigen gemiddelde in het venster: vergelijkt de vorm en timing, niet het niveau
-    // uitgelicht: de uitgelichte plaats als laatste getekend (bovenop), dik en gekleurd; de rest grijs en dun
+    // each seat around its own mean in the window: compares shape and timing, not level
+    // highlighted: the highlighted seat drawn last (on top), thick and coloured; the rest grey and thin
     for (k in g.seats.sortedBy { if (it == hl) 1 else 0 }) {
         val seat = crew.seats[k]
         val sig = pick(seat.signals)
@@ -604,27 +604,27 @@ private fun DrawScope.drawCurves(crew: CrewResult, g: nl.roeicoach.analysis.Crew
         }
         drawPath(path, CrewTexts.seatColor(k, hl), style = Stroke((1.6f * CrewTexts.seatWidth(k, hl)).dp.toPx(), cap = StrokeCap.Round))
     }
-    // catch en finish van de referentie van de groep
+    // catch and finish of the group's reference
     for (t in listOf(cy.catchSec, cy.finishSec, cy.nextCatchSec)) {
         val x = (w * (t - t0) / (t1 - t0)).toFloat()
         drawLine(GRID, Offset(x, 0f), Offset(x, h), 1.dp.toPx())
     }
 }
 
-/** Dun skelet van één plaats op tijd `t` in de kleur van de plaats. */
+/** Thin skeleton of one seat at time `t` in the seat's colour. */
 fun DrawScope.drawSeatSkeleton(r: nl.roeicoach.analysis.AnalysisResult, t: Double, color: Color, widthScale: Float = 1f, halo: Boolean = false) {
     val i = FrameRaster.frameIndexAt(r.times, t)
     if (i < 0 || t < r.times[0] - 0.1 || t > r.times.last() + 0.2) return
     val pose = r.frames[i].persons.firstOrNull()?.smoothed ?: return
     val track = r.track ?: return
     val idx = sideIndices(track.side)
-    // 0.5.0: geen dij, scheen of voet; 0.7.1: geen elleboog; wel schouder-heup, arm (schouder-pols) en de lijn heup-voetenbord (in de kleur van de plaats)
+    // 0.5.0: no thigh, shin or foot; 0.7.1: no elbow; do show shoulder-hip, arm (shoulder-wrist) and the hip-foot stretcher line (in the seat's colour)
     val order = listOf(idx.hip, idx.shoulder, idx.wrist)
     val w = size.width
     val h = size.height
     val line = 1.5.dp.toPx() * widthScale
     if (halo) {
-        // een lichte rand onder de uitgelichte plaats, zodat hij op elke achtergrond opvalt
+        // a light edge under the highlighted seat, so it stands out on any background
         for (q in 0 until order.size - 1) {
             val a = pose[order[q]]
             val b = pose[order[q + 1]]

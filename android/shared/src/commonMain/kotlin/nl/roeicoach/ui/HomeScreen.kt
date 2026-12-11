@@ -42,9 +42,9 @@ import nl.roeicoach.shared.resources.mode_live
 import nl.roeicoach.shared.resources.mode_live_desc
 
 /**
- * Startscherm: de vier standen (Live, Opname analyseren, Ergometer, Analyse), met rechtsboven instellingen en hulp.
- * Een stand met `null` als actie is op dit platform nog niet beschikbaar (iPhone, fase 9b): de knop staat dan uitgeschakeld met een korte uitleg.
- * `version` is de app-versie (Android: packageManager, iOS: Info.plist).
+ * Start screen: the four modes (Live, Analyse recording, Ergometer, Analysis), with settings and help at the top right.
+ * A mode with `null` as action is not yet available on this platform (iPhone, phase 9b): the button is then disabled with a short explanation.
+ * `version` is the app version (Android: packageManager, iOS: Info.plist).
  */
 @Composable
 fun HomeScreen(

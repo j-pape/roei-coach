@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 
 class ErgRecordFlowTest {
     @Test
-    fun startWachtOpDeEersteHaalEnStopptNaStilte() {
+    fun startWaitsForTheFirstStrokeAndStopsAfterSilence() {
         val f = ErgRecordFlow(idleStopSec = 15.0)
         assertEquals(Phase.IDLE, f.phase)
         assertTrue(f.startNow(1000) is Action.StartRecording)
@@ -20,25 +20,25 @@ class ErgRecordFlowTest {
         assertEquals(Phase.ACTIVE, f.phase)
         assertEquals(7000L, f.firstStrokeMs)
         f.onStroke(9000)
-        assertNull(f.tick(23_000)) // 14 s na de laatste haal
+        assertNull(f.tick(23_000)) // 14 s after the last stroke
         val a = f.tick(24_100) as Action.StopRecording // 15,1 s
         assertEquals(StopReason.IDLE, a.reason)
         assertEquals(Phase.STOPPING, f.phase)
-        assertNull(f.tick(60_000)) // maar één stop
+        assertNull(f.tick(60_000)) // but only one stop
         f.reset()
         assertEquals(Phase.IDLE, f.phase)
     }
 
     @Test
-    fun deTellerTelt_alsEersteTellerZonderVoorgangerOfBijVerandering() {
-        // PM5-stijl: meldt alleen bij een haal; nog geen teller bekend -> de eerste telt als haal
+    fun theCounterCounts_asFirstCounterWithoutPredecessorOrOnChange() {
+        // PM5 style: reports only on a stroke; no counter known yet -> the first counts as a stroke
         val pm = ErgRecordFlow()
         pm.startNow(0)
-        pm.onStrokeCount(1000, null) // bericht zonder teller
+        pm.onStrokeCount(1000, null) // message without counter
         assertEquals(Phase.WAITING, pm.phase)
         pm.onStrokeCount(2000, 41)
         assertEquals(Phase.ACTIVE, pm.phase)
-        // FTMS-stijl: teller elke seconde, alleen een verandering is een haal; de beginstand (voor Start bekend) telt niet
+        // FTMS style: counter every second, only a change is a stroke; the initial value (known before Start) does not count
         val ft = ErgRecordFlow()
         ft.onStrokeCount(0, 10); ft.onStrokeCount(1000, 10)
         ft.startNow(1500)
@@ -50,13 +50,13 @@ class ErgRecordFlowTest {
     }
 
     @Test
-    fun einddeWorkoutVanDePm5StopptAlleenEenLopendeOpname() {
+    fun endOfWorkoutOfThePm5OnlyStopsARunningRecording() {
         val f = ErgRecordFlow()
-        assertNull(f.onWorkoutState(0, 10)) // niet bezig
+        assertNull(f.onWorkoutState(0, 10)) // not busy
         f.startNow(0)
-        assertNull(f.onWorkoutState(500, 10)) // nog geen haal: niet stoppen
+        assertNull(f.onWorkoutState(500, 10)) // no stroke yet: do not stop
         f.onStroke(1000)
-        assertNull(f.onWorkoutState(2000, 1)) // workout bezig
+        assertNull(f.onWorkoutState(2000, 1)) // workout in progress
         val a = f.onWorkoutState(3000, 10) as Action.StopRecording
         assertEquals(StopReason.WORKOUT_END, a.reason)
         val g = ErgRecordFlow(); g.startNow(0); g.onStroke(1)
@@ -66,9 +66,9 @@ class ErgRecordFlowTest {
     }
 
     @Test
-    fun handmatigStoppenKanAltijd() {
+    fun manualStopIsAlwaysPossible() {
         val f = ErgRecordFlow()
-        assertNull(f.manualStop(0)) // niets te stoppen
+        assertNull(f.manualStop(0)) // nothing to stop
         f.startNow(0)
         assertEquals(StopReason.MANUAL, (f.manualStop(100) as Action.StopRecording).reason)
         val g = ErgRecordFlow(); g.startNow(0); g.onStroke(10)
@@ -76,7 +76,7 @@ class ErgRecordFlowTest {
     }
 
     @Test
-    fun aftellenStartDeOpnameNaTienSecondenEnKanAfgebrokenWorden() {
+    fun countdownStartsTheRecordingAfterTenSecondsAndCanBeAborted() {
         val f = ErgRecordFlow(countdownSec = 10.0)
         f.startCountdown(0)
         assertEquals(Phase.COUNTDOWN, f.phase)
@@ -85,18 +85,18 @@ class ErgRecordFlowTest {
         assertNull(f.tick(9_900))
         assertTrue(f.tick(10_000) is Action.StartRecording)
         assertEquals(Phase.WAITING, f.phase)
-        // afbreken tijdens het aftellen
+        // abort during the countdown
         val g = ErgRecordFlow(); g.startCountdown(0)
         assertNull(g.manualStop(3000))
         assertEquals(Phase.IDLE, g.phase)
         assertNull(g.tick(20_000))
-        // een haal tijdens het aftellen start niets
+        // a stroke during the countdown starts nothing
         val h = ErgRecordFlow(); h.startCountdown(0); h.onStroke(2000)
         assertEquals(Phase.COUNTDOWN, h.phase)
     }
 
     @Test
-    fun zonderEnigeHaalStoptDeOpnameNaDeWachttijd() {
+    fun withoutAnyStrokeTheRecordingStopsAfterTheWaitTime() {
         val f = ErgRecordFlow(waitTimeoutSec = 60.0)
         f.startNow(0)
         assertNull(f.tick(59_000))
@@ -104,7 +104,7 @@ class ErgRecordFlowTest {
     }
 
     @Test
-    fun instelbareStiltetijd() {
+    fun configurableSilenceTime() {
         val f = ErgRecordFlow(idleStopSec = 5.0)
         f.startNow(0); f.onStroke(0)
         assertNull(f.tick(4900))

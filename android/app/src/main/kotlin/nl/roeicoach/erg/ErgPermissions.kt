@@ -17,8 +17,8 @@ import nl.roeicoach.shared.resources.erg_err_perm_31
 
 object ErgPermissions {
     /**
-     * Runtime-toestemmingen: Android 12+ BLUETOOTH_SCAN (neverForLocation) en BLUETOOTH_CONNECT; Android 10 en 11 de locatie (alleen om te zoeken; de app vraagt hem ook voor gps).
-     * Verbinden met een bekend adres heeft op Android 10 en 11 geen extra toestemming nodig (BLUETOOTH en BLUETOOTH_ADMIN zijn normale rechten).
+     * Runtime permissions: Android 12+ BLUETOOTH_SCAN (neverForLocation) and BLUETOOTH_CONNECT; Android 10 and 11 location (only for scanning; the app asks for it for GPS too).
+     * Connecting to a known address needs no extra permission on Android 10 and 11 (BLUETOOTH and BLUETOOTH_ADMIN are normal permissions).
      */
     fun required(sdk: Int = Build.VERSION.SDK_INT): Array<String> =
         if (sdk >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT) else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -37,7 +37,7 @@ object ErgPermissions {
         return null
     }
 
-    /** Nederlandse melding bij een blokkade (teksten in strings.xml). */
+    /** Dutch message for a block (texts in strings.xml). */
     fun message(ctx: Context, b: ErgBlock): String = str(
         when (b) {
             ErgBlock.NO_BLE -> Res.string.erg_err_no_ble

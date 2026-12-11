@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
-/** De verhouding haal : recover in de Ergometer-stand komt alleen van de drive- en recoverytijden van het apparaat (PM5). */
+/** The stroke : recovery ratio in Ergometer mode comes only from the drive and recovery times of the device (PM5). */
 class ErgRatioTest {
     @Test
     fun ratioFromTheLastFourDeviceStrokes() {

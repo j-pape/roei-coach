@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
-/** De pictogrammen van de gedeelde schermen (Material-paden, zonder de grote icons-bibliotheek). `PlayerIcons` in :app verwijst hiernaar voor dezelfde drie. */
+/** The icons of the shared screens (Material paths, without the large icons library). `PlayerIcons` in :app refers to this for the same three. */
 object UiIcons {
     private fun pathIcon(name: String, d: String): ImageVector =
         ImageVector.Builder(name = name, defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)

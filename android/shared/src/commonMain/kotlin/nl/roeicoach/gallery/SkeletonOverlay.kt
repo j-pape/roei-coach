@@ -29,20 +29,20 @@ private val ROI = Color(0x99FFC107)
 private val TAP = Color(0xFF00E5FF)
 private const val MIN_VISIBILITY = 0.5
 
-/** Beenweergave: gemeten knie en enkel, het beenmodel, of hybride (gemeten; het model alleen waar de meting ontbreekt of onmogelijk is). */
+/** Leg display: measured knee and ankle, the leg model, or hybrid (measured; the model only where the measurement is missing or impossible). */
 enum class LegMode { Measured, Model, Hybrid }
 
-/** Afbeelding van genormaliseerde beeldcoördinaten naar het canvas: (x - ox) * sx. Zonder uitsnede de hele video. */
+/** Mapping of normalised frame coordinates to the canvas: (x - ox) * sx. Without a crop, the whole video. */
 class Mapper(val ox: Float, val oy: Float, val sx: Float, val sy: Float) {
     fun x(v: Double) = (v.toFloat() - ox) * sx
     fun y(v: Double) = (v.toFloat() - oy) * sy
 }
 
 /**
- * Dun skelet over het videobeeld, gesynchroniseerd op de afspeeltijd: het frame met de grootste pts <= `timeSec`.
- * Hoofdzijde: heup naar het voetenbord (sinds 0.5.0; lijn met richtkruis, alleen met gemeten bootreferentie), schouder-heup en schouder-pols (de arm rechtstreeks).
- * Knie en elleboog worden niet getoond (sinds 0.7.1; ze blijven intern in de analyse). Andere zijde: dunner en gedempt. Gestippeld: het kader van de volgcamera (alleen zonder `window`).
- * Met `window` (genormaliseerd kader van het volledige beeld) wordt alleen dat deel getoond, voor de volgcamera-inset.
+ * Thin skeleton over the video frame, synchronised to the playback time: the frame with the largest pts <= `timeSec`.
+ * Main side: hip to the foot stretcher (since 0.5.0; line with crosshair, only with a measured boat reference), shoulder-hip and shoulder-wrist (the arm directly).
+ * Knee and elbow are not shown (since 0.7.1; they stay internal to the analysis). Other side: thinner and muted. Dotted: the frame of the tracking camera (only without `window`).
+ * With `window` (normalised frame of the full image) only that part is shown, for the tracking-camera inset.
  */
 @Composable
 fun SkeletonOverlay(
@@ -53,18 +53,18 @@ fun SkeletonOverlay(
 }
 
 /**
- * De tekencode van het skelet (één bron van waarheid): gebruikt door de Compose-overlay én door de MP4-export (via `CanvasDrawScope` op een bitmap).
+ * The draw code of the skeleton (single source of truth): used by the Compose overlay and by the MP4 export (via `CanvasDrawScope` on a bitmap).
  */
 fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: LegMode, window: Roi?, showRoi: Boolean, bothSides: Boolean, showTap: Boolean = false, trail: nl.roeicoach.core.TrailMode = nl.roeicoach.core.TrailMode.Normal) {
     val i = FrameRaster.frameIndexAt(result.times, timeSec)
-    // vóór het beginbeeld van de analyse (of daarna, na het laatste frame) is er geen skelet
+    // before the first frame of the analysis (or after the last frame) there is no skeleton
     if (i < 0 || timeSec < result.times[0] - 0.1 || timeSec > result.times.last() + 0.2) return
     val w = size.width
     val h = size.height
     val vw = result.video.width.toDouble()
     val vh = result.video.height.toDouble()
     val m = if (window == null) Mapper(0f, 0f, w, h) else {
-        // zelfde afbeelding als de videolaag (CoverTransform): venstermidden in het midden, dekkend, zonder vervorming
+        // same mapping as the video layer (CoverTransform): window centre in the middle, covering, without distortion
         val xf = nl.roeicoach.video.CoverTransform.of(window, vw, vh, w.toDouble(), h.toDouble())
         Mapper((-xf.offX / xf.fullW).toFloat(), (-xf.offY / xf.fullH).toFloat(), xf.fullW.toFloat(), xf.fullH.toFloat())
     }
@@ -74,21 +74,21 @@ fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: L
             style = Stroke(width = 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
         )
     }
-    // getrackt bootpunt (voetenbord of boeg): klein richtkruis (cirkel met streepjes en middenpunt), alleen als de coach er een heeft aangewezen en de overlay het toont
+    // tracked boat point (foot stretcher or bow): small crosshair (circle with ticks and centre dot), only if the coach has designated one and the overlay shows it
     if (showTap) result.tapPointAt(i)?.let { tp ->
         val c = Offset(m.x(tp.x / vw), m.y(tp.y / vh))
         val r = 3.5.dp.toPx()
         drawTarget(TAP, c, r, 1.2.dp.toPx())
     }
-    // spoor (hand of rug) onder het huidige skelet, zelfde afbeelding als het skelet
+    // trail (hand or back) under the current skeleton, same mapping as the skeleton
     if (trail != nl.roeicoach.core.TrailMode.Normal) {
         val dur = nl.roeicoach.core.TrailMath.durationAt(result.cycles, timeSec, result.strokeList.map { it.spmRobust }.filter { !it.isNaN() }.let { l -> if (l.isEmpty()) null else l.average() })
         drawTrail(result, timeSec, m, if (trail == nl.roeicoach.core.TrailMode.Hand) HAND else LINE, trail, dur, 0.8.dp.toPx(), 1.2.dp.toPx())
     }
     val pose = result.frames[i].persons.firstOrNull()?.smoothed ?: return
     val track = result.track ?: return
-    // zoals lab/src/ui/overlay.ts (strokeSizes): dikte evenredig met de getoonde romplengte (schouder-heup) in schermpixels, met grenzen;
-    // punt ~ 1,2 x lijndikte (straal), zodat de roeier zelf zichtbaar blijft
+    // zoals lab/src/ui/overlay.ts (strokeSizes): thickness proportional to the displayed trunk length (shoulder-hip) in screen pixels, with limits;
+    // dot ~ 1.2 x line thickness (radius), so the rower stays visible
     val mainIdx = sideIndices(track.side)
     val sh = pose[mainIdx.shoulder]
     val hp = pose[mainIdx.hip]
@@ -98,20 +98,20 @@ fun DrawScope.drawSkeleton(result: AnalysisResult, timeSec: Double, legsModel: L
     val lineDp = (0.02f * torsoDp).coerceIn(1f, 2f)
     val line = lineDp.dp.toPx()
     val dot = (lineDp * 1.2f).coerceAtLeast(1.5f).dp.toPx()
-    // secundaire zijde eerst, zodat de hoofdzijde erboven ligt
+    // secondary side first, so the main side lies on top
     val other = if (track.side == Side.Left) Side.Right else Side.Left
-    // standaard alleen de kant die naar de camera wijst (de zijde van de analyse, per clip vast uit de zichtbaarheid); optioneel ook de andere kant
+    // by default only the side facing the camera (the side of the analysis, fixed per clip from the visibility); optionally the other side too
     if (bothSides) drawSide(pose, other, false, null, null, m, line * 0.7f, dot * 0.7f)
-    // benen (0.5.0): alleen de afstand heup-voetenbord; geen dij, scheen, knie, enkel of voet. Het voetenbordpunt is het bootpunt dat de analyse gebruikt
-    // (getikt, automatisch gezaaid of het hull-anker); zonder gemeten bootreferentie in dit beeld geen been tekenen (geen gok).
+    // legs (0.5.0): only the hip-foot stretcher distance; no thigh, shin, knee, ankle or foot. The foot stretcher point is the boat point the analysis uses
+    // (tapped, automatically seeded or the hull anchor); without a measured boat reference in this frame, draw no leg (no guess).
     drawHipFootboard(result, i, pose, mainIdx.hip, m, line, dot)
     drawSide(pose, track.side, true, null, null, m, line, dot)
 }
 
-/** Kleur van de benen (zoals in het O-diagram). */
+/** Colour of the legs (as in the O diagram). */
 val LEGS_COLOR = Color(0xFF2F80ED)
 
-/** Heup naar voetenbord: dunne lijn in de benenkleur met een klein kruisje op het voetenbord; niets als er voor dit beeld geen gemeten bootreferentie is. */
+/** Hip to foot stretcher: thin line in the leg colour with a small cross on the foot stretcher; nothing if there is no measured boat reference for this frame. */
 fun DrawScope.drawHipFootboard(result: AnalysisResult, i: Int, pose: Pose, hipIdx: Int, m: Mapper, lineW: Float, dotR: Float, color: Color = LEGS_COLOR) {
     val lm = result.legs ?: return
     val foot = lm.foot.getOrNull(i) ?: return
@@ -139,32 +139,32 @@ private fun DrawScope.drawSide(pose: Pose, side: Side, main: Boolean, kneeModel:
         if (vis(idx.hip)) point(pt(idx.hip), POINT, dotR)
     }
     val shoulderOk = vis(idx.shoulder)
-    // arm (0.7.1): rechtstreeks schouder-pols; de elleboog blijft intern in de analyse maar wordt niet getoond
+    // arm (0.7.1): directly shoulder-wrist; the elbow stays internal to the analysis but is not shown
     if (shoulderOk && vis(idx.wrist)) seg(pt(idx.shoulder), pt(idx.wrist), true)
     if (shoulderOk) point(pt(idx.shoulder), POINT, dotR)
     if (vis(idx.wrist)) point(pt(idx.wrist), HAND, dotR * 1.3f)
 }
 
 
-/** Een spoor tekenen op volledig-beeld-afbeelding (de ploegweergave): één spoor per plaats in de kleur van de plaats. */
+/** Draw a trail on a full-frame mapping (the crew view): one trail per seat in the seat's colour. */
 fun DrawScope.drawSeatTrail(result: AnalysisResult, t: Double, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, widthScale: Float = 1f, cropSource: AnalysisResult = result) {
     if (mode == nl.roeicoach.core.TrailMode.Normal) return
     drawTrail(result, t, Mapper(0f, 0f, size.width, size.height), color, mode, durationSec, 0.8.dp.toPx() * widthScale, 1.2.dp.toPx() * widthScale, cropSource)
 }
 
-/** Maximale tijd tussen twee beelden waarover nog een lijn getrokken wordt (daarboven is het een gat). */
+/** Maximum time between two frames over which a line is still drawn (above that it is a gap). */
 private const val TRAIL_MAX_GAP_SEC = 0.12
 
 /**
- * Hand-modus: elk beeld laat het handpunt (pols) achter; rug-modus: elk beeld laat de lijn schouder-heup achter. De dekking daalt lineair van 1 (nu) naar 0 over één haal
- * (`TrailMath.window`, elke keer opnieuw uit de beelden opgebouwd). Beelden met een lage zichtbaarheid of een gat worden overgeslagen: geen lijnen over gaten.
+ * Hand mode: each frame leaves behind the hand point (wrist); back mode: each frame leaves behind the shoulder-hip line. The opacity falls linearly from 1 (now) to 0 over one stroke
+ * (`TrailMath.window`, rebuilt from the frames each time). Frames with low visibility or a gap are skipped: no lines across gaps.
  */
 private fun DrawScope.drawTrail(result: AnalysisResult, t: Double, m: Mapper, color: Color, mode: nl.roeicoach.core.TrailMode, durationSec: Double, lineW: Float, dotR: Float, cropSource: AnalysisResult = result) {
     val track = result.track ?: return
     val idx = sideIndices(track.side)
     val win = nl.roeicoach.core.TrailMath.window(result.times, t, durationSec)
-    // verankering: elk spoorpunt wordt in het ingezoomde kader (volgvenster) van zijn eigen beeld vastgelegd en via het kader van nu getekend,
-    // zodat het spoor op roeier en boot blijft staan als de camera pant of zoomt (zelfde kader als de ingezoomde weergave)
+    // anchoring: each trail point is recorded in the zoomed frame (tracking window) of its own frame and drawn via the current frame,
+    // so the trail stays on rower and boat when the camera pans or zooms (same frame as the zoomed view)
     val cropNow = followWindow(cropSource, t)
     fun anchored(x: Double, y: Double, ts: Double): Offset {
         val a = nl.roeicoach.core.TrailMath.anchor(x, y, followWindow(cropSource, ts), cropNow)

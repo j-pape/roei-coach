@@ -32,8 +32,8 @@ import nl.roeicoach.data.inMemory
 import nl.roeicoach.data.attachErg
 
 /**
- * Ergometer-sectie van het rapport (stap F): scherm en rapport zeggen hetzelfde (zelfde bevindingsteksten, zelfde halen), de tabel toont alleen de kolommen die het apparaat levert, de beelden
- * komen via een aanbieder en zonder video staat er een nette regel. Het tekenen op `PdfDocument` zelf draait niet onder Robolectric (geen native PDF-laag): dat is op de emulator bekeken.
+ * Ergometer section of the report (step F): screen and report say the same (same finding texts, same strokes), the table shows only the columns the device provides, the images
+ * come via a provider and without video there is a tidy line. The drawing on `PdfDocument` itself does not run under Robolectric (no native PDF layer): that was checked on the emulator.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -69,13 +69,13 @@ class ErgReportTest {
         val erg = o.result.erg!!
         val t = texts(o)
         val m = ErgReport.build(erg, t)
-        // dezelfde bevindingen, dezelfde teksten, dezelfde volgorde
+        // the same findings, the same texts, the same order
         assertEquals(erg.combined!!.findings.map { ErgFindingTexts.text(it) }, m.findings.map { it.text })
         assertTrue(m.findings.isNotEmpty())
-        // de late-piektekst noemt beide mediane waarden
+        // the late-peak text names both median values
         val late = m.findings.first { it.text.contains("piekkracht komt laat") }.text
         assertTrue(late, late.contains("bij die halen mediaan") && late.contains("over alle halen"))
-        // tabel: een rij per haal, de kolommen die de PM5 levert (curve-gegevens), geen hartslag (de demo geeft geen hartslag) en een gemiddelde- en SD-rij
+        // table: one row per stroke, the columns the PM5 provides (curve data), no heart rate (the demo gives no heart rate) and an average and SD row
         assertEquals(erg.rows.size, m.rows.size)
         assertTrue(m.columns.containsAll(listOf("split", "W", "spm", "piek N", "drive s")))
         assertFalse(m.columns.contains("hartsl.") && erg.rows.none { it.stroke.heartRate != null })
@@ -84,14 +84,14 @@ class ErgReportTest {
         assertTrue(m.headerLines.any { it.contains("exact, op de krachtcurve") })
         assertTrue(m.title.contains("(demo)"))
         assertTrue(m.basis.contains("${erg.rows.size} halen"))
-        // beelden: 1 tot 3 per bevinding, met haalnummer, plaats in de drive en kracht
+        // images: 1 to 3 per finding, with stroke number, position in the drive and force
         for (f in m.findings) assertTrue(f.moments.size <= 3)
         val cap = m.findings.first { it.moments.isNotEmpty() }.moments.first().caption
         assertTrue(cap, Regex("haal \\d+, \\d+% van de drive, kracht \\d+ N").matches(cap))
     }
 
-    @Test fun zonderVideoIsDeAanbiederNietBeschikbaarEnStaatErEenNetteRegel() {
-        // een video die niet te openen is: geen beelden, geen crash; het rapport zegt het in een regel
+    @Test fun withoutVideoTheProviderIsUnavailableAndThereIsATidyLine() {
+        // a video that cannot be opened: no images, no crash; the report says so in one line
         val p = MediaFrameProvider(ctx, "content://bestaat.niet/1")
         assertFalse(p.available)
         assertEquals(null, p.frame(1.0, 480))
@@ -99,15 +99,15 @@ class ErgReportTest {
         assertEquals("beelden niet beschikbaar: video niet gevonden", Texts(1.0, false).s(Res.string.rp_erg_frames_missing))
     }
 
-    @Test fun waterRowerGeeftGeenCurvesMaarWelVermogenEnTempo() = runBlocking {
+    @Test fun waterRowerGivesNoCurvesButDoesGivePowerAndPace() = runBlocking {
         val o = store.open(saved(ErgDeviceKind.DEMO_WATERROWER))!!
         val m = ErgReport.build(o.result.erg!!, texts(o))
         assertFalse(m.hasCurves); assertTrue(m.curves.isEmpty())
         assertTrue(m.columns.containsAll(listOf("W", "split", "spm")))
-        assertTrue("geen PM5-kolommen bij FTMS: ${m.columns}", m.columns.none { it == "piek N" || it == "drive s" || it == "arbeid J" || it == "drag" })
+        assertTrue("no PM5 columns for FTMS: ${m.columns}", m.columns.none { it == "piek N" || it == "drive s" || it == "arbeid J" || it == "drag" })
         assertTrue(m.headerLines.any { it.contains("per haal, ± ca.") })
         assertTrue(m.headerLines.any { it.contains("halen per haal gekoppeld") })
-        assertTrue("geen verschuiving bij FTMS: ${m.headerLines}", m.headerLines.none { it.contains("verschuiving") })
+        assertTrue("no offset for FTMS: ${m.headerLines}", m.headerLines.none { it.contains("verschuiving") })
         assertTrue(m.rows.isNotEmpty() && m.meanRow != null)
     }
 }

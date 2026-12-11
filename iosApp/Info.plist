@@ -15,7 +15,7 @@
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key>
     <array><string>UIInterfaceOrientationPortrait</string></array>
-    <key>CADisableMinimumFrameDurationOnPhone</key><true/> <!-- Compose Multiplatform eist dit voor vloeiende weergave op 120 Hz-iPhones -->
+    <key>CADisableMinimumFrameDurationOnPhone</key><true/> <!-- Compose Multiplatform requires this for smooth rendering on 120 Hz iPhones -->
     <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict>
 </plist>

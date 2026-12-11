@@ -118,11 +118,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.nativeCanvas
 import nl.roeicoach.video.RoiSelection
 
-/** Stand 2: video kiezen, roeier aanwijzen, analyseren, afspelen met skelet en SPM. */
+/** Mode 2: pick a video, designate the rower, analyse, play with skeleton and SPM. */
 @Composable
 fun GalleryScreen(
     vm: GalleryViewModel, onBack: () -> Unit,
-    /** De drone-weergave (bovenaanzicht): blijft in :app, niet in de eerste iOS-versie (`null`). */
+    /** The drone view (top view): stays in :app, not in the first iOS version (`null`). */
     drone: (@Composable (s: GalleryState.DroneDone, player: VideoPlayer, onClose: () -> Unit) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsState()
@@ -130,7 +130,7 @@ fun GalleryScreen(
     val pick = picker.launch
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
 
-    // terug verliest nooit werk: tijdens de analyse eerst vragen, een klaar resultaat staat al in de lijst "Analyse"
+    // going back never loses work: during the analysis ask first, a finished result is already in the "Analyse" list
     BackHandler {
         when (state) {
             is GalleryState.Idle -> onBack()
@@ -201,7 +201,7 @@ private fun ColumnScope.SelectContent(s: GalleryState.Selecting, vm: GalleryView
         else Text(hint, style = MaterialTheme.typography.bodyMedium, color = if (s.needsTap != null && s.roi == null) MaterialTheme.colorScheme.error else Color.Unspecified)
         if (vm.host.supportsDrone) ViewChoice(vm)
         if (top) DroneBoatPanel(vm) else CrewPickPanel(s, vm)
-        // optionele tweede tik: het voetenbord van de gekozen roeier (overslaan mag)
+        // optional second tap: the foot stretcher of the chosen rower (may be skipped)
         if (s.roi != null && !s.autoBusy && !top) {
             Text(
                 stringResource(if (s.footMode) Res.string.gallery_foot_active else if (s.footTap != null) Res.string.gallery_foot_set else Res.string.gallery_foot_hint),
@@ -248,7 +248,7 @@ private fun ColumnScope.SelectContent(s: GalleryState.Selecting, vm: GalleryView
     }
 }
 
-/** Het stilstaande beeld met de aanwijskaders (roeier, ploegmarkeringen, voetenbord of de drone-tik). */
+/** The still frame with the designation boxes (rower, crew markers, foot stretcher or the drone tap). */
 @Composable
 private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modifier: Modifier) {
     Box(modifier = modifier) {
@@ -268,7 +268,7 @@ private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modif
             val left = (size.width - dw) / 2
             val top = (size.height - dh) / 2
             if (vm.viewMode == ViewMode.Top) {
-                // bovenaanzicht: alleen de tik op de boot (cirkel met kruis)
+                // top view: only the tap on the boat (circle with cross)
                 vm.droneTap?.let { f ->
                     val c = Offset(left + f.x.toFloat() * dw, top + f.y.toFloat() * dh)
                     val r = 11.dp.toPx()
@@ -284,7 +284,7 @@ private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modif
                 size = Size(roi.w.toFloat() * dw, roi.h.toFloat() * dh),
                 style = Stroke(width = 3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))),
             )
-            // ploegmarkeringen: genummerd in de kleur van de plaats; een verwachte plek (geen detectie) gestippeld
+            // crew markers: numbered in the seat's colour; an expected spot (no detection) dotted
             vm.crewPick?.let { c ->
                 c.seats.forEachIndexed { k, m ->
                     val ctr = Offset(left + m.x.toFloat() * dw, top + m.y.toFloat() * dh)
@@ -294,7 +294,7 @@ private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modif
                     label(CrewTexts.short(k, c.seats.size), ctr.x - r, ctr.y - r - 6.dp.toPx(), col, 14.sp.toPx(), bold = true, glow = true)
                 }
             }
-            // getikt voetenbord: richtkruis in de bootpunt-kleur
+            // tapped foot stretcher: crosshair in the boat-point colour
             s.footTap?.let { f ->
                 val c = Offset(left + f.x.toFloat() * dw, top + f.y.toFloat() * dh)
                 val r = 9.dp.toPx()
@@ -304,7 +304,7 @@ private fun SelectPreview(s: GalleryState.Selecting, vm: GalleryViewModel, modif
     }
 }
 
-/** Kijkhoek van de opname: zijaanzicht (standaard) of bovenaanzicht met een drone (experimenteel). */
+/** Viewing angle of the recording: side view (default) or top view with a drone (experimental). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ViewChoice(vm: GalleryViewModel) {
@@ -314,7 +314,7 @@ private fun ViewChoice(vm: GalleryViewModel) {
     }
 }
 
-/** Bootsoort in het bovenaanzicht: alleen de skiff wordt geanalyseerd; een ploegboot toont de ploegtekst (nog niet betrouwbaar). */
+/** Boat type in the top view: only the single scull is analysed; a crew boat shows the crew text (not yet reliable). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DroneBoatPanel(vm: GalleryViewModel) {
@@ -325,7 +325,7 @@ private fun DroneBoatPanel(vm: GalleryViewModel) {
     else Text(stringResource(Res.string.drone_experimental), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Bootsoort en plaatsen (fase 5a): kies 1x, 2x of 4x; de app stelt de overige plaatsen voor, de coach bevestigt, verplaatst, verwijdert of voegt toe. */
+/** Boat type and seats (phase 5a): choose 1x, 2x or 4x; the app proposes the remaining seats, the coach confirms, moves, removes or adds. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CrewPickPanel(s: GalleryState.Selecting, vm: GalleryViewModel) {
@@ -353,7 +353,7 @@ private fun CrewPickPanel(s: GalleryState.Selecting, vm: GalleryViewModel) {
     val sel = c.selected
     if (sel != null && sel > 0) Text(stringResource(Res.string.crew_move_hint, CrewTexts.seatNo(sel, c.seats.size)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (c.spec.sweep) {
-        // boordroeien: de kant van de riem per plaats; tik om te wisselen
+        // sweep rowing: the side of the oar per seat; tap to switch
         Text(CrewTexts.SWEEP_HINT, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val sides = c.oarSides()
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -369,7 +369,7 @@ private fun CrewPickPanel(s: GalleryState.Selecting, vm: GalleryViewModel) {
 
 @Composable
 private fun AnalysingContent(s: GalleryState.Analysing, onCancel: () -> Unit) {
-    // het scherm blijft aan zolang de analyse loopt
+    // the screen stays on while the analysis runs
     KeepScreenOn()
     val frac = if (s.total > 0) s.done.toFloat() / s.total else 0f
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)) {

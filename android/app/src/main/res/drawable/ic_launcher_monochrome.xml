@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Eenkleurige laag voor thema-icoontjes (Android 13+); het systeem kleurt deze in. Alleen het skelet (stevige botten, kopring, gewrichten) en de bootlijn: een gevulde silhouet zou zonder kleurverschil een blob worden. -->
+<!-- Single-colour layer for themed icons (Android 13+); the system tints it. Only the skeleton (solid bones, head ring, joints) and the boat line: a filled silhouette would turn into a blob without colour contrast. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Merkteken-geometrie in viewBox 108, geschaald 0.92 om (51,55.5) en naar het midden verschoven: de tekening vult de veilige zone (cirkel van 72 van de 108) zonder erbuiten te komen. -->
+    <!-- Brand mark geometry in viewBox 108, scaled 0.92 around (51,55.5) and shifted towards the centre: the drawing fills the safe zone (circle of 72 out of 108) without going outside it. -->
     <group android:scaleX="0.92" android:scaleY="0.92" android:pivotX="51" android:pivotY="55.5" android:translateX="3" android:translateY="-1.5">
         <path android:pathData="M26,82 L76,82"
             android:strokeColor="#FFFFFF"

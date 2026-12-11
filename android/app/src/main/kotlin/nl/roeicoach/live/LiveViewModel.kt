@@ -13,24 +13,24 @@ import nl.roeicoach.core.Pt
 
 sealed interface RecState {
     data object Idle : RecState
-    /** Opname aangevraagd, de camera heeft nog niet het eerste beeld (op een trage camera enkele seconden). */
+    /** Recording requested, the camera does not have the first frame yet (a few seconds on a slow camera). */
     data object Starting : RecState
     class Recording(val startMs: Long, val name: String) : RecState
     data object Saving : RecState
-    /** Bewaard; `sessionId` = de sessie in de lijst (null als het bewaren daarvan mislukte). */
+    /** Saved; `sessionId` = the session in the list (null if saving that failed). */
     class Saved(val name: String, val frames: Int, val durationSec: Double = 0.0, val sessionId: Long? = null) : RecState
     class Failed(val reason: String) : RecState
 }
 
 /**
- * Toestand van de live-stand: engine (analyse), GPS, opname en instellingen. Leeft over het draaien van het scherm heen; de camera zelf wordt
- * door het scherm aan- en losgekoppeld (lifecycle).
+ * State of the live mode: engine (analysis), GPS, recording and settings. Survives screen rotation; the camera itself is
+ * attached and detached by the screen (lifecycle).
  */
 class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
-    /** Staat de live-stand open (zoals `galleryOpen`). */
+    /** Is the live mode open (like `galleryOpen`). */
     var liveOpen by mutableStateOf(false)
 
-    // ---- weergave ----
+    // ---- display ----
     var view by mutableStateOf<LiveView?>(null)
     var lastCatchMs by mutableLongStateOf(0L)
     var lastFinishMs by mutableLongStateOf(0L)
@@ -43,18 +43,18 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
     var cameraError by mutableStateOf<String?>(null)
     var zoom by mutableStateOf(1f)
     var recNoAudio by mutableStateOf(false)
-    /** Schermdraaiing zoals de camera die gebruikt (voor de Analyse-info). */
+    /** Screen rotation as used by the camera (for the Analyse-info). */
     var displayRotationText = "-"
-    /** Debug: een videobestand speelt als camerabron (zie [LiveReplay]); het scherm gebruikt dan geen camera. */
+    /** Debug: a video file plays as the camera source (see [LiveReplay]); the screen then uses no camera. */
     var replay by mutableStateOf(false)
     var replayFrame by mutableStateOf<Bitmap?>(null)
 
-    // ---- instellingen (SharedPreferences "live") ----
+    // ---- settings (SharedPreferences "live") ----
     private val prefs = app.getSharedPreferences("live", Context.MODE_PRIVATE)
     var lensId by mutableStateOf(prefs.getString("lens", null))
     var record4k by mutableStateOf(prefs.getBoolean("4k", false))
     var stabilization by mutableStateOf(prefs.getBoolean("stab", true))
-    /** Standaard uit in deze versie. */
+    /** Off by default in this version. */
     var autoZoom by mutableStateOf(prefs.getBoolean("autozoom", false))
     var showDebug by mutableStateOf(prefs.getBoolean("debug", nl.roeicoach.analysis.AnalysisInfo.isDebuggable(app)))
     fun saveSettings() {
@@ -120,7 +120,7 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun clearRower() { rowerTap = null; engine.clearSelection(); view = null }
 
-    /** Zoomstappen en pinch: de analyse begint dan opnieuw (de bootverplaatsing is niet meer vergelijkbaar). */
+    /** Zoom steps and pinch: the analysis then starts over (the boat displacement is no longer comparable). */
     fun onZoomChanged(newZoom: Float) {
         val old = currentZoom
         currentZoom = newZoom
@@ -146,13 +146,13 @@ class LiveViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Elke seconde: veroudering van de GPS-waarde ("GPS zwak" als er geen nieuwe fix komt). */
+    /** Every second: ageing of the GPS value ("GPS zwak" if no new fix arrives). */
     fun tickGps() {
         if (gpsDenied) return
         gps = smoother.reading(GpsTracker.nowSec())
     }
 
-    // ---- opname (logica in LiveRecorder; de toestand loopt via deze callbacks) ----
+    // ---- recording (logic in LiveRecorder; the state goes via these callbacks) ----
     val recorder = LiveRecorder(app, engine, device, object : LiveRecorder.Callbacks {
         override fun onState(s: RecState) {
             if (s is RecState.Recording) recStartElapsedMs = s.startMs

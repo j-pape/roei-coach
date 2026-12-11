@@ -7,7 +7,7 @@ import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
 
-/** Speelt de patronen af via een AudioTrack (media-volume); korte tonen, zodat ze in de opname (die audio meeneemt) niet storen. */
+/** Plays the patterns through an AudioTrack (media volume); short tones, so they do not disturb the recording (which includes audio). */
 class ErgBeeper(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private var track: AudioTrack? = null
@@ -27,7 +27,7 @@ class ErgBeeper(private val context: Context) {
             t.play()
             track = t
             handler.postDelayed({ if (track === t) release() }, ErgSignalPatterns.durationMs(pattern) + 300L)
-        }.onFailure { android.util.Log.w("RoeiCoach", "geluidssignaal mislukt", it) }
+        }.onFailure { android.util.Log.w("RoeiCoach", "beep failed", it) }
     }
 
     fun release() { track?.let { runCatching { it.stop() }; runCatching { it.release() } }; track = null }

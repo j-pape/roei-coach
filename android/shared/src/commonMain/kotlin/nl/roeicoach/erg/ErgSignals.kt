@@ -4,12 +4,12 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * Geluidssignalen in de Ergometer-stand: de roeier kijkt niet naar het scherm (de achtercamera wijst naar hem). Korte piep = roeier gevonden, dubbele piep = opname loopt (eerste haal),
- * lange piep = opname gestopt (vanzelf of met de hand), drie lage tonen = verbinding met de ergometer weg.
+ * Sound signals in the Ergometer mode: the rower is not looking at the screen (the rear camera points at him). Short beep = rower found, double beep = recording (first stroke),
+ * long beep = recording stopped (by itself or by hand), three low tones = connection with the ergometer lost.
  */
 enum class ErgSignal { ROWER_FOUND, RECORDING_ACTIVE, RECORDING_STOPPED, ERG_LOST }
 
-/** Een toon (`freqHz`, `ms`) gevolgd door `gapMs` stilte. */
+/** A tone (`freqHz`, `ms`) followed by `gapMs` of silence. */
 class Beep(val freqHz: Double, val ms: Int, val gapMs: Int = 0)
 
 object ErgSignalPatterns {
@@ -23,7 +23,7 @@ object ErgSignalPatterns {
     fun durationMs(p: List<Beep>): Int = p.sumOf { it.ms + it.gapMs }
 }
 
-/** Genereert de tonen zelf (sinus met korte in- en uitfade tegen klikken): geen geluidsbestanden, geen bibliotheek. */
+/** Generates the tones itself (sine with a short fade in and out against clicks): no sound files, no library. */
 object ToneSynth {
     fun render(pattern: List<Beep>, sampleRate: Int = 22050, amplitude: Double = 0.6): ShortArray {
         val total = pattern.sumOf { (it.ms + it.gapMs) * sampleRate / 1000 }
@@ -43,8 +43,8 @@ object ToneSynth {
 }
 
 /**
- * Wanneer welk signaal klinkt (puur, zonder Android): het kijkt naar drie ingangen per aanroep (roeier gekozen, fase van het opnemen, ergometer verbonden) en geeft de signalen die nu horen te
- * klinken. Een signaal klinkt alleen bij een verandering, en [debounceMs] voorkomt herhalen bij een flapperende toestand (roeier die steeds even wegvalt, een verbinding die heen en weer slaat).
+ * When which signal sounds (pure, without Android): it looks at three inputs per call (rower chosen, phase of recording, ergometer connected) and gives the signals that should now
+ * sound. A signal only sounds on a change, and [debounceMs] prevents repeating on a flapping state (a rower who keeps dropping out briefly, a connection that flips back and forth).
  */
 class ErgSignalLogic(private val debounceMs: Long = 4000, private val lostDebounceMs: Long = 10_000) {
     private var chosen = false
@@ -60,7 +60,7 @@ class ErgSignalLogic(private val debounceMs: Long = 4000, private val lostDeboun
         chosen = rowerChosen
         if (phaseNow != phase) {
             if (phaseNow == ErgRecordFlow.Phase.ACTIVE && phase == ErgRecordFlow.Phase.WAITING && due(ErgSignal.RECORDING_ACTIVE, nowMs, debounceMs)) out += ErgSignal.RECORDING_ACTIVE
-            // stoppen: alleen als er echt opgenomen werd (een afgebroken aftelling is stil)
+            // stopping: only if something was really being recorded (an aborted countdown is silent)
             if (phaseNow == ErgRecordFlow.Phase.STOPPING && (phase == ErgRecordFlow.Phase.ACTIVE || phase == ErgRecordFlow.Phase.WAITING) && due(ErgSignal.RECORDING_STOPPED, nowMs, debounceMs)) out += ErgSignal.RECORDING_STOPPED
             phase = phaseNow
         }

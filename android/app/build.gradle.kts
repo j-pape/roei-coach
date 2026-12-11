@@ -11,8 +11,8 @@ plugins {
 }
 
 /**
- * Haalt een MediaPipe-model (pose_landmarker_full en _heavy, Apache 2.0) op, zoals lab/scripts/fetch-models.mjs: van de officiële Google-opslag,
- * met SHA-256-controle, en niet in git (zie .gitignore: app/build/). Het bestand komt als asset in de APK (`models/`).
+ * Fetches a MediaPipe model (pose_landmarker_full and _heavy, Apache 2.0), like lab/scripts/fetch-models.mjs: from the official Google storage,
+ * with a SHA-256 check, and not in git (see .gitignore: app/build/). The file ends up as an asset in the APK (`models/`).
  */
 abstract class FetchPoseModel : DefaultTask() {
     @get:Input abstract val url: Property<String>
@@ -28,12 +28,12 @@ abstract class FetchPoseModel : DefaultTask() {
         if (target.exists() && hash(target.readBytes()) == sha256.get()) return
         val bytes = URI(url.get()).toURL().openStream().use { it.readBytes() }
         val actual = hash(bytes)
-        check(actual == sha256.get()) { "SHA-256 van ${url.get()} klopt niet (verwacht ${sha256.get()}, kreeg $actual)" }
+        check(actual == sha256.get()) { "SHA-256 of ${url.get()} does not match (expected ${sha256.get()}, got $actual)" }
         target.writeBytes(bytes)
     }
 }
 
-// full: live-stand en het zoeken van personen; heavy: analyse van opgenomen video (zie PoseModel.kt/PoseRunner.kt en docs/analyse-algoritmes.md)
+// full: live mode and finding people; heavy: analysis of recorded video (see PoseModel.kt/PoseRunner.kt and docs/analyse-algoritmes.md)
 val fetchPoseModelFull = tasks.register<FetchPoseModel>("fetchPoseModelFull") {
     url.set("https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task")
     sha256.set("5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1")
@@ -50,7 +50,7 @@ val fetchPoseModelHeavy = tasks.register<FetchPoseModel>("fetchPoseModelHeavy") 
 android {
     namespace = "nl.roeicoach"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 } // Android 17 (API 37.1); de Compose 1.13-bibliotheken eisen minimaal 37.1
+        version = release(37) { minorApiLevel = 1 } // Android 17 (API 37.1); the Compose 1.13 libraries require at least 37.1
     }
 
     defaultConfig {
@@ -58,15 +58,15 @@ android {
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
         versionName = "0.8.1"
-        // versionCode volgt uit versionName (zie docs/play-store/release-bouwen.md): major*1.000.000 + minor*10.000 + patch*100 + herbouw (-PversionBuild=N, 0-99)
+        // versionCode follows from versionName (see docs/play-store/release-bouwen.md): major*1.000.000 + minor*10.000 + patch*100 + rebuild (-PversionBuild=N, 0-99)
         versionCode = versionName!!.split(".").map { it.toInt() }.let { (ma, mi, pa) -> ma * 1_000_000 + mi * 10_000 + pa * 100 } +
             ((project.findProperty("versionBuild") as String?)?.toInt() ?: 0)
-        // bouwtijd voor de analyse-info (de git-hash is in de Docker-build niet beschikbaar: alleen android/ is gemount)
+        // build time for the analysis info (the git hash is not available in the Docker build: only android/ is mounted)
         buildConfigField("String", "BUILD_TIME", "\"" + ZonedDateTime.now(ZoneId.of("Europe/Amsterdam")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\"")
     }
 
-    // Ondertekening: nooit in git. Bron: android/keystore.properties (gitignored; storeFile, storePassword, keyAlias, keyPassword)
-    // of de omgevingsvariabelen ROEI_KEYSTORE_FILE, ROEI_KEYSTORE_PASSWORD, ROEI_KEY_ALIAS, ROEI_KEY_PASSWORD. Zonder beide is de release-build niet ondertekend.
+    // Signing: never in git. Source: android/keystore.properties (gitignored; storeFile, storePassword, keyAlias, keyPassword)
+    // or the environment variables ROEI_KEYSTORE_FILE, ROEI_KEYSTORE_PASSWORD, ROEI_KEY_ALIAS, ROEI_KEY_PASSWORD. Without either, the release build is not signed.
     val keystoreProps = Properties().apply { rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
     fun signingValue(prop: String, env: String): String? = System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
     val releaseStoreFile = signingValue("storeFile", "ROEI_KEYSTORE_FILE")
@@ -100,7 +100,7 @@ android {
         buildConfig = true
     }
 
-    // het model is al een gecomprimeerd FlatBuffer-bestand en moet als asset gemapt kunnen worden
+    // the model is already a compressed FlatBuffer file and must be mappable as an asset
     androidResources {
         noCompress += "task"
     }
@@ -110,7 +110,7 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
-    // de golden-invoer van :core (ruwe landmarks van J06/J07) dient ook voor de opslagtests
+    // the golden input of :core (raw landmarks of J06/J07) also serves the storage tests
     sourceSets.getByName("test").resources.srcDir("../core/src/test/resources")
 }
 
@@ -131,8 +131,8 @@ tasks.withType<Test>().configureEach {
 
 dependencies {
     implementation(project(":core"))
-    implementation(project(":storage")) // Room KMP-database, Okio-bestandsopslag en de sessie-opslag (fase 9b-5)
-    implementation(project(":shared")) // gedeelde Compose-schermen (fase 9b); voorlopig alleen via een debug-ingang zichtbaar
+    implementation(project(":storage")) // Room KMP database, Okio file storage and the session storage (phase 9b-5)
+    implementation(project(":shared")) // shared Compose screens (phase 9b); for now only visible through a debug entry
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

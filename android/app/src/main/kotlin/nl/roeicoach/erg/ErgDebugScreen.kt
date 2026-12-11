@@ -78,12 +78,12 @@ import nl.roeicoach.shared.resources.erg_stroke_count
 import nl.roeicoach.shared.resources.erg_title
 import nl.roeicoach.ui.str
 
-/** Melding bij een toestand, in gewoon Nederlands (de tekst zelf staat in :shared; de melding bij ontbrekende toestemming hangt van de Android-versie af). */
+/** Message for a state, in plain Dutch (the text itself lives in :shared; the message for a missing permission depends on the Android version). */
 fun ergStateText(ctx: android.content.Context, s: ErgConnState): String = ergStateText(s, ErgPermissions.message(ctx, ErgBlock.NO_PERMISSION))
 
 /**
- * Tijdelijk testscherm (alleen debug-build, via Instellingen of `--es debug_erg ...`): apparaat kiezen, verbinden, status, live getallen en bij de PM5 de laatste krachtcurve.
- * Toont alleen wat de mogelijkheden van het apparaat zeggen. De knop "Ruwe data delen" gebruikt [ErgShare] en komt ook in de echte Ergometer-stand.
+ * Temporary test screen (debug build only, via Settings or `--es debug_erg ...`): pick a device, connect, status, live numbers and, for the PM5, the latest force curve.
+ * Shows only what the capabilities of the device say. The "Ruwe data delen" button uses [ErgShare] and also appears in the real Ergometer mode.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -172,7 +172,7 @@ private fun NumberRow(label: String, value: String?) {
     }
 }
 
-/** De laatste krachtcurve als eenvoudige lijn (newton tegen punt-index; de x-as van een tijdcurve is gelijkmatig over de drive aangenomen). */
+/** The latest force curve as a simple line (newton against point index; the x axis of a time curve is assumed evenly spread over the drive). */
 @Composable
 private fun ForceCurveLine(curve: ForceCurve?) {
     val line = MaterialTheme.colorScheme.primary

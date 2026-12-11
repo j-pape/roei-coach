@@ -6,18 +6,18 @@ import androidx.core.content.FileProvider
 import java.io.File
 
 /**
- * "Ruwe data delen": deelt een ruwe-datalog (gz-JSONL) via het deelmenu met een FileProvider-URI. Herbruikbaar: ook de Ergometer-stand (stap C) en de release-build gebruiken dit.
- * De log staat in de app-map (`files/erg/`, later in de sessiemap, zie file_paths.xml) en gaat nergens heen behalve naar de app die de gebruiker kiest.
+ * "Ruwe data delen": shares a raw data log (gz-JSONL) through the share sheet with a FileProvider URI. Reusable: the Ergometer mode (step C) and the release build use this too.
+ * The log lives in the app folder (`files/erg/`, later in the session folder, see file_paths.xml) and goes nowhere except to the app the user picks.
  */
 object ErgShare {
     const val MIME = "application/gzip"
 
-    /** Map voor losse logs (de testbouw); in de Ergometer-stand komt het pad uit de sessiemap. */
+    /** Folder for standalone logs (the test build); in the Ergometer mode the path comes from the session folder. */
     fun logDir(context: Context): File = File(context.filesDir, "erg").apply { mkdirs() }
 
     fun newLogFile(context: Context, prefix: String, stamp: String): File = File(logDir(context), "$prefix-$stamp.erg-raw.jsonl.gz")
 
-    /** Laatste log in `logDir` (op wijzigingstijd), of null. */
+    /** Latest log in `logDir` (by modification time), or null. */
     fun latestLog(context: Context): File? = logDir(context).listFiles { f -> f.name.endsWith(".jsonl.gz") }?.maxByOrNull { it.lastModified() }
 
     fun intentFor(context: Context, file: File): Intent {

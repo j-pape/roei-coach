@@ -10,7 +10,7 @@ import nl.roeicoach.video.VideoInfo
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Ruwe landmarks van een golden-clip (uit :core) als `RawExtraction`, voor de opslagtests. */
+/** Raw landmarks of a golden clip (from :core) as `RawExtraction`, for the storage tests. */
 object GoldenInput {
     fun raw(clip: String): RawExtraction {
         val text = GoldenInput::class.java.getResourceAsStream("/golden/$clip.json")!!.use { it.readBytes().toString(Charsets.UTF_8) }

@@ -37,7 +37,7 @@ import nl.roeicoach.data.fileOfAsFile
 import nl.roeicoach.data.saveDrone
 import nl.roeicoach.data.openDrone
 
-/** Drone-modus in de app: grijsbeeld uit het gedecodeerde frame (rotatie, verkleinen), bewaren en heropenen van de metingen en de sessie met kijkhoek bovenaanzicht. */
+/** Drone mode in the app: grayscale image from the decoded frame (rotation, downscaling), storing and reopening of the measurements and the session with top-view viewing angle. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DroneAppTest {
@@ -68,7 +68,7 @@ class DroneAppTest {
     }
 
     @Test fun grayAppliesRotationLikeTheDisplayedImage() {
-        // bron 6 x 4; getoond na 90 graden: 4 breed, 6 hoog, getoond (dx, dy) = bron (dy, H-1-dx)
+        // source 6 x 4; displayed after 90 degrees: 4 wide, 6 high, displayed (dx, dy) = source (dy, H-1-dx)
         val f = yuv(6, 4, { x, y -> 10 * y + x })
         val g = DroneRunner.toGray(f, 90, 1)
         assertEquals(4, g.w); assertEquals(6, g.h)
@@ -84,13 +84,13 @@ class DroneAppTest {
         val f = yuv(8, 4, { x, y -> if ((x / 2 + y / 2) % 2 == 0) 100 else 200 })
         val g = DroneRunner.toGray(f, 0, 2)
         assertEquals(4, g.w); assertEquals(2, g.h)
-        // elk 2x2-blok is egaal: gemiddelde = de waarde
+        // every 2x2 block is uniform: average = the value
         assertEquals(100, g.at(0)); assertEquals(200, g.at(1)); assertEquals(200, g.at(4)); assertEquals(100, g.at(5))
         val f2 = yuv(4, 2, { x, _ -> if (x % 2 == 0) 0 else 100 })
         assertEquals(50, DroneRunner.toGray(f2, 0, 2).at(0))
     }
 
-    /** Een synthetische uitkomst: 24 spm, hele graden, beide riemen gelijk, romp constant. */
+    /** A synthetic outcome: 24 spm, whole degrees, both oars equal, hull constant. */
     private fun outcome(fps: Double = 30.0, secs: Int = 30): DroneOutcome {
         val n = (fps * secs).toInt()
         val times = DoubleArray(n) { it / fps }
@@ -144,7 +144,7 @@ class DroneAppTest {
         val (e2, back) = store.openDrone(id)!!
         assertEquals(e.id, e2.id)
         assertEquals(PrecheckLevel.OK, back.result.precheck.level)
-        // een gewone sessie is geen dronesessie
+        // a regular session is not a drone session
         assertNull(store.openDrone(9999))
         store.delete(id)
         assertNull(store.session(id))
@@ -153,7 +153,7 @@ class DroneAppTest {
 
     @Test fun uncertainDroneSessionKeepsNoNumbers() = runBlocking {
         val good = outcome()
-        // tweede riem 40 graden verschoven: bak/stuurboord wijken af -> onzeker
+        // second oar shifted 40 degrees: port/starboard deviate -> uncertain
         val bad = good.result.oars.let { o -> listOf(o[0], OarTrack(0, OarSide.STARBOARD, o[1].pivotU, o[1].pivotV, DoubleArray(o[1].angleDeg.size) { o[1].angleDeg[it] + 40 }, o[1].score, o[1].blade, o[1].strokes)) }
         val res = DroneAnalyzer(DroneConfig.PRESETS["1x"]!!).summarize(
             good.result.fps, good.result.times, good.result.rig, good.result.refLengthPx, good.result.poses, good.result.valid, bad, emptyList(), 1.0,

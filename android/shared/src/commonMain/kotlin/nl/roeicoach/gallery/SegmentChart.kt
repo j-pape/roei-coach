@@ -43,13 +43,13 @@ val SEG_LEGS = Color(0xFF2F80ED)
 val SEG_TRUNK = Color(0xFFF2994A)
 val SEG_ARMS = Color(0xFFEB5757)
 private val GREYS = listOf(Color(0xFF8B929C), Color(0xFF5F6670), Color(0xFFC3C8D0))
-/** "Niet toegewezen": de beensnelheid na het strekmoment, bewust neutraal grijs en dun. */
+/** "Unassigned": the leg velocity after the extension moment, deliberately neutral grey and thin. */
 val SEG_REST = Color(0xFF9CA3AF)
 
 /**
- * Krachtbron: gestapelde vlakgrafiek van de bijdrage van benen, rug en armen aan de handvatsnelheid over de hele haal
- * (catch, finish, volgende catch), zoals lab/src/ui/segmentChart.ts. De curves komen ongewijzigd uit :core (`CycleProfile`).
- * Positieve snelheid (richting van de drive) stapelt omhoog, negatieve omlaag. Een onzekere haal krijgt grijze vlakken en de reden.
+ * Power source: stacked area chart of the contribution of legs, back and arms to the handle velocity over the whole stroke
+ * (catch, finish, next catch), like lab/src/ui/segmentChart.ts. The curves come unchanged from :core (`CycleProfile`).
+ * Positive velocity (direction of the drive) stacks upwards, negative downwards. An uncertain stroke gets grey areas and the reason.
  */
 @Composable
 fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, compact: Boolean, modifier: Modifier = Modifier) {
@@ -58,7 +58,7 @@ fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, com
     val unsure = p != null && p.valid && reasons.isNotEmpty()
     val fs = if (compact) 9.sp else 11.sp
     Column(modifier = modifier.background(Color(if (compact) 0x66000000 else 0xAA000000)).padding(if (compact) 3.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        // legenda en voetnoot op één regel
+        // legend and footnote on one line
         Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (!compact) Text(stringResource(Res.string.seg_title), color = Color.White, fontSize = fs)
             Legend(if (unsure) GREYS[0] else SEG_LEGS, Res.string.seg_legs, fs)
@@ -68,7 +68,7 @@ fun SegmentChart(result: AnalysisResult, strokeIndex: Int?, timeSec: Double, com
             if (p != null && p.valid && p.quality != null) Text(stringResource(Res.string.seg_boatref, stringResource(boatSourceName(p.quality!!.source))), color = Color(0xFFCCCCCC), fontSize = fs, maxLines = 1)
         }
         if (!compact && p != null && p.valid) {
-            // strekmoment van de benen (gestippeld in de grafiek) en uitleg bij de grijze band
+            // extension moment of the legs (dotted in the chart) and explanation of the grey band
             val caption = when {
                 p.legsExtSec != null -> "┆ " + stringResource(Res.string.seg_legs_extended)
                 else -> stringResource(Res.string.seg_legs_ext_unsure)
@@ -107,14 +107,14 @@ fun DrawScope.drawChart(p: CycleProfile, scale: Pair<Double, Double>, upTo: Doub
     val (yTop, yBot) = scale
     fun yOf(v: Double) = (h * (1 - (v - yBot) / (yTop - yBot))).toFloat()
     fun xOf(f: Double) = (w * f).toFloat()
-    // achtergrondtint: drive en recover
+    // background tint: drive and recovery
     drawRect(Color(0x22FFFFFF), Offset(0f, 0f), androidx.compose.ui.geometry.Size(xOf(p.finishFrac), h))
     drawRect(Color(0x11FFFFFF), Offset(xOf(p.finishFrac), 0f), androidx.compose.ui.geometry.Size(w - xOf(p.finishFrac), h))
     drawLine(Color(0x88FFFFFF), Offset(0f, yOf(0.0)), Offset(w, yOf(0.0)), 1f)
     val n = p.legs.size
     val last = ((n - 1) * upTo).toInt().coerceIn(0, n - 1)
     val hasRest = p.rest.size == n && p.rest.any { it != null && kotlin.math.abs(it) > 1e-9 }
-    // vierde laag: niet toegewezen (beensnelheid na het strekmoment), dun grijs bovenop
+    // fourth layer: unassigned (leg velocity after the extension moment), thin grey on top
     val curves = if (hasRest) listOf(p.legs, p.trunk, p.arms, p.rest) else listOf(p.legs, p.trunk, p.arms)
     val colors = (if (grey) GREYS else listOf(SEG_LEGS, SEG_TRUNK, SEG_ARMS)) + SEG_REST
     for (sign in listOf(1, -1)) {
@@ -134,9 +134,9 @@ fun DrawScope.drawChart(p: CycleProfile, scale: Pair<Double, Double>, upTo: Doub
             drawPath(path, colors[s].copy(alpha = if (s == 3) 0.45f else 0.85f))
         }
     }
-    // catch (begin), finish en volgende catch (eind)
+    // catch (start), finish and next catch (end)
     for (f in listOf(0.0, p.finishFrac, 1.0)) drawLine(Color.White, Offset(xOf(f), 0f), Offset(xOf(f), h), 1.5f)
-    // benen gestrekt: gestippelde marker op het strekmoment (tijd -> positie in de haal)
+    // legs extended: dotted marker at the extension moment (time -> position in the stroke)
     p.legsExtSec?.let { ext ->
         val f = (ext - p.catchSec) / (p.nextCatchSec - p.catchSec)
         drawLine(Color.White, Offset(xOf(f), 0f), Offset(xOf(f), h), 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 6f)))

@@ -147,9 +147,9 @@ private val PANEL = Color(0x99000000)
 private fun granted(ctx: android.content.Context, p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
 /**
- * Live-stand (sinds 0.8.0 eenvoudig): camerabeeld om te richten, groot het tempo (SPM), de split uit gps en optioneel de verhouding haal : recover; opname met zijspoor.
- * Geen skelet of andere tekening: de uitgebreide analyse volgt achteraf. Na het stoppen vraagt een venster of de opname nu of later geanalyseerd wordt.
- * Liggend, scherm blijft aan, camera wordt bij pauze losgelaten.
+ * Live mode (simple since 0.8.0): camera image for aiming, the tempo (SPM) large, the split from GPS and optionally the stroke : recovery ratio; recording with sidecar.
+ * No skeleton or other drawing: the extended analysis follows afterwards. After stopping, a dialog asks whether the recording is analysed now or later.
+ * Landscape, screen stays on, camera is released on pause.
  */
 @Composable
 fun LiveScreen(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks? = null, onAnalyse: (Long) -> Unit = {}) {
@@ -157,7 +157,7 @@ fun LiveScreen(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks? = null,
     val activity = ctx as? Activity
     BackHandler { onBack() }
     DisposableEffect(Unit) {
-        // liggend als hoofdoriëntatie, scherm aan tijdens live
+        // landscape as the main orientation, screen on during live
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         vm.enter()
@@ -175,7 +175,7 @@ fun LiveScreen(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks? = null,
     }
     if (!cameraOk) {
         PermissionScreen(asked, onGrant = {
-            // Ergometer-stand: geen gps, dus ook geen locatie vragen
+            // Ergometer mode: no GPS, so do not ask for location either
             launcher.launch(
                 if (erg != null) arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
                 else arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
@@ -183,10 +183,10 @@ fun LiveScreen(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks? = null,
         }, onBack = onBack)
         return
     }
-    // locatie kan apart gevraagd worden als de rest al is toegekend (eerste keer samen met de rest)
+    // location can be requested separately if the rest has already been granted (the first time together with the rest)
     val locGranted = granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)
     val owner = LocalLifecycleOwner.current
-    // Ergometer-stand: gps staat uit (de split komt van het apparaat)
+    // Ergometer mode: GPS is off (the split comes from the device)
     if (erg == null) DisposableEffect(owner, locGranted) {
         val obs = LifecycleEventObserver { _, e ->
             if (e == Lifecycle.Event.ON_START) vm.startGps(locGranted)
@@ -230,20 +230,20 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
     val replay = vm.replay
     var showSettings by remember { mutableStateOf(false) }
     val recording = vm.rec is RecState.Recording || vm.rec is RecState.Saving || vm.rec is RecState.Starting
-    // terug tijdens een opname verliest nooit werk: eerst vragen, dan de opname stoppen en bewaren voordat het scherm sluit
+    // going back during a recording never loses work: ask first, then stop and save the recording before the screen closes
     var confirmExit by remember { mutableStateOf(false) }
     var exitAfterSave by remember { mutableStateOf(false) }
     val tryBack = { if (vm.rec is RecState.Recording) confirmExit = true else if (vm.rec !is RecState.Saving) onBack() }
     BackHandler(onBack = tryBack)
-    // na een mislukte opname en bij een opname zonder dialoog (Ergometer-stand heeft een eigen venster) sluit het scherm meteen
+    // after a failed recording and for a recording without a dialog (the Ergometer mode has its own dialog) the screen closes immediately
     LaunchedEffect(vm.rec, exitAfterSave) { if (exitAfterSave && (vm.rec is RecState.Failed || vm.rec is RecState.Idle || (vm.rec is RecState.Saved && erg != null))) onBack() }
 
-    // Ergometer-stand: de opname bewaart ook het erg-log onder dezelfde naam
+    // Ergometer mode: the recording also saves the erg log under the same name
     DisposableEffect(erg) {
         vm.recorder.hooks = erg?.vm?.recordHooks
         onDispose { vm.recorder.hooks = null }
     }
-    // camera binden en bij pauze/herconfigureren loslaten
+    // bind the camera and release it on pause/reconfigure
     DisposableEffect(owner, vm.lensId, vm.record4k, vm.stabilization, replay) {
         if (replay) return@DisposableEffect onDispose { }
         vm.cameraError = null
@@ -259,7 +259,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
         )
         onDispose { camera.release(); vm.zoomSetter = null }
     }
-    // tijdens de opname de oriëntatie vastzetten; daarna weer liggend met sensor
+    // lock the orientation during the recording; afterwards landscape with sensor again
     DisposableEffect(recording) {
         if (recording) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
         else activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -270,7 +270,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
     val view = vm.view
     var tick by remember { mutableStateOf(0L) }
     LaunchedEffect(recording) { while (recording) { delay(500); tick = SystemClock.elapsedRealtime() } }
-    // Ergometer-stand: ververs de zoekmarkeringen (de engine heeft er geen compose-toestand voor)
+    // Ergometer mode: refresh the search markers (the engine has no compose state for them)
     var ergTick by remember { mutableStateOf(0L) }
     if (erg != null) LaunchedEffect(Unit) { while (true) { delay(400); ergTick = SystemClock.elapsedRealtime() } }
 
@@ -290,13 +290,13 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
             Canvas(Modifier.fillMaxSize()) {
                 val v = view
                 if (v != null && vm.rowerTap != null) v.roi?.let {
-                    // Ergometer-stand: de gekozen roeier krijgt een duidelijke, dikke kader; Live houdt de dunne stippellijn
+                    // Ergometer mode: the chosen rower gets a clear, thick frame; Live keeps the thin dotted line
                     drawRect(
                         if (erg != null) Color(0xFF00E5FF) else Color(0x99FFC107), Offset((it.x * size.width).toFloat(), (it.y * size.height).toFloat()), Size((it.w * size.width).toFloat(), (it.h * size.height).toFloat()),
                         style = if (erg != null) Stroke(3.dp.toPx()) else Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
                     )
                 }
-                // Ergometer-stand: de personen die de zoekronde vond (nog niemand gekozen)
+                // Ergometer mode: the persons found by the search round (nobody chosen yet)
                 if (erg != null && vm.rowerTap == null && ergTick >= 0) for (cd in vm.engine.autoCandidates) drawTarget(Color(0xFFFFFFFF), Offset((cd.x * size.width).toFloat(), (cd.y * size.height).toFloat()), 12.dp.toPx(), 2.dp.toPx())
             }
         }
@@ -311,7 +311,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
         dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(stringResource(Res.string.analysing_continue)) } },
     )
     if (showSettings) SettingsDialog(vm, recording) { showSettings = false; vm.saveSettings() }
-    // na het stoppen: nu analyseren (zwaar model, duurt even) of later vanuit de lijst "Analyse"; de Ergometer-stand heeft hiervoor een eigen venster
+    // after stopping: analyse now (heavy model, takes a while) or later from the "Analyse" list; the Ergometer mode has its own dialog for this
     val saved = vm.rec as? RecState.Saved
     if (saved != null && erg == null) SavedDialog(
         sessionId = saved.sessionId,
@@ -320,7 +320,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
     )
 }
 
-/** "Opname bewaard": nu analyseren of later. Zonder sessie (bewaren in de lijst mislukte) alleen een melding. */
+/** "Opname bewaard": analyse now or later. Without a session (saving to the list failed) only a notice. */
 @Composable
 fun SavedDialog(sessionId: Long?, onNow: (Long) -> Unit, onLater: () -> Unit) {
     AlertDialog(
@@ -340,12 +340,12 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
     val v = vm.view
     val g = vm.gps
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        // links boven: tempo (video), groot; in de Ergometer-stand verborgen zodra de ergometer zelf het tempo levert
+        // top left: tempo (video), large; hidden in the Ergometer mode as soon as the ergometer itself supplies the tempo
         if (showVideoSpm) HudSpm(if (v == null || v.lost) "--" else v.spm?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
-            // verhouding haal : recover; alleen met inpik/uitpik op het blad ([LiveParams.showRatio])
+            // stroke : recovery ratio; only with catch/finish at the blade ([LiveParams.showRatio])
             if (LiveParams.showRatio(nl.roeicoach.ui.AppSettings.get(LocalContext.current).eventDefinition)) RatioLine(nl.roeicoach.core.LiveRatio.format(if (v == null || v.lost) null else v.ratio), null)
         }
-        // rechts boven: split (gps), groot
+        // top right: split (GPS), large
         if (showGps) HudSplit(g.splitSec?.let { GpsMath.formatSplit(it) } ?: "—", warn = g.weak) {
             when {
                 vm.gpsDenied -> Text(stringResource(Res.string.live_gps_denied), color = WARN, fontSize = 12.sp)
@@ -353,7 +353,7 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
                 g.weak -> Text(stringResource(Res.string.live_gps_weak), color = WARN, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
-        // midden boven: meldingen
+        // top centre: notices
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val rec = vm.rec
             if (rec is RecState.Recording) {
@@ -379,7 +379,7 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
                 else -> if (rec is RecState.Recording && vm.recNoAudio) Banner(stringResource(Res.string.live_rec_no_audio), WARN)
             }
         }
-        // rechts onder (naast de knoppen): debug
+        // bottom right (next to the buttons): debug
         if (vm.showDebug && v != null) {
             val st = vm.engine.stats
             Text(
@@ -391,7 +391,7 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
     }
 }
 
-/** Het tempo-paneel (links boven), gedeeld door Live en de Ergometer-stand: groot, "SPM", met optioneel de verhoudingsregel eronder. */
+/** The tempo panel (top left), shared by Live and the Ergometer mode: large, "SPM", with optionally the ratio line below it. */
 @Composable
 fun BoxScope.HudSpm(spm: String, ratio: (@Composable () -> Unit)? = null) {
     Column(Modifier.align(Alignment.TopStart).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -403,7 +403,7 @@ fun BoxScope.HudSpm(spm: String, ratio: (@Composable () -> Unit)? = null) {
     }
 }
 
-/** Het split-paneel (rechts boven), gedeeld door Live (gps) en de Ergometer-stand (apparaat): "m:ss" en "/500 m"; `extra` voor meldingen eronder. */
+/** The split panel (top right), shared by Live (GPS) and the Ergometer mode (device): "m:ss" and "/500 m"; `extra` for notices below it. */
 @Composable
 fun BoxScope.HudSplit(split: String, warn: Boolean = false, extra: @Composable ColumnScope.() -> Unit = {}) {
     Column(Modifier.align(Alignment.TopEnd).padding(end = 76.dp).background(PANEL, RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 6.dp), horizontalAlignment = Alignment.End) {
@@ -415,7 +415,7 @@ fun BoxScope.HudSplit(split: String, warn: Boolean = false, extra: @Composable C
     }
 }
 
-/** De regel "Verhouding 1 : 2,1" (met een optionele kleine bron-aanduiding, bijv. "van de PM5"). */
+/** The line "Verhouding 1 : 2,1" (with an optional small source indication, e.g. "van de PM5"). */
 @Composable
 fun RatioLine(text: String, source: String?) {
     Row(verticalAlignment = Alignment.Bottom) {
@@ -445,7 +445,7 @@ private fun Controls(vm: LiveViewModel, camera: LiveCamera, previewView: Preview
                 SmallBtn((if (z < 1f) "0,5" else "%.0f".format(z)) + "×", stringResource(Res.string.live_cd_zoom, if (z < 1f) "0,5" else "%.0f".format(z)), { camera.setZoom(z) }, sel)
             }
         }
-        // opnameknop
+        // record button
         val recDesc = stringResource(if (recording) Res.string.live_cd_rec_stop else Res.string.live_cd_rec_start)
         Box(
             Modifier.size(56.dp).clip(CircleShape).background(Color.White).padding(5.dp).clip(CircleShape).background(if (recording) Color(0xFF424242) else BAD)

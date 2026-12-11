@@ -1,10 +1,10 @@
 name: roei-coach-android
-# Reproduceerbare Android-build zonder Android Studio. Eerste keer: image bouwen en Gradle/SDK-afhankelijkheden downloaden (duurt lang;
-# daarna in het volume `gradle-cache`).
-#   docker compose run --rm core-test      # JVM- en Linux-native-tests van :core en :storage (Kotlin Multiplatform; incl. golden data en de migraties 1 tot 7; iOS-targets worden op Linux overgeslagen)
+# Reproducible Android build without Android Studio. First time: build the image and download the Gradle/SDK dependencies (takes a while;
+# afterwards they live in the `gradle-cache` volume).
+#   docker compose run --rm core-test      # JVM and Linux-native tests of :core and :storage (Kotlin Multiplatform; incl. golden data and migrations 1 to 7; iOS targets are skipped on Linux)
 #   docker compose run --rm app-build      # debug-APK: app/build/outputs/apk/debug/app-debug.apk
-#   docker compose --profile build run --rm app-release # release-AAB en -APK (R8), ondertekend als keystore.properties of ROEI_*-variabelen er zijn
-#   docker compose run --rm gradle <taken> # willekeurige Gradle-opdracht, bijv. `gradle :core:jvmTest --tests '*Golden*'`
+#   docker compose --profile build run --rm app-release # release AAB and APK (R8), signed if keystore.properties or the ROEI_* variables are present
+#   docker compose run --rm gradle <taken> # arbitrary Gradle command, e.g. `gradle :core:jvmTest --tests '*Golden*'`
 services:
   gradle:
     build:
@@ -17,10 +17,10 @@ services:
     volumes:
       - .:/workspace
       - gradle-cache:/home/dev/.gradle
-      - m2-cache:/home/dev/.m2 # Robolectric haalt zijn android-all-jar hier (Maven Central geeft 429 bij elke run opnieuw ophalen)
-      - android-home:/home/dev/.android # vaste debug-keystore, zodat een debug-APK steeds over de vorige geïnstalleerd kan worden
-      - konan-cache:/home/dev/.konan # Kotlin/Native-compiler en -afhankelijkheden (voor :core:linuxX64Test)
-    environment: # ondertekening van de release (zie ../docs/play-store/release-bouwen.md); leeg = release ongetekend
+      - m2-cache:/home/dev/.m2 # Robolectric fetches its android-all jar here (Maven Central returns 429 when it is fetched again on every run)
+      - android-home:/home/dev/.android # fixed debug keystore, so a debug APK can always be installed over the previous one
+      - konan-cache:/home/dev/.konan # Kotlin/Native compiler and dependencies (for :core:linuxX64Test)
+    environment: # release signing (see ../docs/play-store/release-bouwen.md); empty = unsigned release
       - ROEI_KEYSTORE_FILE
       - ROEI_KEYSTORE_PASSWORD
       - ROEI_KEY_ALIAS

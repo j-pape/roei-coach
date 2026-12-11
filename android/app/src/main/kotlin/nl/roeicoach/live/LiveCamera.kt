@@ -39,21 +39,21 @@ import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.Executors
 import kotlin.math.hypot
 
-/** Een achtercamera die CameraX kent (op veel toestellen is dat alleen de logische hoofdcamera; de tele zit dan in het zoombereik). */
+/** A rear camera known to CameraX (on many devices this is only the logical main camera; the telephoto is then within the zoom range). */
 class LensOption(val id: String, val label: String, val equivMm: Double, val selector: CameraSelector)
 
-/** Wat het toestel kan, voor de instellingen. */
+/** What the device can do, for the settings. */
 class CameraCaps(
     val lenses: List<LensOption>, val supports4k: Boolean, val videoStabilization: Boolean, val previewStabilization: Boolean,
     val minZoom: Float, val maxZoom: Float, val zoom: Float,
-    /** De resolutie van het analysebeeld en de opname die CameraX echt koos (na terugval). */
+    /** The resolution of the analysis frame and the recording that CameraX actually chose (after fallback). */
     val analysisSize: Size?, val recordQuality: String,
 )
 
 /**
- * CameraX voor de live-stand: Preview + ImageAnalysis (YUV 1080p, KEEP_ONLY_LATEST: de uitsnede voor de analyse komt uit dit volle beeld, niet uit
- * het verkleinde voorbeeld) + VideoCapture (1080p, 4K optioneel, H.264, met geluid). Alle drie 16:9 en liggend.
- * De analyse-callback kopieert het beeld in een buffer uit de [FramePool] en sluit het camerabeeld meteen.
+ * CameraX for the live mode: Preview + ImageAnalysis (YUV 1080p, KEEP_ONLY_LATEST: the crop for the analysis comes from this full frame, not from
+ * the downscaled preview) + VideoCapture (1080p, 4K optional, H.264, with sound). All three 16:9 and landscape.
+ * The analysis callback copies the frame into a buffer from the [FramePool] and closes the camera frame immediately.
  */
 class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     class Config(val lensId: String? = null, val record4k: Boolean = false, val stabilization: Boolean = true)
@@ -65,7 +65,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     private var recording: Recording? = null
     private var preview: Preview? = null
     private val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-    /** Draaiing van het scherm (niet van de View, die bij het binden nog in de oude stand kan staan): bepaalt `rotationDegrees` van de analysebeelden en de opname. */
+    /** Rotation of the screen (not of the View, which may still be in the old orientation at binding time): determines `rotationDegrees` of the analysis frames and the recording. */
     @Volatile var displayRotation = Surface.ROTATION_90; private set
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {}
@@ -76,8 +76,8 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     private fun readDisplayRotation(): Int = dm.getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_90
 
     /**
-     * De gebruiksgevallen krijgen de schermdraaiing als targetRotation. Zonder dit bleef de rotatie op de stand bij het binden staan (de activity draait
-     * pas daarna naar liggend): analysebeelden met rotatie 90 (zijwaarts, trage uitsnede, beenmodel werkt niet) en een opname met de verkeerde rotatie.
+     * The use cases get the screen rotation as targetRotation. Without this the rotation stayed at the orientation at binding time (the activity only
+     * rotates to landscape afterwards): analysis frames with rotation 90 (sideways, slow crop, leg model does not work) and a recording with the wrong rotation.
      */
     private fun applyRotation() {
         val r = readDisplayRotation()
@@ -89,20 +89,20 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     private val analysisExec = Executors.newSingleThreadExecutor { Thread(it, "live-camera").apply { priority = Thread.NORM_PRIORITY + 1 } }
     private var t0Ns = Long.MIN_VALUE
 
-    /** Absolute cameratijdstempel (ns) bij analysetijd `sec` (de analysetijd is relatief aan het eerste analysebeeld); null zolang er geen beeld was. */
+    /** Absolute camera timestamp (ns) at analysis time `sec` (the analysis time is relative to the first analysis frame); null as long as there was no frame. */
     fun cameraNsAt(sec: Double): Long? = if (t0Ns == Long.MIN_VALUE) null else t0Ns + Math.round(sec * 1e9)
 
-    /** Analysetijd (s) van een telefoontijd (`elapsedRealtimeNanos`), voor het koppelen van ergometerhalen aan beelden; null zolang er geen beeld was. */
+    /** Analysis time (s) of a phone time (`elapsedRealtimeNanos`), for linking erg strokes to frames; null as long as there was no frame. */
     fun analysisSecOfPhone(phoneNanos: Long): Double? {
         if (t0Ns == Long.MIN_VALUE) return null
         val camNs = if (timestampSource == "REALTIME") phoneNanos else phoneNanos - (SystemClock.elapsedRealtimeNanos() - System.nanoTime())
         return (camNs - t0Ns) / 1e9
     }
 
-    /** SENSOR_INFO_TIMESTAMP_SOURCE van de gebonden camera: REALTIME (stempels in `elapsedRealtimeNanos`) of UNKNOWN (willekeurige monotone klok). */
+    /** SENSOR_INFO_TIMESTAMP_SOURCE of the bound camera: REALTIME (stamps in `elapsedRealtimeNanos`) or UNKNOWN (arbitrary monotonic clock). */
     @Volatile var timestampSource = "UNKNOWN"; private set
 
-    /** Referentiepaar (`elapsedRealtimeNanos`, `System.nanoTime`) op één ogenblik genomen bij het starten van de opname. */
+    /** Reference pair (`elapsedRealtimeNanos`, `System.nanoTime`) taken at a single instant when the recording starts. */
     @Volatile var clockRef: Pair<Long, Long> = 0L to 0L; private set
     private var lastAcceptedSec = -1.0
     @Volatile var analysisSize: Size? = null; private set
@@ -110,7 +110,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     var recordQuality = "-"; private set
     val isRecording: Boolean get() = recording != null
 
-    /** Tijd (s) in de tijdbasis van de analyse (camera-tijdstempels sinds de eerste), voor het uitlijnen van de opname. */
+    /** Time (s) in the time base of the analysis (camera timestamps since the first), for aligning the recording. */
     @Volatile var lastFrameSec = 0.0; private set
 
     fun bind(owner: LifecycleOwner, previewView: PreviewView, cfg: Config, onBound: (CameraCaps) -> Unit, onError: (Throwable) -> Unit) {
@@ -152,7 +152,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
         dm.unregisterDisplayListener(displayListener)
         dm.registerDisplayListener(displayListener, null)
         val lenses = lensList(p)
-        // standaard de gewone achtercamera van CameraX (kiest de logische hoofdcamera); een andere lens alleen als de coach die koos
+        // by default the ordinary rear camera of CameraX (picks the logical main camera); another lens only if the coach chose it
         val lens = lenses.firstOrNull { it.id == cfg.lensId }
         var selector = lens?.selector ?: CameraSelector.DEFAULT_BACK_CAMERA
         var info: CameraInfo = runCatching { p.availableCameraInfos.firstOrNull { selector.filter(listOf(it)).isNotEmpty() } }.getOrNull() ?: p.availableCameraInfos.first()
@@ -197,7 +197,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
 
         var cases = build(cfg.record4k && has4k, cfg.stabilization)
         if (lens != null) {
-            // gekozen lens bestaat voor CameraX niet (bijv. verborgen fysieke camera): terug naar de standaard achtercamera
+            // chosen lens does not exist for CameraX (e.g. hidden physical camera): back to the default rear camera
             val ok = runCatching { p.bindToLifecycle(owner, selector, UseCaseGroup.Builder().also { b -> cases.forEach { b.addUseCase(it) } }.build()) }.isSuccess
             if (!ok) { p.unbindAll(); selector = CameraSelector.DEFAULT_BACK_CAMERA; cases = build(cfg.record4k && has4k, cfg.stabilization) }
             else p.unbindAll().also { cases = build(cfg.record4k && has4k, cfg.stabilization) }
@@ -206,8 +206,8 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
         try {
             camera = p.bindToLifecycle(owner, selector, group(cases))
         } catch (e: Exception) {
-            // CameraX kan 4K opname + 1080p analyse + voorbeeld op dit toestelniveau niet altijd tegelijk: terug naar 1080p
-            android.util.Log.w("RoeiCoach", "live: bind mislukt (${e.message}), terugval op 1080p-opname", e)
+            // CameraX cannot always do 4K recording + 1080p analysis + preview at once at this device level: back to 1080p
+            android.util.Log.w("RoeiCoach", "live: bind failed (${e.message}), falling back to 1080p recording", e)
             p.unbindAll()
             cases = build(false, cfg.stabilization)
             camera = p.bindToLifecycle(owner, selector, group(cases))
@@ -239,7 +239,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
         camera = null
     }
 
-    // ---- analyse ----
+    // ---- analysis ----
     private fun analyze(image: ImageProxy) {
         try {
             if (!engine.wantsFrames) return
@@ -248,7 +248,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
             val sec = (tsNs - t0Ns) / 1e9
             lastFrameSec = sec
             analysisSize = Size(image.width, image.height)
-            // 15 fps-terugval: elk 2e beeld laten vallen (de opname blijft 30 fps)
+            // 15 fps fallback: drop every 2nd frame (the recording stays 30 fps)
             if (lastAcceptedSec >= 0 && sec - lastAcceptedSec < 0.92 / engine.targetFps) return
             val pf = engine.pool.obtain() ?: run { engine.stats.framesDropped++; return }
             val pl = image.planes
@@ -268,10 +268,10 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
         }
     }
 
-    // ---- opname ----
+    // ---- recording ----
     class RecordResult(val uri: Uri?, val error: Int, val durationSec: Double)
 
-    /** Start de opname naar MediaStore (Movies/Roei-coach). `onStarted` krijgt de tijd (in de tijdbasis van de analyse) van het eerste videobeeld bij benadering. */
+    /** Starts the recording to MediaStore (Movies/Roei-coach). `onStarted` gets the time (in the time base of the analysis) of the first video frame, approximately. */
     fun startRecording(displayName: String, withAudio: Boolean, onStarted: (Double) -> Unit, onFinished: (RecordResult) -> Unit): Boolean {
         val v = videoCapture ?: return false
         if (recording != null) return false

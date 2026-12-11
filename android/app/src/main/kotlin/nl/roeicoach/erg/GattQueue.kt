@@ -2,7 +2,7 @@ package nl.roeicoach.erg
 
 import java.util.UUID
 
-/** Eén GATT-handeling. Android staat er maar één tegelijk toe (de volgende pas na de terugmelding van de vorige), anders gaat een deel stilzwijgend verloren. */
+/** One GATT operation. Android allows only one at a time (the next only after the callback of the previous one), otherwise some are silently lost. */
 sealed class GattOp {
     abstract val uuid: UUID
     abstract val label: String
@@ -10,13 +10,13 @@ sealed class GattOp {
     data class Read(override val uuid: UUID) : GattOp() { override val label get() = "lezen $uuid" }
     class Write(override val uuid: UUID, val value: ByteArray) : GattOp() { override val label get() = "schrijven $uuid" }
 
-    /** `setCharacteristicNotification` + schrijven van de CCCD (0x2902); klaar bij `onDescriptorWrite`. */
+    /** `setCharacteristicNotification` + writing the CCCD (0x2902); done at `onDescriptorWrite`. */
     data class Notify(override val uuid: UUID) : GattOp() { override val label get() = "meldingen $uuid" }
 }
 
 /**
- * Wachtrij voor GATT-handelingen, zonder Android: `start` voert de handeling uit (false = kon niet starten), de terugmelding komt via [complete]. Is er geen terugmelding binnen
- * `timeoutMs` ([tick] met de klok), dan geldt de handeling als mislukt en gaat de rij door. Alles op één thread aanroepen.
+ * Queue for GATT operations, without Android: `start` carries out the operation (false = could not start), the callback comes via [complete]. If there is no callback within
+ * `timeoutMs` ([tick] with the clock), the operation counts as failed and the queue moves on. Call everything on one thread.
  */
 class GattQueue(
     private val start: (GattOp) -> Boolean,
@@ -36,7 +36,7 @@ class GattQueue(
     fun enqueue(op: GattOp, nowMs: Long) { queue.addLast(op); busyEver = true; pump(nowMs) }
     fun enqueueAll(ops: List<GattOp>, nowMs: Long) { ops.forEach { queue.addLast(it) }; if (ops.isNotEmpty()) busyEver = true; pump(nowMs) }
 
-    /** Terugmelding van Android. `kind` moet bij de lopende handeling passen (anders is het een verlate of vreemde terugmelding en wordt hij genegeerd). */
+    /** Callback from Android. `kind` must match the running operation (otherwise it is a late or foreign callback and is ignored). */
     fun complete(kind: Class<out GattOp>, uuid: UUID?, success: Boolean, nowMs: Long): Boolean {
         val cur = current ?: return false
         if (!kind.isInstance(cur) || (uuid != null && uuid != cur.uuid)) return false
@@ -51,7 +51,7 @@ class GattQueue(
         if (nowMs - startedAt >= timeoutMs) { current = null; onFailed(cur, "geen antwoord"); pump(nowMs) }
     }
 
-    /** Gooit alles weg (verbinding weg): niets blijft hangen voor de volgende verbinding. */
+    /** Throws everything away (connection lost): nothing lingers for the next connection. */
     fun clear() { queue.clear(); current = null; busyEver = false }
 
     private fun pump(nowMs: Long) {

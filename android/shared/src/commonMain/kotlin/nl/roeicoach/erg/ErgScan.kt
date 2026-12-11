@@ -2,17 +2,17 @@ package nl.roeicoach.erg
 
 import kotlinx.coroutines.flow.StateFlow
 
-/** Wat er gezocht wordt: PM5 (service CE060000-...) of een FTMS-roeier (service 0x1826). */
+/** What is being searched for: PM5 (service CE060000-...) or an FTMS rower (service 0x1826). */
 enum class ErgScanTarget { PM5, FTMS }
 
 data class ErgDeviceInfo(val address: String, val name: String, val rssi: Int, val target: ErgScanTarget)
 
-/** Gevonden apparaten: één regel per adres, laatste RSSI en naam, sterkste signaal bovenaan. Puur (testbaar). */
+/** Found devices: one row per address, last RSSI and name, strongest signal at the top. Pure (testable). */
 class ScanList {
     private val byAddress = LinkedHashMap<String, ErgDeviceInfo>()
     fun update(address: String, name: String?, rssi: Int, target: ErgScanTarget): List<ErgDeviceInfo> {
         val old = byAddress[address]
-        // een naam die eenmaal bekend is blijft staan (een volgend advertentiepakket heeft hem soms niet)
+        // a name that is known once stays (a following advertisement packet sometimes does not have it)
         byAddress[address] = ErgDeviceInfo(address, name?.takeIf { it.isNotBlank() } ?: old?.name ?: address, rssi, target)
         return snapshot()
     }
@@ -20,22 +20,22 @@ class ScanList {
     fun clear() = byAddress.clear()
 }
 
-/** Zoekt ergometers (BLE). Android: `BleScanner`; iOS: `NoErgScanner` tot de CoreBluetooth-laag in 9c-5. */
+/** Searches for ergometers (BLE). Android: `BleScanner`; iOS: `NoErgScanner` until the CoreBluetooth layer in 9c-5. */
 interface ErgScanner {
     val devices: StateFlow<List<ErgDeviceInfo>>
 
-    /** Idle, Scanning, BluetoothOff, NoPermission of Failed(reden). */
+    /** Idle, Scanning, BluetoothOff, NoPermission or Failed(reason). */
     val state: StateFlow<ErgConnState>
     fun start(target: ErgScanTarget, timeoutMs: Long = 15_000)
     fun stop()
 }
 
-/** Waarom Bluetooth nu niet kan. */
+/** Why Bluetooth is not possible right now. */
 enum class ErgBlock { NO_BLE, BLUETOOTH_OFF, NO_PERMISSION, LOCATION_OFF }
 
 /**
- * Bluetooth-toestemming en -toestand achter een interface (op Android `ErgPermissions` met de systeemvensters, op iOS een stub: `NO_BLE` met de tekst dat het nog niet kan).
- * `check` geeft null als scannen kan; `request` vraagt de toestemming of vraagt Bluetooth aan te zetten, en roept daarna het aangemelde resultaat aan (dan opnieuw scannen).
+ * Bluetooth permission and state behind an interface (on Android `ErgPermissions` with the system dialogs, on iOS a stub: `NO_BLE` with the text that it is not possible yet).
+ * `check` returns null if scanning is possible; `request` asks for the permission or asks to turn Bluetooth on, and then calls the registered result (then scan again).
  */
 interface BluetoothAccess {
     fun check(): ErgBlock?

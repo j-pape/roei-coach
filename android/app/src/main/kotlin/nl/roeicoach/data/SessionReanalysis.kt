@@ -10,25 +10,25 @@ import nl.roeicoach.core.Roi
 import nl.roeicoach.core.withEventDefinition
 
 /**
- * De zware analyse achteraf van een opgeslagen live-opname (Live of Ergometer-stand, `analysisState = pending`): dezelfde analyse als in de galerij
- * ([VideoAnalyzer], zwaar pose-model) op de opgeslagen video, met als startkader het volgkader van de live-opname. GPS komt uit het ruwe bestand van de sessie.
+ * The heavy after-the-fact analysis of a saved live recording (Live or Ergometer mode, `analysisState = pending`): the same analysis as in the gallery
+ * ([VideoAnalyzer], heavy pose model) on the saved video, with the follow frame of the live recording as the start frame. GPS comes from the session's raw file.
  */
 object SessionReanalysis {
-    /** Startkader en starttijd uit het live-resultaat: het volgkader van het eerste beeld met een roeier, anders het tikkader van de opname. */
+    /** Start frame and start time from the live result: the follow frame of the first image with a rower, otherwise the tap frame of the recording. */
     fun startOf(raw: RawExtraction): Pair<Roi, Double> {
         val f = raw.frames.firstOrNull { it.persons.isNotEmpty() && !it.rois.isNullOrEmpty() }
         val roi = f?.rois?.firstOrNull()?.roi
         return if (f != null && roi != null) roi to f.timeSec else raw.initialRoi to raw.startSec
     }
 
-    /** Is de video van de sessie nog te openen (verwijderd of rechten vervallen = nee)? */
+    /** Can the session's video still be opened (deleted or permission expired = no)? */
     fun videoAvailable(context: Context, e: SessionEntity): Boolean = try {
         context.contentResolver.openFileDescriptor(Uri.parse(e.videoUri), "r")?.use { true } ?: false
     } catch (_: Exception) {
         false
     }
 
-    /** Draait de analyse (zwaar werk: niet op de hoofdthread) en geeft het resultaat; bewaren doet [SessionStore.replaceResult]. */
+    /** Runs the analysis (heavy work: not on the main thread) and returns the result; saving is done by [SessionStore.replaceResult]. */
     suspend fun run(context: Context, store: SessionStore, e: SessionEntity, onProgress: (done: Int, total: Int) -> Unit): Pair<AnalysisResult, SessionSettings> {
         val bundle = RawStore.read(store.fileSystem, store.fileOf(e))
         val (roi, startSec) = startOf(bundle.raw)

@@ -33,8 +33,8 @@ import nl.roeicoach.video.RepeatKind
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * De gekozen video zonder analyse (platforms die nog niet kunnen analyseren: iOS tot 9c-2): afspelen, scrubben, herhalen en tempo, met dezelfde bediening en zoekbalk
- * als [PlayerScreen], zonder skelet. De speler leeft in de ViewModel (zie [GalleryViewModel.playerFor]).
+ * The chosen video without analysis (platforms that cannot analyse yet: iOS until 9c-2): play, scrub, loop and speed, with the same controls and seek bar
+ * as [PlayerScreen], without skeleton. The player lives in the ViewModel (see [GalleryViewModel.playerFor]).
  */
 @Composable
 fun ViewerScreen(s: GalleryState.Viewing, player: VideoPlayer, onClose: () -> Unit, onOther: () -> Unit) {

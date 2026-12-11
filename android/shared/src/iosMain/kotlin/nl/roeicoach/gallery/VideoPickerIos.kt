@@ -30,9 +30,9 @@ import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
 /**
- * iOS: `PHPickerViewController` (alleen video, één tegelijk; geen toestemming voor de fotobibliotheek nodig, de kiezer draait buiten de app).
- * PHPicker geeft een tijdelijk bestand dat na de terugroep verdwijnt: dat kopiëren we naar `<Application Support>/videos/<uuid>.<ext>` (buiten de iCloud-back-up),
- * en het pad daarvan is het resultaat (de URI voor de rest van de app, ook voor de analyse in 9c-2).
+ * iOS: `PHPickerViewController` (video only, one at a time; no photo library permission needed, the picker runs outside the app).
+ * PHPicker gives a temporary file that disappears after the callback: we copy that to `<Application Support>/videos/<uuid>.<ext>` (outside the iCloud backup),
+ * and the path of that is the result (the URI for the rest of the app, also for the analysis in 9c-2).
  */
 @Composable
 actual fun rememberVideoPicker(onPicked: (String) -> Unit): VideoPicker {
@@ -40,7 +40,7 @@ actual fun rememberVideoPicker(onPicked: (String) -> Unit): VideoPicker {
     return remember { VideoPicker(true) { showIosVideoPicker { path -> latest.value(path) } } }
 }
 
-/** De kiezer heeft de delegate alleen zwak: houd hem vast zolang de kiezer open staat. */
+/** The picker holds the delegate only weakly: hold on to it as long as the picker is open. */
 private var activeDelegate: PickerDelegate? = null
 
 private fun topViewController(): UIViewController? {
@@ -50,19 +50,19 @@ private fun topViewController(): UIViewController? {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-/** Opent de kiezer (ook voor de CI, die hem met `-demopicker YES` toont). `onPicked` krijgt het pad van de kopie in de app-opslag. */
+/** Opens the picker (also for the CI, which shows it with `-demopicker YES`). `onPicked` gets the path of the copy in the app storage. */
 fun showIosVideoPicker(onPicked: (String) -> Unit) {
     val config = PHPickerConfiguration()
     config.filter = PHPickerFilter.videosFilter
     config.selectionLimit = 1
-    // het bestand zoals het is, zonder omzetten (de analyse leest het origineel; omzetten kost tijd)
+    // the file as it is, without conversion (the analysis reads the original; converting takes time)
     config.preferredAssetRepresentationMode = PHPickerConfigurationAssetRepresentationModeCurrent
     val picker = PHPickerViewController(configuration = config)
     val delegate = PickerDelegate { path -> activeDelegate = null; onPicked(path) }
     activeDelegate = delegate
     picker.delegate = delegate
     val host = topViewController()
-    if (host == null) { activeDelegate = null; logError("RoeiCoach", "geen scherm om de videokiezer op te tonen", null); return }
+    if (host == null) { activeDelegate = null; logError("RoeiCoach", "no screen to present the video picker on", null); return }
     host.presentViewController(picker, animated = true, completion = null)
 }
 
@@ -71,11 +71,11 @@ private class PickerDelegate(private val onPicked: (String) -> Unit) : NSObject(
     override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
         picker.dismissViewControllerAnimated(true, completion = null)
         val result = didFinishPicking.firstOrNull() as? PHPickerResult
-        if (result == null) { activeDelegate = null; return } // geannuleerd
-        // de terugroep komt op een achtergrondrij; het tijdelijke bestand bestaat alleen tijdens de terugroep, dus daar kopiëren
+        if (result == null) { activeDelegate = null; return } // cancelled
+        // the callback arrives on a background queue; the temporary file exists only during the callback, so copy there
         result.itemProvider.loadFileRepresentationForTypeIdentifier("public.movie") { url, error ->
             val copied = if (url != null) copyPickedVideo(url, pickedVideoName(result.itemProvider.suggestedName, url)) else null
-            if (copied == null) logError("RoeiCoach", "video kopiëren mislukt: ${error?.localizedDescription}", null)
+            if (copied == null) logError("RoeiCoach", "copying the video failed: ${error?.localizedDescription}", null)
             dispatch_async(dispatch_get_main_queue()) {
                 if (copied != null) onPicked(copied) else activeDelegate = null
             }
@@ -83,7 +83,7 @@ private class PickerDelegate(private val onPicked: (String) -> Unit) : NSObject(
     }
 }
 
-/** Kopieert het tijdelijke bestand van de kiezer naar de app-opslag (en bewaart de weergavenaam ernaast, zie [IosVideoStore.setName]); geeft het nieuwe pad, of null als het niet lukt. Ook gebruikt door de CI-demo (`-screen pick`) met een bestand uit de bundle. */
+/** Copies the picker's temporary file to the app storage (and keeps the display name next to it, see [IosVideoStore.setName]); returns the new path, or null if it fails. Also used by the CI demo (`-screen pick`) with a file from the bundle. */
 @OptIn(ExperimentalForeignApi::class)
 fun copyPickedVideo(src: NSURL, displayName: String? = null): String? {
     val fm = NSFileManager.defaultManager

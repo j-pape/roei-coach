@@ -24,13 +24,13 @@ class DemoSourcesTest {
         val samples get() = events.filterIsInstance<ErgEvent.Sample>().map { it.sample }
     }
 
-    /** Laat een demo `seconds` seconden draaien (synchroon, met eigen tijd) en verzamelt alles. `script` mag tussendoor ingrijpen (tijd in ns). */
+    /** Runs a demo for `seconds` seconds (synchronously, with its own time) and collects everything. `script` may intervene in between (time in ns). */
     private fun run(src: DemoErgSource, seconds: Int, script: (Long) -> Unit = {}): Run = runBlocking {
         val ev = ArrayList<ErgEvent>(); val raw = ArrayList<RawErgPacket>(); val st = ArrayList<ErgConnState>()
         val j1 = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { src.events.collect { ev += it } }
         val j2 = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { src.rawPackets.collect { raw += it } }
         val j3 = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { src.state.collect { st += it } }
-        val t0 = 5_000_000_000L // telefoonklok bij de start
+        val t0 = 5_000_000_000L // phone clock at the start
         src.connectNow(t0)
         var t = t0
         while (t <= t0 + seconds * 1_000_000_000L) { script(t); src.step(t); t += 20_000_000L }
@@ -40,11 +40,11 @@ class DemoSourcesTest {
     }
 
     @Test
-    fun demoPm5GeeftZinnigeHalenMetKrachtcurves() {
+    fun demoPm5GivesSensibleStrokesWithForceCurves() {
         val src = DemoPm5Source(seed = 1, durationSec = 120.0)
         val r = run(src, 60)
-        // 26-30 spm: in 60 s zo'n 27 tot 30 halen (de eerste begint na 1 s, de laatste wordt bij het einde afgegeven)
-        assertTrue(r.strokes.size in 25..31, "halen ${r.strokes.size}")
+        // 26-30 spm: about 27 to 30 strokes in 60 s (the first starts after 1 s, the last is emitted at the end)
+        assertTrue(r.strokes.size in 25..31, "strokes ${r.strokes.size}")
         val withCurve = r.strokes.filter { it.forceCurve != null }
         assertTrue(withCurve.size >= r.strokes.size - 1, "curves ${withCurve.size}")
         for (s in r.strokes.drop(1)) {
@@ -53,12 +53,12 @@ class DemoSourcesTest {
             assertTrue(s.recoveryTimeSec!! in 1.1..1.8, "recovery ${s.recoveryTimeSec}")
             assertTrue(s.driveLengthM!! in 1.3..1.5)
             assertTrue(s.powerW!! in 150..260, "watt ${s.powerW}")
-            assertTrue(s.peakForceN!! in 580.0..920.0, "piek ${s.peakForceN}")
+            assertTrue(s.peakForceN!! in 580.0..920.0, "peak ${s.peakForceN}")
             assertTrue(s.avgForceN!! < s.peakForceN!!)
-            assertTrue(s.workJ!! in 300.0..600.0, "arbeid ${s.workJ}")
+            assertTrue(s.workJ!! in 300.0..600.0, "work ${s.workJ}")
             assertEquals(115, s.dragFactor)
             assertTrue(s.strokeDistanceM!! in 7.0..11.0)
-            assertTrue(s.anomalies.isEmpty(), "afwijkingen ${s.anomalies}")
+            assertTrue(s.anomalies.isEmpty(), "anomalies ${s.anomalies}")
         }
         for (s in withCurve.drop(1)) {
             val c = s.forceCurve!!
@@ -66,41 +66,41 @@ class DemoSourcesTest {
             assertEquals(ForceAxis.TIME, c.xKind)
             assertEquals(ForceUnit.LBF, c.unit.unit)
             assertTrue(c.unit.confident)
-            // kromme: piek in de natuurlijke range, ca. 40% van de drive, en de curvepiek past bij de piekkracht uit stroke data (binnen afronding)
+            // curve: peak in the natural range, approx. 40% of the drive, and the curve peak matches the peak force from stroke data (within rounding)
             assertEquals(s.peakForceN!!, c.peakN!!, s.peakForceN!! * 0.02)
             val iMax = c.forcesN.indexOf(c.peakN)
-            assertTrue(iMax in 10..27, "piek op punt $iMax") // 10..18 normaal (ca. 40%), tot 27 bij de late-piekhalen van de demo (62%)
+            assertTrue(iMax in 10..27, "peak at point $iMax") // 10..18 normal (approx. 40%), up to 27 for the demo's late-peak strokes (62%)
         }
-        // de haalteller loopt door zonder sprongen en de PM5-tijd klopt met de telefoonklok (+ alleen positieve vertraging)
+        // the stroke counter continues without jumps and the PM5 time matches the phone clock (+ positive delay only)
         assertEquals(r.strokes.indices.map { r.strokes[0].strokeCount!! + it }, r.strokes.map { it.strokeCount })
         val pairs = ErgSync.clockPairs(r.samples)
         val fit = ErgSync.fitClock(pairs)!!
-        assertEquals(0.0, fit.driftPpm, 300.0) // 60 s met 10-80 ms jitter: de helling is grof
-        assertTrue(fit.latencyMedianMs in 5.0..120.0, "latentie ${fit.latencyMedianMs}")
+        assertEquals(0.0, fit.driftPpm, 300.0) // 60 s with 10-80 ms jitter: the slope is coarse
+        assertTrue(fit.latencyMedianMs in 5.0..120.0, "latency ${fit.latencyMedianMs}")
         assertTrue(r.events.none { it is ErgEvent.CurveDropped || it is ErgEvent.Gap })
     }
 
     @Test
-    fun demoPm5HeeftAfEnToeEenDubbelePiek() {
+    fun demoPm5HasADoublePeakNowAndThen() {
         val r = run(DemoPm5Source(seed = 3, durationSec = 120.0), 60)
         fun peaks(f: List<Double>): Int = (1 until f.size - 1).count { f[it] > f[it - 1] && f[it] >= f[it + 1] && f[it] > 0.6 * f.max() }
         val counts = r.strokes.mapNotNull { it.forceCurve?.forcesN?.let(::peaks) }
-        assertTrue(counts.count { it >= 2 } in 1..(counts.size / 3), "dubbele pieken ${counts.count { it >= 2 }} van ${counts.size}")
+        assertTrue(counts.count { it >= 2 } in 1..(counts.size / 3), "double peaks ${counts.count { it >= 2 }} of ${counts.size}")
         assertTrue(counts.count { it == 1 } > counts.size / 2)
     }
 
     @Test
-    fun demoPm5BytesLopenDoorDezelfdeParsersEnMogelijkhedenKloppen() {
+    fun demoPm5BytesGoThroughTheSameParsersAndCapabilitiesAreCorrect() {
         val r = run(DemoPm5Source(seed = 1, durationSec = 120.0), 20)
         val ids = r.raw.map { it.characteristic }.toSet()
-        assertEquals(setOf(0x14, 0x34, 0x80, 0x3D), ids) // firmware, uitleesfrequentie, multiplexed, curve
+        assertEquals(setOf(0x14, 0x34, 0x80, 0x3D), ids) // firmware, read-out frequency, multiplexed, curve
         assertTrue(r.raw.all { it.bytes.size <= 20 })
         assertEquals("8200-000468-459.037", String(r.raw.first { it.characteristic == 0x14 }.bytes).trim('\u0000'))
         val caps = (DemoPm5Source(seed = 1, durationSec = 10.0).also { run(it, 10) }).capabilities.value
         assertTrue(caps.forceCurve && caps.dragFactor && caps.power && caps.strokeRate && caps.splitPace)
-        assertFalse(caps.heartRate && r.samples.none { it.heartRate != null }) // hartslag is eerst 255 en komt na enkele seconden binnen
+        assertFalse(caps.heartRate && r.samples.none { it.heartRate != null }) // heart rate is 255 at first and comes in after a few seconds
         assertEquals(ErgSyncMode.EXACT, caps.syncMode)
-        // de eerste seconden: hartslag 255 = geen waarde
+        // the first seconds: heart rate 255 = no value
         assertNull(r.samples.first { it.strokeRateSpm != null || it.deviceElapsedSec != null }.heartRate)
         assertTrue(r.samples.any { it.heartRate != null && it.heartRate!! in 130..150 })
         assertTrue(r.states.first() is ErgConnState.Idle)
@@ -109,7 +109,7 @@ class DemoSourcesTest {
     }
 
     @Test
-    fun demoPm5MetEenAndereKrachteenheid() {
+    fun demoPm5WithADifferentForceUnit() {
         val gen = DemoPm5Generator(seed = 1, durationSec = 60.0, curveUnit = ForceUnit.DECI_LBF)
         val r = run(DemoPm5Source(generator = gen), 30)
         val s = r.strokes.drop(1).first { it.forceCurve != null }
@@ -118,7 +118,7 @@ class DemoSourcesTest {
     }
 
     @Test
-    fun demoPm5IsDeterministischPerSeed() {
+    fun demoPm5IsDeterministicPerSeed() {
         val a = DemoPm5Generator(seed = 5, durationSec = 30.0).generate()
         val b = DemoPm5Generator(seed = 5, durationSec = 30.0).generate()
         assertEquals(a.size, b.size)
@@ -127,7 +127,7 @@ class DemoSourcesTest {
     }
 
     @Test
-    fun demoVerbindingVaaltWegEnKomtTerugMetEenGat() {
+    fun demoConnectionDropsAndComesBackWithAGap() {
         val src = DemoPm5Source(seed = 1, durationSec = 120.0)
         var lost = false
         val t0 = 5_000_000_000L
@@ -139,27 +139,27 @@ class DemoSourcesTest {
         assertTrue(r.states.drop(iRe).any { it is ErgConnState.Connected })
         val gap = r.events.filterIsInstance<ErgEvent.Gap>().single()
         assertEquals(4.0, (gap.phoneNanos - gap.fromNanos) / 1e9, 0.05)
-        // in het gat ontbreken ca. 2 halen: de haalteller springt (en wordt gemeld), geen halen in het gat zelf
+        // in the gap approx. 2 strokes are missing: the stroke counter jumps (and is reported), no strokes in the gap itself
         assertTrue(r.events.any { it is ErgEvent.Anomaly && it.kind == ErgAnomaly.COUNT_JUMP })
         assertTrue(r.strokes.none { it.phoneNanos > gap.fromNanos + 500_000_000L && it.phoneNanos < gap.phoneNanos - 1_000_000_000L })
-        // wat er na het gat binnenkomt, is weer volledig
+        // what comes in after the gap is complete again
         assertTrue(r.strokes.count { it.phoneNanos > gap.phoneNanos && it.forceCurve != null } >= 8)
     }
 
     @Test
-    fun demoWaterRowerGeeftTellerHalenZonderKrachtcurve() {
+    fun demoWaterRowerGivesCounterStrokesWithoutForceCurve() {
         val src = DemoWaterRowerSource(seed = 2, durationSec = 120.0)
         val r = run(src, 60)
         assertEquals(setOf(0x2AD1), r.raw.map { it.characteristic }.toSet())
-        assertTrue(r.strokes.size in 20..27, "halen ${r.strokes.size}")
+        assertTrue(r.strokes.size in 20..27, "strokes ${r.strokes.size}")
         assertTrue(r.strokes.all { it.forceCurve == null && it.pmTimeSec == null && it.driveTimeSec == null })
         assertTrue(r.strokes.all { it.powerW != null && it.powerW!! in 90..180 })
         assertTrue(r.strokes.all { it.spm == null || it.spm == 0.0 || it.spm!! in 20.0..28.0 }, "spm ${r.strokes.map { it.spm }}")
         assertEquals(r.strokes.indices.map { r.strokes[0].strokeCount!! + it }, r.strokes.map { it.strokeCount })
-        // ca. 0,85 Hz (1,0 tot 2,0 s, zoals gemeten op een echte S4)
+        // approx. 0.85 Hz (1.0 to 2.0 s, as measured on a real S4)
         val dt = r.samples.zipWithNext { a, b -> (b.phoneNanos - a.phoneNanos) / 1e9 }
         assertTrue(dt.all { it in 0.95..2.1 } && dt.average() in 1.0..1.4, "interval $dt")
-        // mogelijkheden: wat echt binnenkwam; geen hartslag (0) en nooit krachtcurve of dragfactor
+        // capabilities: what actually came in; no heart rate (0) and never force curve or drag factor
         val c = src.capabilities.value
         assertFalse(c.forceCurve || c.dragFactor || c.heartRate)
         assertTrue(c.power && c.strokeRate && c.splitPace && c.strokeEvents)
@@ -168,7 +168,7 @@ class DemoSourcesTest {
     }
 
     @Test
-    fun demoWaterRowerMetHartslagZetHartslagAan() {
+    fun demoWaterRowerWithHeartRateTurnsHeartRateOn() {
         val src = DemoWaterRowerSource(generator = DemoWaterRowerGenerator(seed = 4, durationSec = 60.0, withHeartRate = true))
         run(src, 20)
         assertTrue(src.capabilities.value.heartRate)
@@ -176,7 +176,7 @@ class DemoSourcesTest {
     }
 
     @Test
-    fun demoWaterRowerVerbindingVaaltWeg() {
+    fun demoWaterRowerConnectionDrops() {
         val src = DemoWaterRowerSource(seed = 2, durationSec = 120.0)
         var lost = false
         val r = run(src, 40) { t -> if (!lost && t >= 5_000_000_000L + 10_000_000_000L) { lost = true; src.simulateConnectionLoss(t, 5_000_000_000L) } }
@@ -186,9 +186,9 @@ class DemoSourcesTest {
     }
 
     @Test
-    fun procesorMeldtDeStroomEindeMetDeLaatsteHaal() {
+    fun processorReportsTheStreamEndWithTheLastStroke() {
         val src = DemoPm5Source(seed = 1, durationSec = 20.0)
-        val r = run(src, 30) // de demo is na 20 s klaar: alles geflusht
+        val r = run(src, 30) // the demo is done after 20 s: everything flushed
         assertTrue(r.strokes.isNotEmpty())
         val last = r.strokes.last()
         assertTrue(last.phoneNanos <= 5_000_000_000L + 21_000_000_000L)

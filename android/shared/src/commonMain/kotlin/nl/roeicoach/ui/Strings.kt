@@ -5,15 +5,15 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 
 /**
- * Een tekst uit de gedeelde Compose Resources (:shared) ophalen buiten een composable (ViewModels, het PDF-rapport, de uitleg-teksten, meldingen).
- * In composables gebruik je `stringResource` met een sleutel uit `Res.string`.
+ * Retrieve a text from the shared Compose Resources (:shared) outside a composable (ViewModels, the PDF report, the explanation texts, notifications).
+ * In composables use `stringResource` with a key from `Res.string`.
  *
- * Synchroon (`runBlocking`) omdat die aanroepen allemaal gewone functies zijn die direct een String teruggeven (`Texts.s`, `AnalysisInfo`, ...).
- * Dat is veilig en goedkoop: het lezen van één tekst is een kleine leesactie op het asset-bestand dat de bibliotheek daarna in het geheugen bewaart,
- * en de bibliotheek wisselt zelf naar een andere dispatcher, dus er is geen vastloper op de hoofdthread. Argumenten worden met toString() ingevuld;
- * alleen `%1$s` en `%1$d` bestaan (zie StringsFormatTest), een letterlijk procentteken staat in de tekst als %.
+ * Synchronous (`runBlocking`) because those calls are all plain functions that directly return a String (`Texts.s`, `AnalysisInfo`, ...).
+ * This is safe and cheap: reading one text is a small read of the asset file that the library then keeps in memory,
+ * and the library switches to another dispatcher itself, so there is no deadlock on the main thread. Arguments are filled in with toString();
+ * only `%1$s` and `%1$d` exist (see StringsFormatTest), a literal percent sign appears in the text as %.
  */
 fun str(id: StringResource, vararg args: Any): String = runBlockingPlatform { if (args.isEmpty()) getString(id) else getString(id, *args) }
 
-/** `runBlocking` van kotlinx.coroutines bestaat niet in commonMain (alleen jvm en native); beide platformen gebruiken hem. */
+/** `runBlocking` from kotlinx.coroutines does not exist in commonMain (only jvm and native); both platforms use it. */
 expect fun <T> runBlockingPlatform(block: suspend () -> T): T

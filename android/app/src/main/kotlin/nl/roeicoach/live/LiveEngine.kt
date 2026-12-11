@@ -24,62 +24,62 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.max
 import kotlin.math.roundToLong
 
-/** Wat het scherm van de live-analyse nodig heeft voor één beeld. */
+/** What the screen needs from the live analysis for one frame. */
 class LiveView(
     val timeSec: Double,
     val hasPerson: Boolean,
-    /** Volgkader (genormaliseerd), voor een stippellijn rond de roeier. */
+    /** Follow frame (normalised), for a dotted line around the rower. */
     val roi: Roi?,
     val torsoPx: Double,
     val sizeLevel: SizeLevel,
-    /** Voortschrijdende SPM (laatste haal), null = nog onbekend. */
+    /** Rolling SPM (last stroke), null = not yet known. */
     val spm: Double?,
     val strokeCount: Int,
-    /** Recover per haal (som over de laatste [nl.roeicoach.core.LiveRatio.WINDOW] halen, "1 : x"), null = nog onbekend. */
+    /** Recovery per stroke (sum over the last [nl.roeicoach.core.LiveRatio.WINDOW] strokes, "1 : x"), null = not yet known. */
     val ratio: Double?,
     val analysisFps: Double,
     val avgMs: Double,
-    /** De roeier is kwijt (tijdelijk). */
+    /** The rower is lost (temporarily). */
     val lost: Boolean,
 )
 
 sealed interface LiveEvent {
     class Catch(val timeSec: Double) : LiveEvent
     class Finish(val timeSec: Double) : LiveEvent
-    /** Te lang kwijt: de analyse is gestopt; de coach moet opnieuw tikken. */
+    /** Lost for too long: the analysis has stopped; the coach must tap again. */
     data object Lost : LiveEvent
     data object Started : LiveEvent
-    /** Het getoonde beeld draaide (andere beeldrichting of resolutie): coördinaten zijn niet meer vergelijkbaar, de coach moet opnieuw tikken. */
+    /** The displayed frame rotated (different orientation or resolution): coordinates are no longer comparable, the coach must tap again. */
     data object ViewChanged : LiveEvent
 
-    /** Ergometer-stand: de roeier is automatisch gekozen (genormaliseerd midden van de romp in het getoonde beeld). */
+    /** Ergometer mode: the rower was chosen automatically (normalised centre of the hull in the displayed frame). */
     class AutoSelected(val x: Double, val y: Double) : LiveEvent
 }
 
-/** Tijd per stap in ms (gemiddelde per beeld) en tellingen, voor de Analyse-info en de HUD. */
-/** Gemiddelde (over alle beelden sinds de start) en voortschrijdend gemiddelde van één stap, in ms. */
+/** Time per step in ms (average per frame) and counts, for the Analyse-info and the HUD. */
+/** Average (over all frames since the start) and moving average of one step, in ms. */
 class Acc {
     @Volatile var sum = 0.0; @Volatile var n = 0L; @Volatile var ema = 0.0
     private val vals = DoubleArray(4000)
     fun add(v: Double) { if (n < vals.size) vals[n.toInt()] = v; sum += v; n++; ema = if (n < 5) v else ema + 0.05 * (v - ema) }
     val avg: Double get() = if (n == 0L) 0.0 else sum / n
-    /** Percentiel (0..1) over de eerste 4000 waarden; 0 zonder metingen. */
+    /** Percentile (0..1) over the first 4000 values; 0 without measurements. */
     fun pct(p: Double): Double { val k = minOf(n.toInt(), vals.size); if (k == 0) return 0.0; val a = vals.copyOf(k); a.sort(); return a[((k - 1) * p).toInt()] }
 }
 
 class LiveStats {
-    /** Opgesplitste tijden per beeld (ms). `queue` = wachttijd van het beeld voor de poze-draad hem pakt. */
+    /** Split times per frame (ms). `queue` = waiting time of the frame before the pose thread picks it up. */
     val copy = Acc(); val queue = Acc(); val cropYuv = Acc(); val cropBitmap = Acc(); val mpImage = Acc(); val detect = Acc(); val convert = Acc()
     val rest = Acc(); val redetect = Acc(); val poseThread = Acc(); val roiSrcPx = Acc()
     @Volatile var generalPathFrames = 0L
     @Volatile var lostFrames = 0L
-    @Volatile var framesIn = 0L        // door de bron aangeboden (na fps-filter)
-    @Volatile var framesDropped = 0L   // aangeboden maar vervangen door een nieuwer beeld
+    @Volatile var framesIn = 0L        // offered by the source (after fps filter)
+    @Volatile var framesDropped = 0L   // offered but replaced by a newer frame
     @Volatile var framesDone = 0L
     @Volatile var cropMs = 0.0; @Volatile var poseMs = 0.0; @Volatile var fastMs = 0.0
     @Volatile var poseThreadMs = 0.0
     @Volatile var latencyMs = 0.0
-    /** Kopie van het camerabeeld naar onze buffers (camera-draad), ms per beeld. */
+    /** Copy of the camera frame to our buffers (camera thread), ms per frame. */
     @Volatile var copyMs = 0.0
     @Volatile var fpsSwitches = 0
     @Volatile var startedAtMs = 0L
@@ -88,15 +88,15 @@ class LiveStats {
 }
 
 /**
- * De live-analyse (sinds 0.8.0 de eenvoudige Live-stand): beelden (YUV) in, per beeld de pose van de gekozen roeier en daaruit tempo en verhouding haal : recover uit.
- * Dezelfde haaldetectie als de galerij (`detectStrokes` met robuuste SPM), maar causaal en over de laatste [LiveParams.WINDOW_SEC] seconden. Geen skelet, geen romp- of
- * voetpuntvolger, geen beenmodel en geen volledige beoordeling meer: de uitgebreide analyse volgt achteraf op de opgeslagen video (zwaar model).
+ * The live analysis (since 0.8.0 the simple Live mode): frames (YUV) in, per frame the pose of the chosen rower and from that tempo and the stroke : recovery ratio out.
+ * The same stroke detection as the gallery (`detectStrokes` with robust SPM), but causal and over the last [LiveParams.WINDOW_SEC] seconds. No skeleton, no hull or
+ * foot-point follower, no leg model and no full assessment any more: the extended analysis follows afterwards on the saved video (heavy model).
  *
- *  - poze-draad: uitsnede van de volgcamera en MediaPipe (`PersonFollower`, full-model op [LiveParams.FPS_FULL] fps);
- *  - momentopname-draad (lage prioriteit): haaldetectie en tempo elke [LiveParams.FAST_INTERVAL_MS] (goedkoop, enkele ms).
+ *  - pose thread: crop of the follow camera and MediaPipe (`PersonFollower`, full model at [LiveParams.FPS_FULL] fps);
+ *  - snapshot thread (low priority): stroke detection and tempo every [LiveParams.FAST_INTERVAL_MS] (cheap, a few ms).
  *
- * Backpressure: tussen bron en poze-draad een enkele plek met alleen het laatste beeld (oudere worden vervangen). De camera-bron levert alleen een beeld
- * aan als er een vrije buffer is.
+ * Backpressure: between source and pose thread a single slot holding only the latest frame (older ones are replaced). The camera source only delivers a frame
+ * if there is a free buffer.
  */
 class LiveEngine(private val context: Context, private val onView: (LiveView) -> Unit, private val onEvent: (LiveEvent) -> Unit) {
     val stats = LiveStats()
@@ -112,22 +112,22 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
 
     private class Tap(val roiCenter: Pt)
 
-    // ---- vraag van buiten ----
+    // ---- requests from outside ----
     private val pendingTap = AtomicReference<Tap?>(null)
     @Volatile private var restartRequested = false
     @Volatile var tracking = false; private set
-    /** Gewenste analyse-fps: de bron laat de rest vallen. */
+    /** Desired analysis fps: the source drops the rest. */
     val targetFps: Double get() = governor.fps
-    /** De bron moet nu beelden aanleveren (er is een roeier gekozen of een tik wacht). */
+    /** The source must deliver frames now (a rower has been chosen or a tap is pending). */
     val wantsFrames: Boolean get() = running && (tracking || pendingTap.get() != null || (autoSelect && autoDue()))
 
-    // ---- automatische roeierkeuze (alleen de Ergometer-stand zet `autoSelect` aan; Live blijft tikken) ----
-    /** Ergometer-stand: zolang er niemand gekozen is, zoek ca. 3x per seconde personen op het hele beeld en kies zodra [AutoSelector] een stabiele winnaar heeft. Tikken blijft voorgaan. */
+    // ---- automatic rower choice (only the Ergometer mode turns `autoSelect` on; Live keeps tapping) ----
+    /** Ergometer mode: as long as nobody is chosen, search for persons on the whole frame about 3x per second and choose as soon as [AutoSelector] has a stable winner. Tapping still takes precedence. */
     @Volatile var autoSelect = false
-    /** Tijden van de halen van de ergometer in analysetijd (s), voor het kiezen tussen meerdere personen; null = niet bekend. */
+    /** Times of the ergometer strokes in analysis time (s), for choosing between several persons; null = not known. */
     @Volatile var autoStrokeTimes: (() -> List<Double>)? = null
     @Volatile var autoStatus: AutoSelector.Status = AutoSelector.Status.NoPerson; private set
-    /** Gevonden personen (midden van de romp, genormaliseerd) bij de laatste zoekronde, om te tonen. */
+    /** Persons found (centre of the hull, normalised) in the last search round, to display. */
     @Volatile var autoCandidates: List<Pt> = emptyList(); private set
     private val selector = AutoSelector()
     private var autoPose: PoseRunner? = null
@@ -140,30 +140,30 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         if (now < autoHoldUntilMs || now - lastAutoMs < 330) false else { lastAutoMs = now; true }
     }
 
-    // ---- toestand van de pijplijn ----
+    // ---- state of the pipeline ----
     private var follower: PersonFollower? = null
     private var dispW = 0; private var dispH = 0; private var rotation = 0
     private var lastTsMs = -1L
     private var windowRaw = ArrayList<RawFrame>()
     var sizeGuard = SizeGuard(); private set
     @Volatile var sizeMedianPx = 0.0; private set
-    /** Delegate en decoder-info voor de analyse-info. */
+    /** Delegate and decoder info for the analysis info. */
     @Volatile var delegateUsed = "CPU"; private set
     @Volatile var videoInfo: VideoInfo? = null; private set
 
-    // ---- uitkomst van de haaldetectie ----
+    // ---- outcome of the stroke detection ----
     @Volatile private var spm: Double? = null
     @Volatile private var ratio: Double? = null
     @Volatile private var strokeCount = 0
-    /** Alle sessiehalen tot nu toe (catch, finish, next, spm), dedupe op catch-tijd; voor het zijspoor-bestand en de vergelijking met de galerij. */
+    /** All session strokes so far (catch, finish, next, spm), deduplicated on catch time; for the sidecar file and the comparison with the gallery. */
     val sessionStrokes = ArrayList<Stroke>()
     private var lastCatchEmitted = Double.NEGATIVE_INFINITY
     private var lastFinishEmitted = Double.NEGATIVE_INFINITY
 
-    /** (tijd van het venstereinde, SPM) bij elke wijziging, voor de vergelijking met de galerij (replay). */
+    /** (time of the window end, SPM) at each change, for the comparison with the gallery (replay). */
     val spmTrace = ArrayList<Pair<Double, Double>>()
 
-    /** Voor het zijspoor-bestand: elke verwerkt beeld (ruw) gaat daar naartoe als er opgenomen wordt. */
+    /** For the sidecar file: every processed frame (raw) goes there while recording. */
     @Volatile var frameSink: ((RawFrame) -> Unit)? = null
 
     fun start() {
@@ -191,14 +191,14 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         synchronized(sessionStrokes) { sessionStrokes.clear() }
     }
 
-    /** De coach tikt op de roeier (genormaliseerd in het getoonde beeld). */
+    /** The coach taps on the rower (normalised in the displayed frame). */
     fun selectRower(x: Double, y: Double) {
         pendingTap.set(Tap(Pt(x, y)))
     }
 
-    /** Stopt het volgen (de coach wil een andere roeier kiezen). */
+    /** Stops following (the coach wants to choose another rower). */
     fun clearSelection() {
-        // met automatische keuze: een paar seconden wachten, anders kiest hij meteen dezelfde persoon weer
+        // with automatic choice: wait a few seconds, otherwise it immediately chooses the same person again
         autoHoldUntilMs = SystemClock.elapsedRealtime() + 4000; selector.reset(); autoCandidates = emptyList()
         keepOnRestart = false
         restartRequested = true
@@ -206,12 +206,12 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         pendingTap.set(null)
     }
 
-    /** Zoom of draaiing: beeldverplaatsing is niet meer vergelijkbaar. De volger begint opnieuw (het volgkader blijft). */
+    /** Zoom or rotation: frame displacement is no longer comparable. The follower starts over (the follow frame stays). */
     fun viewChanged(zoomFactorChange: Double = 1.0) { zoomFactor = zoomFactorChange; keepOnRestart = true; restartRequested = true }
     @Volatile private var zoomFactor = 1.0
     @Volatile private var keepOnRestart = true
 
-    /** Aanbieden van een beeld (door de bron); een nog niet verwerkt beeld wordt vervangen. De bron geeft de eigen verwijzing uit handen. */
+    /** Offering a frame (by the source); a frame not yet processed is replaced. The source hands over its own reference. */
     fun offer(f: PooledFrame) {
         stats.framesIn++
         f.arrivedNs = SystemClock.elapsedRealtimeNanos()
@@ -219,22 +219,22 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         if (old != null) { stats.framesDropped++; old.release() } else signal.release()
     }
 
-    /** Zoals [offer], maar wacht tot de poze-draad het vorige beeld heeft opgepakt (replay-pariteit: geen beelden laten vallen). */
+    /** Like [offer], but waits until the pose thread has picked up the previous frame (replay parity: do not drop frames). */
     fun offerBlocking(f: PooledFrame) {
         while (running && slot.get() != null) Thread.sleep(1)
         offer(f)
     }
 
-    // ---------------------------------------------------------------- poze-draad
+    // ---------------------------------------------------------------- pose thread
     private fun poseLoop() {
-        // de pose is het langzaamste en kritieke stuk: iets boven de gewone prioriteit (de momentopnamen op de achtergrond)
+        // the pose is the slowest and critical part: slightly above the normal priority (the snapshots in the background)
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY)
         while (running) {
             try { signal.acquire() } catch (_: InterruptedException) { break }
             if (!running) break
             val f = slot.getAndSet(null) ?: continue
             try { processFrame(f) } catch (e: Throwable) {
-                android.util.Log.e("RoeiCoach", "live: beeld mislukt", e)
+                android.util.Log.e("RoeiCoach", "live: frame failed", e)
                 f.release()
             }
         }
@@ -245,7 +245,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         stats.queue.add((SystemClock.elapsedRealtimeNanos() - f.arrivedNs) / 1e6)
         if (restartRequested) {
             restartRequested = false
-            // zoom of draaiing: dezelfde roeier opnieuw oppakken (het midden van het volgkader, bij zoom meeverschoven), met een nieuwe volger
+            // zoom or rotation: pick up the same rower again (the centre of the follow frame, shifted along with zoom), with a new follower
             val c = if (keepOnRestart) follower?.currentRoi?.let { Pt(it.x + it.w / 2, it.y + it.h / 2) } else null
             val z = zoomFactor; zoomFactor = 1.0
             resetPipeline(if (z != 1.0) "zoom" else "herstart")
@@ -258,7 +258,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
             dispW = dw; dispH = dh; rotation = f.rotation
             videoInfo = VideoInfo(dw, dh, f.rotation, 0.0, "video/avc", 30.0)
             if (had) {
-                // een andere beeldrichting: de tik en alle posities horen bij het oude beeld
+                // a different orientation: the tap and all positions belong to the old frame
                 resetPipeline("beeldrichting/resolutie ${dispW}x${dispH} rot $rotation"); tracking = false; onEvent(LiveEvent.ViewChanged)
                 f.release(); return
             }
@@ -267,7 +267,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         if (tap != null) { keepOnRestart = true; beginTracking(tap) }
         val fol = follower
         if (fol == null) {
-            if (autoSelect && tap == null) try { runAutoSelect(f) } catch (e: Throwable) { android.util.Log.w("RoeiCoach", "live: automatische roeierkeuze mislukt", e) }
+            if (autoSelect && tap == null) try { runAutoSelect(f) } catch (e: Throwable) { android.util.Log.w("RoeiCoach", "live: automatic rower choice failed", e) }
             f.release(); return
         }
         val ts = max(lastTsMs + 1, (f.timeSec * 1000).roundToLong())
@@ -292,7 +292,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         finishFrame(f, step, ms)
     }
 
-    /** Zoekt personen op het hele beeld en laat de selector beslissen; bij een winnaar volgt de gewone tik-route ([beginTracking] bij het volgende beeld). */
+    /** Searches for persons on the whole frame and lets the selector decide; with a winner the ordinary tap route follows ([beginTracking] at the next frame). */
     private fun runAutoSelect(f: PooledFrame) {
         val pose = autoPose ?: PoseRunner(context, nl.roeicoach.analysis.PoseModel.forUse(nl.roeicoach.analysis.PoseUse.FindPersons), preferGpu = false, mode = com.google.mediapipe.tasks.vision.core.RunningMode.IMAGE, numPoses = 5).also { autoPose = it }
         val cr = autoCropper ?: nl.roeicoach.analysis.Cropper().also { autoCropper = it }
@@ -322,11 +322,11 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         onEvent(LiveEvent.Started)
     }
 
-    /** Aantal herstarts van de pijplijn (het analysevenster wordt dan leeggemaakt) en de reden van de laatste; voor de Analyse-info. */
+    /** Number of restarts of the pipeline (the analysis window is then cleared) and the reason for the last one; for the Analyse-info. */
     @Volatile var resets = 0; private set
     @Volatile var lastResetReason = "-"; private set
 
-    /** Wist de beeldgeschiedenis en de volger (na zoom/draaiing of een nieuwe tik); het venster begint opnieuw. */
+    /** Clears the frame history and the follower (after zoom/rotation or a new tap); the window starts over. */
     private fun resetPipeline(reason: String = "?") {
         resets++; lastResetReason = reason
         synchronized(lock) {
@@ -339,7 +339,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         lastTsMs = -1
     }
 
-    /** Het beeld is verwerkt: de pose gaat in het venster en naar het zijspoor, daarna de meldingen. (Geen romp- of bootpuntstap meer.) */
+    /** The frame has been processed: the pose goes into the window and to the sidecar, then the notifications. (No hull or boat-point step any more.) */
     private fun finishFrame(f: PooledFrame, step: PersonFollower.Step, poseThreadMs: Double) {
         f.release()
         val raw = RawFrame(stats.framesDone.toInt(), f.timeSec, listOfNotNull(step.chosen), listOf(PersonRoi(0, step.usedRoi)))
@@ -368,9 +368,9 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
         )
     }
 
-    // ---------------------------------------------------------------- momentopname-draad
+    // ---------------------------------------------------------------- snapshot thread
     private fun snapshotLoop() {
-        // achtergrondprioriteit: de haaldetectie mag de poze-draad nooit ophouden
+        // background priority: the stroke detection must never hold up the pose thread
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         while (running) {
             try { Thread.sleep(LiveParams.FAST_INTERVAL_MS) } catch (_: InterruptedException) { break }
@@ -382,20 +382,20 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
             val win = frames.filter { it.timeSec >= startT }
             try {
                 val t0 = System.nanoTime()
-                // inpik/uitpik: de instelling (experimenteel) bepaalt waar catch en finish liggen; de handextrema zijn de standaard
+                // catch/finish: the (experimental) setting determines where catch and finish lie; the hand extremes are the default
                 val def = nl.roeicoach.ui.AppSettings.get(context).eventDefinition
                 val a = analyse(win, VideoSize(dispW.toDouble(), dispH.toDouble()), paramsForMode(AnalysisMode.Live, params.withEventDefinition(def)).analysis)
                 stats.fastMs = stats.mix(stats.fastMs, (System.nanoTime() - t0) / 1e6, stats.framesDone / 10)
                 acceptStrokes(a.derived.strokes.strokes, startT, endT, a.derived.strokes.catches.map { it.timeSec }, a.derived.strokes.finishes.map { it.timeSec })
             } catch (e: Throwable) {
-                android.util.Log.e("RoeiCoach", "live: haaldetectie mislukt", e)
+                android.util.Log.e("RoeiCoach", "live: stroke detection failed", e)
             }
         }
     }
 
     /**
-     * Neemt halen uit een momentopname over in de sessie: alleen halen die niet aan de rand van het venster liggen (daar is de haaldetectie
-     * onvolledig) en nog niet bekend zijn (dedupe op catch-tijd). Meldt nieuwe catches en finishes voor de flits.
+     * Takes strokes from a snapshot into the session: only strokes that are not at the edge of the window (where the stroke detection is
+     * incomplete) and not yet known (deduplicated on catch time). Reports new catches and finishes for the flash.
      */
     private fun acceptStrokes(strokes: List<Stroke>, startT: Double, endT: Double, catches: List<Double>, finishes: List<Double>) {
         catches.maxOrNull()?.let { if (it > lastCatchEmitted + 0.3) { lastCatchEmitted = it; onEvent(LiveEvent.Catch(it)) } }
@@ -405,7 +405,7 @@ class LiveEngine(private val context: Context, private val onView: (LiveView) ->
                 if (s.catchTimeSec < startT + 1.5 && startT > 0.5) continue
                 if (s.nextCatchTimeSec > endT - 0.3) continue
                 val k = sessionStrokes.indexOfFirst { kotlin.math.abs(it.catchTimeSec - s.catchTimeSec) < 0.6 }
-                if (k >= 0) sessionStrokes[k] = s // de nieuwste uitkomst telt (meer context)
+                if (k >= 0) sessionStrokes[k] = s // the newest result counts (more context)
                 else sessionStrokes.add(s)
             }
             sessionStrokes.sortBy { it.catchTimeSec }

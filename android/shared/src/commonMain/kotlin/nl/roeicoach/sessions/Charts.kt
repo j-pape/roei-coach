@@ -27,13 +27,13 @@ import kotlin.math.sin
 val SEG_LEGS = Color(0xFF2F80ED)
 val SEG_TRUNK = Color(0xFFF2994A)
 val SEG_ARMS = Color(0xFFEB5757)
-/** "Niet toegewezen": beensnelheid na het strekmoment (dun, neutraal grijs). */
+/** "Unassigned": leg speed after the leg extension moment (thin, neutral grey). */
 val SEG_REST = Color(0xFF9CA3AF)
 val SELECT_COLOR = Color(0xFFFF8A00)
 val GPS_COLOR = nl.roeicoach.ui.theme.Semantic.Ok
 val SERIES_COLORS = listOf(Color(0xFF7B61FF), Color(0xFF00A6A6), Color(0xFFB0457A), Color(0xFF8D6E63), Color(0xFF5C6BC0))
 
-/** Kleuren en maten voor de getekende grafieken; `u` = pixels per dp (op het scherm de schermdichtheid, in de PDF een vaste waarde). */
+/** Colours and sizes for the drawn charts; `u` = pixels per dp (on screen the screen density, in the PDF a fixed value). */
 class ChartStyle(val grid: Color, val text: Color, val handle: Color, val muted: Color, val u: Float) {
     companion object {
         fun light(u: Float) = ChartStyle(Color(0xFFD8DCE2), Color(0xFF1B1F24), Color(0xFF111111), Color(0xFF8B929C), u)
@@ -41,13 +41,13 @@ class ChartStyle(val grid: Color, val text: Color, val handle: Color, val muted:
     }
 }
 
-/** Uitlijning van een tekstlabel op het getekende vlak. */
+/** Alignment of a text label on the drawing area. */
 enum class LabelAlign { LEFT, CENTER, RIGHT }
 
-/** Tekent een tekst op `x`,`y` (basislijn) in pixels; per platform met de eigen tekstlaag (Android `Paint`, iOS Skia), ook op het canvas van de pdf. */
+/** Draws a text at `x`,`y` (baseline) in pixels; per platform with its own text layer (Android `Paint`, iOS Skia), also on the canvas of the pdf. */
 expect fun DrawScope.label(s: String, x: Float, y: Float, color: Color, sizePx: Float, align: LabelAlign = LabelAlign.LEFT, bold: Boolean = false, glow: Boolean = false)
 
-/** Rond af naar een "mooie" stap voor de as: 1, 2 of 5 maal een tientallige macht. */
+/** Rounds to a "nice" step for the axis: 1, 2 or 5 times a power of ten. */
 fun niceStep(range: Double, targetTicks: Int = 5): Double {
     if (range <= 0) return 1.0
     val raw = range / targetTicks
@@ -58,16 +58,16 @@ fun niceStep(range: Double, targetTicks: Int = 5): Double {
 
 fun fmtAxis(v: Double): String = if (kotlin.math.abs(v - roundL(v)) < 1e-9) roundL(v).toString() else fmt(v, 1)
 
-// ---------------------------------------------------------------- tempo en snelheid
+// ---------------------------------------------------------------- pace and speed
 
 class TempoPoint(val index: Int, val spm: Double, val reliable: Boolean, val speedKmh: Double?)
 
-/** Plek van het tekenvlak (zonder as-marges), voor het omzetten van tikken naar haalnummers. */
+/** Position of the drawing area (without axis margins), for converting taps to stroke numbers. */
 class PlotBox(val left: Float, val top: Float, val width: Float, val height: Float)
 
 fun tempoPlot(size: Size, u: Float, hasGps: Boolean) = PlotBox(34 * u, 8 * u, size.width - 34 * u - (if (hasGps) 34 * u else 10 * u), size.height - 8 * u - 22 * u)
 
-/** SPM per haal (stip: betrouwbaar gevuld, onzeker open en grijs) en, als er GPS is, de snelheid in km/u op de rechter as. */
+/** SPM per stroke (dot: reliable filled, uncertain open and grey) and, if there is GPS, the speed in km/h on the right axis. */
 fun DrawScope.drawTempo(points: List<TempoPoint>, selected: Int?, st: ChartStyle, spmLabel: String, kmhLabel: String, accent: Color) {
     val hasGps = points.any { it.speedKmh != null }
     val box = tempoPlot(size, st.u, hasGps)
@@ -91,7 +91,7 @@ fun DrawScope.drawTempo(points: List<TempoPoint>, selected: Int?, st: ChartStyle
     label(spmLabel, 2 * st.u, box.top + ts, st.muted, ts)
     val labelEvery = max(1, ceil(n / 12.0).toInt())
     points.forEachIndexed { i, p -> if (i % labelEvery == 0) label((p.index + 1).toString(), xOf(i), box.top + box.height + 14 * st.u, st.muted, ts, LabelAlign.CENTER) }
-    // GPS-snelheid
+    // GPS speed
     if (hasGps) {
         val sp = points.mapNotNull { it.speedKmh }
         val slo = floor(sp.min() - 1).coerceAtLeast(0.0)
@@ -109,7 +109,7 @@ fun DrawScope.drawTempo(points: List<TempoPoint>, selected: Int?, st: ChartStyle
         label(fmtAxis(shi), box.left + box.width + 4 * st.u, box.top + ts, GPS_COLOR, ts)
         label(kmhLabel, box.left + box.width + 4 * st.u, box.top + box.height / 2, GPS_COLOR, ts)
     }
-    // lijn en stippen
+    // line and dots
     val line = Path()
     points.forEachIndexed { i, p -> if (i == 0) line.moveTo(xOf(i), yOf(p.spm)) else line.lineTo(xOf(i), yOf(p.spm)) }
     drawPath(line, st.muted, style = Stroke(1.2f * st.u))
@@ -122,7 +122,7 @@ fun DrawScope.drawTempo(points: List<TempoPoint>, selected: Int?, st: ChartStyle
     }
 }
 
-/** Welke haal ligt het dichtst bij een tik (x in pixels van het tekenvlak)? */
+/** Which stroke is closest to a tap (x in pixels of the drawing area)? */
 fun tempoHit(x: Float, size: Size, u: Float, n: Int, hasGps: Boolean): Int? {
     if (n == 0) return null
     val box = tempoPlot(size, u, hasGps)
@@ -133,8 +133,8 @@ fun tempoHit(x: Float, size: Size, u: Float, n: Int, hasGps: Boolean): Int? {
 // ---------------------------------------------------------------- O-diagram
 
 /**
- * `tint` = één kleur voor alle curven (ploegvergelijking: de plaatskleur, 5c); `only` = alleen die curve (0 handvat, 1 benen, 2 rug, 3 armen), zodat twee plaatsen in
- * hun eigen kleur te onderscheiden blijven.
+ * `tint` = one colour for all curves (crew comparison: the seat colour, 5c); `only` = only that curve (0 handle, 1 legs, 2 back, 3 arms), so that two seats in
+ * their own colour remain distinguishable.
  */
 class OdSeries(val od: ODiagram, val alpha: Float, val widthScale: Float, val dashed: Boolean = false, val gray: Boolean = false, val tint: Color? = null, val only: Int? = null)
 
@@ -142,10 +142,10 @@ class OdLabels(val catchLabel: String, val driveLabel: String, val finishLabel: 
 
 private fun curveColor(kind: Int, st: ChartStyle, gray: Boolean): Color = if (gray) st.muted else when (kind) { 0 -> st.handle; 1 -> SEG_LEGS; 2 -> SEG_TRUNK; 3 -> SEG_ARMS; else -> SEG_REST }
 
-/** Vijfde curve (kind 4) = niet toegewezen: de beensnelheid na het strekmoment, dun grijs; alleen waar de segmentcurven samen getoond worden (geen `only`). */
+/** Fifth curve (kind 4) = unassigned: the leg speed after the leg extension moment, thin grey; only where the segment curves are shown together (no `only`). */
 private fun ByPosition.curves() = if (rest.isNotEmpty()) listOf(handle, legs, trunk, arms, rest) else listOf(handle, legs, trunk, arms)
 
-/** Vorm van de lus: (positie, snelheid) langs de drive en terug langs de recover, als één gesloten pad per curve; null-waarden breken het pad. */
+/** Shape of the loop: (position, speed) along the drive and back along the recovery, as one closed path per curve; null values break the path. */
 fun odPath(drive: Curve, recovery: Curve, x0: Float, w: Float, yOf: (Double) -> Float): Path {
     val p = Path()
     var open = false
@@ -160,10 +160,10 @@ fun odPath(drive: Curve, recovery: Curve, x0: Float, w: Float, yOf: (Double) -> 
     return p
 }
 
-/** O-diagram: x = plek van het handvat in de haal (0% catch, 100% finish), y = snelheid; drive boven de nul, recover eronder. Zwart = handvat, blauw benen, oranje rug, rood armen. */
+/** O-diagram: x = position of the handle in the stroke (0% catch, 100% finish), y = speed; drive above zero, recovery below it. Black = handle, blue legs, orange back, red arms. */
 fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabels, st: ChartStyle) {
     val ts = 10 * st.u
-    // de eenheid staat boven de as (niet in de ruimte van de aslabels, waar hij met het bovenste label botste op de kleine plaatsgrafieken in de pdf)
+    // the unit is above the axis (not in the space of the axis labels, where it collided with the top label on the small seat charts in the pdf)
     val box = PlotBox(34 * st.u, 6 * st.u + ts, size.width - 34 * st.u - 8 * st.u, size.height - 6 * st.u - ts - 34 * st.u)
     var ymax = 0.0
     var ymin = 0.0
@@ -179,7 +179,7 @@ fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabe
     while (g <= top + 1e-9) {
         val y = box.top + box.height * (1 - ((g - bottom) / (top - bottom)).toFloat())
         drawLine(if (kotlin.math.abs(g) < 1e-9) st.muted else st.grid, Offset(box.left, y), Offset(box.left + box.width, y), if (kotlin.math.abs(g) < 1e-9) 1.5f else 1f)
-        // geen aslabels boven op elkaar op lage grafieken: een label alleen als er genoeg ruimte ten opzichte van het vorige is
+        // no axis labels on top of each other on low charts: a label only if there is enough room relative to the previous one
         if (lastLabelY.isNaN() || kotlin.math.abs(y - lastLabelY) >= ts * 1.2f) { label(fmtAxis(g), box.left - 4 * st.u, y + ts / 3, st.muted, ts, LabelAlign.RIGHT); lastLabelY = y }
         g += step
     }
@@ -189,7 +189,7 @@ fun DrawScope.drawODiagram(series: List<OdSeries>, scale: Double, labels: OdLabe
         label("${k * 20}%", x, box.top + box.height + 14 * st.u, st.muted, ts, if (k == 5) LabelAlign.RIGHT else LabelAlign.CENTER)
     }
     label(labels.unit, 2 * st.u, box.top - 3 * st.u, st.muted, ts)
-    // Inpik en Uitpik buiten de lussen: onder de as, bij 0% en 100%
+    // Catch and finish labels outside the loops: below the axis, at 0% and 100%
     label("◂ " + labels.catchLabel, box.left, box.top + box.height + 28 * st.u, st.text, ts, LabelAlign.LEFT, bold = true)
     label(labels.finishLabel + " ▸", box.left + box.width, box.top + box.height + 28 * st.u, st.text, ts, LabelAlign.RIGHT, bold = true)
     label(labels.driveLabel, box.left + box.width * 0.5f, box.top + ts + 2 * st.u, st.muted, ts, LabelAlign.CENTER, bold = true)
@@ -216,7 +216,7 @@ class WebSeries(val values: List<Double?>, val color: Color, val thick: Boolean,
 private const val WEB_MIN = 50.0
 private const val WEB_MAX = 150.0
 
-/** Web (radar): elke as is een kental als % van de referentie (100% = de middelste ring); een pijl bij de naam geeft aan welke kant beter is. */
+/** Web (radar): each axis is a figure as % of the reference (100% = the middle ring); an arrow next to the name indicates which side is better. */
 fun DrawScope.drawWeb(series: List<WebSeries>, axes: List<WebAxisLabel>, st: ChartStyle) {
     val n = axes.size
     val ts = 10 * st.u
@@ -263,9 +263,9 @@ fun DrawScope.drawWeb(series: List<WebSeries>, axes: List<WebAxisLabel>, st: Cha
     }
 }
 
-// ---------------------------------------------------------------- hoeken
+// ---------------------------------------------------------------- angles
 
-/** Hoek in de tijd van catch tot volgende catch: band p25..p75 met mediaan, de gekozen haal als oranje lijn en de gemiddelde finish als stippellijn. */
+/** Angle over time from catch to next catch: band p25..p75 with median, the chosen stroke as an orange line and the average finish as a dashed line. */
 fun DrawScope.drawAngle(band: PhaseBand, selected: Curve?, finishFrac: Double?, st: ChartStyle, title: String, catchLabel: String, finishLabel: String) {
     val ts = 10 * st.u
     val box = PlotBox(30 * st.u, 14 * st.u, size.width - 30 * st.u - 6 * st.u, size.height - 14 * st.u - 18 * st.u)
@@ -326,9 +326,9 @@ fun DrawScope.drawAngle(band: PhaseBand, selected: Curve?, finishFrac: Double?, 
     }
 }
 
-// ---------------------------------------------------------------- snelheden in de tijd
+// ---------------------------------------------------------------- speeds over time
 
-/** Gemiddelde snelheden (T/s) van benen, rug en armen en hun som (handvat) van catch tot volgende catch op `n` punten; de stippellijn is de finish. */
+/** Average speeds (T/s) of legs, back and arms and their sum (handle) from catch to next catch over `n` points; the dashed line is the finish. */
 fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac: Double, selectedHandle: Curve?, scale: Double, unit: String, st: ChartStyle, catchLabel: String, finishLabel: String, rest: Curve? = null, legsExtFrac: Double? = null, legsExtLabel: String? = null) {
     val ts = 10 * st.u
     val box = PlotBox(34 * st.u, 8 * st.u + ts, size.width - 34 * st.u - 8 * st.u, size.height - 8 * st.u - ts - 22 * st.u)
@@ -347,7 +347,7 @@ fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac:
     while (g <= top + 1e-9) {
         val y = box.top + box.height * (1 - ((g - bottom) / (top - bottom)).toFloat())
         drawLine(if (kotlin.math.abs(g) < 1e-9) st.muted else st.grid, Offset(box.left, y), Offset(box.left + box.width, y), if (kotlin.math.abs(g) < 1e-9) 1.5f else 1f)
-        // geen aslabels boven op elkaar op lage grafieken: een label alleen als er genoeg ruimte ten opzichte van het vorige is
+        // no axis labels on top of each other on low charts: a label only if there is enough room relative to the previous one
         if (lastLabelY.isNaN() || kotlin.math.abs(y - lastLabelY) >= ts * 1.2f) { label(fmtAxis(g), box.left - 4 * st.u, y + ts / 3, st.muted, ts, LabelAlign.RIGHT); lastLabelY = y }
         g += step
     }
@@ -363,7 +363,7 @@ fun DrawScope.drawTimeCurves(legs: Curve, trunk: Curve, arms: Curve, finishFrac:
     }
     line(handle, st.handle, 2.2f); line(legs, SEG_LEGS, 1.8f); line(trunk, SEG_TRUNK, 1.8f); line(arms, SEG_ARMS, 1.8f)
     if (rest != null && rest.any { it != null && kotlin.math.abs(it) > 1e-9 }) line(rest, SEG_REST.copy(alpha = 0.8f), 1.2f)
-    // benen gestrekt: gestippelde marker op het gemiddelde strekmoment (tijd, als fractie van de haal)
+    // legs extended: dashed marker at the average leg extension moment (time, as a fraction of the stroke)
     if (legsExtFrac != null) {
         val ex = box.left + box.width * legsExtFrac.toFloat()
         drawLine(st.text, Offset(ex, box.top), Offset(ex, box.top + box.height), 1.2f * st.u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2 * st.u, 3 * st.u)))

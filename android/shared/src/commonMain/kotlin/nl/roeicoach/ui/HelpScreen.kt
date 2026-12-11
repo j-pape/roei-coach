@@ -57,7 +57,7 @@ import nl.roeicoach.shared.resources.help_tap_text
 import nl.roeicoach.shared.resources.help_tap_title
 import nl.roeicoach.shared.resources.help_title
 
-/** Korte hulp (`onOpenUrl` opent de privacylink in de browser en toont `failedMessage` als dat niet lukt; per platform verschillend) (camerapositie, aantikken, wat banden en ≈ betekenen) en "Over" met versie en privacylink. Tekst volgt de website (/hulp). */
+/** Short help (`onOpenUrl` opens the privacy link in the browser and shows `failedMessage` if that fails; differs per platform) (camera position, tapping, what bands and ≈ mean) and "About" with version and privacy link. Text follows the website (/hulp). */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun HelpScreen(version: String, onBack: () -> Unit, onOpenUrl: (url: String, failedMessage: String) -> Unit) {

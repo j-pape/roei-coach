@@ -11,21 +11,21 @@ import nl.roeicoach.core.Landmark
 import nl.roeicoach.core.Pose
 
 /**
- * MediaPipe Pose Landmarker (pose_landmarker_full of _heavy, Apache 2.0; zie [PoseModel]) in VIDEO-modus, dezelfde instellingen als het lab
- * (lab/src/pose/landmarker.ts): één persoon, drempels 0,5, tijdstempels in ms. Een nieuwe instantie per analyse-run, want
- * MediaPipe eist oplopende tijdstempels per instantie. De aanroeper sluit hem met [close].
+ * MediaPipe Pose Landmarker (pose_landmarker_full or _heavy, Apache 2.0; see [PoseModel]) in VIDEO mode, the same settings as the lab
+ * (lab/src/pose/landmarker.ts): one person, thresholds 0.5, timestamps in ms. A new instance per analysis run, because
+ * MediaPipe requires increasing timestamps per instance. The caller closes it with [close].
  */
 class PoseRunner(
     context: Context,
-    /** Welk model: expliciet per gebruik. Opgenomen-video-analyse (galerij) gebruikt [PoseUse.RecordedAnalysis] (heavy), de live-stand en het zoeken van personen [PoseUse.Live] en [PoseUse.FindPersons] (full). */
+    /** Which model: explicit per use. Recorded-video analysis (gallery) uses [PoseUse.RecordedAnalysis] (heavy), the live mode and the search for persons use [PoseUse.Live] and [PoseUse.FindPersons] (full). */
     val model: PoseModel = PoseModel.forUse(PoseUse.FindPersons),
-    /** GPU gewenst: bij een fout (geen ondersteuning, init mislukt) volgt automatisch de CPU-delegate; zie [delegateUsed]. */
+    /** GPU wanted: on an error (no support, init failed) the CPU delegate follows automatically; see [delegateUsed]. */
     preferGpu: Boolean = false,
     minConfidence: Float = 0.5f,
     private val mode: RunningMode = RunningMode.VIDEO,
     numPoses: Int = 1,
 ) : AutoCloseable {
-    /** "CPU", "GPU" of "CPU (GPU-terugval)". */
+    /** "CPU", "GPU" or "CPU (GPU-terugval)". */
     val delegateUsed: String
     private val landmarker: PoseLandmarker
 
@@ -48,7 +48,7 @@ class PoseRunner(
                 lm = build(Delegate.GPU)
                 used = "GPU"
             } catch (e: Throwable) {
-                android.util.Log.w("RoeiCoach", "GPU-delegate niet beschikbaar, terugval op CPU", e)
+                android.util.Log.w("RoeiCoach", "GPU delegate not available, falling back to CPU", e)
                 used = "CPU (GPU-terugval)"
             }
         }
@@ -56,8 +56,8 @@ class PoseRunner(
         delegateUsed = used
     }
 
-    /** Landmarks (genormaliseerd in de aangeboden bitmap) per gevonden persoon. */
-    /** Tijd (ns) van de laatste aanroep, verdeeld: MPImage bouwen, het model (detect), en het omzetten van het resultaat. */
+    /** Landmarks (normalised in the supplied bitmap) per person found. */
+    /** Time (ns) of the last call, split: building the MPImage, the model (detect), and converting the result. */
     var lastBuildNs = 0L; private set
     var lastDetectNs = 0L; private set
     var lastConvertNs = 0L; private set
@@ -78,7 +78,7 @@ class PoseRunner(
     override fun close() = landmarker.close()
 
     companion object {
-        /** Naam van het model dat de opgenomen-video-analyse gebruikt ([PoseModel.HEAVY]), voor info- en exportteksten. */
+        /** Name of the model used by the recorded-video analysis ([PoseModel.HEAVY]), for info and export texts. */
         val MODEL_NAME: String get() = PoseModel.forUse(PoseUse.RecordedAnalysis).modelName
     }
 }

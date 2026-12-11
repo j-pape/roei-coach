@@ -1,6 +1,6 @@
-# :core en :storage (Kotlin Multiplatform): JVM- en Linux-native-tests op Linux, iOS-targets (compileren + simulatortests) op macOS.
-# :storage (fase 9b-5) = Room-database en Okio-bestandsopslag; de simulatortest maakt daar een echte database en echte bestanden op een iOS-simulator.
-# Paths-filter, timeout, concurrency en Gradle-cache houden de macOS-runs kort.
+# :core and :storage (Kotlin Multiplatform): JVM and Linux-native tests on Linux, iOS targets (compile + simulator tests) on macOS.
+# :storage (phase 9b-5) = Room database and Okio file storage; the simulator test creates a real database and real files on an iOS simulator.
+# Paths filter, timeout, concurrency and Gradle cache keep the macOS runs short.
 name: core-ios
 
 on:
@@ -38,7 +38,7 @@ defaults:
 
 jobs:
   core-jvm:
-    name: core JVM-tests (Linux)
+    name: core JVM tests (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -50,14 +50,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      - name: JVM-tests van :core (incl. golden data)
+      - name: JVM tests of :core (incl. golden data)
         run: ./gradlew --console=plain :core:jvmTest
-      # Kotlin/Native op Linux: compileert commonMain en commonTest native en draait de gemeenschappelijke tests (vangt fouten die de JVM niet ziet)
-      - name: Native-tests van :core (linuxX64)
+      # Kotlin/Native on Linux: compiles commonMain and commonTest natively and runs the common tests (catches errors the JVM does not see)
+      - name: Native tests of :core (linuxX64)
         run: ./gradlew --console=plain :core:linuxX64Test
-      - name: JVM-tests van :storage (Room op gebundelde SQLite, migraties 1 tot 7, Okio-opslag)
+      - name: JVM tests of :storage (Room on bundled SQLite, migrations 1 to 7, Okio storage)
         run: ./gradlew --console=plain :storage:jvmTest
-      - name: Native-tests van :storage (linuxX64)
+      - name: Native tests of :storage (linuxX64)
         run: ./gradlew --console=plain :storage:linuxX64Test
 
   core-ios:
@@ -73,20 +73,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-      # Kotlin/Native-compiler en -afhankelijkheden (~/.konan) staan buiten de Gradle-cache
+      # The Kotlin/Native compiler and dependencies (~/.konan) live outside the Gradle cache
       - uses: actions/cache@v4
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
-      - name: iOS-targets compileren
+      - name: Compile iOS targets
         run: ./gradlew --console=plain :core:compileKotlinIosArm64 :core:compileKotlinIosSimulatorArm64 :storage:compileKotlinIosArm64 :storage:compileKotlinIosSimulatorArm64
-      - name: Tests op de iOS-simulator
+      - name: Tests on the iOS simulator
         run: ./gradlew --console=plain :core:iosSimulatorArm64Test
-      # :storage op de simulator: echte SQLite (gebundeld) en echte bestanden: een sessie opslaan, de database sluiten en opnieuw openen, teruglezen, verwijderen (SessionStoreRoundTripTest)
-      - name: Tests van :storage op de iOS-simulator (database en bestanden)
+      # :storage on the simulator: real SQLite (bundled) and real files: save a session, close and reopen the database, read it back, delete it (SessionStoreRoundTripTest)
+      - name: Tests of :storage on the iOS simulator (database and files)
         run: ./gradlew --console=plain :storage:iosSimulatorArm64Test
-      - name: Bewijs dat de storage-tests op de simulator echt gedraaid zijn (niet overgeslagen)
+      - name: Prove the storage tests really ran on the simulator (not skipped)
         run: |
           dir=storage/build/test-results/iosSimulatorArm64Test
           ls -la "$dir"
@@ -98,8 +98,8 @@ jobs:
             fl=$(echo "$line" | sed -n 's/.* failures="\([0-9]*\)".*/\1/p'); er=$(echo "$line" | sed -n 's/.* errors="\([0-9]*\)".*/\1/p')
             tests=$((tests + t)); skipped=$((skipped + s)); failed=$((failed + fl + er))
           done
-          echo "Totaal: $tests tests, $skipped overgeslagen, $failed mislukt"
-          echo "SessionStoreRoundTripTest op de simulator:"
+          echo "Total: $tests tests, $skipped skipped, $failed failed"
+          echo "SessionStoreRoundTripTest on the simulator:"
           grep -h -o '<testcase name="[^"]*" classname="[^"]*SessionStoreRoundTripTest"' "$dir"/*.xml || true
           [ "$tests" -ge 20 ] && [ "$skipped" -eq 0 ] && [ "$failed" -eq 0 ]
           grep -q 'SessionStoreRoundTripTest' "$dir"/*.xml

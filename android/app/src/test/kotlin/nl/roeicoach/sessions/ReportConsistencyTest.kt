@@ -21,9 +21,9 @@ import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.rp_c_in_yes
 
 /**
- * Plausibiliteitstoets "één bron" (v0.4.1): alles wat scherm en rapport tonen komt uit dezelfde samenvatting (`SessionDerived`) en hetzelfde rapportmodel. Het aantal
- * betrouwbare halen moet bij de halenlijst passen, de halen van het gemiddelde moeten in aanmerking komen en overal dezelfde zijn, en de kerngetallen, conclusies en
- * bijlagen moeten dezelfde getallen en halen noemen.
+ * Plausibility test "single source" (v0.4.1): everything the screen and report show comes from the same summary (`SessionDerived`) and the same report model. The number of
+ * reliable strokes must match the stroke list, the strokes of the average must be eligible and the same everywhere, and the key figures, conclusions and
+ * appendices must name the same numbers and strokes.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -48,27 +48,27 @@ class ReportConsistencyTest {
             val texts = Texts(d.torsoMeters, d.torsoFromHeight)
             val m = buildReport(o, null, null, texts)
             val tag = "clip $clip"
-            // volgorde-uitspraken: alleen bij betrouwbare halen, dus nooit meer beoordeelde halen dan betrouwbare
+            // order statements: only for reliable strokes, so never more assessed strokes than reliable ones
             val firm = d.strokes.filter { it.timing?.statement == nl.roeicoach.core.SequenceStatement.Firm }
-            assertTrue("$tag volgorde-halen ${firm.size} > betrouwbaar ${d.reliableCount}", firm.size <= d.reliableCount)
+            assertTrue("$tag order strokes ${firm.size} > reliable ${d.reliableCount}", firm.size <= d.reliableCount)
             assertTrue(tag, firm.all { it.reliable })
             assertTrue(tag, sequenceCounts(d).firm == firm.size)
             val judged = sequenceCounts(d)
             assertTrue(tag, judged.driveOk + judged.driveEarly <= d.reliableCount && judged.recoveryOk + judged.recoveryEarly <= d.reliableCount)
-            // betrouwbaar-telling = lijst; in aanmerking => betrouwbaar; gemiddelde => in aanmerking
+            // reliable count = list; eligible => reliable; average => eligible
             assertEquals(tag, d.strokes.count { it.reliable }, d.reliableCount)
             assertTrue(tag, d.strokes.filter { it.eligible }.all { it.reliable })
             assertEquals(tag, d.selection.eligibleIndices, d.strokes.filter { it.eligible }.map { it.index })
             assertTrue(tag, d.averageIndices.all { it in d.selection.eligibleIndices })
             assertTrue(tag, d.averageIndices.size <= nl.roeicoach.core.BEST_STROKE_COUNT)
-            // kerngetallen: aantal betrouwbaar en aantal in het gemiddelde
+            // key figures: number reliable and number in the average
             assertEquals(tag, "${d.reliableCount}/${d.strokes.size}", m.figures.first { it.ref == "A.9" }.value)
             assertEquals(tag, "${d.averageIndices.size}", m.figures.first { it.ref == "A.8" }.value)
-            // halenlijst in de bijlage: "ja" precies bij de halen van het gemiddelde
+            // stroke list in the appendix: "ja" (yes) exactly at the strokes of the average
             assertEquals(tag, d.averageIndices.map { it + 1 }, m.strokeRows.filter { it.inMean == texts.s(Res.string.rp_c_in_yes) }.map { it.number })
-            // conclusie B.1 noemt dezelfde halen
+            // conclusion B.1 names the same strokes
             if (d.averageIndices.isNotEmpty()) assertTrue(tag, m.conclusions.first { it.ref == "B.1" }.text.contains(d.averageIndices.joinToString(", ") { "${it + 1}" }))
-            // gemiddelde = gemiddelde van de kentallen van precies die halen; tegels tonen dat gemiddelde
+            // average = average of the key figures of exactly those strokes; tiles show that average
             if (d.averageIndices.isNotEmpty()) {
                 val re = meanKpis(d.averageIndices.map { d.strokes[it].kpi!!.kpis })
                 for (id in KPI_IDS) assertEquals("$tag $id", re[id], d.kpiMean!![id])
@@ -79,10 +79,10 @@ class ReportConsistencyTest {
             } else {
                 assertTrue(tag, d.kpiMean == null && d.odiagram == null && m.warning != null)
             }
-            // elke conclusie en elk kerngetal heeft een bron in de bijlage
+            // every conclusion and every key figure has a source in the appendix
             val srcRefs = (m.figureSources + m.conclusionSources).map { it.ref }.toSet()
             assertTrue(tag, m.figures.all { it.ref in srcRefs } && m.conclusions.all { it.ref in srcRefs })
-            // stroken met kentallen hebben een O-diagram en omgekeerd (geen halve haal)
+            // strokes with key figures have an O diagram and vice versa (no half stroke)
             assertTrue(tag, d.strokes.all { (it.kpi?.valid == true) == (it.od?.result?.odiagram != null) })
         }
     }

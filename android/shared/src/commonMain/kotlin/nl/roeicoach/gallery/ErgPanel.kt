@@ -53,17 +53,17 @@ import nl.roeicoach.shared.resources.erg_sync_detail_stroke
 import nl.roeicoach.shared.resources.erg_sync_quality
 import nl.roeicoach.shared.resources.erg_sync_spread
 
-/** Tekst-id's voor de kwaliteit van de synchronisatie. */
+/** Text ids for the quality of the synchronisation. */
 fun ergQualityLabel(q: SyncQuality): org.jetbrains.compose.resources.StringResource = when (q) { SyncQuality.GOOD -> Res.string.erg_q_good; SyncQuality.FAIR -> Res.string.erg_q_fair; else -> Res.string.erg_q_poor }
-/** Uitleg bij de kwaliteit, per methode: bij PER_STROKE (geen curve) gaat het alleen om de koppeling van halen. */
+/** Explanation of the quality, per method: for PER_STROKE (no curve) it is only about the pairing of strokes. */
 fun ergQualityHint(q: SyncQuality, mode: ErgSyncMode = ErgSyncMode.EXACT): org.jetbrains.compose.resources.StringResource =
     if (mode == ErgSyncMode.PER_STROKE) when (q) { SyncQuality.GOOD -> Res.string.erg_q_good_hint_per_stroke; SyncQuality.FAIR -> Res.string.erg_q_fair_hint_per_stroke; else -> Res.string.erg_q_poor_hint_per_stroke }
     else when (q) { SyncQuality.GOOD -> Res.string.erg_q_good_hint; SyncQuality.FAIR -> Res.string.erg_q_fair_hint; else -> Res.string.erg_q_poor_hint }
 
 /**
- * Ergometer onder de video: bij de PM5 de krachtcurve van de huidige haal met een markering van de positie in de drive (videotijd -> ergtijd via de synchronisatie en de handmatige schuif,
- * [ErgPlayerMap]); bij een WaterRower een strookje met het vermogen per haal (de huidige gemarkeerd), de split en het tempo, met het label "synchronisatie per haal". Daaronder de schuif
- * "Synchronisatie ± ms" (stappen van 10 ms, direct effect; `onManualDone` bewaart de waarde bij de sessie) en de kwaliteit van de synchronisatie (goed / matig / onbetrouwbaar).
+ * Erg below the video: for the PM5 the force curve of the current stroke with a marker of the position in the drive (video time -> erg time via the synchronisation and the manual slider,
+ * [ErgPlayerMap]); for a WaterRower a small strip with the power per stroke (the current one highlighted), the split and the rate, with the label "synchronisation per stroke". Below it the slider
+ * "Synchronisatie ± ms" (steps of 10 ms, immediate effect; `onManualDone` stores the value with the session) and the quality of the synchronisation (good / fair / unreliable).
  */
 @Composable
 fun ErgPanel(erg: ErgSessionData, manualMs: Double, position: Double, compact: Boolean, onManual: (Double) -> Unit, onManualDone: () -> Unit) {
@@ -71,7 +71,7 @@ fun ErgPanel(erg: ErgSessionData, manualMs: Double, position: Double, compact: B
     val q = erg.sync.quality
     val qColor = when (q) { SyncQuality.GOOD -> Color(0xFF2E7D32); SyncQuality.FAIR -> Color(0xFFEF6C00); else -> MaterialTheme.colorScheme.error }
     AppCard(title = stringResource(Res.string.erg_panel_title) + " · " + erg.deviceName + if (erg.isDemo) " (" + stringResource(Res.string.erg_demo_label) + ")" else "") {
-        // huidige haal
+        // current stroke
         val cur = pos?.let { erg.rows[it.row] }
         if (erg.sync.mode == ErgSyncMode.EXACT && erg.hasCurves) {
             val curve = cur?.stroke?.forceCurve
@@ -88,7 +88,7 @@ fun ErgPanel(erg: ErgSessionData, manualMs: Double, position: Double, compact: B
                 Text(stringResource(Res.string.erg_panel_per_stroke, prec), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
             }
         }
-        // synchronisatie: kwaliteit en schuif
+        // synchronisation: quality and slider
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(Res.string.erg_sync_quality, stringResource(ergQualityLabel(q))), color = qColor, style = MaterialTheme.typography.labelLarge)
             val sp = erg.sync.spreadMs
@@ -122,7 +122,7 @@ private fun strokeLine(r: nl.roeicoach.erg.ErgStrokeRow): String {
     return parts.joinToString(" · ")
 }
 
-/** De krachtcurve van de huidige haal als lijn; `fraction` (0..1) is de positie in de drive. Zonder curve een leeg vlak. */
+/** The force curve of the current stroke as a line; `fraction` (0..1) is the position in the drive. Without a curve an empty area. */
 @Composable
 private fun CurveChart(forces: List<Double>?, fraction: Double?, modifier: Modifier) {
     val line = MaterialTheme.colorScheme.primary
@@ -149,7 +149,7 @@ private fun CurveChart(forces: List<Double>?, fraction: Double?, modifier: Modif
     }
 }
 
-/** Strookje met het vermogen per haal (WaterRower, of een PM5 zonder curves); de huidige haal is gemarkeerd. */
+/** Small strip with the power per stroke (WaterRower, or a PM5 without curves); the current stroke is highlighted. */
 @Composable
 private fun StrokeStrip(erg: ErgSessionData, current: Int?, modifier: Modifier) {
     val bar = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)

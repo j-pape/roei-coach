@@ -46,10 +46,10 @@ import kotlin.math.atan2
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-// De iOS-invulling van de speler (fase 9c-1): AVPlayer achter de gedeelde `VideoPlayer`-interface, het beeld in een `UIKitView` en het lezen van de videogegevens.
-// Het gedrag is gelijk aan `ExoVideoPlayer` op Android: zoeken is exact (nultolerantie), behalve tijdens het slepen van de zoekbalk (zie `seekToMs`), herhalen loopt naar het begin terug, het tempo blijft bij pauzeren behouden.
+// The iOS implementation of the player (phase 9c-1): AVPlayer behind the shared `VideoPlayer` interface, the picture in a `UIKitView` and reading the video data.
+// The behaviour is the same as `ExoVideoPlayer` on Android: seeking is exact (zero tolerance), except while dragging the seek bar (see `seekToMs`), repeat goes back to the start, the speed is kept when pausing.
 
-/** Een video-URI op iOS is het pad van een bestand (of een `file://`-URL). Het pad van de app-container kan na een herinstallatie anders zijn: dan zoeken we hetzelfde bestand onder de huidige map. */
+/** A video URI on iOS is the path of a file (or a `file://` URL). The path of the app container can differ after a reinstall: then we look for the same file under the current folder. */
 @OptIn(ExperimentalForeignApi::class)
 fun resolveIosVideoPath(uri: String): String {
     val path = if (uri.startsWith("file://")) (NSURL.URLWithString(uri)?.path ?: uri.removePrefix("file://")) else uri
@@ -72,7 +72,7 @@ fun iosVideoUrl(uri: String): NSURL = NSURL.fileURLWithPath(resolveIosVideoPath(
 /** Tolerance of a scrub seek on both sides: about one keyframe interval, so the preview lands on the nearest keyframe instead of decoding up to the exact frame. */
 private const val SCRUB_TOLERANCE_MS = 2000L
 
-/** AVPlayer achter de gedeelde [VideoPlayer]-interface. `durationMs` is de duur volgens de analyse of de probe; `muted` voor de inset-speler. */
+/** AVPlayer behind the shared [VideoPlayer] interface. `durationMs` is the duration according to the analysis or the probe; `muted` for the inset player. */
 @OptIn(ExperimentalForeignApi::class)
 class IosVideoPlayer(url: NSURL, muted: Boolean) : VideoPlayer {
     val avPlayer: AVPlayer = AVPlayer.playerWithURL(url)
@@ -143,17 +143,17 @@ class IosVideoPlayer(url: NSURL, muted: Boolean) : VideoPlayer {
     }
 }
 
-/** UIView met een AVPlayerLayer die bij elke layout de hele view vult (de UIKitView-`onResize` werd in Compose 1.13 niet aangeroepen: zie docs/fase-9b-plan.md). */
+/** UIView with an AVPlayerLayer that fills the whole view on every layout (the UIKitView `onResize` was not called in Compose 1.13: see docs/fase-9b-plan.md). */
 @OptIn(ExperimentalForeignApi::class)
 private class PlayerContainerView(player: AVPlayer) : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     val playerLayer: AVPlayerLayer = AVPlayerLayer.playerLayerWithPlayer(player)
 
     init {
         backgroundColor = UIColor.blackColor
-        // aanraking gaat naar Compose (bediening en overlay), niet naar deze view
+        // touch goes to Compose (controls and overlay), not to this view
         userInteractionEnabled = false
-        // De container heeft in Compose de beeldverhouding van de video (na rotatie): het beeld vult de laag precies, zodat het skelet in genormaliseerde
-        // coördinaten (0..1 over de laag) op dezelfde plek ligt als op Android. AVPlayerLayer past `preferredTransform` (portret) zelf toe.
+        // In Compose the container has the aspect ratio of the video (after rotation): the picture fills the layer exactly, so the skeleton in normalised
+        // coordinates (0..1 over the layer) is in the same place as on Android. AVPlayerLayer applies `preferredTransform` (portrait) itself.
         playerLayer.videoGravity = AVLayerVideoGravityResize
         layer.addSublayer(playerLayer)
     }
@@ -167,7 +167,7 @@ private class PlayerContainerView(player: AVPlayer) : UIView(frame = CGRectMake(
     }
 }
 
-/** De videolaag voor `LocalVideoSurface`: een AVPlayerLayer in een `UIKitView` (Compose tekent de overlay erboven). Een speler zonder beeld (de klok van de nepdata) krijgt een egale achtergrond. */
+/** The video layer for `LocalVideoSurface`: an AVPlayerLayer in a `UIKitView` (Compose draws the overlay on top). A player without picture (the clock of the fake data) gets a plain background. */
 @OptIn(ExperimentalForeignApi::class)
 val iosVideoSurface: @Composable (VideoPlayer, Modifier) -> Unit = { player, modifier ->
     val ios = player as? IosVideoPlayer
@@ -184,8 +184,8 @@ val iosVideoSurface: @Composable (VideoPlayer, Modifier) -> Unit = { player, mod
 }
 
 /**
- * Leest de gegevens van een video: afmetingen na rotatie (`preferredTransform`), rotatie in graden, duur en beeldsnelheid. Een video die iOS niet kan lezen geeft een fout.
- * Een staande iPhone-opname heeft een ruwe grootte van 1920x1080 met een rotatie van 90 graden: `VideoInfo.width/height` zijn dan 1080x1920, zoals op Android.
+ * Reads the data of a video: dimensions after rotation (`preferredTransform`), rotation in degrees, duration and frame rate. A video that iOS cannot read gives an error.
+ * A portrait iPhone recording has a raw size of 1920x1080 with a rotation of 90 degrees: `VideoInfo.width/height` are then 1080x1920, as on Android.
  */
 @OptIn(ExperimentalForeignApi::class)
 fun probeIosVideo(uri: String): VideoInfo {

@@ -3,13 +3,13 @@ package nl.roeicoach.live
 import kotlin.math.max
 import kotlin.math.min
 
-/** Niveau van de roeiergrootte-waarschuwing. */
+/** Level of the rower size warning. */
 enum class SizeLevel { Ok, Soft, Hard }
 
 /**
- * Waarschuwing "roeier te klein in beeld": mediaan van de romplengte (bronpixels) over de laatste [LiveParams.SIZE_MEDIAN_FRAMES] beelden met
- * roeier. Zacht < [LiveParams.SIZE_SOFT_PX], hard < [LiveParams.SIZE_HARD_PX]; terug naar een lager niveau pas bij de drempel x
- * [LiveParams.SIZE_RECOVER_FACTOR] (hysterese).
+ * Warning "rower too small in frame": median of the hull length (source pixels) over the last [LiveParams.SIZE_MEDIAN_FRAMES] frames with a
+ * rower. Soft < [LiveParams.SIZE_SOFT_PX], hard < [LiveParams.SIZE_HARD_PX]; back to a lower level only at the threshold x
+ * [LiveParams.SIZE_RECOVER_FACTOR] (hysteresis).
  */
 class SizeGuard(
     private val soft: Double = LiveParams.SIZE_SOFT_PX,
@@ -39,9 +39,9 @@ class SizeGuard(
 }
 
 /**
- * Rustige zoomregeling: houdt de romp tussen [LiveParams.ZOOM_TARGET_MIN_PX] en [LiveParams.ZOOM_TARGET_MAX_PX]. Binnen dat gebied niets
- * (dode zone), erbuiten één stap naar het midden (hoogstens [LiveParams.ZOOM_MAX_STEP]) en daarna minstens [LiveParams.ZOOM_MIN_INTERVAL_MS] wachten,
- * zodat de regeling niet pompt. Geeft de nieuwe zoomfactor of null.
+ * Calm zoom control: keeps the hull between [LiveParams.ZOOM_TARGET_MIN_PX] and [LiveParams.ZOOM_TARGET_MAX_PX]. Nothing within that range
+ * (dead zone), outside it one step towards the middle (at most [LiveParams.ZOOM_MAX_STEP]) and then wait at least [LiveParams.ZOOM_MIN_INTERVAL_MS],
+ * so that the control does not hunt. Returns the new zoom factor or null.
  */
 class AutoZoom(
     private val minPx: Double = LiveParams.ZOOM_TARGET_MIN_PX,
@@ -67,9 +67,9 @@ class AutoZoom(
 }
 
 /**
- * Analyse-snelheid: gaat de gemiddelde verwerkingstijd per beeld ([LiveParams.GOVERNOR_WINDOW_FRAMES] beelden) boven [LiveParams.SLOW_MS], dan
- * analyseert de app [LiveParams.FPS_FALLBACK] in plaats van [LiveParams.FPS_FULL] beelden per seconde (de opname blijft 30 fps). Terug pas na [LiveParams.RECOVER_HOLD_SEC] onder
- * [LiveParams.FAST_MS] (hysterese).
+ * Analysis speed: if the average processing time per frame ([LiveParams.GOVERNOR_WINDOW_FRAMES] frames) goes above [LiveParams.SLOW_MS], the
+ * app analyses [LiveParams.FPS_FALLBACK] instead of [LiveParams.FPS_FULL] frames per second (the recording stays 30 fps). Back only after [LiveParams.RECOVER_HOLD_SEC] below
+ * [LiveParams.FAST_MS] (hysteresis).
  */
 class AnalysisGovernor {
     private val buf = ArrayDeque<Double>()
@@ -77,7 +77,7 @@ class AnalysisGovernor {
     var avgMs = 0.0; private set
     private var fastSinceSec: Double? = null
 
-    /** `costMs`: verwerkingstijd van dit beeld (de langzaamste van de stappen, want die lopen parallel); `nowSec`: monotone tijd. Geeft true als de fps veranderde. */
+    /** `costMs`: processing time of this frame (the slowest of the steps, since they run in parallel); `nowSec`: monotonic time. Returns true if the fps changed. */
     fun add(costMs: Double, nowSec: Double): Boolean {
         buf.addLast(costMs)
         while (buf.size > LiveParams.GOVERNOR_WINDOW_FRAMES) buf.removeFirst()
@@ -95,5 +95,5 @@ class AnalysisGovernor {
     }
 }
 
-/** Kleine hulpfuncties voor de tijdsverdeling. */
+/** Small helper functions for the time distribution. */
 internal fun maxOf2(a: Double, b: Double) = max(a, b)

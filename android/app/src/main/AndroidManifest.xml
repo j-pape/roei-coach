@@ -4,14 +4,14 @@
 
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- locatie alleen op de voorgrond (snelheid en split); geen achtergrondlocatie -->
+    <!-- location in the foreground only (speed and split); no background location -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- De app doet zelf geen netwerkverzoeken (model zit als asset in de APK, locatie via Play-services op het toestel). Deze twee komen
-         alleen via bibliotheken in de samengevoegde manifest en worden bewust verwijderd (zie docs/play-store/data-safety.md). -->
+    <!-- The app makes no network requests itself (the model is an asset in the APK, location via Play services on the device). These two only
+         come in through libraries in the merged manifest and are removed on purpose (see docs/play-store/data-safety.md). -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
-    <!-- Bluetooth voor de ergometer (PM5, WaterRower): zoeken zonder locatie op Android 12+, de oude rechten alleen t/m Android 11. ACCESS_FINE_LOCATION (hierboven, ook voor gps) blijft ongewijzigd. -->
+    <!-- Bluetooth for the ergometer (PM5, WaterRower): scanning without location on Android 12+, the old permissions only up to Android 11. ACCESS_FINE_LOCATION (above, also for GPS) stays unchanged. -->
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />

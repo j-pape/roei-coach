@@ -13,12 +13,12 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Alle teksten staan sinds fase 9b-3 in Compose Resources (:shared). Deze test haalt elke tekst op via de echte bibliotheek (zoals de app dat doet) en
- * vergelijkt met wat Android er van de bron-XML van zou maken: ontsnappen (`\'`, `\"`, `\n`) en `%1$s`/`%1$d` met argumenten. Zo blijft de tekst gelijk
- * aan wat de gebruiker altijd zag, ook als iemand later een tekst wijzigt.
+ * All texts have been in Compose Resources (:shared) since phase 9b-3. This test fetches every text via the real library (as the app does) and
+ * compares with what Android would make of the source XML: escaping (`\'`, `\"`, `\n`) and `%1$s`/`%1$d` with arguments. This keeps the text equal
+ * to what the user always saw, even if someone later changes a text.
  *
- * Verschil dat bewust blijft: Compose Resources kent geen `%%`. Een letterlijk procentteken staat in de bron als `%` (en dat komt zo uit); `%%` in de bron
- * zou als twee tekens op het scherm komen en wordt hier afgekeurd.
+ * Difference that deliberately remains: Compose Resources has no `%%`. A literal percent sign is in the source as `%` (and comes out as such); `%%` in the source
+ * would appear as two characters on the screen and is rejected here.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -28,7 +28,7 @@ class StringsFormatTest {
         Regex("""<string name="([a-zA-Z0-9_]+)"[^>]*>(.*?)</string>""").findAll(xml.readText()).associate { it.groupValues[1] to it.groupValues[2] }
     }
 
-    /** XML-entiteiten en Android-ontsnapping zoals aapt2 ze verwerkt (de bron gebruikt alleen `\'`, `\"`, `&lt;`). */
+    /** XML entities and Android escaping as aapt2 processes them (the source only uses `\'`, `\"`, `&lt;`). */
     private fun expectedRaw(v: String): String =
         v.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("\\'", "'").replace("\\\"", "\"").replace("\\n", "\n")
 
@@ -37,26 +37,26 @@ class StringsFormatTest {
 
     @Test fun everyKeyResolvesToTheTextAndroidWouldShow() {
         val all = Res.allStringResources
-        assertEquals("elke tekst in strings.xml heeft een accessor en andersom", source.keys, all.keys)
+        assertEquals("every text in strings.xml has an accessor and vice versa", source.keys, all.keys)
         for ((key, res) in all) {
             val raw = expectedRaw(source.getValue(key))
             val specs = placeholder.findAll(raw).map { it.groupValues[1].toInt() to it.groupValues[2][0] }.toList()
             val args = (1..(specs.maxOfOrNull { it.first } ?: 0)).map { n -> sample(n, specs.first { it.first == n }.second) }
             val expected = placeholder.replace(raw) { m -> args[m.groupValues[1].toInt() - 1] }
             val actual = runBlocking { if (args.isEmpty()) getString(res) else getString(res, *args.toTypedArray()) }
-            assertEquals("tekst '$key'", expected, actual)
+            assertEquals("text '$key'", expected, actual)
         }
     }
 
     @Test fun noDoublePercentInTheSource() {
         val bad = source.filter { (_, v) -> v.contains("%%") }.keys
-        assertTrue("teksten met %% (Compose Resources maakt er geen % van): $bad", bad.isEmpty())
+        assertTrue("texts with %% (Compose Resources does not turn it into %): $bad", bad.isEmpty())
     }
 
     @Test fun onlyNumberedStringAndIntegerArguments() {
-        // alleen %1$s en %1$d bestaan; een andere opmaak (%.1f, %s zonder nummer) zou in Compose Resources niet werken
+        // only %1$s and %1$d exist; another format (%.1f, %s without number) would not work in Compose Resources
         val bad = source.filter { (_, v) -> Regex("""%(?!\d+\$[sd])(?:\d+\$)?[-+0#.]*\d*[sdfxXeEgGcb]""").containsMatchIn(v) }
-        assertTrue("teksten met een niet-ondersteunde opmaak: ${bad.keys}", bad.isEmpty())
+        assertTrue("texts with an unsupported format: ${bad.keys}", bad.isEmpty())
     }
 
     @Test fun repeatedAndReorderedArgumentsWork() {

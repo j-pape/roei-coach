@@ -21,10 +21,10 @@ class GattQueueTest {
     }
 
     @Test
-    fun eenTegelijkEnInVolgorde() {
+    fun oneAtATimeAndInOrder() {
         val r = Rig()
         r.q.enqueueAll(listOf(GattOp.Read(UUID(1, 0)), GattOp.Write(UUID(2, 0), byteArrayOf(2)), GattOp.Notify(UUID(3, 0))), 0)
-        assertEquals(1, r.started.size) // de rest wacht
+        assertEquals(1, r.started.size) // the rest waits
         assertEquals(2, r.q.waiting)
         assertTrue(r.q.complete(GattOp.Read::class.java, a, true, 10))
         assertEquals(2, r.started.size)
@@ -39,21 +39,21 @@ class GattQueueTest {
     }
 
     @Test
-    fun terugmeldingVanHetVerkeerdeSoortOfEenAndereKarakteristiekWordtGenegeerd() {
+    fun callbackOfTheWrongKindOrAnotherCharacteristicIsIgnored() {
         val r = Rig()
         r.q.enqueueAll(listOf(GattOp.Notify(a), GattOp.Read(b)), 0)
-        assertFalse(r.q.complete(GattOp.Read::class.java, a, true, 5)) // verkeerd soort
-        assertFalse(r.q.complete(GattOp.Notify::class.java, b, true, 5)) // verkeerde karakteristiek
+        assertFalse(r.q.complete(GattOp.Read::class.java, a, true, 5)) // wrong kind
+        assertFalse(r.q.complete(GattOp.Notify::class.java, b, true, 5)) // wrong characteristic
         assertEquals(1, r.started.size)
         assertFalse(r.q.complete(GattOp.Notify::class.java, null, true, 5).not())
         assertEquals(2, r.started.size)
-        // niets lopend: een verlate terugmelding doet niets
+        // nothing running: a late callback does nothing
         r.q.complete(GattOp.Read::class.java, b, true, 6)
         assertFalse(r.q.complete(GattOp.Read::class.java, b, true, 7))
     }
 
     @Test
-    fun mislukteHandelingWordtGemeldEnDeRijGaatDoor() {
+    fun failedOperationIsReportedAndTheQueueContinues() {
         val r = Rig()
         r.q.enqueueAll(listOf(GattOp.Read(a), GattOp.Read(b)), 0)
         r.q.complete(GattOp.Read::class.java, a, false, 5)
@@ -64,7 +64,7 @@ class GattQueueTest {
     }
 
     @Test
-    fun handelingDieNietStartKomtDirectInDeFoutmelding() {
+    fun operationThatDoesNotStartGoesStraightToTheErrorReport() {
         val r = Rig()
         r.refuse = { it.uuid == a }
         r.q.enqueueAll(listOf(GattOp.Read(a), GattOp.Read(b)), 0)
@@ -73,21 +73,21 @@ class GattQueueTest {
     }
 
     @Test
-    fun zonderAntwoordVerlooptEenHandeling() {
+    fun withoutAnswerAnOperationTimesOut() {
         val r = Rig()
         r.q.enqueueAll(listOf(GattOp.Notify(a), GattOp.Notify(b)), 1000)
         r.q.tick(5999)
         assertEquals(1, r.started.size)
         r.q.tick(6000)
         assertEquals("geen antwoord", r.failed.single().second)
-        assertEquals(2, r.started.size) // de volgende is gestart
-        // en de verlate terugmelding van de eerste telt niet voor de tweede
+        assertEquals(2, r.started.size) // the next one has started
+        // and the late callback of the first does not count for the second
         assertFalse(r.q.complete(GattOp.Notify::class.java, a, true, 6001))
         assertTrue(r.q.complete(GattOp.Notify::class.java, b, true, 6002))
     }
 
     @Test
-    fun clearGooitAllesWegZonderUit() {
+    fun clearDiscardsEverythingWithoutDrainedCallback() {
         val r = Rig()
         r.q.enqueueAll(listOf(GattOp.Read(a), GattOp.Read(b)), 0)
         r.q.clear()
@@ -98,7 +98,7 @@ class GattQueueTest {
     }
 
     @Test
-    fun hetPm5PlanGeeftDeJuisteHandelingenInDeJuisteVolgorde() {
+    fun thePm5PlanGivesTheRightOperationsInTheRightOrder() {
         val all = setOf(0x14, 0x34, 0x80, 0x3D, 0x43).map { ErgUuids.pm5(it) }.toSet()
         val plan = ErgSetup.pm5 { it in all }
         assertTrue(plan.forceCurve)
@@ -109,19 +109,19 @@ class GattQueueTest {
                 when (it) { is GattOp.Read -> "R$id"; is GattOp.Write -> "W$id=${it.value[0]}"; is GattOp.Notify -> "N$id" }
             },
         )
-        // geen krachtcurve-karakteristiek: geen forceCurve en een melding
+        // no force-curve characteristic: no forceCurve and a notice
         val old = ErgSetup.pm5 { it in all - ErgUuids.pm5(0x3D) - ErgUuids.pm5(0x43) }
         assertFalse(old.forceCurve)
         assertTrue(old.noCurve)
         assertEquals(4, old.ops.size)
-        // alleen 0x0043 aanwezig
+        // only 0x0043 present
         assertTrue(ErgSetup.pm5 { it in all - ErgUuids.pm5(0x3D) }.forceCurve)
-        // geen multiplexed karakteristiek = geen PM5
+        // no multiplexed characteristic = no PM5
         assertTrue(ErgSetup.pm5 { false }.error != null)
     }
 
     @Test
-    fun ftmsSchrijftNooit() {
+    fun ftmsNeverWrites() {
         val rower = ErgUuids.shortToUuid(0x2AD1)
         val plan = ErgSetup.ftms { true }
         assertEquals(listOf<GattOp>(GattOp.Notify(rower)), plan.ops)
@@ -130,7 +130,7 @@ class GattQueueTest {
     }
 
     @Test
-    fun heleSetupVanEenPm5LooptHeelEnKomtKlaar() {
+    fun fullSetupOfAPm5RunsThroughAndCompletes() {
         val all = setOf(0x14, 0x34, 0x80, 0x3D, 0x43).map { ErgUuids.pm5(it) }.toSet()
         val plan = ErgSetup.pm5 { it in all }
         var inFlight = 0
