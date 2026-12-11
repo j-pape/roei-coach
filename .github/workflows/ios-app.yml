@@ -81,7 +81,8 @@ jobs:
       - name: Show compiler errors of the build
         if: failure()
         working-directory: iosApp
-        run: grep -E "^e: |error:|What went wrong" -A2 build/xcodebuild.log | head -60 || true
+        run: |
+          grep -E "^e: |error:|What went wrong" -A2 build/xcodebuild.log | head -60 || true
       - name: Simulator starten en app installeren
         working-directory: iosApp
         run: |
