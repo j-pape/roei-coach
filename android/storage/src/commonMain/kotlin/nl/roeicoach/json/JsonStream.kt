@@ -6,25 +6,25 @@ import okio.BufferedSource
 import okio.IOException
 
 /**
- * Streamende JSON-lezer en -schrijver in common (Okio), met dezelfde werking als `android.util.JsonReader` en `JsonWriter` waarmee `:app` tot fase 9b-4 de
- * bestanden op schijf schreef en las: dezelfde regelwaarde (geen witruimte), dezelfde getalopmaak (`Double.toString`) en dezelfde ontsnapping. Zo blijven bestaande
- * bestanden leesbaar en geeft een Android-bouw dezelfde bytes als vroeger (zie `JsonCompatTest` in `:app`, die tegen de echte Android-klassen vergelijkt).
+ * Streaming JSON reader and writer in common (Okio), behaving the same as `android.util.JsonReader` and `JsonWriter`, with which `:app` wrote and read the
+ * files on disk up to phase 9b-4: the same line value (no whitespace), the same number formatting (`Double.toString`) and the same escaping. This keeps existing
+ * files readable and makes an Android build produce the same bytes as before (see `JsonCompatTest` in `:app`, which compares against the real Android classes).
  */
 enum class JsonToken { BEGIN_ARRAY, END_ARRAY, BEGIN_OBJECT, END_OBJECT, NAME, STRING, NUMBER, BOOLEAN, NULL, END_DOCUMENT }
 
 class JsonParseException(message: String) : IOException(message)
 
-/** Trekt een JSON-document uit een [BufferedSource] (UTF-8), token voor token. De lezer is soepel met scheidingstekens: komma's en dubbele punten worden overgeslagen. */
+/** Pulls a JSON document out of a [BufferedSource] (UTF-8), token by token. The reader is lenient with separators: commas and colons are skipped. */
 class JsonPull(private val src: BufferedSource) : AutoCloseable {
     private var peeked: JsonToken? = null
 
     private fun fail(msg: String): Nothing = throw JsonParseException(msg)
 
-    /** Eerstvolgende byte zonder hem te verbruiken; -1 aan het einde. */
+    /** Next byte without consuming it; -1 at the end. */
     private fun peekByte(): Int = if (src.exhausted()) -1 else (src.buffer[0].toInt() and 0xFF)
     private fun readByte(): Int = (src.readByte().toInt() and 0xFF)
 
-    /** Slaat witruimte en scheidingstekens over en geeft de eerstvolgende betekenisvolle byte (niet verbruikt). */
+    /** Skips whitespace and separators and returns the next meaningful byte (not consumed). */
     private fun skipFiller(): Int {
         while (true) {
             val b = peekByte()
@@ -51,9 +51,9 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
         return t
     }
 
-    // Een tekenreeks is een naam als hij direct na `{` of na een waarde in een object komt; dat houden we bij met een stapel (true = object, false = array)
+    // A string is a name if it comes directly after `{` or after a value in an object; we track that with a stack (true = object, false = array)
     private val stack = ArrayList<Boolean>()
-    private var valueSinceName = true // in een object: is de waarde van de vorige naam al gelezen?
+    private var valueSinceName = true // in an object: has the value of the previous name been read yet?
 
     private fun nameExpected(): Boolean = stack.isNotEmpty() && stack.last() && valueSinceName
 
@@ -64,7 +64,7 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
 
     private fun expect(t: JsonToken) {
         val p = peek()
-        if (p != t) fail("verwacht $t maar kreeg $p")
+        if (p != t) fail("expected $t but got $p")
     }
 
     fun beginObject() { expect(JsonToken.BEGIN_OBJECT); src.skip(1); peeked = null; stack.add(true); valueSinceName = true }
@@ -87,7 +87,7 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
         val s = when (t) {
             JsonToken.STRING -> readString()
             JsonToken.NUMBER -> readNumberToken()
-            else -> fail("verwacht een tekst maar kreeg $t")
+            else -> fail("expected a string but got $t")
         }
         peeked = null; afterValue()
         return s
@@ -107,17 +107,17 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
         peeked = null; afterValue()
     }
 
-    private fun skipLiteral(rest: String) { for (c in rest) if (readByte() != c.code) fail("onverwachte waarde") }
+    private fun skipLiteral(rest: String) { for (c in rest) if (readByte() != c.code) fail("unexpected value") }
 
     fun nextDouble(): Double {
         val t = peek()
         val s = when (t) {
             JsonToken.NUMBER -> readNumberToken()
             JsonToken.STRING -> readString()
-            else -> fail("verwacht een getal maar kreeg $t")
+            else -> fail("expected a number but got $t")
         }
         peeked = null; afterValue()
-        return s.toDoubleOrNull() ?: fail("geen getal: $s")
+        return s.toDoubleOrNull() ?: fail("not a number: $s")
     }
 
     fun nextLong(): Long {
@@ -125,23 +125,23 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
         val s = when (t) {
             JsonToken.NUMBER -> readNumberToken()
             JsonToken.STRING -> readString()
-            else -> fail("verwacht een getal maar kreeg $t")
+            else -> fail("expected a number but got $t")
         }
         peeked = null; afterValue()
         s.toLongOrNull()?.let { return it }
-        val d = s.toDoubleOrNull() ?: fail("geen getal: $s")
+        val d = s.toDoubleOrNull() ?: fail("not a number: $s")
         val l = d.toLong()
-        if (l.toDouble() != d) fail("geen geheel getal: $s")
+        if (l.toDouble() != d) fail("not an integer: $s")
         return l
     }
 
     fun nextInt(): Int {
         val l = nextLong()
-        if (l < Int.MIN_VALUE || l > Int.MAX_VALUE) fail("getal past niet in een Int: $l")
+        if (l < Int.MIN_VALUE || l > Int.MAX_VALUE) fail("number does not fit in an Int: $l")
         return l.toInt()
     }
 
-    /** Slaat de volgende waarde over (ook een hele geneste structuur). */
+    /** Skips the next value (including an entire nested structure). */
     fun skipValue() {
         var depth = 0
         do {
@@ -155,7 +155,7 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
                 JsonToken.NUMBER -> nextString()
                 JsonToken.BOOLEAN -> nextBoolean()
                 JsonToken.NULL -> nextNull()
-                JsonToken.END_DOCUMENT -> fail("onverwacht einde van het document")
+                JsonToken.END_DOCUMENT -> fail("unexpected end of document")
             }
         } while (depth > 0)
     }
@@ -169,16 +169,16 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
             if (b == -1 || b == ','.code || b == '}'.code || b == ']'.code || b == ' '.code || b == '\n'.code || b == '\r'.code || b == '\t'.code || b == ':'.code) break
             sb.append(b.toChar()); src.skip(1)
         }
-        if (sb.isEmpty()) fail("onverwacht teken")
+        if (sb.isEmpty()) fail("unexpected character")
         return sb.toString()
     }
 
     private fun readString(): String {
-        if (readByte() != '"'.code) fail("tekst verwacht")
+        if (readByte() != '"'.code) fail("string expected")
         val raw = Buffer()
         var needsUnescape = false
         while (true) {
-            val b = if (src.exhausted()) fail("tekst niet afgesloten") else readByte()
+            val b = if (src.exhausted()) fail("string not terminated") else readByte()
             if (b == '"'.code) break
             if (b == '\\'.code) {
                 needsUnescape = true
@@ -206,9 +206,9 @@ class JsonPull(private val src: BufferedSource) : AutoCloseable {
     }
 }
 
-/** Schrijft JSON zonder witruimte, zoals `android.util.JsonWriter` (zonder inspringing). Niet-eindige getallen zijn niet toegestaan. */
+/** Writes JSON without whitespace, like `android.util.JsonWriter` (without indentation). Non-finite numbers are not allowed. */
 class JsonStreamWriter(private val out: BufferedSink) : AutoCloseable {
-    private val stack = ArrayList<Char>() // 'o' of 'a'
+    private val stack = ArrayList<Char>() // 'o' or 'a'
     private val first = ArrayList<Boolean>()
     private var pendingName: String? = null
 
@@ -219,7 +219,7 @@ class JsonStreamWriter(private val out: BufferedSink) : AutoCloseable {
         if (!first[top]) out.writeUtf8(",")
         first[top] = false
         if (stack[top] == 'o') {
-            requireNotNull(name) { "naam ontbreekt" }
+            requireNotNull(name) { "name missing" }
             writeString(name); out.writeUtf8(":")
             pendingName = null
         }
@@ -238,7 +238,7 @@ class JsonStreamWriter(private val out: BufferedSink) : AutoCloseable {
     fun value(v: Long): JsonStreamWriter { beforeValue(); out.writeUtf8(v.toString()); return this }
     fun value(v: Int): JsonStreamWriter = value(v.toLong())
     fun value(v: Double): JsonStreamWriter {
-        require(!v.isNaN() && !v.isInfinite()) { "getal moet eindig zijn: $v" }
+        require(!v.isNaN() && !v.isInfinite()) { "number must be finite: $v" }
         beforeValue(); out.writeUtf8(v.toString()); return this
     }
 

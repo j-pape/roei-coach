@@ -1,6 +1,6 @@
-// Correspondeert met lab/src/analysis/legs.ts
-// Beperkt beenmodel: één vast voetpunt in de boot en constante segmentlengtes, knie via 2-link inverse kinematica.
-// Alleen heup-knie-voet telt; hiel en voorvoet worden niet gebruikt.
+// Corresponds to lab/src/analysis/legs.ts
+// Restricted leg model: one fixed foot point in the boat and constant segment lengths, knee via 2-link inverse kinematics.
+// Only hip-knee-foot counts; heel and forefoot are not used.
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -13,51 +13,51 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 data class LegModelParams(
-    /** Venster (s) voor het gemiddelde van de heup als bootreferentie: ongeveer een haal. */
+    /** Window (s) for the hip average as boat reference: about one stroke. */
     val boatWindowSec: Double = 2.4,
-    /** Venster (±s) waarover het voetanker wordt gemedianeerd, bij het heupgemiddelde-kader. */
+    /** Window (±s) over which the foot anchor is median-filtered, for the hip-mean frame. */
     val anchorWindowSec: Double = 8.0,
-    /** Idem bij het hull-bootkader (de keten kan langzaam afdrijven, dus korter). */
+    /** Same for the hull boat frame (the chain can drift slowly, so shorter). */
     val anchorWindowHullSec: Double = 4.0,
-    /** Maximaal gewicht van de gemeten knie in de mix met de IK-knie (0 = alleen IK). */
+    /** Maximum weight of the measured knee in the mix with the IK knee (0 = IK only). */
     val maxKneeBlend: Double = 0.5,
-    /** Afstand (in romplengtes) tussen gemeten en IK-knie waarbij het gewicht van de gemeten knie op e^-1 staat. */
+    /** Distance (in trunk lengths) between measured and IK knee at which the weight of the measured knee is e^-1. */
     val blendScaleTorsos: Double = 0.4,
-    /** Minimaal aantal betrouwbare samples voor een anker of lengte. */
+    /** Minimum number of reliable samples for an anchor or length. */
     val minSamples: Int = 10,
-    /** Meer dan dit (romplengtes) verschil tussen het anker uit de enkelmediaan en uit de catch-geometrie: de catch-geometrie wint. */
+    /** More than this (trunk lengths) difference between the anchor from the ankle median and from the catch geometry: the catch geometry wins. */
     val anchorDisagreeTorsos: Double = 0.3,
-    /** Kwantiel van de gemeten segmentlengtes dat als constante lengte geldt: 0,5 = mediaan. */
+    /** Quantile of the measured segment lengths that counts as the constant length: 0.5 = median. */
     val lengthQuantile: Double = 0.5,
-    /** Ondergrens heup-voet-afstand als fractie van de beenlengte (dij + onderbeen). */
+    /** Lower bound of hip-foot distance as a fraction of the leg length (thigh + shank). */
     val minReachFrac: Double = 0.25,
-    /** Bovengrens heup-voet-afstand als factor van de beenlengte. */
+    /** Upper bound of hip-foot distance as a factor of the leg length. */
     val maxReachFactor: Double = 1.3,
-    /** Maximale snelheid (romplengtes per seconde) waarmee het anker in het bootkader mag verschuiven. */
+    /** Maximum speed (trunk lengths per second) at which the anchor may shift in the boat frame. */
     val anchorRateTPerSec: Double = 0.3,
-    /** Een slag is voor een bootreferentie onplausibel als meer dan dit aandeel van de frames buiten het bereik ligt. */
+    /** A stroke is implausible for a boat reference if more than this share of the frames lies outside the range. */
     val strokeMaxViolation: Double = 0.15,
-    /** Bovengrens (factor van de beenlengte) voor de slagtoets. */
+    /** Upper bound (factor of the leg length) for the stroke check. */
     val strokeMaxReachFactor: Double = 1.5,
-    /** Overgangsduur (s) waarover twee bootreferenties in elkaar overvloeien bij een wissel tussen slagen. */
+    /** Transition duration (s) over which two boat references blend into each other at a switch between strokes. */
     val switchBlendSec: Double = 0.5,
-    /** Heupgemiddelde met naar binnen geschoven randvensters (opgenomen video), zie `slidingMean`. */
+    /** Hip average with inward-shifted edge windows (recorded video), see `slidingMean`. */
     val edgeShift: Boolean = false,
 )
 
 val DEFAULT_LEG_PARAMS = LegModelParams()
 
-/** Ondergrens voor de heup: zolang de persoon gevonden is, houdt het been (met het vaste voetpunt) zijn plek. */
+/** Lower bound for the hip: as long as the person is found, the leg (with the fixed foot point) keeps its place. */
 const val HIP_MIN_VISIBILITY = 0.1
 
-/** Mediaan met het gemiddelde van de twee middelste waarden bij een even aantal. */
+/** Median, with the mean of the two middle values for an even count. */
 internal fun median(a: List<Double>): Double {
     val s = a.sorted()
     val m = s.size shr 1
     return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2
 }
 
-/** Robuuste mediaan per coördinaat: eerst mediaan, daarna samples verder dan 3 MAD (per as) weggooien en opnieuw. */
+/** Robust median per coordinate: first median, then discard samples further than 3 MAD (per axis) and repeat. */
 fun robustAnchor(samples: List<Pt>): Pt? {
     if (samples.isEmpty()) return null
     var cur = samples
@@ -76,9 +76,9 @@ fun robustAnchor(samples: List<Pt>): Pt? {
 class KneeSolution(val knee: Pt, val reachable: Boolean)
 
 /**
- * Knie uit heup en vast voetpunt bij constante dijlengte `thigh` en onderbeenlengte `shank` (zelfde eenheid als de punten).
- * Onbereikbaar ver: been gestrekt (knie op de lijn heup-voet); te dichtbij: de afstand wordt begrensd op |thigh - shank|.
- * Van de twee oplossingen wordt de knie die hoger in beeld ligt (kleinere y) gekozen: knie omhoog.
+ * Knee from hip and fixed foot point for constant thigh length `thigh` and shank length `shank` (same unit as the points).
+ * Unreachably far: leg straight (knee on the hip-foot line); too close: the distance is clamped to |thigh - shank|.
+ * Of the two solutions the knee that is higher in the image (smaller y) is chosen: knee up.
  */
 fun solveKnee(hip: Pt, foot: Pt, thigh: Double, shank: Double): KneeSolution {
     val dx = foot.x - hip.x
@@ -100,33 +100,33 @@ fun solveKnee(hip: Pt, foot: Pt, thigh: Double, shank: Double): KneeSolution {
     return KneeSolution(if (p1.y <= p2.y) p1 else p2, reachable)
 }
 
-/** Beoordeling van één slag (catch tot volgende catch) voor een bootreferentie. */
+/** Assessment of one stroke (catch to next catch) for a boat reference. */
 class LegRefCheck(
-    /** Aandeel frames met heup-voet-afstand buiten [minReachFrac, strokeMaxReachFactor] x beenlengte. */
+    /** Share of frames with hip-foot distance outside [minReachFrac, strokeMaxReachFactor] x leg length. */
     val violation: Double,
-    /** Verschil tussen grootste en kleinste heup-voet-afstand, in beenlengtes. */
+    /** Difference between largest and smallest hip-foot distance, in leg lengths. */
     val swing: Double,
     val plausible: Boolean,
 )
 
-/** Per slag: gekozen referentie, en of die zelf plausibel was (zo niet: onzeker). */
+/** Per stroke: chosen reference, and whether it was itself plausible (if not: uncertain). */
 class LegStrokeInfo(
     val startSec: Double,
     val endSec: Double,
     var source: BoatKind,
-    /** Geen enkele referentie gaf een plausibel been: het voetpunt is een noodoplossing. */
+    /** No reference gave a plausible leg: the foot point is a fallback. */
     var uncertain: Boolean,
-    /** Toets van de romp-referentie en van het getikte punt; null als die referentie er niet is. */
+    /** Check of the hull reference and of the tapped point; null if that reference is not there. */
     val hull: LegRefCheck?,
     val tap: LegRefCheck?,
     val hipMean: LegRefCheck,
 )
 
-/** Extra invoer voor het beenmodel: het getikte bootkader en het getikte punt (volledig-frame-pixels in het eerste frame). */
+/** Extra input for the leg model: the tapped boat frame and the tapped point (full-frame pixels in the first frame). */
 class LegExtra(
-    /** Bootkader van het getikte punt (`buildBoatFrame(..., BoatKind.Tap)`); alleen gebruikt als het zelf een gemeten kader is. */
+    /** Boat frame of the tapped point (`buildBoatFrame(..., BoatKind.Tap)`); only used if it is itself a measured frame. */
     val tapBoat: BoatFrame? = null,
-    /** Getikt voetpunt (voetenbord): extra schatter voor het voetanker, alleen als enkels en catch-regel niets opleveren. */
+    /** Tapped foot point (foot stretcher): extra estimator for the foot anchor, only if ankles and catch rule yield nothing. */
     val tapPoint: Pt? = null,
 )
 
@@ -140,28 +140,28 @@ class AnchorInfo(
 )
 
 class LegModel(
-    /** Per frame (pixels) of null als de heup of het model ontbreekt. */
+    /** Per frame (pixels) or null if the hip or the model is missing. */
     val knee: Array<Pt?>,
     val foot: Array<Pt?>,
-    /** Hoe het anker tot stand kwam (romplengtes t.o.v. de bootreferentie, globale schatting van de primaire referentie). */
+    /** How the anchor was established (trunk lengths relative to the boat reference, global estimate of the primary reference). */
     var anchorInfo: AnchorInfo,
-    /** Lengtes in romplengtes en de romplengte in pixels; null als niet te schatten. */
+    /** Lengths in trunk lengths and the trunk length in pixels; null if not estimable. */
     var thighT: Double?,
     var shankT: Double?,
     var torsoPx: Double,
-    /** Per frame: bootreferentie waarmee het voetpunt is bepaald (bij een overgang de grootste bijdrage). */
+    /** Per frame: boat reference with which the foot point was determined (at a transition the largest contribution). */
     val ref: Array<BoatKind?>,
-    /** Per frame vertrouwen in het voetpunt (0..1). */
+    /** Per frame confidence in the foot point (0..1). */
     val footConfidence: DoubleArray,
-    /** Per slag de gekozen referentie en plausibiliteit; leeg zonder segmentlengtes. */
+    /** Per stroke the chosen reference and plausibility; empty without segment lengths. */
     var strokes: List<LegStrokeInfo>,
-    /** Per frame de verschuiving van het voetpunt t.o.v. het globale anker in de gebruikte bootreferentie, in romplengtes. */
+    /** Per frame the shift of the foot point relative to the global anchor in the boat reference used, in trunk lengths. */
     val footRel: Array<Pt?>,
-    /** Aandeel frames waarin het voetpunt is bijgesteld door de harde grenzen voor de heup-voet-afstand. */
+    /** Share of frames in which the foot point was adjusted by the hard limits on the hip-foot distance. */
     var clampedFraction: Double,
 )
 
-/** Kwantiel (0..1) met lineaire interpolatie. */
+/** Quantile (0..1) with linear interpolation. */
 private fun quantile(a: List<Double>, f: Double): Double {
     val s = a.sorted()
     val pos = (s.size - 1) * min(1.0, max(0.0, f))
@@ -170,7 +170,7 @@ private fun quantile(a: List<Double>, f: Double): Double {
     return s[lo] + (s[hi] - s[lo]) * (pos - lo)
 }
 
-/** Houdt een reeks punten binnen een maximale snelheid per seconde; begint bij `start`. null-waarden blijven null. */
+/** Keeps a series of points within a maximum speed per second; starts at `start`. null values stay null. */
 fun slewLimit(times: List<Double>, values: List<Pt?>, start: Pt, maxRate: Double): List<Pt?> {
     val out = arrayOfNulls<Pt>(values.size)
     var cur = start
@@ -184,7 +184,7 @@ fun slewLimit(times: List<Double>, values: List<Pt?>, start: Pt, maxRate: Double
             val d = hypot(dx, dy)
             cur = if (d <= maxStep) v else Pt(cur.x + (dx / d) * maxStep, cur.y + (dy / d) * maxStep)
         } else {
-            // eerste meting: het lokale anker is al een mediaan over een venster, dus geen limiet
+            // first measurement: the local anchor is already a median over a window, so no limit
             cur = v
         }
         tPrev = times[i]
@@ -195,7 +195,7 @@ fun slewLimit(times: List<Double>, values: List<Pt?>, start: Pt, maxRate: Double
 
 class ClampResult(val foot: Pt, val clamped: Boolean, val dir: Pt)
 
-/** Begrenst de heup-voet-afstand tot [min, max] (pixels), langs de lijn heup-voet. Bij (bijna) nul afstand geldt `fallbackDir`. */
+/** Clamps the hip-foot distance to [min, max] (pixels), along the hip-foot line. At (almost) zero distance `fallbackDir` applies. */
 fun clampReach(hip: Pt, foot: Pt, min: Double, max: Double, fallbackDir: Pt): ClampResult {
     val dx = foot.x - hip.x
     val dy = foot.y - hip.y
@@ -218,11 +218,11 @@ fun legModel(
     height: Double,
     minVisibility: Double,
     p: LegModelParams = DEFAULT_LEG_PARAMS,
-    /** Catch-tijden (coach of gedetecteerd): bij de catch staat de knie vrijwel boven de voeten en is het onderbeen ongeveer verticaal. */
+    /** Catch times (coach or detected): at the catch the knee is almost above the feet and the shank is roughly vertical. */
     catches: List<Double> = emptyList(),
-    /** Bootkader (romp-volgen met terugvallen); zonder: heupgemiddelde. */
+    /** Boat frame (hull tracking with fallbacks); without: hip average. */
     boat: BoatFrame? = null,
-    /** Terugval op het heupgemiddelde per slag toestaan als het hull-kader een onmogelijk been geeft (standaard aan). */
+    /** Allow fallback to the hip average per stroke if the hull frame gives an impossible leg (on by default). */
     allowFallback: Boolean = true,
     extra: LegExtra = LegExtra(),
 ): LegModel {
@@ -237,7 +237,7 @@ fun legModel(
     frames.forEachIndexed { i, f ->
         val pose = f.persons.getOrNull(personIndex)?.smoothed ?: return@forEachIndexed
         fun pt(k: Int): Pt? = if (pose[k].v >= minVisibility) Pt(pose[k].x * width, pose[k].y * height) else null
-        // heup ook bij lage zekerheid gebruiken zolang de persoon er is: gemiste detecties halen het been niet weg
+        // use the hip even at low certainty as long as the person is there: missed detections do not remove the leg
         hip[i] = if (pose[idx.hip].v >= HIP_MIN_VISIBILITY) Pt(pose[idx.hip].x * width, pose[idx.hip].y * height) else null
         knee[i] = pt(idx.knee)
         ankle[i] = pt(idx.ankle)
@@ -246,7 +246,7 @@ fun legModel(
         val h = hip[i]
         if (sh != null && h != null) torsos.add(dist(sh, h))
     }
-    // gemeten bootkaders in prioriteitsvolgorde: het opgegeven kader (romp, of bij een zuiver tap-model het getikte punt), dan het getikte punt
+    // measured boat frames in priority order: the given frame (hull, or for a pure tap model the tapped point), then the tapped point
     val measured = ArrayList<Pair<BoatKind, BoatFrame>>()
     if (boat != null && boat.source != BoatKind.HipMean) measured.add(boat.source to boat)
     if (extra.tapBoat != null && extra.tapBoat.source == BoatKind.Tap && measured.none { it.first == BoatKind.Tap }) measured.add(BoatKind.Tap to extra.tapBoat)
@@ -262,8 +262,8 @@ fun legModel(
 
     val hs = (0 until n).filter { hip[it] != null }
 
-    // segmentlengtes (romplengtes) uit frames met betrouwbare punten. Constant in het model; een hoger kwantiel dan de mediaan
-    // corrigeert dat detectie en perspectief een segment alleen korter doen lijken dan het is.
+    // segment lengths (trunk lengths) from frames with reliable points. Constant in the model; a higher quantile than the median
+    // corrects for detection and perspective only making a segment look shorter than it is.
     val thighs = ArrayList<Double>()
     val shanks = ArrayList<Double>()
     for (i in 0 until n) {
@@ -280,9 +280,9 @@ fun legModel(
     val minReach = max(p.minReachFrac * legPx, abs(thighT - shankT) * T)
     val maxReach = p.maxReachFactor * legPx
 
-    // ---- kandidaat per bootreferentie: anker (bootcoördinaten) en voetpunt per frame ----
+    // ---- candidate per boat reference: anchor (boat coordinates) and foot point per frame ----
     fun buildCand(kind: BoatKind): LegCand? {
-        // bootreferentie R(i): het hull-bootkader (verplaatsing van de boot) of het heupgemiddelde over een haal
+        // boat reference R(i): the hull boat frame (displacement of the boat) or the hip average over a stroke
         val R = HashMap<Int, Pt>()
         if (kind != BoatKind.HipMean) {
             val mb = measured.first { it.first == kind }.second
@@ -292,8 +292,8 @@ fun legModel(
             for (i in hs) hm[i]?.let { R[i] = it }
         }
         val anchorWindow = if (kind != BoatKind.HipMean) p.anchorWindowHullSec else p.anchorWindowSec
-        // voetanker t.o.v. de bootreferentie in romplengtes. Twee schattingen:
-        // (1) robuuste mediaan van de enkel; (2) catch-geometrie: bij de catch staat de knie boven de voeten, dus voet = knie + onderbeenlengte omlaag.
+        // foot anchor relative to the boat reference in trunk lengths. Two estimates:
+        // (1) robust median of the ankle; (2) catch geometry: at the catch the knee is above the feet, so foot = knee + shank length downward.
         val samples = ArrayList<TimedRel>()
         for (i in 0 until n) {
             val a = ankle[i]; val r = R[i]
@@ -308,7 +308,7 @@ fun legModel(
                 catchSamples.add(TimedRel(c, Pt((knee[bi]!!.x - r.x) / T, (knee[bi]!!.y + shankT * T - r.y) / T)))
             }
         }
-        // getikt voetpunt in boot-coördinaten (romplengtes): alleen bij een gemeten kader; een noodschatting als enkels en catch-regel ontbreken
+        // tapped foot point in boat coordinates (trunk lengths): only for a measured frame; a fallback estimate if ankles and catch rule are missing
         val tapA: Pt? = if (kind != BoatKind.HipMean && extra.tapPoint != null) Pt(extra.tapPoint.x / T, extra.tapPoint.y / T) else null
         fun mkEst(a: Pt?, nA: Int, c: Pt?, nC: Int): Estimate<Pt>? = (fuse(
             listOf(
@@ -318,7 +318,7 @@ fun legModel(
             pointFuse(
                 p.anchorDisagreeTorsos,
                 disagreementPenalty = 0.4,
-                // coach: bij onenigheid wint de catch-geometrie (de voeten staan bij de catch onder de knie)
+                // coach: on disagreement the catch geometry wins (at the catch the feet are under the knee)
                 onDisagree = { primary, others -> others.firstOrNull { it.source == "catchregel" } ?: primary },
             ),
         ) ?: (if (tapA != null) Estimate(tapA, 0.35, "tik") else null))
@@ -343,7 +343,7 @@ fun legModel(
             val est = mkEst(a, if (nearA.size >= p.minSamples) nearA.size else samples.size, c, if (nearC.size >= 2) nearC.size else catchSamples.size)
             local[i] = est?.value ?: gEst.value
         }
-        // ankerbewegingslimiet: het anker ligt in het bootkader (vrijwel) stil; grote sprongen worden vastgehouden
+        // anchor motion limit: the anchor is (almost) still in the boat frame; large jumps are held
         val anchor = slewLimit(times, local.toList(), gEst.value, p.anchorRateTPerSec)
         val foot = arrayOfNulls<Pt>(n)
         for (i in hs) { val r = R[i]!!; val a = anchor[i]!!; foot[i] = Pt(r.x + a.x * T, r.y + a.y * T) }
@@ -356,7 +356,7 @@ fun legModel(
     out.anchorInfo = primary.info
     val hasMeasured = candMeasured.isNotEmpty()
 
-    // ---- plausibiliteit per slag en keuze van de referentie ----
+    // ---- plausibility per stroke and choice of the reference ----
     val bounds = catches.distinct().sorted()
     fun segOf(t: Double): Int { var k = 0; while (k < bounds.size && t >= bounds[k]) k++; return k }
     val nSeg = bounds.size + 1
@@ -385,7 +385,7 @@ fun legModel(
         var source = BoatKind.HipMean
         var uncertain = false
         if (hasMeasured) {
-            // prioriteit: het eerste gemeten kader dat een mogelijk been geeft, dan het heupgemiddelde; geen enkel: het minst onmogelijke
+            // priority: the first measured frame that gives a possible leg, then the hip average; none: the least impossible
             val first = chk[0]
             val firstOk = chk.indexOfFirst { it?.plausible == true }
             if (!allowFallback || first == null || first.plausible) source = candMeasured[0].ref
@@ -399,7 +399,7 @@ fun legModel(
         } else if (!m.plausible) uncertain = true
         segSource.add(source)
         fun refCheck(kind: BoatKind): LegRefCheck? { val j = candMeasured.indexOfFirst { it.ref == kind }; return if (j >= 0) chk[j] else null }
-        // te korte slag (randen van de clip): geen eigen oordeel, de buurslag bepaalt (hieronder)
+        // too short a stroke (edges of the clip): no own judgement, the neighbouring stroke decides (below)
         strokes.add(
             LegStrokeInfo(
                 startSec = if (k == 0) (times.firstOrNull() ?: 0.0) else bounds[k - 1],
@@ -418,8 +418,8 @@ fun legModel(
         }
     }
     out.strokes = strokes
-    // gewicht per bron en frame, daarna overgangen (boxcar over switchBlendSec) zodat het voetpunt niet springt bij een wissel;
-    // het heupgemiddelde krijgt het resterende gewicht
+    // weight per source and frame, then transitions (boxcar over switchBlendSec) so the foot point does not jump at a switch;
+    // the hip average gets the remaining weight
     val cands = candMeasured + listOfNotNull(candMean)
     val wOf = candMeasured.mapIndexed { _, c ->
         val raw = DoubleArray(n)
@@ -439,11 +439,11 @@ fun legModel(
         wv
     }
 
-    // ---- voetpunt, harde grenzen en knie ----
+    // ---- foot point, hard limits and knee ----
     var lastDir = Pt(0.0, 1.0)
     var clamped = 0
     for (i in hs) {
-        // gewichten per kandidaat (gemeten kaders in prioriteit, daarna het heupgemiddelde met het restant)
+        // weights per candidate (measured frames in priority, then the hip average with the remainder)
         val ws = DoubleArray(cands.size) { j -> if (j < candMeasured.size) wOf[j][i] else 1 - wOf.sumOf { it[i] } }
         val feet = cands.map { it.foot[i] }
         var foot: Pt? = if (feet.all { it != null }) {
@@ -470,7 +470,7 @@ fun legModel(
         out.foot[i] = foot
         val rs = cands.map { it.R[i] }
         val gs = cands.map { it.info.estimate?.value }
-        // t.o.v. het globale anker van de eigen referentie, zodat de kaders vergelijkbaar zijn (bij een overgang gewogen)
+        // relative to the global anchor of the own reference, so the frames are comparable (weighted at a transition)
         if (rs.all { it != null } && gs.all { it != null }) {
             var ax = 0.0
             var ay = 0.0
@@ -486,7 +486,7 @@ fun legModel(
         val seg = strokes[segOf(times[i])]
         var jb = 0
         ws.forEachIndexed { j, w -> if (w > ws[jb]) jb = j }
-        // gelijkspel: de eerste in prioriteit (romp vóór heupgemiddelde)
+        // tie: the first in priority (hull before hip average)
         out.ref[i] = cands[jb].ref
         val wMain = ws[jb]
         out.footConfidence[i] = if (seg.uncertain) 0.2 else if (seg.source != BoatKind.HipMean && cands[jb].ref == seg.source && wMain >= 0.5) (if (seg.source == BoatKind.Hull) 0.9 else 0.8) else 0.5

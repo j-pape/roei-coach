@@ -1,19 +1,19 @@
-// Spoor-modi van de speler: de hand (pols) of de rompijn (schouder-heup) van elk beeld blijft achter en vervaagt lineair over precies één haal.
+// Trail modes of the player: the hand (wrist) or the trunk line (shoulder-hip) of each frame stays behind and fades linearly over exactly one stroke.
 package nl.roeicoach.core
 
 enum class TrailMode(val id: String) { Normal("normal"), Hand("hand"), Back("back") }
 
-/** Een beeld in het spoor: index in de tijdreeks, leeftijd (s) t.o.v. de afspeeltijd en dekking (1 bij leeftijd 0, 0 bij leeftijd = haalduur). */
+/** A frame in the trail: index in the time series, age (s) relative to the playback time and opacity (1 at age 0, 0 at age = stroke duration). */
 class TrailSample(val index: Int, val ageSec: Double, val alpha: Double)
 
 object TrailMath {
     /**
-     * De beelden die bij afspeeltijd `t` in het spoor horen: elk beeld met tijd <= t en leeftijd < `durationSec` (oudere vallen af), van oud naar nieuw. Wordt bij elke aanroep
-     * opnieuw uit de tijdreeks opgebouwd (geen opgebouwde tekenstaat), dus pauzeren, zoeken, een haal herhalen en draaien geven altijd het juiste spoor.
+     * The frames that belong to the trail at playback time `t`: every frame with time <= t and age < `durationSec` (older ones drop off), from old to new. Rebuilt from the time series
+     * on every call (no accumulated drawing state), so pausing, seeking, repeating a stroke and rotating always give the correct trail.
      */
     fun window(times: DoubleArray, t: Double, durationSec: Double): List<TrailSample> {
         if (times.isEmpty() || durationSec <= 0) return emptyList()
-        // laatste index met tijd <= t
+        // last index with time <= t
         var lo = 0
         var hi = times.size - 1
         if (times[0] > t) return emptyList()
@@ -30,25 +30,25 @@ object TrailMath {
         return out
     }
 
-    /** Een punt in kader-genormaliseerde coördinaten (0..1 binnen het ingezoomde kader van het beeld waarin het is vastgelegd). */
+    /** A point in frame-normalised coordinates (0..1 within the zoomed frame of the image in which it was recorded). */
     class CropPoint(val u: Double, val v: Double)
 
-    /** Legt een punt (genormaliseerd volledig beeld) vast in coördinaten van het ingezoomde kader `crop` van datzelfde beeld. */
+    /** Records a point (normalised full image) in coordinates of the zoomed frame `crop` of that same image. */
     fun recordInCrop(x: Double, y: Double, crop: Roi): CropPoint = CropPoint((x - crop.x) / crop.w, (y - crop.y) / crop.h)
 
-    /** Tekent een vastgelegd kaderpunt via het kader `crop` van het huidige beeld terug naar genormaliseerd volledig beeld (positie en schaal). */
+    /** Maps a recorded frame point back via the frame `crop` of the current image to a normalised full image (position and scale). */
     fun renderViaCrop(p: CropPoint, crop: Roi): CropPoint = CropPoint(crop.x + p.u * crop.w, crop.y + p.v * crop.h)
 
     /**
-     * Spoorpunt (genormaliseerd volledig beeld in het beeld waarin het is vastgelegd, kader `recorded`) naar het huidige beeld (kader `current`). Zonder een van beide
-     * kaders blijft het punt ongewijzigd (beeldcoördinaten). Zo blijft het spoor staan ten opzichte van roeier en boot als de camera meedraait of zoomt.
+     * Trail point (normalised full image in the image in which it was recorded, frame `recorded`) to the current image (frame `current`). Without either of the two
+     * frames the point stays unchanged (image coordinates). This keeps the trail in place relative to rower and boat when the camera pans or zooms.
      */
     fun anchor(x: Double, y: Double, recorded: Roi?, current: Roi?): CropPoint {
         if (recorded == null || current == null || recorded.w <= 0 || recorded.h <= 0) return CropPoint(x, y)
         return renderViaCrop(recordInCrop(x, y, recorded), current)
     }
 
-    /** Haalduur voor het spoor: catch tot volgende catch van de haal waarin `t` valt; anders 60 / gemiddelde SPM van de sessie; anders 2,2 s. */
+    /** Stroke duration for the trail: catch to next catch of the stroke in which `t` falls; otherwise 60 / average SPM of the session; otherwise 2.2 s. */
     fun durationAt(cycles: List<Cycle>, t: Double, meanSpm: Double?): Double {
         val c = cycles.firstOrNull { t >= it.catchSec && t < it.nextCatchSec }
         if (c != null) return c.nextCatchSec - c.catchSec

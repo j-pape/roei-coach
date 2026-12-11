@@ -7,11 +7,11 @@ import okio.Path
 import okio.buffer
 import okio.use
 
-/** Teruggelezen log: de kopregel (platte sleutels), de ruwe berichten, de notities en of het bestand netjes is afgesloten. */
+/** Log read back: the header line (flat keys), the raw messages, the notes and whether the file was closed cleanly. */
 class ErgLogContent(val header: Map<String, String>, val packets: List<RawErgPacket>, val notes: List<Pair<Long, String>>, val infos: List<Triple<Long, String, String>>, val complete: Boolean, val truncated: Boolean)
 
 object ErgLog {
-    /** Leest een log, ook als het bestand halverwege is afgebroken (geen gzip-staart, of een halve laatste regel): alles tot het laatste hele bericht komt terug. */
+    /** Reads a log, also if the file was cut off halfway (no gzip tail, or a half last line): everything up to the last complete message comes back. */
     fun read(fs: FileSystem, file: Path): ErgLogContent {
         val g = fs.source(file).buffer().use { gunzipTolerant(it) }
         val truncated = g.truncated
@@ -22,7 +22,7 @@ object ErgLog {
         val infos = ArrayList<Triple<Long, String, String>>()
         var complete = false
         for (l in lines) {
-            val m = parseFlat(l) ?: continue // halve of beschadigde regel
+            val m = parseFlat(l) ?: continue // half or damaged line
             when (m["type"]) {
                 "header" -> header = m
                 "packet" -> packets += RawErgPacket(m["c"]!!.toInt(), unhex(m["d"] ?: ""), m["t"]!!.toLong())
@@ -39,8 +39,8 @@ object ErgLog {
     private fun unhex(s: String) = ByteArray(s.length / 2) { ((digit(s[2 * it]) shl 4) or digit(s[2 * it + 1])).toByte() }
 
     /**
-     * Leest één regel van ons eigen formaat: een object met platte sleutels; een geneste "capabilities" wordt als `capabilities.<naam>` afgevlakt. Waarden komen als tekst terug
-     * (strings zonder aanhalingstekens, `null` blijft "null"). Null bij een regel die niet volledig is.
+     * Reads one line of our own format: an object with flat keys; a nested "capabilities" is flattened as `capabilities.<name>`. Values come back as text
+     * (strings without quotation marks, `null` stays "null"). Null for a line that is not complete.
      */
     fun parseFlat(line: String): Map<String, String>? {
         val out = LinkedHashMap<String, String>()

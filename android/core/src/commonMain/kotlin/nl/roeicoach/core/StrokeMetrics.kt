@@ -1,6 +1,6 @@
-// Correspondeert met lab/src/analysis/strokeMetrics.ts
-// Kentallen per haal, O-diagram, web en vergelijking (fase 4). Eenheden: lengtes in T (romplengte schouder-heup), snelheden in T/s,
-// tijden in s, posities en aandelen in %. Definities: docs/analyse-algoritmes.md hoofdstuk 16, docs/fase-4-notities.md.
+// Corresponds to lab/src/analysis/strokeMetrics.ts
+// Metrics per stroke, O-diagram, web and comparison (phase 4). Units: lengths in T (trunk length shoulder-hip), speeds in T/s,
+// times in s, positions and shares in %. Definitions: docs/analyse-algoritmes.md chapter 16, docs/fase-4-notities.md.
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -8,7 +8,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/** Afstand (T) die het handvat vanaf het keerpunt moet afleggen (plaatsings-/uitdraaitijd) en de langste tijd daarvoor. */
+/** Distance (T) the handle must travel from the turning point (placement/extraction time) and the longest time allowed for it. */
 const val PLACE_DISTANCE_T = 0.05
 const val PLACE_MAX_SEC = 0.6
 
@@ -25,7 +25,7 @@ val KPI_IDS: List<String> = listOf(
     "legsExtPct", "restShare",
 )
 
-/** Kentallen per id; ontbrekend of null = niet te bepalen. */
+/** Metrics per id; missing or null = cannot be determined. */
 typealias Kpis = Map<String, Double?>
 
 enum class Better { Up, Down, Equal }
@@ -34,7 +34,7 @@ class KpiMeta(val unit: KpiUnit, val better: Better, val indicative: Boolean)
 
 private fun m(u: KpiUnit, b: Better, i: Boolean) = KpiMeta(u, b, i)
 
-/** Eenheid, richting van "beter" (richtlijn) en of het kental indicatief is (gevoelig voor de catch/finish-tijden of de piekkeuze). */
+/** Unit, direction of "better" (guideline) and whether the metric is indicative (sensitive to the catch/finish times or the peak choice). */
 val KPI_META: Map<String, KpiMeta> = mapOf(
     "length" to m(KpiUnit.T, Better.Up, false), "peakSpeed" to m(KpiUnit.TPerSec, Better.Up, false), "peakPos" to m(KpiUnit.Percent, Better.Up, true),
     "meanSpeed" to m(KpiUnit.TPerSec, Better.Up, false),
@@ -56,7 +56,7 @@ val KPI_META: Map<String, KpiMeta> = mapOf(
 )
 
 data class KpiParams(
-    /** Afstand (in T) voor de keersnelheid: de "laatste 10 cm voor en eerste 10 cm na het keerpunt". Standaard 0,2 T (10 cm bij T = 0,5 m). */
+    /** Distance (in T) for the turning speed: the "last 10 cm before and first 10 cm after the turning point". Default 0.2 T (10 cm at T = 0.5 m). */
     val turnDistanceT: Double = 0.2,
     val buildFraction: Double = 0.7,
     val decayFraction: Double = 0.9,
@@ -71,11 +71,11 @@ val DEFAULT_KPI_PARAMS = KpiParams()
 enum class KpiInvalidReason(val id: String) { Coverage("coverage"), Length("length"), Drift("drift"), Duration("duration"), Turning("turning") }
 
 typealias Curve = List<Double?>
-/** `rest` = "niet toegewezen": de beensnelheid na het strekmoment (legs + rest + trunk + arms = handle). */
+/** `rest` = "unassigned": the leg speed after the extension moment (legs + rest + trunk + arms = handle). */
 class ByPosition(val handle: Curve, val legs: Curve, val trunk: Curve, val arms: Curve, val rest: Curve = emptyList()) {
     operator fun get(s: SegmentName): Curve = when (s) { SegmentName.Legs -> legs; SegmentName.Trunk -> trunk; SegmentName.Arms -> arms }
 }
-/** Snelheden (T/s) als functie van de handvatpositie (0..100% van de haallengte); drive positief, recover negatief. */
+/** Speeds (T/s) as a function of the handle position (0..100% of the stroke length); drive positive, recover negative. */
 class ODiagram(val drive: ByPosition, val recovery: ByPosition)
 
 class StrokeKpiResult(val valid: Boolean, val reason: KpiInvalidReason?, val kpis: Kpis, val odiagram: ODiagram?, val drift: Double?)
@@ -142,7 +142,7 @@ private fun resampleByPosition(xs: List<Double>, series: List<List<Double>>, gri
 
 private val SEG_IDS = listOf("legs" to SegmentName.Legs, "trunk" to SegmentName.Trunk, "arms" to SegmentName.Arms)
 
-/** Kentallen en O-diagram van één haal (catch -> finish -> volgende catch). Zero-phase: de snelheden komen uit een symmetrische Gauss + centrale differentie. */
+/** Metrics and O-diagram of one stroke (catch -> finish -> next catch). Zero-phase: the speeds come from a symmetric Gauss + central difference. */
 fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARAMS): StrokeKpiResult {
     val kpis = emptyKpis()
     fun fail(reason: KpiInvalidReason, drift: Double? = null) = StrokeKpiResult(false, reason, kpis, null, drift)
@@ -173,7 +173,7 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
         if (raw.count { it != null }.toDouble() / nn < p.minCoverage) return fail(KpiInvalidReason.Coverage)
         vals[s] = fillGaps(nodes, raw, p.maxGapSec) ?: return fail(KpiInvalidReason.Coverage)
     }
-    // strekmoment van de benen (rechte afstand heup-enkel stopt met groeien): daarna de benen n.v.t., het weggevallen deel is "niet toegewezen" (rest)
+    // leg extension moment (straight hip-ankle distance stops growing): after that the legs are n/a, the dropped part is "unassigned" (rest)
     val vLRaw = vals[SegmentName.Legs]!!
     val ext = legsExtension(series, c, f)
     val cutL = cutLegs(nodes, vLRaw.toList(), ext.sec, f, n)
@@ -193,7 +193,7 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
     val x = DoubleArray(nn) { posC[it] / len }
     fun clampPct(v: Double) = min(100.0, max(0.0, v))
     kpis["length"] = len
-    // plaatsingstijd (catch) en uitdraaitijd (finish), gemeten op het HANDVAT (geen blad): zie lab strokeMetrics.ts
+    // placement time (catch) and extraction time (finish), measured on the HANDLE (not the blade): see lab strokeMetrics.ts
     fun timeAt(i0: Int, i1: Int, dir: Int): Double? {
         val ref = posC[i0]
         for (i in i0 + 1..i1) {
@@ -289,17 +289,17 @@ fun strokeKpis(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARA
     return StrokeKpiResult(true, null, kpis, od, drift)
 }
 
-// ---- O-diagram op de keerpunten van het handvat ----
+// ---- O-diagram at the handle turning points ----
 
 data class TurnParams(
-    /** Het keerpunt van het handvat wordt gezocht binnen zoveel s vóór en na de (gecalibreerde) catch, finish en volgende catch. */
+    /** The handle turning point is searched within this many s before and after the (calibrated) catch, finish and next catch. */
     val searchSec: Double = 0.45,
-    /** Gaten in de handvatsnelheid tot zoveel s worden lineair overbrugd bij het integreren. */
+    /** Gaps in the handle speed up to this many s are bridged linearly when integrating. */
     val maxGapSec: Double = 0.3,
 )
 val DEFAULT_TURN_PARAMS = TurnParams()
 
-/** Keerpunt (min = meest voorwaarts, max = meest achterwaarts) van de handvatpositie binnen [centre - w, centre + w], verfijnd met een parabool; null als het geen keerpunt is. */
+/** Turning point (min = most forward, max = most backward) of the handle position within [centre - w, centre + w], refined with a parabola; null if there is no turning point. */
 private fun turningPoint(series: SegmentSeries, centre: Double, w: Double, kindMin: Boolean, maxGap: Double): Double? {
     val idx = ArrayList<Int>()
     for (i in series.times.indices) if (series.times[i] >= centre - w && series.times[i] <= centre + w) idx.add(i)
@@ -320,7 +320,7 @@ private fun turningPoint(series: SegmentSeries, centre: Double, w: Double, kindM
     return t[best] + off * (if (off < 0) t[best] - t[best - 1] else t[best + 1] - t[best])
 }
 
-/** De haal van keerpunt tot keerpunt (catch = meest voorwaarts, finish = meest achterwaarts), gezocht rond de gecalibreerde markeringen; null als een keerpunt ontbreekt. */
+/** The stroke from turning point to turning point (catch = most forward, finish = most backward), searched around the calibrated markers; null if a turning point is missing. */
 fun turningCycle(series: SegmentSeries, cy: Cycle, p: TurnParams = DEFAULT_TURN_PARAMS): Cycle? {
     val c = turningPoint(series, cy.catchSec, p.searchSec, true, p.maxGapSec) ?: return null
     val f = turningPoint(series, cy.finishSec, p.searchSec, false, p.maxGapSec) ?: return null
@@ -331,7 +331,7 @@ fun turningCycle(series: SegmentSeries, cy: Cycle, p: TurnParams = DEFAULT_TURN_
 
 class OdiagramStroke(val result: StrokeKpiResult, val turn: Cycle?)
 
-/** Kentallen en O-diagram op de keerpunten van het handvat; de tijdkentallen (tempo, stuwtijd, recovertijd, ritme) blijven op de gecalibreerde catch/finish. Zie lab/src/analysis/strokeMetrics.ts. */
+/** Metrics and O-diagram at the handle turning points; the time metrics (tempo, drive time, recovery time, rhythm) stay on the calibrated catch/finish. See lab/src/analysis/strokeMetrics.ts. */
 fun strokeOdiagram(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_PARAMS, tp: TurnParams = DEFAULT_TURN_PARAMS): OdiagramStroke {
     val turn = turningCycle(series, cy, tp) ?: return OdiagramStroke(StrokeKpiResult(false, KpiInvalidReason.Turning, emptyKpis(), null, null), null)
     val r = strokeKpis(series, turn, p)
@@ -343,27 +343,27 @@ fun strokeOdiagram(series: SegmentSeries, cy: Cycle, p: KpiParams = DEFAULT_KPI_
     return OdiagramStroke(StrokeKpiResult(true, null, kpis, r.odiagram, r.drift), turn)
 }
 
-// ---- keuze van de beste halen voor het gemiddelde ----
+// ---- selection of the best strokes for the average ----
 
-/** Standaardaantal halen in het gemiddelde (wens van de coach: het gemiddelde van 5 goede halen). */
+/** Default number of strokes in the average (coach's wish: the average of 5 good strokes). */
 const val BEST_STROKE_COUNT = 5
-/** Minder dan dit aantal halen in het gemiddelde is geen betrouwbaar gemiddelde: waarschuwing in het scherm en het rapport. */
+/** Fewer strokes than this in the average is not a reliable average: warning in the screen and the report. */
 const val MIN_GOOD_STROKES = 3
 
 class StrokeCandidate(
     val index: Int,
-    /** Betrouwbare haal met een gemeten bootreferentie en een geldige handvatbaan (kentallen én O-diagram). */
+    /** Reliable stroke with a measured boat reference and a valid handle path (metrics and O-diagram). */
     val eligible: Boolean,
-    /** Handvatsnelheid in de drive van het O-diagram (101 punten), stuwtijd (s) en haallengte (T) op het keerpuntvenster. */
+    /** Handle speed in the drive of the O-diagram (101 points), drive time (s) and stroke length (T) on the turning-point window. */
     val handle: Curve,
     val driveSec: Double,
     val length: Double,
 )
 
 class StrokeSelection(
-    /** De halen in het gemiddelde (oplopend). */
+    /** The strokes in the average (ascending). */
     val indices: List<Int>,
-    /** true = automatische keuze, false = door de coach aangepast. */
+    /** true = automatic selection, false = adjusted by the coach. */
     val auto: Boolean,
     val autoIndices: List<Int>,
     val eligibleIndices: List<Int>,
@@ -375,7 +375,7 @@ private fun medianOf(a: List<Double>): Double {
     return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2
 }
 
-/** Kiest de `n` meest representatieve goede halen (afstand tot de mediaan van handvatprofiel, stuwtijd en haallengte); zie lab/src/analysis/strokeMetrics.ts (`selectStrokes`). */
+/** Selects the `n` most representative good strokes (distance to the median of handle profile, drive time and stroke length); see lab/src/analysis/strokeMetrics.ts (`selectStrokes`). */
 fun selectStrokes(cands: List<StrokeCandidate>, manual: List<Int>? = null, n: Int = BEST_STROKE_COUNT): StrokeSelection {
     val el = cands.filter { it.eligible }
     val eligibleIndices = el.map { it.index }.sorted()
@@ -403,15 +403,15 @@ fun selectStrokes(cands: List<StrokeCandidate>, manual: List<Int>? = null, n: In
     return StrokeSelection(manual.distinct().filter { it in ok }.sorted(), false, autoIndices, eligibleIndices)
 }
 
-// ---- samenvattingen over meerdere halen ----
+// ---- summaries over multiple strokes ----
 
-/** Gemiddelde per kental over de halen waar het kental bestaat. */
+/** Mean per metric over the strokes where the metric exists. */
 fun meanKpis(list: List<Kpis>): Kpis = KPI_IDS.associateWith { id ->
     val v = list.mapNotNull { it[id] }
     if (v.isEmpty()) null else v.sum() / v.size
 }
 
-/** Standaarddeviatie (n-1) per kental; null bij minder dan 2 waarden. */
+/** Standard deviation (n-1) per metric; null with fewer than 2 values. */
 fun spreadKpis(list: List<Kpis>): Kpis = KPI_IDS.associateWith { id ->
     val v = list.mapNotNull { it[id] }
     if (v.size < 2) null else { val mu = v.sum() / v.size; sqrt(v.sumOf { (it - mu) * (it - mu) } / (v.size - 1)) }
@@ -422,7 +422,7 @@ private fun meanCurve(list: List<Curve>): Curve {
     return List(len) { i -> val v = list.mapNotNull { it[i] }; if (v.isEmpty()) null else v.sum() / v.size }
 }
 
-/** Gemiddeld O-diagram (punt voor punt over de halen die dat punt hebben); null zonder halen. */
+/** Mean O-diagram (point by point over the strokes that have that point); null without strokes. */
 fun meanODiagram(list: List<ODiagram>): ODiagram? {
     if (list.isEmpty()) return null
     fun part(side: (ODiagram) -> ByPosition) = ByPosition(
@@ -431,18 +431,18 @@ fun meanODiagram(list: List<ODiagram>): ODiagram? {
     return ODiagram(part { it.drive }, part { it.recovery })
 }
 
-// ---- web (radar) en vergelijking ----
+// ---- web (radar) and comparison ----
 
 class WebAxis(val id: String, val better: Better)
 
-/** De assen van het web, met de richting waarin "beter" ligt. */
+/** The axes of the web, with the direction in which "better" lies. */
 val WEB_AXES: List<WebAxis> = listOf(
     WebAxis("length", Better.Up), WebAxis("catchAll", Better.Down), WebAxis("pressureBuild", Better.Down), WebAxis("legsPeakPos", Better.Down),
     WebAxis("trunkPeakPos", Better.Equal), WebAxis("armsPeakPos", Better.Up), WebAxis("pressureDecay", Better.Up), WebAxis("finishAll", Better.Down),
     WebAxis("recoverSec", Better.Up), WebAxis("peakPos", Better.Up),
 )
 
-/** Waarde van elke as als % van de referentie (100 = gelijk); null als een van beide ontbreekt of de referentie 0 is. */
+/** Value of each axis as % of the reference (100 = equal); null if either is missing or the reference is 0. */
 fun webValues(you: Kpis, ref: Kpis): List<Double?> = WEB_AXES.map { a ->
     val v = you[a.id]
     val r = ref[a.id]
@@ -452,7 +452,7 @@ fun webValues(you: Kpis, ref: Kpis): List<Double?> = WEB_AXES.map { a ->
 enum class Verdict(val id: String) { Good("good"), Bad("bad"), Neutral("neutral"), Unknown("unknown") }
 class CompareRow(val id: String, val value: Double?, val ref: Double?, val diffPct: Double?, val verdict: Verdict)
 
-/** Verschil jij t.o.v. referentie per kental en een oordeel: binnen `threshold` neutraal, daarbuiten goed of slecht volgens de richting van "beter" (bij "gelijk" altijd slecht). */
+/** Difference you vs. reference per metric and a verdict: within `threshold` neutral, outside it good or bad according to the direction of "better" (for "equal" always bad). */
 fun compareKpis(you: Kpis, ref: Kpis, threshold: Double = 0.1): List<CompareRow> = KPI_IDS.map { id ->
     val v = you[id]
     val r = ref[id]
@@ -464,36 +464,36 @@ fun compareKpis(you: Kpis, ref: Kpis, threshold: Double = 0.1): List<CompareRow>
     CompareRow(id, v, r, diff * 100, verdict)
 }
 
-// ---- eenheden en kwaliteit ----
+// ---- units and quality ----
 
-/** Verhouding schouder-heup (T) tot lichaamslengte: schouder 0,818 en heup 0,530 van de lengte (Drillis & Contini), dus ca. 0,29; individuele spreiding ca. +-7%. */
+/** Ratio shoulder-hip (T) to body length: shoulder 0.818 and hip 0.530 of the length (Drillis & Contini), so about 0.29; individual spread about +-7%. */
 const val TORSO_PER_BODY_LENGTH = 0.29
 const val DEFAULT_TORSO_M = 0.5
 
 fun torsoMetersFromHeight(heightM: Double) = TORSO_PER_BODY_LENGTH * heightM
 
-/** Zet een kental van T (T/s) naar m (m/s); %, s en spm blijven. */
+/** Converts a metric from T (T/s) to m (m/s); %, s and spm stay. */
 fun kpiInMeters(id: String, v: Double?, torsoM: Double): Double? {
     if (v == null) return null
     val u = KPI_META.getValue(id).unit
     return if (u == KpiUnit.T || u == KpiUnit.TPerSec) v * torsoM else v
 }
 
-/** Aangenomen ruis (1 sigma) van een MediaPipe-landmark in beeldpixels na de One-Euro-filter; schatting, niet gemeten tegen een referentie. */
+/** Assumed noise (1 sigma) of a MediaPipe landmark in image pixels after the One-Euro filter; an estimate, not measured against a reference. */
 const val LANDMARK_NOISE_PX = 2.0
 
 class SessionQuality(val torsoPx: Double, val fps: Double, val positionErrorT: Double)
 fun sessionQuality(torsoPx: Double, fps: Double) = SessionQuality(torsoPx, fps, LANDMARK_NOISE_PX / torsoPx)
 
-// ---- hoeken in de tijd, genormaliseerd op haalfase ----
+// ---- angles over time, normalised to stroke phase ----
 
-/** Een hoeksignaal per haal op `points` punten van catch tot volgende catch (echte tijd); null waar het signaal ontbreekt. */
+/** An angle signal per stroke at `points` points from catch to next catch (real time); null where the signal is missing. */
 fun phaseCurve(times: List<Double>, signal: Curve, cy: Cycle, points: Int = 101): Curve =
     List(points) { k -> lerpAt(times, signal, cy.catchSec + (cy.nextCatchSec - cy.catchSec) * k / (points - 1)) }
 
 class PhaseBand(val p25: Curve, val p50: Curve, val p75: Curve)
 
-/** Band (p25, mediaan, p75) per fasepunt over een lijst curves; een punt heeft minstens `minCount` waarden nodig. */
+/** Band (p25, median, p75) per phase point over a list of curves; a point needs at least `minCount` values. */
 fun phaseBand(curves: List<Curve>, minCount: Int = 3): PhaseBand {
     val len = curves.firstOrNull()?.size ?: 0
     fun at(q: Double) = List(len) { i ->
@@ -503,9 +503,9 @@ fun phaseBand(curves: List<Curve>, minCount: Int = 3): PhaseBand {
     return PhaseBand(at(0.25), at(0.5), at(0.75))
 }
 
-// ---- fasecalibratie van de haalmarkeringen (zie lab/src/analysis/strokeMetrics.ts voor de onderbouwing) ----
+// ---- phase calibration of the stroke markers (see lab/src/analysis/strokeMetrics.ts for the justification) ----
 
-/** Gedetecteerde catch/finish liggen systematisch later dan de markeringen van de coach; het analysevenster voor O-diagram, kentallen en volgorde wordt zoveel vroeger gelegd. */
+/** Detected catch/finish are systematically later than the coach's markers; the analysis window for O-diagram, metrics and order is shifted this much earlier. */
 data class PhaseCalibration(val catchShiftSec: Double, val finishShiftSec: Double)
 
 object PhaseCalibrations {

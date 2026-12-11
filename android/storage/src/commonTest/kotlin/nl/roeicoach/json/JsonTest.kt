@@ -33,19 +33,19 @@ class JsonTest {
         val text = "{\"naam\":\"Jos \\u00e9\\n\",\"n\":[1,2.5,-3e2],\"skip\":{\"x\":[1,{\"y\":null}],\"z\":\"s\"},\"ok\":true,\"nul\":null,\"l\":12345678901}"
         val r = JsonPull(Buffer().writeUtf8(text))
         r.beginObject()
-        var naam = ""; val nums = ArrayList<Double>(); var ok = false; var nul = false; var l = 0L
+        var name = ""; val nums = ArrayList<Double>(); var ok = false; var sawNull = false; var l = 0L
         while (r.hasNext()) when (r.nextName()) {
-            "naam" -> naam = r.nextString()
+            "naam" -> name = r.nextString()
             "n" -> { r.beginArray(); while (r.hasNext()) nums += r.nextDouble(); r.endArray() }
             "ok" -> ok = r.nextBoolean()
-            "nul" -> { r.nextNull(); nul = true }
+            "nul" -> { r.nextNull(); sawNull = true }
             "l" -> l = r.nextLong()
             else -> r.skipValue()
         }
         r.endObject()
-        assertEquals("Jos \u00e9\n", naam)
+        assertEquals("Jos \u00e9\n", name)
         assertEquals(listOf(1.0, 2.5, -300.0), nums)
-        assertTrue(ok && nul)
+        assertTrue(ok && sawNull)
         assertEquals(12345678901L, l)
         assertEquals(JsonToken.END_DOCUMENT, r.peek())
     }
@@ -104,6 +104,6 @@ class JsonTest {
     @Test fun javaRoundRoundsHalfUp() {
         assertEquals(3L, javaRound(2.5)); assertEquals(-2L, javaRound(-2.5)); assertEquals(1L, javaRound(0.5)); assertEquals(0L, javaRound(0.49999999999999994))
         assertEquals(0.123457, roundTo(0.1234567891, 6))
-        assertEquals(1.3, roundTo(1.25, 1)) // half-up, niet naar even
+        assertEquals(1.3, roundTo(1.25, 1)) // half-up, not to even
     }
 }

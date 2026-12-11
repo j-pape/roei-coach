@@ -1,7 +1,7 @@
-// FTMS Rower Data-parser (stap A) voor WaterRower/ComModule en andere FTMS-roeiers. Alleen Kotlin, geen lab-tweeling.
-// Bron: Bluetooth SIG, Fitness Machine Service 0x1826, karakteristiek Rower Data 0x2AD1 (GSS). Little-endian: uint16 flags, daarna de velden in vaste volgorde
-// van de gezette bits. Bit 0 (More Data) is omgekeerd: bit = 0 betekent dat Stroke Rate (uint8, 0,5 spm) en Stroke Count (uint16) in dit bericht staan.
-// ONZEKER: Resistance Level (bit 7) is uint8 volgens GSS (sommige implementaties gebruiken sint16 0,1); de velden die de ComModule echt stuurt (één opname: flags 0x0B2C).
+// FTMS Rower Data parser (step A) for WaterRower/ComModule and other FTMS rowing machines. Kotlin only, no lab twin.
+// Source: Bluetooth SIG, Fitness Machine Service 0x1826, characteristic Rower Data 0x2AD1 (GSS). Little-endian: uint16 flags, then the fields in fixed order
+// of the set bits. Bit 0 (More Data) is inverted: bit = 0 means Stroke Rate (uint8, 0.5 spm) and Stroke Count (uint16) are in this message.
+// UNCERTAIN: Resistance Level (bit 7) is uint8 per GSS (some implementations use sint16 0.1); the fields the ComModule actually sends (one recording: flags 0x0B2C).
 package nl.roeicoach.core.erg
 
 object Ftms {
@@ -11,8 +11,8 @@ object Ftms {
 }
 
 /**
- * Eén gedecodeerd Rower Data-bericht; alles wat niet gevlagd is of "geen waarde" is, is null. `truncated` = de flags beloofden meer velden dan er bytes waren
- * (de velden ervoor zijn wel geldig). Pace 0 of 0xFFFF, hartslag 0 of 255 en energie 0xFFFF zijn "geen waarde".
+ * One decoded Rower Data message; everything that is not flagged or is "no value" is null. `truncated` = the flags promised more fields than there were bytes
+ * (the fields before that are valid). Pace 0 or 0xFFFF, heart rate 0 or 255 and energy 0xFFFF are "no value".
  */
 data class FtmsFrame(
     val flags: Int,
@@ -43,14 +43,14 @@ data class FtmsFrame(
 }
 
 object FtmsRowerParser {
-    /** Decodeert één Rower Data-bericht; null als er geen volledige flags zijn (minder dan 2 bytes). */
+    /** Decodes one Rower Data message; null if there are no complete flags (fewer than 2 bytes). */
     fun parse(b: ByteArray): FtmsFrame? {
         if (b.size < 2) return null
         val flags = b.u16(0)
         fun has(bit: Int) = flags and (1 shl bit) != 0
         var pos = 2
         var truncated = false
-        // geeft de beginpositie van een veld van n bytes, of null (en markeert afgekapt) als het er niet meer in past
+        // returns the start position of a field of n bytes, or null (and marks truncated) if it no longer fits
         fun take(n: Int): Int? {
             if (truncated) return null
             if (pos + n > b.size) { truncated = true; return null }
@@ -88,12 +88,12 @@ object FtmsRowerParser {
     }
 }
 
-/** Een samengevoegd record van één of meer berichten; `incomplete` = het laatste bericht (More Data = 0, met de haalvelden) ontbrak. */
+/** A merged record of one or more messages; `incomplete` = the last message (More Data = 0, with the stroke fields) was missing. */
 class FtmsRecord(val frame: FtmsFrame, val parts: Int, val incomplete: Boolean, val firstPhoneNanos: Long, val phoneNanos: Long)
 
 /**
- * Voegt berichten met More Data = 1 samen met het volgende bericht met More Data = 0 (alleen dat laatste heeft de haalvelden). Later bericht wint per veld.
- * Een reeks die langer dan `maxGapNanos` stilligt of `maxParts` bereikt, wordt als onvolledig record afgegeven (haalvelden null: niets verzinnen).
+ * Merges messages with More Data = 1 with the next message with More Data = 0 (only the latter has the stroke fields). A later message wins per field.
+ * A series that stalls longer than `maxGapNanos` or reaches `maxParts` is emitted as an incomplete record (stroke fields null: invent nothing).
  */
 class FtmsMerger(private val maxGapNanos: Long = 2_000_000_000L, private val maxParts: Int = 4) {
     private var acc: FtmsFrame? = null
@@ -141,9 +141,9 @@ sealed class FtmsEvent {
 }
 
 /**
- * Sessie voor een FTMS-roeier: bytes -> flags -> samenvoegen -> samples en halen. Een haal = de haalteller gaat omhoog; de haal krijgt de telefoontijd van het
- * bericht waarin dat zichtbaar werd (PER_STROKE: nauwkeurig tot ca. één meldinterval). De eerste teller is alleen de beginstand (geen haal). Bij een sprong > 1 komt
- * één haal met COUNT_JUMP (de tijden van de gemiste halen zijn onbekend). De tijd op het apparaat wordt nergens voor synchronisatie gebruikt (de ComModule kan terugspringen).
+ * Session for an FTMS rowing machine: bytes -> flags -> merge -> samples and strokes. A stroke = the stroke counter goes up; the stroke gets the phone time of the
+ * message in which that became visible (PER_STROKE: accurate to about one report interval). The first counter is only the initial state (no stroke). With a jump > 1 comes
+ * one stroke with COUNT_JUMP (the times of the missed strokes are unknown). The time on the device is never used for synchronisation (the ComModule can jump back).
  */
 class FtmsRowerSession(maxGapNanos: Long = 2_000_000_000L) {
     private val merger = FtmsMerger(maxGapNanos)

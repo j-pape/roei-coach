@@ -20,11 +20,11 @@ import okio.buffer
 import okio.use
 
 /**
- * Zijspoor-bestand bij een live-opname (`<videonaam>.roei.json`), in een eigen formaat dat het keypoints-schema (docs/keypoints-schema.md) volgt waar
- * dat past: per beeld de ruwe landmarks (`p`: x, y, zichtbaarheid plat, genormaliseerd in het getoonde beeld, zoals in de debug-export), de
- * romp-meting (`b`) en de bootpunt-meting (`tp`) als `[tx, ty, ok, inliers]`, het volgkader (`roi`). Daarnaast de halen zoals de coach ze live zag
- * (`strokes`), de GPS-reeks, de bootreferentie, de tikpunten en de app-versie. Tijden in seconden vanaf het eerste videobeeld.
- * Het wordt tijdens de opname beeld voor beeld weggeschreven (geen geheugengroei bij lange opnames).
+ * Sidecar file for a live recording (`<videoname>.roei.json`), in a custom format that follows the keypoints schema (docs/keypoints-schema.md) where
+ * that fits: per frame the raw landmarks (`p`: x, y, visibility flat, normalised in the displayed image, as in the debug export), the
+ * hull measurement (`b`) and the boat point measurement (`tp`) as `[tx, ty, ok, inliers]`, the tracking frame (`roi`). Also the strokes as the coach saw them live
+ * (`strokes`), the GPS series, the boat reference, the tap points and the app version. Times in seconds from the first video frame.
+ * It is written frame by frame during the recording (no memory growth for long recordings).
  */
 class SidecarWriter(private val fs: FileSystem, private val file: Path) {
     private val lock = Lock()
@@ -38,7 +38,7 @@ class SidecarWriter(private val fs: FileSystem, private val file: Path) {
         val appName: String, val appVersion: String, val appBuild: String, val device: String, val androidVersion: String,
         val videoFileName: String, val width: Int, val height: Int, val rotation: Int, val fps: Double,
         val rowerTap: Pt?, val rowerTapAtSec: Double?, val delegate: String,
-        /** Met klokgegevens wordt het bestand schemaVersion 2; zonder blijft het 1 (replay, bench). */
+        /** With clock data the file becomes schemaVersion 2; without it stays 1 (replay, bench). */
         val clock: SidecarClock? = null,
     )
 
@@ -62,7 +62,7 @@ class SidecarWriter(private val fs: FileSystem, private val file: Path) {
     }
     }
 
-    /** Eén beeld. Het eerste beeld legt de tijdnul vast. */
+    /** One frame. The first frame fixes time zero. */
     fun addFrame(f: RawFrame) {
         lock.withLock {
         if (closed) return@withLock
@@ -88,11 +88,11 @@ class SidecarWriter(private val fs: FileSystem, private val file: Path) {
         w.name(name).beginArray().value(r(b.tx, 2)).value(r(b.ty, 2)).value(if (b.ok) 1 else 0).value(b.inliers).endArray()
     }
 
-    /** Tijd (s, in de tijdbasis van de frames) van het eerste weggeschreven beeld. */
+    /** Time (s, in the time base of the frames) of the first written frame. */
     val zeroTime: Double? get() = t0
 
     class Footer(
-        val strokes: List<Stroke>, val gps: List<GpsPoint>, val bootSource: String?, val footMode: String, val footSeedPx: Pt?, val footReseeds: Int,
+        val strokes: List<Stroke>, val gps: List<GpsPoint>, val boatSource: String?, val footMode: String, val footSeedPx: Pt?, val footReseeds: Int,
         val durationSec: Double, val analysisInfo: String, val stats: Map<String, Double>, val device: List<DeviceSample> = emptyList(),
     )
 
@@ -117,7 +117,7 @@ class SidecarWriter(private val fs: FileSystem, private val file: Path) {
             w.endObject()
         }
         w.endArray()
-        w.name("boatReference").beginObject().name("source").value(f.bootSource).name("footTap").value(f.footMode)
+        w.name("boatReference").beginObject().name("source").value(f.boatSource).name("footTap").value(f.footMode)
         w.name("footSeed"); if (f.footSeedPx == null) w.nullValue() else w.beginArray().value(r(f.footSeedPx.x, 1)).value(r(f.footSeedPx.y, 1)).endArray()
         w.name("footReseeds").value(f.footReseeds).endObject()
         w.name("stats").beginObject(); for ((k, v) in f.stats) w.name(k).value(r(v, 2)); w.endObject()
@@ -145,17 +145,17 @@ class SidecarWriter(private val fs: FileSystem, private val file: Path) {
     private fun r(x: Double, d: Int): Double = roundTo(x, d)
 }
 
-/** Gelezen zijspoor: ruwe beelden en GPS, genoeg om de analyse te laden zonder de beelden opnieuw door het model te halen. */
+/** Read sidecar: raw frames and GPS, enough to load the analysis without running the frames through the model again. */
 class SidecarData(
     val width: Int, val height: Int, val rotation: Int, val durationSec: Double,
     val frames: List<RawFrame>, val gps: List<GpsPoint>, val strokes: List<Stroke>,
     val appVersion: String, val footMode: String, val footSeedPx: Pt?, val rowerTap: Pt?, val schemaVersion: Int,
-    /** Alleen in schemaVersion 2; null bij oudere bestanden. */
+    /** Only in schemaVersion 2; null for older files. */
     val clock: SidecarClock? = null,
 )
 
 object SidecarReader {
-    /** Alleen GPS, halen en kopgegevens (de beelden worden overgeslagen: snel, ook voor lange opnames). */
+    /** GPS, strokes and header data only (the frames are skipped: fast, also for long recordings). */
     fun readGpsOnly(fs: FileSystem, file: Path): SidecarData = read(fs, file, skipFrames = true)
 
     fun read(fs: FileSystem, file: Path, skipFrames: Boolean = false): SidecarData {

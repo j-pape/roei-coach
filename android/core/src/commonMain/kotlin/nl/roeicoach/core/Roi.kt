@@ -1,5 +1,5 @@
-// Correspondeert met lab/src/analysis/roi.ts
-// Volgcamera: kader om de roeier (ROI), gladgestreken met een alfa-bèta-filter; brede weergave-uitsnede.
+// Corresponds to lab/src/analysis/roi.ts
+// Tracking camera: frame around the rower (ROI), smoothed with an alpha-beta filter; wide view crop.
 package nl.roeicoach.core
 
 import kotlin.math.exp
@@ -7,41 +7,41 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-/** Rechthoek in genormaliseerde beeldcoördinaten van het volledige frame (0..1, y omlaag). */
+/** Rectangle in normalised image coordinates of the full frame (0..1, y down). */
 data class Roi(val x: Double, val y: Double, val w: Double, val h: Double)
 
 data class RoiTrackerParams(
-    /** Minimale zichtbaarheid van schouder/heup om mee te tellen. */
+    /** Minimum visibility of shoulder/hip to count. */
     val minVisibility: Double = 0.4,
-    /** Minimale breedte en hoogte van het kader als fractie van het frame. */
+    /** Minimum width and height of the frame as a fraction of the frame. */
     val minSize: Double = 0.04,
-    /** Kaderbreedte en -hoogte in torso-lengtes (afstand schouder-heup, in pixels). */
+    /** Frame width and height in torso lengths (shoulder-hip distance, in pixels). */
     val roiWidthTorsos: Double = 6.0,
     val roiHeightTorsos: Double = 4.0,
-    /** Venster (s) voor de mediaan van de torso-lengte: minstens een haal. */
+    /** Window (s) for the median of the torso length: at least one stroke. */
     val scaleWindowSec: Double = 2.5,
-    /** Tijdconstante (s) waarmee de kadergrootte de mediaan volgt. */
+    /** Time constant (s) with which the frame size follows the median. */
     val sizeTimeConstantSec: Double = 2.0,
-    /** Alfa-bèta-filter op het midden van de torso (per frame): positiecorrectie en snelheidscorrectie. */
+    /** Alpha-beta filter on the centre of the torso (per frame): position correction and velocity correction. */
     val alpha: Double = 0.3,
     val beta: Double = 0.04,
-    /** Metingen verder dan dit aantal torso-lengtes van de voorspelling worden genegeerd (uitschieter)... */
+    /** Measurements further than this many torso lengths from the prediction are ignored (outlier)... */
     val gateTorsos: Double = 2.5,
-    /** ...maar na zoveel opeenvolgende genegeerde metingen vertrouwen we de nieuwe positie weer. */
+    /** ...but after this many consecutive ignored measurements we trust the new position again. */
     val relockAfter: Int = 5,
-    /** Na zoveel opeenvolgende frames zonder bruikbare meting keert het kader terug naar het startkader. */
+    /** After this many consecutive frames without a usable measurement the frame returns to the start frame. */
     val resetAfterMisses: Int = 90,
-    /** Zonder meting groeit het kader per frame met deze fractie (zoeken), tot `maxGrow` keer de normale grootte. */
+    /** Without a measurement the frame grows by this fraction per frame (searching), up to `maxGrow` times the normal size. */
     val growthPerMiss: Double = 0.04,
     val maxGrow: Double = 2.5,
 )
 
 val DEFAULT_ROI_PARAMS = RoiTrackerParams()
 
-/** Beeldafmetingen en analyse-framerate: nodig om torso-lengtes in pixels en tijdconstanten in frames te rekenen. */
+/** Image dimensions and analysis frame rate: needed to compute torso lengths in pixels and time constants in frames. */
 data class RoiTrackerContext(val width: Double = 1.0, val height: Double = 1.0, val fps: Double = 30.0)
 
-/** Lichaamspunten voor de omlijning: neus, schouders t/m polsen, heupen t/m voeten (geen gezicht/vingers). */
+/** Body points for the outline: nose, shoulders through wrists, hips through feet (no face/fingers). */
 private val BODY_POINTS = intArrayOf(
     LM.nose,
     LM.leftShoulder, LM.rightShoulder, LM.leftElbow, LM.rightElbow, LM.leftWrist, LM.rightWrist,
@@ -57,19 +57,19 @@ fun clampRoi(r: Roi, minSize: Double = 0.01): Roi {
     return Roi(x, y, w, h)
 }
 
-/** Zet een landmark in kadercoördinaten (0..1 binnen de uitsnede) om naar volledig-frame-coördinaten. */
+/** Converts a landmark in frame coordinates (0..1 within the crop) to full-frame coordinates. */
 fun mapLandmarkFromRoi(lm: Landmark, roi: Roi): Landmark =
-    // z heeft bij MediaPipe dezelfde schaal als x (breedte van het invoerbeeld): schaal mee met de kaderbreedte.
+    // z has the same scale as x in MediaPipe (width of the input image): scale along with the frame width.
     Landmark(roi.x + lm.x * roi.w, roi.y + lm.y * roi.h, lm.z * roi.w, lm.v)
 
 fun mapPoseFromRoi(pose: Pose, roi: Roi): Pose = pose.map { mapLandmarkFromRoi(it, roi) }
 
-/** Omgekeerde afbeelding (volledig frame naar kader), vooral voor tests. */
+/** Inverse mapping (full frame to frame), mainly for tests. */
 fun mapLandmarkToRoi(lm: Landmark, roi: Roi): Landmark = Landmark((lm.x - roi.x) / roi.w, (lm.y - roi.y) / roi.h, lm.z / roi.w, lm.v)
 
 class PixelSize(val width: Int, val height: Int)
 
-/** Pixelafmetingen van de uitsnede waarvan de lange zijde `longSidePx` is (beeldverhouding van het kader behouden). */
+/** Pixel dimensions of the crop whose long side is `longSidePx` (keeping the frame's aspect ratio). */
 fun cropSizePx(roi: Roi, videoWidth: Double, videoHeight: Double, longSidePx: Double): PixelSize {
     val pw = roi.w * videoWidth
     val ph = roi.h * videoHeight
@@ -77,7 +77,7 @@ fun cropSizePx(roi: Roi, videoWidth: Double, videoHeight: Double, longSidePx: Do
     return PixelSize(max(1, jsRound(pw * s)), max(1, jsRound(ph * s)))
 }
 
-/** Omlijning (volledig frame, genormaliseerd) van de zichtbare lichaamspunten, of null. */
+/** Outline (full frame, normalised) of the visible body points, or null. */
 fun poseBounds(pose: Pose, minVisibility: Double): Roi? {
     var x0 = Double.POSITIVE_INFINITY
     var y0 = Double.POSITIVE_INFINITY
@@ -96,7 +96,7 @@ fun poseBounds(pose: Pose, minVisibility: Double): Roi? {
 
 class TorsoMeasure(val x: Double, val y: Double, val torsoPx: Double)
 
-/** Midden en lengte van de torso (schouders naar heupen) uit een pose, of null. */
+/** Centre and length of the torso (shoulders to hips) from a pose, or null. */
 fun torsoMeasure(pose: Pose, minVisibility: Double, width: Double, height: Double): TorsoMeasure? {
     fun mean(ids: IntArray): Pt? {
         val pts = ids.toList().mapNotNull { pose.getOrNull(it) }.filter { it.v >= minVisibility }
@@ -111,14 +111,14 @@ fun torsoMeasure(pose: Pose, minVisibility: Double, width: Double, height: Doubl
 }
 
 /**
- * Volgcamera voor de roeier. Positie en grootte van het kader zijn ontkoppeld:
- * - grootte = vast aantal torso-lengtes (schouder-heup, stroke-invariant; polsen, voeten en knieën doen niet mee),
- *   mediaan over `scaleWindowSec` en traag bijgesteld met tijdconstante `sizeTimeConstantSec`;
- * - positie = midden van de torso (schouders en heupen), gladgestreken met een alfa-bèta-filter (constante snelheid).
- *   Gemiste detecties worden overbrugd door extrapolatie, uitschieters genegeerd.
- * Zonder meting groeit het kader langzaam (zoeken); na `resetAfterMisses` terug naar het startkader.
- * Tot er voldoende torso-metingen zijn (5) geldt de grootte van het startkader; daarna wordt de grootte eenmalig overgenomen en
- * volgt ze de mediaan.
+ * Tracking camera for the rower. Position and size of the frame are decoupled:
+ * - size = fixed number of torso lengths (shoulder-hip, stroke-invariant; wrists, feet and knees do not count),
+ *   median over `scaleWindowSec` and adjusted slowly with time constant `sizeTimeConstantSec`;
+ * - position = centre of the torso (shoulders and hips), smoothed with an alpha-beta filter (constant velocity).
+ *   Missed detections are bridged by extrapolation, outliers ignored.
+ * Without a measurement the frame grows slowly (searching); after `resetAfterMisses` back to the start frame.
+ * Until enough torso measurements are available (5) the size of the start frame applies; after that the size is adopted once and
+ * follows the median.
  */
 class RoiTracker(
     private val initial: Roi,
@@ -139,7 +139,7 @@ class RoiTracker(
 
     val roi: Roi get() = current
 
-    /** Geef de landmarks (volledig-frame-coördinaten) van het zojuist verwerkte frame, of null als er geen persoon was. */
+    /** Pass the landmarks (full-frame coordinates) of the frame just processed, or null if there was no person. */
     fun update(pose: Pose?) {
         val p = params
         val m = if (pose != null) torsoMeasure(pose, p.minVisibility, ctx.width, ctx.height) else null
@@ -157,7 +157,7 @@ class RoiTracker(
         }
         rejects = 0
         misses = 0
-        // grootte: mediaan over het venster, eenmalig overnemen en daarna traag volgen
+        // size: median over the window, adopt once and then follow slowly
         samples.add(m.torsoPx)
         val n = max(5, jsRound(p.scaleWindowSec * ctx.fps))
         if (samples.size > n) samples.removeAt(0)
@@ -166,7 +166,7 @@ class RoiTracker(
             val sp = scalePx
             scalePx = if (sp == null) med else sp + (1 - exp(-1 / (ctx.fps * p.sizeTimeConstantSec))) * (med - sp)
         }
-        // positie: alfa-bèta-filter
+        // position: alpha-beta filter
         val c2 = pos
         if (c2 == null) {
             pos = Pt(m.x, m.y)
@@ -183,7 +183,7 @@ class RoiTracker(
         layout()
     }
 
-    /** Geen bruikbare meting: extrapoleer. `search` = ook het kader laten groeien (niet bij een genegeerde uitschieter). */
+    /** No usable measurement: extrapolate. `search` = also let the frame grow (not for an ignored outlier). */
     private fun miss(search: Boolean = true) {
         val p = params
         misses++
@@ -222,11 +222,11 @@ class RoiTracker(
     }
 }
 
-/** Instelbare breedte, hoogte en verschuiving (in torso-lengtes T) van de brede weergave-uitsnede "roeier + blad". */
+/** Adjustable width, height and offset (in torso lengths T) of the wide view crop "rower + blade". */
 data class WideFrameParams(
     val widthT: Double = 16.0,
     val heightT: Double = 9.0,
-    /** Verschuiving van het midden t.o.v. het midden van de torso: langs de bootas in de richting van de voeten (+), en omlaag (+). */
+    /** Offset of the centre relative to the centre of the torso: along the boat axis in the direction of the feet (+), and down (+). */
     val shiftAlongT: Double = 0.5,
     val shiftDownT: Double = 2.0,
 )
@@ -234,9 +234,9 @@ data class WideFrameParams(
 val DEFAULT_WIDE_FRAME = WideFrameParams()
 
 /**
- * Brede weergave-uitsnede (alleen voor tonen, niet voor de pose-analyse): volgt het midden en de schaal van het volgkader, maar dekt
- * de hele riem tot aan het water. `direction` = +1/-1 uit de richtingsdetectie. Het venster wordt in het beeld geschoven (niet
- * verkleind) zodat de zoom constant blijft.
+ * Wide view crop (for display only, not for the pose analysis): follows the centre and scale of the tracking frame, but covers
+ * the whole oar up to the water. `direction` = +1/-1 from the direction detection. The window is shifted in the image (not
+ * shrunk) so the zoom stays constant.
  */
 fun wideWindow(
     trackRoi: Roi, trackWidthTorsos: Double, direction: Direction, videoWidth: Double, videoHeight: Double, p: WideFrameParams = DEFAULT_WIDE_FRAME,

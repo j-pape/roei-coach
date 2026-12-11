@@ -13,8 +13,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Fase 9b-5, de test die op de iOS-simulator draait (en op de JVM): een echte database (bestand, gebundelde SQLite) en echte bestanden (Okio, `FileSystem.SYSTEM`):
- * een sessie wordt opgeslagen, na het sluiten en opnieuw openen van de database teruggelezen, heropend (rekenkern op het bewaarde ruwe bestand) en verwijderd.
+ * Phase 9b-5, the test that runs on the iOS simulator (and on the JVM): a real database (file, bundled SQLite) and real files (Okio, `FileSystem.SYSTEM`):
+ * a session is saved, read back after closing and reopening the database, reopened (calculation core on the stored raw file) and deleted.
  */
 class SessionStoreRoundTripTest {
     private val fs = FileSystem.SYSTEM
@@ -38,15 +38,15 @@ class SessionStoreRoundTripTest {
             assertEquals("synthetisch.mp4", saved.videoName)
             assertEquals(1920, saved.videoWidth)
             assertTrue(saved.rawFile.endsWith("/raw.json.gz"), saved.rawFile)
-            assertTrue(fs.exists(s.fileOf(saved)), "ruw bestand ontbreekt")
+            assertTrue(fs.exists(s.fileOf(saved)), "raw file missing")
             assertEquals(listOf<Byte>(1, 2, 3, 4), fs.read(assertNotNull(s.thumbOf(saved))) { readByteArray().toList() })
             assertTrue(saved.hasGps)
             val strokeCount = s.strokes(id).size
             assertEquals(saved.strokeCount, strokeCount)
-            assertTrue(strokeCount > 0, "de synthetische roeier moet halen opleveren")
+            assertTrue(strokeCount > 0, "the synthetic rower must yield strokes")
             db.close()
 
-            // opnieuw openen: de rij staat in het databasebestand, het ruwe bestand op schijf
+            // reopen: the row is in the database file, the raw file on disk
             db = openTestDatabase(dir)
             s = store(db, dir)
             assertEquals(1, s.count())
@@ -66,8 +66,8 @@ class SessionStoreRoundTripTest {
             val folder = assertNotNull(s.fileOf(saved).parent)
             s.delete(id)
             assertEquals(0, s.count())
-            assertTrue(!fs.exists(folder), "sessiemap moet weg zijn")
-            assertTrue(fs.exists(dir / "sessions"), "de hoofdmap blijft staan")
+            assertTrue(!fs.exists(folder), "session folder must be gone")
+            assertTrue(fs.exists(dir / "sessions"), "the main folder stays")
             db.close()
         } finally {
             fs.deleteRecursively(dir)
@@ -85,7 +85,7 @@ class SessionStoreRoundTripTest {
             val e = assertNotNull(s.session(id))
             val seats = s.seats(id)
             assertEquals(listOf("slag", "boeg"), seats.map { it.label })
-            assertEquals("", seats[0].rawFile) // de slag deelt het bestand van de sessie
+            assertEquals("", seats[0].rawFile) // the stroke seat shares the session's file
             assertTrue(fs.exists(dir / "sessions" / seats[1].rawFile))
             val opened = assertNotNull(s.openCrew(id))
             assertEquals(2, opened.seats.size)
@@ -131,7 +131,7 @@ class SessionStoreRoundTripTest {
             s.delete(id)
             assertTrue(!fs.exists(dir / "sidecars" / "$base.roei.json"))
             assertTrue(!fs.exists(dir / "sidecars" / "$base.erg-raw.jsonl.gz"))
-            assertTrue(fs.exists(dir / "sidecars" / "ander.roei.json"), "andere zijsporen blijven staan")
+            assertTrue(fs.exists(dir / "sidecars" / "ander.roei.json"), "other sidecars stay")
             db.close()
         } finally {
             fs.deleteRecursively(dir)

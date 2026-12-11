@@ -12,7 +12,7 @@ abstract class SessionDao {
     @Insert abstract suspend fun insertSession(s: SessionEntity): Long
     @Insert abstract suspend fun insertStrokes(list: List<StrokeEntity>)
 
-    /** Bewaart een sessie met al haar halen in één transactie; geeft het id terug. */
+    /** Stores a session with all its strokes in one transaction; returns the id. */
     @Transaction
     open suspend fun saveSession(s: SessionEntity, strokes: List<StrokeEntity>): Long {
         val id = insertSession(s)
@@ -23,7 +23,7 @@ abstract class SessionDao {
     @Update abstract suspend fun updateSession(s: SessionEntity)
     @Query("DELETE FROM strokes WHERE sessionId = :id") abstract suspend fun deleteStrokes(id: Long)
 
-    /** Vervangt de samenvatting en de halen van een bestaande sessie (de analyse van een live-opname achteraf) in één transactie; id, naam, erg-gegevens en maker blijven. */
+    /** Replaces the summary and the strokes of an existing session (the analysis of a live recording afterwards) in one transaction; id, name, erg data and creator stay. */
     @Transaction
     open suspend fun replaceAnalysis(s: SessionEntity, strokes: List<StrokeEntity>) {
         updateSession(s)
@@ -43,7 +43,7 @@ abstract class SessionDao {
     @Insert abstract suspend fun insertSeats(list: List<SeatEntity>)
     @Query("SELECT * FROM seats WHERE sessionId = :id ORDER BY seat") abstract suspend fun seats(id: Long): List<SeatEntity>
 
-    /** Bewaart een ploegsessie (de slag als sessie) met haar halen en alle plaatsen in één transactie. */
+    /** Stores a crew session (the stroke seat as session) with its strokes and all seats in one transaction. */
     @Transaction
     open suspend fun saveCrewSession(s: SessionEntity, strokes: List<StrokeEntity>, seats: List<SeatEntity>): Long {
         val id = saveSession(s, strokes)
@@ -62,7 +62,7 @@ abstract class SessionDao {
     abstract suspend fun setErg(id: Long, kind: String?, name: String?, fw: String?, mode: String?, json: String?, file: String?, version: Int)
     @Query("UPDATE sessions SET ergManualMs = :ms WHERE id = :id") abstract suspend fun setErgManual(id: Long, ms: Double)
 
-    /** Vervangt de erg-rijen en de berekende synchronisatie van een sessie in één transactie. */
+    /** Replaces the erg rows and the computed synchronisation of a session in one transaction. */
     @Transaction
     open suspend fun replaceErg(id: Long, rows: List<ErgStrokeEntity>, mode: String?, json: String?, version: Int, kind: String?, name: String?, fw: String?, file: String?) {
         deleteErgStrokes(id)

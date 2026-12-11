@@ -10,9 +10,9 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * Pariteit van de pixelstap (Hull.kt) met het lab (hull.ts) op een synthetische beeldreeks. De beelden komen uit een deterministische
- * ruisfunctie (alleen +,-,* op doubles en 32-bit-gehele-getalbewerkingen), dezelfde als in lab/eval/golden.mjs; de verwachte uitvoer per frame
- * staat in golden/hull-synthetic.json. De reeks bevat frames waarin het volgen mislukt (andere beelden) en herstelt.
+ * Parity of the pixel step (Hull.kt) with the lab (hull.ts) on a synthetic image sequence. The images come from a deterministic
+ * noise function (only +,-,* on doubles and 32-bit integer operations), the same as in lab/eval/golden.mjs; the expected output per frame
+ * is in golden/hull-synthetic.json. The sequence contains frames in which tracking fails (different images) and recovers.
  */
 class HullTest {
     private fun hash2(ix: Int, iy: Int, seed: Int): Double {
@@ -71,10 +71,10 @@ class HullTest {
             for ((name, tr) in trackers) {
                 val e = fr[name]
                 val r = tr.cropRegion(h.hip, h.torsoPx, W, H)
-                if (e is kotlinx.serialization.json.JsonNull) { assertTrue(r == null, "$name frame $i: lab geen uitsnede"); continue }
-                assertTrue(r != null, "$name frame $i: uitsnede")
+                if (e is kotlinx.serialization.json.JsonNull) { assertTrue(r == null, "$name frame $i: lab no crop"); continue }
+                assertTrue(r != null, "$name frame $i: crop")
                 val reg = e["region"].arr().map { it.int() }
-                assertEquals(reg, listOf(r!!.x0, r.y0, r.x1, r.y1), "$name frame $i uitsnede")
+                assertEquals(reg, listOf(r!!.x0, r.y0, r.x1, r.y1), "$name frame $i crop")
                 val w = r.x1 - r.x0
                 val hh = r.y1 - r.y0
                 val data = ByteArray(w * hh)
@@ -89,15 +89,15 @@ class HullTest {
                 if (s.inliers != e["inliers"].int()) inlierMismatch++
             }
         }
-        println("hull-synthetic: $compared metingen vergeleken, max afwijking tx/ty ${sci(maxDev, 2)} px, ok-verschillen $okMismatch, inlier-verschillen $inlierMismatch")
-        assertEquals(0, okMismatch, "ok-vlag per frame")
-        assertTrue(maxDev < 1e-3, "tx/ty gelijk aan lab (max $maxDev px)")
-        assertEquals(0, inlierMismatch, "aantal inliers per frame")
+        println("hull-synthetic: $compared measurements compared, max deviation tx/ty ${sci(maxDev, 2)} px, ok differences $okMismatch, inlier differences $inlierMismatch")
+        assertEquals(0, okMismatch, "ok flag per frame")
+        assertTrue(maxDev < 1e-3, "tx/ty equal to lab (max $maxDev px)")
+        assertEquals(0, inlierMismatch, "number of inliers per frame")
     }
 
     @Test
     fun tracksKnownTranslation() {
-        // eenvoudige reeks: de boot schuift 2,5 px per frame naar links; de romp-tracker volgt dat binnen 0,3 px
+        // simple sequence: the boat moves 2.5 px per frame to the left; the hull tracker follows that within 0.3 px
         val W = 700
         val H = 400
         val tr = HullTracker(DEFAULT_HULL)

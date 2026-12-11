@@ -3,10 +3,10 @@ package nl.roeicoach.data
 import okio.FileSystem
 import okio.Path
 
-/** Per testplatform (jvm en iOS-simulator): een databasebestand in `dir` met de gebundelde SQLite, zoals de app op iOS het opent. */
+/** Per test platform (jvm and iOS simulator): a database file in `dir` with the bundled SQLite, as the app opens it on iOS. */
 expect fun openTestDatabase(dir: Path): AppDatabase
 
-/** Een verse, lege tijdelijke map op het echte bestandssysteem (wordt door de test zelf opgeruimd). */
+/** A fresh, empty temporary folder on the real file system (cleaned up by the test itself). */
 fun freshTempDir(name: String): Path {
     val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "roei-coach-storage-test" / "$name-${kotlin.uuid.Uuid.random()}"
     FileSystem.SYSTEM.createDirectories(dir)

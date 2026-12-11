@@ -1,6 +1,6 @@
 package nl.roeicoach.storage
 
-/** linuxX64 bestaat alleen om Kotlin/Native zonder Mac te controleren (tests, enkele thread): geen echt slot. */
+/** linuxX64 exists only to check Kotlin/Native without a Mac (tests, single thread): no real lock. */
 actual class Lock actual constructor() {
     actual fun <T> withLock(block: () -> T): T = block()
 }

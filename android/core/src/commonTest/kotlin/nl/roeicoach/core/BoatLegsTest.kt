@@ -15,7 +15,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-// Spiegel van lab/tests/boat.test.ts en legs.test.ts.
+// Mirror of lab/tests/boat.test.ts and legs.test.ts.
 
 private const val W = 1280.0
 private const val H = 720.0
@@ -24,7 +24,7 @@ private const val FPS = 30
 private fun MutableList<Landmark>.put(k: Int, x: Double, y: Double, v: Double = 0.95) { this[k] = Landmark(x / W, y / H, 0.0, v) }
 
 class BoatTest {
-    /** Boot met een schommelende voortgang (het heupgemiddelde kan die niet volgen) plus pan; roeier beweegt in bootcoördinaten. */
+    /** Boat with a rocking progression (the hip mean cannot follow it) plus pan; rower moves in boat coordinates. */
     private fun surge(t: Double) = 25 * sin((2 * PI * t) / 1.7) - 30 * t
 
     private fun frames(seconds: Int, boatOk: (Int) -> Boolean = { true }): List<Frame> = (0 until seconds * FPS).map { i ->
@@ -40,7 +40,7 @@ class BoatTest {
         frameOf(i, t, pose, BoatSample(s, 0.0, boatOk(i), 50))
     }
 
-    @Test fun `alles gemeten - hull-kader dat de echte verplaatsing volgt`() {
+    @Test fun `all measured - hull frame that follows the real displacement`() {
         val b = buildBoatFrame(frames(10), 0, Side.Left, W, H, DEFAULT_BOAT_PARAMS.copy(smoothingSigmaSec = 0.01))
         assertEquals(BoatKind.Hull, b.source)
         assertEquals(1.0, b.coverage)
@@ -48,19 +48,19 @@ class BoatTest {
         assertEquals("hull", b.estimate[100].source)
     }
 
-    @Test fun `te weinig dekking - terugval op het heupgemiddelde`() {
+    @Test fun `too little coverage - fallback to the hip mean`() {
         val b = buildBoatFrame(frames(10) { it % 10 == 0 }, 0, Side.Left, W, H)
         assertEquals(BoatKind.HipMean, b.source)
         assertEquals("hipMean", b.estimate[5].source)
         assertFalse(b.measured.any { it })
     }
 
-    @Test fun `geen romp-meting - terugval`() {
+    @Test fun `no hull measurement - fallback`() {
         val f = frames(5).map { Frame(it.index, it.timeSec, it.persons, null, null) }
         assertEquals(BoatKind.HipMean, buildBoatFrame(f, 0, Side.Left, W, H).source)
     }
 
-    @Test fun `korte gaten worden overbrugd lange volgen het heupgemiddelde`() {
+    @Test fun `short gaps are bridged long ones follow the hip mean`() {
         val f = frames(20) { !(it in 100 until 115) && !(it in 300 until 360) }
         val b = buildBoatFrame(f, 0, Side.Left, W, H)
         assertEquals(BoatKind.Hull, b.source)
@@ -72,33 +72,33 @@ class BoatTest {
 
     private val times = List(300) { it.toDouble() / FPS }
 
-    @Test fun `strokeQuality - betrouwbaar bij genoeg gemeten frames en metingen rond catch en finish`() {
+    @Test fun `strokeQuality - reliable with enough measured frames and measurements around catch and finish`() {
         val q = strokeQuality(buildBoatFrame(frames(10), 0, Side.Left, W, H), times, 1.0, 2.0, 3.5)
         assertTrue(q.reliable)
         assertTrue(q.okFraction > 0.99)
     }
 
-    @Test fun `strokeQuality - onzeker bij minder dan 80 procent gemeten frames`() {
+    @Test fun `strokeQuality - uncertain with fewer than 80 percent measured frames`() {
         val b = buildBoatFrame(frames(10) { it % 3 != 0 || it < 30 || it > 120 }, 0, Side.Left, W, H)
         val q = strokeQuality(b, times, 1.0, 2.0, 3.5)
         assertTrue(q.okFraction < 0.8)
         assertFalse(q.reliable)
     }
 
-    @Test fun `strokeQuality - onzeker als er rond catch of finish niets gemeten is`() {
+    @Test fun `strokeQuality - uncertain if nothing is measured around catch or finish`() {
         val b = buildBoatFrame(frames(10) { !(it in 26..35) }, 0, Side.Left, W, H)
         val q = strokeQuality(b, times, 1.0, 2.0, 3.5)
         assertFalse(q.nearEvents)
         assertFalse(q.reliable)
     }
 
-    @Test fun `hipMean-kader is nooit betrouwbaar gemarkeerd`() {
+    @Test fun `hipMean frame is never marked reliable`() {
         val q = strokeQuality(buildBoatFrame(frames(10) { false }, 0, Side.Left, W, H), times, 1.0, 2.0, 3.5)
         assertFalse(q.reliable)
         assertEquals(BoatKind.HipMean, q.source)
     }
 
-    @Test fun `hipMeanReference - gemiddelde over het venster null zonder heup`() {
+    @Test fun `hipMeanReference - mean over the window null without hip`() {
         val f = frames(5)
         val p = f[10].persons[0].smoothed.toMutableList()
         p[LM.leftHip] = Landmark(0.5, 0.5, 0.0, 0.0)
@@ -109,7 +109,7 @@ class BoatTest {
         assertNotNull(r[60])
     }
 
-    @Test fun `voet blijft vast in bootcoordinaten ondanks bootbeweging die het heupgemiddelde niet volgt`() {
+    @Test fun `foot stays fixed in boat coordinates despite boat motion that the hip mean does not follow`() {
         val f = frames(20)
         val b = buildBoatFrame(f, 0, Side.Left, W, H)
         val lm = legModel(f, 0, Side.Left, W, H, 0.5, DEFAULT_LEG_PARAMS, emptyList(), b)
@@ -119,7 +119,7 @@ class BoatTest {
         assertNotNull(lm.anchorInfo.estimate?.source)
     }
 
-    @Test fun `benenbijdrage in het hull-kader levert betrouwbare profielen`() {
+    @Test fun `leg contribution in the hull frame yields reliable profiles`() {
         val f = frames(20)
         val b = buildBoatFrame(f, 0, Side.Left, W, H)
         val cycles = List(6) { k -> Cycle(2.0 + k * 2.4, 2.0 + k * 2.4 + 1.0, 2.0 + (k + 1) * 2.4) }
@@ -134,7 +134,7 @@ class LegsTest {
     private val thigh = 100.0
     private val shank = 90.0
 
-    @Test fun `solveKnee - bereikbaar segmentlengtes kloppen en de knie ligt omhoog`() {
+    @Test fun `solveKnee - reachable segment lengths match and the knee points up`() {
         val hip = Pt(0.0, 0.0)
         val foot = Pt(150.0, 80.0)
         val (knee, reachable) = solveKnee(hip, foot, thigh, shank).let { it.knee to it.reachable }
@@ -146,7 +146,7 @@ class LegsTest {
         assertTrue(knee.y <= mirrorY)
     }
 
-    @Test fun `solveKnee - spiegelsymmetrisch te ver en te dichtbij`() {
+    @Test fun `solveKnee - mirror symmetric too far and too close`() {
         val hip = Pt(0.0, 0.0)
         val a = solveKnee(hip, Pt(120.0, 60.0), thigh, shank).knee
         val b = solveKnee(hip, Pt(-120.0, 60.0), thigh, shank).knee
@@ -161,7 +161,7 @@ class LegsTest {
         assertEquals(thigh, hypot(near.knee.x, near.knee.y), 1e-6)
     }
 
-    @Test fun `robustAnchor negeert uitschieters en geeft null bij lege invoer`() {
+    @Test fun `robustAnchor ignores outliers and returns null on empty input`() {
         val s = ArrayList<Pt>()
         for (i in 0 until 60) s.add(Pt(1 + 0.01 * sin(i.toDouble()), 2 + 0.01 * cos(i.toDouble())))
         s.add(Pt(40.0, -30.0)); s.add(Pt(-25.0, 50.0)); s.add(Pt(10.0, 10.0))
@@ -207,7 +207,7 @@ class LegsTest {
 
     private fun Frame.withPose(p: Pose) = frameOf(index, timeSec, p, boat)
 
-    @Test fun `legModel - vast voetpunt in de boot ondanks pan en ruis`() {
+    @Test fun `legModel - fixed foot point in the boat despite pan and noise`() {
         for (direction in intArrayOf(1, -1)) {
             val frames = rowerFrames(direction)
             frames.forEachIndexed { i, f ->
@@ -231,7 +231,7 @@ class LegsTest {
         }
     }
 
-    @Test fun `voet en onderbeen blijven aanwezig als de voetdetecties wegvallen`() {
+    @Test fun `foot and shank remain present when the foot detections drop out`() {
         val full = legModel(rowerFrames(1), 0, Side.Left, W, H, 0.5)
         val gap = rowerFrames(1)
         for (i in 200 until 350) {
@@ -248,7 +248,7 @@ class LegsTest {
         }
     }
 
-    @Test fun `een verloren roeier verbergt het been mee`() {
+    @Test fun `a lost rower hides the leg too`() {
         val frames = rowerFrames(1)
         for (i in 250 until 300) frames[i] = Frame(i, frames[i].timeSec, emptyList())
         val lm = legModel(frames, 0, Side.Left, W, H, 0.5)
@@ -256,11 +256,11 @@ class LegsTest {
         assertNotNull(lm.foot[249]); assertNotNull(lm.foot[300])
     }
 
-    @Test fun `zonder genoeg punten geen model`() {
+    @Test fun `without enough points no model`() {
         assertTrue(legModel(rowerFrames(1, 0.2), 0, Side.Left, W, H, 0.5).foot.all { it == null })
     }
 
-    // ---- polspoort ----
+    // ---- wrist gate ----
     private fun wristFrames(n: Int, wristAt: (Int) -> Triple<Double, Double, Double>, elbow: Boolean = false): List<Frame> = (0 until n).map { i ->
         val pose = blankPose(0.5, 0.5, 0.95)
         pose[LM.leftShoulder] = Landmark(0.5, 0.3, 0.0, 0.95)
@@ -272,7 +272,7 @@ class LegsTest {
         frameOf(i, i / 30.0, pose)
     }
 
-    @Test fun `polspoort - handen dicht bij de knie blijven geldig sprong en pols onder de knie niet`() {
+    @Test fun `wrist gate - hands close to the knee stay valid jump and wrist below the knee do not`() {
         assertTrue(wristPlausible(wristFrames(30, { Triple(0.6, 0.54, 0.95) }), 0, Side.Left, W, H, 0.5).all { it })
         val ok = wristPlausible(wristFrames(30, { i -> if (i == 10) Triple(0.9, 0.3, 0.95) else Triple(0.6, 0.5, 0.95) }), 0, Side.Left, W, H, 0.5)
         assertFalse(ok[10])
@@ -280,7 +280,7 @@ class LegsTest {
         assertTrue(wristPlausible(wristFrames(30, { Triple(0.6, 0.7, 0.95) }), 0, Side.Left, W, H, 0.5).none { it })
     }
 
-    @Test fun `pols via de onderarm - identiteitstoets en terugval`() {
+    @Test fun `wrist via the forearm - identity test and fallback`() {
         val gate = DEFAULT_WRIST_GATE.copy(forearmCheck = true)
         val f = wristFrames(40, { Triple(0.6, 0.62, 0.95) }, elbow = true)
         assertTrue(wristPlausible(f, 0, Side.Left, W, H, 0.5).none { it })
@@ -299,7 +299,7 @@ class LegsTest {
         assertNull(wristTrack(long, 0, Side.Left, W, H, 0.5, gate).pos[35])
     }
 
-    @Test fun `clampReach - harde grenzen voor de heup-voet-afstand`() {
+    @Test fun `clampReach - hard limits for the hip-foot distance`() {
         val hip = Pt(0.0, 0.0)
         val far = clampReach(hip, Pt(300.0, 400.0), 20.0, 100.0, Pt(0.0, 1.0))
         assertTrue(far.clamped)
@@ -313,7 +313,7 @@ class LegsTest {
         assertEquals(Pt(30.0, 40.0), ok.foot)
     }
 
-    @Test fun `slewLimit beperkt een sprong tot de maximale snelheid`() {
+    @Test fun `slewLimit limits a jump to the maximum speed`() {
         val out = slewLimit(listOf(0.0, 1.0, 2.0, 3.0, 4.0), listOf(Pt(0.0, 0.0), Pt(0.1, 0.0), Pt(5.0, 0.0), Pt(5.0, 0.0), null), Pt(0.0, 0.0), 0.3)
         assertEquals(0.1, out[1]!!.x, 1e-9)
         assertEquals(0.4, out[2]!!.x, 1e-9)
@@ -321,7 +321,7 @@ class LegsTest {
         assertNull(out[4])
     }
 
-    // ---- onmogelijk been door een fout bootkader ----
+    // ---- impossible leg due to a faulty boat frame ----
     private fun wrongFrames(seconds: Int, wrongSwing: Boolean): List<Frame> = (0 until seconds * FPS).map { i ->
         val t = i.toDouble() / FPS
         val pan = -30 * t
@@ -338,7 +338,7 @@ class LegsTest {
 
     private val catches = List(8) { 2 + it * 2.4 }
 
-    @Test fun `goed kader - hull blijft de bron geen terugval`() {
+    @Test fun `good frame - hull stays the source no fallback`() {
         val f = wrongFrames(20, false)
         val lm = legModel(f, 0, Side.Left, W, H, 0.5, DEFAULT_LEG_PARAMS, catches, buildBoatFrame(f, 0, Side.Left, W, H))
         assertTrue(lm.strokes.all { it.source == BoatKind.Hull && !it.uncertain })
@@ -346,7 +346,7 @@ class LegsTest {
         assertTrue(lm.clampedFraction < 0.05)
     }
 
-    @Test fun `fout kader - terugval op het heupgemiddelde voet nooit bij de heup of buiten bereik`() {
+    @Test fun `bad frame - fallback to the hip mean foot never at the hip or out of range`() {
         val f = wrongFrames(20, true)
         val b = buildBoatFrame(f, 0, Side.Left, W, H)
         val lm = legModel(f, 0, Side.Left, W, H, 0.5, DEFAULT_LEG_PARAMS, catches, b)
@@ -368,7 +368,7 @@ class LegsTest {
         assertTrue(noFb.strokes.all { it.source == BoatKind.Hull })
     }
 
-    @Test fun `assessedProfiles meldt per slag dat het voetanker op de terugval draait`() {
+    @Test fun `assessedProfiles reports per stroke that the foot anchor runs on the fallback`() {
         val cycles = catches.dropLast(1).mapIndexed { k, c -> Cycle(c, c + 1, catches[k + 1]) }
         val r = assessedProfiles(wrongFrames(20, true), 0, Side.Left, 1, W, H, 0.5, cycles)
         assertTrue(r.legs.strokes.isNotEmpty())

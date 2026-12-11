@@ -14,13 +14,13 @@ import nl.roeicoach.video.FrameRaster
 import kotlin.math.roundToLong
 
 /**
- * Image processing per video (shared by Android and iOS; the platform side supplies [FrameSource] and [PoseDetectorFactory]): decoderen op het analyseraster, per frame de uitsnede van de volgcamera (Roi uit :core) op volle
- * resolutie knippen, door MediaPipe halen en de landmarks terugzetten naar beeldcoördinaten. Zelfde keten als
- * lab/src/pose/videoAnalysis.ts (zonder romp-volgen), met twee uitbreidingen voor identiteit:
- *  - ziet MediaPipe in de uitsnede meerdere personen (ploeg), dan telt de persoon het dichtst bij de vorige positie, niet de grootste;
- *  - is de roeier 10 beelden achtereen kwijt, dan volgt elke 10 beelden een herdetectie op een ruimere uitsnede rond de laatste positie
- *    (na 30 beelden op het volledige beeld) en blijft het kader daarna op de persoon die er het dichtst bij ligt. De verlies-episodes
- *    worden geteld en eerlijk getoond.
+ * Image processing per video (shared by Android and iOS; the platform side supplies [FrameSource] and [PoseDetectorFactory]): decoding on the analysis grid, per frame cutting the crop of the follow camera (Roi from :core) at full
+ * resolution, running it through MediaPipe and mapping the landmarks back to image coordinates. Same chain as
+ * lab/src/pose/videoAnalysis.ts (without hull tracking), with two extensions for identity:
+ *  - if MediaPipe sees several persons in the crop (crew), the person closest to the previous position counts, not the largest;
+ *  - if the rower is lost for 10 frames in a row, a re-detection follows every 10 frames on a wider crop around the last position
+ *    (after 30 frames on the full image) and the frame then stays on the person closest to it. The loss episodes
+ *    are counted and shown honestly.
  */
 object RiderExtractor {
     const val FPS = 30.0
@@ -37,11 +37,11 @@ object RiderExtractor {
         startSec: Double = 0.0,
         fps: Double = FPS,
         preferGpu: Boolean = false,
-        /** Getikt bootpunt (voetenbord of boeg), genormaliseerd in het getoonde beeld op het beeld waar de analyse begint; null = overgeslagen. */
+        /** Tapped boat point (foot stretcher or bow), normalised in the displayed image on the frame where the analysis starts; null = skipped. */
         footTap: Pt? = null,
-        /** Romp-volgen aan (standaard); uit alleen voor vergelijkingen. */
+        /** Hull tracking on (default); off only for comparisons. */
         hullTracking: Boolean = true,
-        /** Automatisch bootpunt (zie [AutoFoot]): zaait na de eerste halen zelf een puntvolger; wordt alleen gebruikt zonder getikt punt. */
+        /** Automatic boat point (see [AutoFoot]): seeds a point follower itself after the first strokes; only used without a tapped point. */
         autoFoot: Boolean = false,
         hullStride: HullStep.Stride = HullStep.Stride.Every,
         onProgress: (done: Int, total: Int) -> Unit,
@@ -69,10 +69,10 @@ object RiderExtractor {
                     decoder.decodeRaster(fps, startSec) { i, pts, frame ->
                         currentCoroutineContext().ensureActive()
                         decW = frame.width; decH = frame.height
-                        // tijdstempel in ms op het nominale raster, strikt oplopend (vereist door MediaPipe in VIDEO-modus)
+                        // timestamp in ms on the nominal grid, strictly increasing (required by MediaPipe in VIDEO mode)
                         val step = f.process(frame, pts, (FrameRaster.nominalTimeSec(i, fps) * 1000).roundToLong())
                         if (step.stopped) throw LostTooLong()
-                        // pixelstap: romp en getikt bootpunt, met de pose van dit beeld als hint (heup, romplengte, lichaamsomlijning)
+                        // pixel step: hull and tapped boat point, with the pose of this frame as hint (hip, trunk length, body outline)
                         val hs = hullStep?.step(frame, hintFromPose(step.chosen, vw, vh, pts))
                         hs?.fillPrev?.let { fp -> frames.lastIndex.takeIf { it >= 0 }?.let { k -> val p = frames[k]; frames[k] = RawFrame(p.index, p.timeSec, p.persons, p.rois, fp, p.tap) } }
                         frames.add(RawFrame(i, pts, listOfNotNull(step.chosen), listOf(PersonRoi(0, step.usedRoi)), hs?.boat, hs?.tap))
@@ -83,7 +83,7 @@ object RiderExtractor {
                 }
             }
         } finally {
-            // PersonFollower sluit zichzelf via use
+            // PersonFollower closes itself via use
         }
         val f = follower!!
         val elapsed = (MonoClock.nanoTime() / 1_000_000) - started
@@ -107,8 +107,8 @@ object RiderExtractor {
     }
 
     /**
-     * Parameters van de app: de standaardwaarden uit :core (handmethode, zoals de lab-UI). De cyclusmethode (heup- en kniehoek) is
-     * per clip wisselend beter of slechter (J07 beter, J06 veel slechter, zie README), dus geen standaard.
+     * Parameters of the app: the default values from :core (hand method, like the lab UI). The cycle method (hip and knee angle) is
+     * better or worse depending on the clip (J07 better, J06 much worse, see README), so not the default.
      */
     val PARAMS = DEFAULT_PARAMS
 }

@@ -7,7 +7,7 @@ class FrameRasterTest {
     @Test
     fun frameCount() {
         assertEquals(767, FrameRaster.frameCount(25.580311, 30.0))
-        assertEquals(30, FrameRaster.frameCount(1.0, 30.0)) // 30.000000000004 mag niet naar 29 afronden
+        assertEquals(30, FrameRaster.frameCount(1.0, 30.0)) // 30.000000000004 must not round down to 29
         assertEquals(0, FrameRaster.frameCount(0.0, 30.0))
     }
 
@@ -22,7 +22,7 @@ class FrameRasterTest {
         assertEquals(-1, FrameRaster.frameIndexAt(doubleArrayOf(), 1.0))
     }
 
-    /** Bronframes precies op het raster (30 fps): rasterframe i hoort bij bronframe i, geen duplicaten of gaten. */
+    /** Source frames exactly on the grid (30 fps): grid frame i belongs to source frame i, no duplicates or gaps. */
     @Test
     fun mapperExactGrid() {
         val fps = 30.0
@@ -36,7 +36,7 @@ class FrameRasterTest {
         assertEquals((0 until n).toList(), assigned.toList())
     }
 
-    /** Variabele framerate (29,92 fps bron, 30 fps raster): af en toe hoort een bronframe bij twee rasterframes of wordt er een overgeslagen. */
+    /** Variable frame rate (29.92 fps source, 30 fps grid): now and then a source frame belongs to two grid frames or one is skipped. */
     @Test
     fun mapperVariableFrameRate() {
         val fps = 30.0
@@ -48,17 +48,17 @@ class FrameRasterTest {
         val assigned = IntArray(count) { -1 }
         for (k in 1 until n) for (i in m.indicesBefore(pts[k])) assigned[i] = k - 1
         for (i in m.remaining()) assigned[i] = n - 1
-        // elk rasterframe een bronframe, niet aflopend, en het bronframe is nooit later dan het raster (+ marge)
+        // every grid frame a source frame, non-decreasing, and the source frame is never later than the grid (+ margin)
         for (i in 0 until count) {
             assertEquals(true, assigned[i] >= 0)
             assertEquals(true, pts[assigned[i]] <= i / fps + FrameRaster.SEEK_EPSILON_SEC + 1e-9)
             if (i > 0) assertEquals(true, assigned[i] >= assigned[i - 1])
         }
-        // 30 rasterframes op 29 bronframes: precies één bronframe wordt dubbel getoond
+        // 30 grid frames on 29 source frames: exactly one source frame is shown twice
         assertEquals(1, assigned.toList().groupBy { it }.count { it.value.size == 2 })
     }
 
-    /** Het eerste frame begint iets na 0 (pts 0,0117): rasterframes ervoor worden aan het eerste frame gekoppeld. */
+    /** The first frame starts slightly after 0 (pts 0.0117): grid frames before it are mapped to the first frame. */
     @Test
     fun mapperStartOffset() {
         val m = RasterMapper(30.0, 5)

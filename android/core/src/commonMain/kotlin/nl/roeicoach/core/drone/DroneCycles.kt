@@ -1,5 +1,5 @@
-// Correspondeert met lab/src/drone/cycles.ts: slagen uit een riemhoekreeks, SPM, timing t.o.v. de slag, symmetrie, koers.
-// Reeksen zijn DoubleArray; NaN = niet gemeten (in het lab: null).
+// Corresponds to lab/src/drone/cycles.ts: strokes from an oar angle series, SPM, timing relative to the stroke, symmetry, heading.
+// Series are DoubleArray; NaN = not measured (in the lab: null).
 package nl.roeicoach.core.drone
 
 import nl.roeicoach.core.roundHalfUp
@@ -12,7 +12,7 @@ data class CycleParams(val minSwingDeg: Double = 25.0, val smoothSec: Double = 0
 }
 
 object DroneCycles {
-    /** Vul gaten (NaN) lineair op tot `maxGapSec`. */
+    /** Fill gaps (NaN) linearly up to `maxGapSec`. */
     fun fillGaps(times: DoubleArray, sig: DoubleArray, maxGapSec: Double): DoubleArray {
         val out = sig.copyOf()
         var i = 0
@@ -64,7 +64,7 @@ object DroneCycles {
         return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2
     }
 
-    /** Zigzag-extrema met hysterese, daarna samenvoegen van catches die dichter dan `minPeriodSec` op elkaar liggen. Adaptief: tweede ronde met de helft van de mediane boog. */
+    /** Zigzag extrema with hysteresis, then merging of catches closer together than `minPeriodSec`. Adaptive: second round with half the median arc. */
     fun detectStrokes(times: DoubleArray, angle: DoubleArray, p: CycleParams = CycleParams.DEFAULT): List<OarStroke> {
         val first = detectStrokesOnce(times, angle, p)
         val med = median(first.map { it.arcDeg })
@@ -85,7 +85,7 @@ object DroneCycles {
         // kind: 0 = min, 1 = max
         val extK = ArrayList<Int>()
         val extKind = ArrayList<Int>()
-        var mode = 0 // 0 unknown, 1 zoek max (na min), 2 zoek min (na max)
+        var mode = 0 // 0 unknown, 1 look for max (after min), 2 look for min (after max)
         var kMin = 0
         var kMax = 0
         for (k in 1 until v.size) {
@@ -116,14 +116,14 @@ object DroneCycles {
         return out
     }
 
-    /** SPM uit de mediane catch-tot-catch-periode. */
+    /** SPM from the median catch-to-catch period. */
     fun spmFromStrokes(strokes: List<OarStroke>): Double? {
         val per = strokes.mapNotNull { it.periodSec }.filter { it > 0 }
         val m = median(per) ?: return null
         return 60 / m
     }
 
-    /** Timing van een plaats t.o.v. de slagroeier (ms, positief = later). */
+    /** Timing of a seat relative to the stroke rower (ms, positive = later). */
     fun timingVsStroke(stroke: List<OarStroke>, seat: List<OarStroke>): List<SeatTiming> {
         val res = ArrayList<SeatTiming>()
         stroke.forEachIndexed { i, s ->
@@ -160,7 +160,7 @@ object DroneCycles {
         return HeadingStats(ms.mean, ms.sd, (v.maxOrNull()!! - v.minOrNull()!!), maxRate)
     }
 
-    /** RMS-verschil tussen links en rechts op gelijke tijdstippen (alleen waar beide gemeten zijn). */
+    /** RMS difference between left and right at equal times (only where both are measured). */
     fun symmetryRmsDeg(a: DoubleArray, b: DoubleArray): Symmetry? {
         val d = ArrayList<Double>()
         for (i in a.indices) if (!a[i].isNaN() && !b[i].isNaN()) d.add(a[i] - b[i])
@@ -169,7 +169,7 @@ object DroneCycles {
         return Symmetry(sqrt(d.sumOf { it * it } / d.size), m, d.size)
     }
 
-    /** Onafhankelijke SPM uit de autocorrelatie van de hoekreeks (1,2 tot 6 s); null bij te weinig data. */
+    /** Independent SPM from the autocorrelation of the angle series (1.2 to 6 s); null if there is too little data. */
     fun spmAutocorr(angle: DoubleArray, fps: Double, minSec: Double = 1.2, maxSec: Double = 6.0): Double? {
         val n = angle.size
         val vals = angle.filter { !it.isNaN() }
@@ -191,7 +191,7 @@ object DroneCycles {
             r.add(v)
             if (v > best) best = v
         }
-        // eerste lokale top die minstens 90% van het maximum haalt (anders wint bij een zuivere reeks soms een veelvoud van de periode)
+        // first local peak that reaches at least 90% of the maximum (otherwise a multiple of the period sometimes wins on a clean series)
         var bestL = 0
         for (k in 1 until r.size - 1) if (best > 0 && r[k] >= 0.9 * best && r[k] >= r[k - 1] && r[k] >= r[k + 1]) { bestL = l0 + k; break }
         return if (bestL != 0) 60.0 / (bestL / fps) else null

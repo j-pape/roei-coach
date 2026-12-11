@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.Test
 
 class YuvCropTest {
-    /** Frame 8x4 met neutrale chroma en luma = 16 + 10 * x (beperkt bereik). */
+    /** Frame 8x4 with neutral chroma and luma = 16 + 10 * x (limited range). */
     private fun frame(w: Int = 8, h: Int = 4, rowStride: Int = 8, bt709: Boolean = false): YuvFrame {
         val y = ByteArray(rowStride * h)
         for (r in 0 until h) for (c in 0 until w) y[r * rowStride + c] = (16 + 10 * c).toByte()
@@ -21,8 +21,8 @@ class YuvCropTest {
         val out = IntArray(8 * 4)
         YuvCrop.cropToArgb(frame(), Roi(0.0, 0.0, 1.0, 1.0), 0, 8, 4, out)
         val px = IntArray(8) { out[it] and 0xFF }
-        for (i in 1 until 8) assertEquals(true, px[i] > px[i - 1], "luma moet oplopen: ${px.toList()}")
-        // neutrale chroma = grijs: r == g == b
+        for (i in 1 until 8) assertEquals(true, px[i] > px[i - 1], "luma must increase: ${px.toList()}")
+        // neutral chroma = grey: r == g == b
         for (p in out) {
             assertEquals((p shr 16) and 0xFF, (p shr 8) and 0xFF)
             assertEquals((p shr 8) and 0xFF, p and 0xFF)
@@ -32,7 +32,7 @@ class YuvCropTest {
     @Test
     fun cropSelectsRegion() {
         val out = IntArray(2 * 2)
-        // rechterhelft: luma 56..86; linkerhelft: 16..46
+        // right half: luma 56..86; left half: 16..46
         YuvCrop.cropToArgb(frame(), Roi(0.5, 0.0, 0.5, 1.0), 0, 2, 2, out)
         val left = IntArray(4)
         YuvCrop.cropToArgb(frame(), Roi(0.0, 0.0, 0.5, 1.0), 0, 2, 2, left)
@@ -50,23 +50,23 @@ class YuvCropTest {
 
     @Test
     fun rotation90MapsRampToVertical() {
-        // bron 8x4 met oplopende luma naar rechts; 90 graden kloksgewijs: links in de bron wordt bovenin het getoonde beeld
-        // (bron links = x 0 -> getoond y = 0 ... klopt met displayToSource: sx = v, dus getoonde v loopt mee met de luma)
+        // source 8x4 with luma increasing to the right; 90 degrees clockwise: left in the source becomes the top of the displayed image
+        // (source left = x 0 -> displayed y = 0 ... matches displayToSource: sx = v, so displayed v follows the luma)
         val out = IntArray(4 * 8)
         YuvCrop.cropToArgb(frame(), Roi(0.0, 0.0, 1.0, 1.0), 90, 4, 8, out)
         val col = IntArray(8) { out[it * 4] and 0xFF }
-        for (i in 1 until 8) assertEquals(true, col[i] > col[i - 1], "luma moet naar beneden oplopen: ${col.toList()}")
+        for (i in 1 until 8) assertEquals(true, col[i] > col[i - 1], "luma must increase downward: ${col.toList()}")
     }
 
-    /** Pariteit van de snelle crop met het referentie-algoritme op een gestructureerd frame, voor alle rotaties, op-/neerschalen en beide kleurmatrices. */
+    /** Parity of the fast crop with the reference algorithm on a structured frame, for all rotations, up-/downscaling and both colour matrices. */
     @Test
     fun fastCropMatchesReference() {
         val w = 64; val h = 48
         val yb = ByteArray(w * h)
-        // zachte structuur i.p.v. ruis, zodat bilineair zinvol is
+        // smooth structure instead of noise, so that bilinear makes sense
         for (r in 0 until h) for (c in 0 until w) yb[r * w + c] = (16 + ((c * 3 + r * 2) % 200)).toByte()
         val cwid = w / 2; val chei = h / 2
-        // zachte chroma (zoals echte beelden): de snelle versie gebruikt de dichtstbijzijnde chroma-sample
+        // smooth chroma (like real images): the fast version uses the nearest chroma sample
         val ub = ByteArray(cwid * chei) { (100 + (it % cwid) + (it / cwid)).toByte() }
         val vb = ByteArray(cwid * chei) { (120 + (it % cwid) / 2 - (it / cwid) / 2).toByte() }
         for (bt709 in listOf(false, true)) for (full in listOf(false, true)) {
@@ -91,15 +91,15 @@ class YuvCropTest {
         assertEquals(255.0, o[0], 0.01); assertEquals(255.0, o[1], 0.01); assertEquals(255.0, o[2], 0.01)
         YuvCrop.yuvToRgb(16.0, 128.0, 128.0, true, false, o)
         assertEquals(0.0, o[0], 0.01)
-        // BT.601 rood: Y 81, U 90, V 240 (beperkt bereik)
+        // BT.601 red: Y 81, U 90, V 240 (limited range)
         YuvCrop.yuvToRgb(81.0, 90.0, 240.0, false, false, o)
         assertEquals(255.0, o[0], 3.0); assertEquals(0.0, o[1], 3.0); assertEquals(0.0, o[2], 3.0)
     }
 
     /**
-     * De plane-indeling van een CameraX-ImageProxy (YUV_420_888 van een telefoonsensor): Y met rij-padding, U en V halfresolutie met pixelStride 2
-     * (geinterleaved NV21/NV12: de V-plane begint 1 byte voor/na de U-plane), een cropRect-offset en rotatie 0, 90, 180 en 270.
-     * De snelle crop moet hier hetzelfde geven als het referentie-algoritme.
+     * The plane layout of a CameraX ImageProxy (YUV_420_888 from a phone sensor): Y with row padding, U and V at half resolution with pixelStride 2
+     * (interleaved NV21/NV12: the V plane starts 1 byte before/after the U plane), a cropRect offset and rotation 0, 90, 180 and 270.
+     * The fast crop must give the same here as the reference algorithm.
      */
     @Test
     fun cameraXLayoutMatchesReference() {
@@ -107,13 +107,13 @@ class YuvCropTest {
         val yb = ByteArray(rowY * h)
         for (r in 0 until h) for (c in 0 until w) yb[r * rowY + c] = (16 + ((c * 3 + r * 5) % 200)).toByte()
         val chei = h / 2; val cwid = w / 2
-        // NV21: V,U,V,U... ; de U-plane (pixelStride 2) wijst op de oneven bytes, de V-plane op de even
+        // NV21: V,U,V,U... ; the U plane (pixelStride 2) points at the odd bytes, the V plane at the even ones
         val uv = ByteArray(rowC * chei)
         for (r in 0 until chei) for (c in 0 until cwid) {
             uv[r * rowC + 2 * c] = (110 + c + r).toByte()          // V
             uv[r * rowC + 2 * c + 1] = (120 + c / 2 - r / 2).toByte() // U
         }
-        val ub = ByteArray(uv.size - 1); uv.copyInto(ub, 0, 1, 1 + ub.size)   // U-plane = vanaf byte 1, 1 byte korter
+        val ub = ByteArray(uv.size - 1); uv.copyInto(ub, 0, 1, 1 + ub.size)   // U plane = from byte 1, 1 byte shorter
         val vb = uv.copyOf()
         val f = YuvFrame(w, h, 0, 0, yb, rowY, 1, ub, rowC, 2, vb, rowC, 2, false, true)
         for (rot in listOf(0, 90, 180, 270)) for ((roi, ow, oh) in listOf(Triple(Roi(0.3, 0.2, 0.25, 0.4), 90, 120), Triple(Roi(0.5, 0.3, 0.4, 0.3), 128, 96))) {

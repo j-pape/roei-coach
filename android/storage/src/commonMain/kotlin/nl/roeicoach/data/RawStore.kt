@@ -21,20 +21,20 @@ import okio.BufferedSource
 import okio.FileSystem
 import okio.Path
 
-/** Ruwe per-frame-analyse met de GPS-punten, zoals ze uit de beeldverwerking komen (de invoer van de rekenkern in :core). */
+/** Raw per-frame analysis with the GPS points, as they come out of the video processing (the input of the calculation core in :core). */
 class RawBundle(val raw: RawExtraction, val gps: List<GpsPoint>)
 
 /**
- * De volledige per-frame-uitkomst van een analyse als gecomprimeerd JSON-bestand (`.json.gz`) naast de database. Het bevat de ruwe landmarks van de
- * roeier (33 punten per beeld), de romp- en bootpunt-metingen en het volgkader: alles wat de rekenkern uit :core nodig heeft. Heropenen leest dit
- * bestand en draait alleen de rekenkern (seconden); de video hoeft niet opnieuw door het model. Positie 6 decimalen (genormaliseerd: < 0,003 px op
- * 1080p), zichtbaarheid 4, bootmeting 3. Formaat: `roei-coach-session-raw`, schemaVersion 1.
+ * The complete per-frame outcome of an analysis as a compressed JSON file (`.json.gz`) next to the database. It contains the raw landmarks of the
+ * rower (33 points per frame), the hull and boat-point measurements and the tracking frame: everything the calculation core in :core needs. Reopening reads this
+ * file and only runs the calculation core (seconds); the video does not have to go through the model again. Position 6 decimals (normalised: < 0.003 px on
+ * 1080p), visibility 4, boat measurement 3. Format: `roei-coach-session-raw`, schemaVersion 1.
  */
 object RawStore {
     const val FORMAT = "roei-coach-session-raw"
     const val SCHEMA = 1
 
-    /** Schrijft het bestand als gzip via een tijdelijk bestand en een hernoeming. */
+    /** Writes the file as gzip via a temporary file and a rename. */
     fun write(fs: FileSystem, file: Path, b: RawBundle) = fs.writeGzipAtomic(file) { write(it, b) }
 
     fun write(out: BufferedSink, b: RawBundle) {
@@ -107,7 +107,7 @@ object RawStore {
         val frames = ArrayList<RawFrame>()
         r.beginObject()
         while (r.hasNext()) when (r.nextName()) {
-            "schemaVersion" -> { val v = r.nextInt(); require(v <= SCHEMA) { "onbekende schemaVersion $v" } }
+            "schemaVersion" -> { val v = r.nextInt(); require(v <= SCHEMA) { "unknown schemaVersion $v" } }
             "video" -> {
                 var w = 0; var h = 0; var rot = 0; var dur = 0.0; var mime = ""; var hint = 30.0
                 r.beginObject()
@@ -152,7 +152,7 @@ object RawStore {
         r.endObject()
         r.close()
         val raw = RawExtraction(
-            requireNotNull(video) { "video ontbreekt" }, fps, frames, roi, elapsedMs, detected, startSec, dw, dh, cmin, cmax, lost, refound, timing, stopped,
+            requireNotNull(video) { "video missing" }, fps, frames, roi, elapsedMs, detected, startSec, dw, dh, cmin, cmax, lost, refound, timing, stopped,
             foot, footAuto, reseeds, tapLabel, tapScale,
         )
         return RawBundle(raw, gps)

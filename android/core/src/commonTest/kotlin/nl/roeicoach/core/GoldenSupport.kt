@@ -13,9 +13,9 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlin.math.abs
 
-// ---- JSON-hulpjes ----
+// ---- JSON helpers ----
 
-operator fun JsonElement.get(key: String): JsonElement = jsonObject[key] ?: error("sleutel '$key' ontbreekt")
+operator fun JsonElement.get(key: String): JsonElement = jsonObject[key] ?: error("key '$key' missing")
 fun JsonElement.opt(key: String): JsonElement? = (this as? JsonObject)?.get(key)?.takeIf { it !is JsonNull }
 fun JsonElement.arr(): JsonArray = jsonArray
 fun JsonElement.dbl(): Double = (this as JsonPrimitive).double
@@ -66,7 +66,7 @@ object Golden {
     fun variant(p: AnalysisParams, method: StrokeMethod, legModel: LegModelKind): AnalysisParams =
         p.copy(strokes = p.strokes.copy(method = method, cycle = p.strokes.cycle.copy(legModel = legModel)))
 
-    /** Frames uit het `input`-blok: ruwe landmarks (x, y, zichtbaarheid; z = 0) en het romp-volgresultaat. */
+    /** Frames from the `input` block: raw landmarks (x, y, visibility; z = 0) and the hull tracking result. */
     fun rawFrames(input: JsonElement): List<RawFrame> = input["frames"].arr().map { f ->
         val boat = f.opt("boat")?.arr()?.let { BoatSample(it[0].dbl(), it[1].dbl(), it[2].int() == 1, it[3].int()) }
         val persons = f["persons"].arr().map { p ->
@@ -77,11 +77,11 @@ object Golden {
         RawFrame(f["i"].int(), f["t"].dbl(), persons, null, boat, tap)
     }
 
-    /** Het getikte voetpunt (volledig-frame-pixels) uit het `input`-blok, of null als de clip geen bootpunt-metingen heeft. */
+    /** The tapped foot point (full-frame pixels) from the `input` block, or null if the clip has no boat-point measurements. */
     fun footTap(input: JsonElement): Pt? = input.opt("footTap")?.let { Pt(it["x"].dbl(), it["y"].dbl()) }
 }
 
-/** Eén vergeleken grootheid: aantal vergelijkingen, grootste afwijking en aantal overschrijdingen van de tolerantie. */
+/** One compared quantity: number of comparisons, largest deviation and number of tolerance violations. */
 class Quantity(val name: String, val tolerance: String) {
     var n = 0
     var maxDev = 0.0
@@ -94,16 +94,16 @@ class Quantity(val name: String, val tolerance: String) {
         if (examples.size < 4) examples.add(msg)
     }
 
-    fun line(): String = "${name.padEnd(34)} n=${n.toString().padEnd(7)} maxafw=${sci(maxDev, 3).padEnd(10)} tol=${tolerance.padEnd(16)} ${if (fails == 0) "OK" else "FAALT ($fails)"}"
+    fun line(): String = "${name.padEnd(34)} n=${n.toString().padEnd(7)} maxdev=${sci(maxDev, 3).padEnd(10)} tol=${tolerance.padEnd(16)} ${if (fails == 0) "OK" else "FAILS ($fails)"}"
 }
 
-/** Verzamelt vergelijkingen per clip; het rapport (`text()`) wordt door de tests geprint. */
+/** Collects comparisons per clip; the report (`text()`) is printed by the tests. */
 class GoldenReport(val clip: String) {
     val quantities = LinkedHashMap<String, Quantity>()
 
     fun q(name: String, tolerance: String): Quantity = quantities.getOrPut(name) { Quantity(name, tolerance) }
 
-    /** |a - b| <= abs + rel*|b|, afwijking gedeeld door `scale` (bijv. romplengte). */
+    /** |a - b| <= abs + rel*|b|, deviation divided by `scale` (e.g. trunk length). */
     fun num(q: Quantity, where: String, actual: Double?, expected: Double?, abs: Double, rel: Double = 0.0, scale: Double = 1.0) {
         q.n++
         if (actual == null || expected == null) {
@@ -113,7 +113,7 @@ class GoldenReport(val clip: String) {
         if (actual.isNaN() && expected.isNaN()) return
         val dev = abs(actual - expected) / scale
         if (dev > q.maxDev) { q.maxDev = dev; q.maxAt = where }
-        if (!(dev <= abs + rel * abs(expected) / scale)) q.fail("$where: $actual != $expected (afw ${sci(dev, 3)})")
+        if (!(dev <= abs + rel * abs(expected) / scale)) q.fail("$where: $actual != $expected (dev ${sci(dev, 3)})")
     }
 
     fun exact(q: Quantity, where: String, actual: Any?, expected: Any?) {
@@ -121,7 +121,7 @@ class GoldenReport(val clip: String) {
         if (actual != expected) q.fail("$where: $actual != $expected")
     }
 
-    fun failures(prefix: String): List<String> = quantities.values.filter { it.name.startsWith(prefix) && it.fails > 0 }.flatMap { q -> listOf("${q.name}: ${q.fails} afwijkingen") + q.examples.map { "   $it" } }
+    fun failures(prefix: String): List<String> = quantities.values.filter { it.name.startsWith(prefix) && it.fails > 0 }.flatMap { q -> listOf("${q.name}: ${q.fails} deviations") + q.examples.map { "   $it" } }
 
     fun text(prefix: String? = null): String =
         quantities.values.filter { prefix == null || it.name.startsWith(prefix) }.joinToString("\n") { it.line() }

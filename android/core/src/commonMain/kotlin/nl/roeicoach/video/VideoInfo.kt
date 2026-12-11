@@ -1,8 +1,8 @@
 package nl.roeicoach.video
 
-/** Eigenschappen van de video zoals de coach hem ziet (na rotatie). */
+/** Properties of the video as the coach sees it (after rotation). */
 class VideoInfo(
-    /** Afmetingen van het getoonde beeld (na rotatie). */
+    /** Dimensions of the displayed image (after rotation). */
     val width: Int,
     val height: Int,
     val rotation: Int,

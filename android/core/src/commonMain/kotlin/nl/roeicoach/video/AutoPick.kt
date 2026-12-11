@@ -1,11 +1,11 @@
 package nl.roeicoach.video
 
 /**
- * Beslist of de app de roeier zelf mag kiezen of de coach moet tikken. De app gokt niet: alleen bij precies één persoon die groot
- * genoeg is staat de keuze vast; bij meerdere personen (ploeg, andere boten, toeschouwers), een kleine persoon of niets vragen we een tik.
+ * Decides whether the app may choose the rower itself or the coach has to tap. The app does not guess: only with exactly one person who is large
+ * enough is the choice fixed; with several people (crew, other boats, spectators), a small person or nothing we ask for a tap.
  */
 object AutoPick {
-    /** Een gevonden persoon: midden van de romp (genormaliseerd) en romplengte (schouder-heup) als fractie van de beeldhoogte. */
+    /** A found person: centre of the trunk (normalised) and trunk length (shoulder-hip) as a fraction of the image height. */
     class Candidate(val x: Double, val y: Double, val torsoFracOfHeight: Double)
 
     enum class NeedsTapReason { NoPerson, Multiple, Small }
@@ -15,7 +15,7 @@ object AutoPick {
         class NeedsTap(val reason: NeedsTapReason) : Decision
     }
 
-    /** Minimale romplengte (fractie van de beeldhoogte) waarbij detectie op het volledige beeld betrouwbaar genoeg is (roeier ver weg = klein). */
+    /** Minimum trunk length (fraction of the image height) at which detection on the full image is reliable enough (rower far away = small). */
     const val MIN_TORSO_FRACTION = 0.05
 
     fun decide(candidates: List<Candidate>): Decision = when {

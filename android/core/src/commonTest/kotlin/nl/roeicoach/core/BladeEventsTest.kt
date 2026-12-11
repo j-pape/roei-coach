@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// Spiegel van lab/tests/strokeEvents.test.ts, plus de fixture uit lab/eval/blade-fixture.mjs (echte handhoogte van J06, verwachte events uit de lab-implementatie).
+// Mirror of lab/tests/strokeEvents.test.ts, plus the fixture from lab/eval/blade-fixture.mjs (real hand height of J06, expected events from the lab implementation).
 
 private const val FRAME = 1.0 / 30
 
@@ -19,19 +19,19 @@ class BladeEventsTest {
         h
     }
 
-    @Test fun `fixture J06 komt overeen met de lab-implementatie`() {
+    @Test fun `fixture J06 matches the lab implementation`() {
         val anchors = StrokeResult(BladeFixture.anchorCatches.map { ev(it) }, BladeFixture.anchorFinishes.map { ev(it) }, emptyList())
         val res = refineStrokeEvents(BladeFixture.times, BladeFixture.handHeight, anchors, DEFAULT_PARAMS.strokes)
         assertEquals(BladeFixture.expectedCatches.size, res.catches.size)
         assertEquals(BladeFixture.expectedFinishes.size, res.finishes.size)
         res.catches.forEachIndexed { i, c -> assertTrue(abs(c.timeSec - BladeFixture.expectedCatches[i]) <= 1e-4, "catch $i: ${c.timeSec} vs ${BladeFixture.expectedCatches[i]}") }
         res.finishes.forEachIndexed { i, f -> assertTrue(abs(f.timeSec - BladeFixture.expectedFinishes[i]) <= 1e-4, "finish $i: ${f.timeSec} vs ${BladeFixture.expectedFinishes[i]}") }
-        // en de events zijn echt verplaatst (ruim meer dan een frame t.o.v. het anker)
+        // and the events really moved (well over one frame relative to the anchor)
         assertTrue(abs(res.catches[1].timeSec - BladeFixture.anchorCatches[1]) > 5 * FRAME)
         for (s in res.strokes) assertTrue(s.finishTimeSec > s.catchTimeSec && s.nextCatchTimeSec > s.finishTimeSec)
     }
 
-    @Test fun `zet catch en finish op de grootste stijg- en daalsnelheid`() {
+    @Test fun `puts catch and finish at the greatest rise and fall speed`() {
         val t = 2.4
         val trueC = List(5) { 2 + it * t }
         val trueF = trueC.map { it + 0.8 }
@@ -48,13 +48,13 @@ class BladeEventsTest {
         }
     }
 
-    @Test fun `zonder handhoogte blijven de events ongemoeid`() {
+    @Test fun `without hand height the events are left alone`() {
         val anchors = StrokeResult(listOf(ev(2.25), ev(4.65)), listOf(ev(3.07)), emptyList())
         val res = refineStrokeEvents(List(300) { it / 30.0 }, List(300) { null }, anchors, DEFAULT_PARAMS.strokes)
         assertTrue(res === anchors)
     }
 
-    @Test fun `terugval op het anker bij een verstoorde volgorde`() {
+    @Test fun `fallback to the anchor with a disturbed order`() {
         val times = List(16 * 30) { it / 30.0 }
         val h = handHeight(listOf(4.95), listOf(4.7), times)
         val anchors = StrokeResult(listOf(ev(5.0)), listOf(ev(5.2)), emptyList())
@@ -62,12 +62,12 @@ class BladeEventsTest {
         assertTrue(res.finishes[0].timeSec > res.catches[0].timeSec)
     }
 
-    @Test fun `handHeightSeries is de polshoogte boven de heup in romplengtes`() {
+    @Test fun `handHeightSeries is the wrist height above the hip in trunk lengths`() {
         val pose = List(LANDMARK_COUNT) { Landmark(0.5, 0.5, 0.0, 0.0) }.toMutableList()
         val idx = sideIndices(Side.Left)
-        pose[idx.shoulder] = Landmark(0.5, 0.3, 0.0, 0.9) // 0,2 * 720 = 144 px boven de heup
+        pose[idx.shoulder] = Landmark(0.5, 0.3, 0.0, 0.9) // 0.2 * 720 = 144 px above the hip
         pose[idx.hip] = Landmark(0.5, 0.5, 0.0, 0.9)
-        pose[idx.wrist] = Landmark(0.6, 0.4, 0.0, 0.9) // 72 px boven de heup
+        pose[idx.wrist] = Landmark(0.6, 0.4, 0.0, 0.9) // 72 px above the hip
         val low = pose.toMutableList().also { it[idx.wrist] = Landmark(0.6, 0.4, 0.0, 0.2) }
         val frames = listOf(Frame(0, 0.0, listOf(PersonFrame(pose, pose))), Frame(1, 0.033, listOf(PersonFrame(low, low))), Frame(2, 0.066, emptyList()))
         val h = handHeightSeries(frames, 0, Side.Left, 1280.0, 720.0, 0.5)
@@ -76,7 +76,7 @@ class BladeEventsTest {
         assertEquals(null, h[2])
     }
 
-    @Test fun `standaard blijft HAND_EXTREMA en is de keten dan ongewijzigd`() {
+    @Test fun `by default HAND_EXTREMA stays and the chain is then unchanged`() {
         assertEquals(EventDefinition.HAND_EXTREMA, DEFAULT_PARAMS.strokes.eventDefinition)
         val raw = makeRowerFrames(24.0, 1, durationSec = 20.0)
         val size = VideoSize(1280.0, 720.0)
@@ -87,7 +87,7 @@ class BladeEventsTest {
         assertEquals(a.strokes, b.strokes)
     }
 
-    @Test fun `BLADE in de keten geeft geordende halen met hetzelfde tempo en cycle blijft ongemoeid`() {
+    @Test fun `BLADE in the chain gives ordered strokes with the same tempo and cycle is left alone`() {
         val raw = makeRowerFrames(24.0, 1, durationSec = 20.0)
         val size = VideoSize(1280.0, 720.0)
         val a = analyse(raw, size, DEFAULT_PARAMS).derived.strokes

@@ -8,12 +8,12 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Golden-test van de OFFLINE-modus (opgenomen video, zonder romp-volgen zoals de app): de Kotlin-kern moet op dezelfde invoer dezelfde uitvoer
- * geven als het lab (`offline`-blok in de golden data, zie lab/eval/golden.mjs). De LIVE-modus (causaal, standaardparameters) wordt door
- * `GoldenTest` gedekt; samen dekken ze beide modi.
+ * Golden test of the OFFLINE mode (recorded video, without hull tracking as in the app): the Kotlin core must give the same output on the same input
+ * as the lab (`offline` block in the golden data, see lab/eval/golden.mjs). The LIVE mode (causal, default parameters) is covered by
+ * `GoldenTest`; together they cover both modes.
  */
 class GoldenOfflineTest {
-    // Eén test per clip (voorheen een dynamische container met één dynamische test per clip).
+    // One test per clip (previously a dynamic container with one dynamic test per clip).
     @Test fun offlineJ03() = check("J03")
     @Test fun offlineJ06() = check("J06")
     @Test fun offlineJ07() = check("J07")
@@ -27,7 +27,7 @@ class GoldenOfflineTest {
         val mv = base.signals.minVisibility
         val off = doc["offline"]
         val mp = paramsForMode(AnalysisMode.Offline, base)
-        // zoals de app: met romp- en bootpunt-metingen (de pixelstap zelf is niet in :core-golden, wel de uitkomst per frame)
+        // like the app: with hull and boat-point measurements (the pixel step itself is not in :core-golden, but the result per frame is)
         val raw = Golden.rawFrames(doc["input"])
         val tapPoint = Golden.footTap(doc["input"])
         val frames = smoothFrames(raw, mp.analysis.smoothing)
@@ -53,7 +53,7 @@ class GoldenOfflineTest {
         compareStrokes(dHand.strokes, off["strokes"]["hand"], "$id hand")
         compareStrokes(dCycle.strokes, off["strokes"]["cycle"], "$id cycle")
 
-        // beenmodel en beoordeling met de offline-parameters
+        // leg model and assessment with the offline parameters
         val cycles = dCycle.strokes.strokes.map { Cycle(it.catchTimeSec, it.finishTimeSec, it.nextCatchTimeSec) }
         assertEquals(off["cycles"].arr().size, cycles.size)
         val assessed = assessedProfiles(frames, 0, tr.side, tr.direction, w, h, mv, cycles, mp.analysis.boat, mp.segments, mp.legs, tapPoint)
@@ -92,7 +92,7 @@ class GoldenOfflineTest {
         val es = exp["strokes"].arr()
         assertEquals(ec.size, mine.catches.size, "$label catches")
         assertEquals(ef.size, mine.finishes.size, "$label finishes")
-        assertEquals(es.size, mine.strokes.size, "$label halen")
+        assertEquals(es.size, mine.strokes.size, "$label strokes")
         mine.catches.forEachIndexed { i, e -> assertEquals(ec[i]["t"].dbl(), e.timeSec, 1e-6, "$label catch $i") }
         mine.finishes.forEachIndexed { i, e -> assertEquals(ef[i]["t"].dbl(), e.timeSec, 1e-6, "$label finish $i") }
         mine.strokes.forEachIndexed { i, s ->
@@ -105,7 +105,7 @@ class GoldenOfflineTest {
 
     @Test
     fun edgeShiftFixesFirstStrokeLegsOnJ06() {
-        // J06: in LIVE-modus is haal 1 voor het been onzeker (heupgemiddelde aan de rand vertekend); offline niet
+        // J06: in LIVE mode stroke 1 is uncertain for the leg (hip mean biased at the edge); not offline
         val doc = Golden.load("J06")
         val w = doc["video"]["width"].dbl()
         val h = doc["video"]["height"].dbl()
@@ -121,8 +121,8 @@ class GoldenOfflineTest {
             val a = assessedProfiles(frames, 0, tr.side, tr.direction, w, h, base.signals.minVisibility, cycles, mp.analysis.boat, mp.segments, mp.legs)
             return a.legs.strokes.first().uncertain
         }
-        assertTrue(uncertainFirst(AnalysisMode.Live), "live: haal 1 onzeker (aanleiding van de coach-observatie)")
-        assertTrue(!uncertainFirst(AnalysisMode.Offline), "offline: haal 1 betrouwbaar")
+        assertTrue(uncertainFirst(AnalysisMode.Live), "live: stroke 1 uncertain (reason for the coach observation)")
+        assertTrue(!uncertainFirst(AnalysisMode.Offline), "offline: stroke 1 reliable")
     }
 
     @Test

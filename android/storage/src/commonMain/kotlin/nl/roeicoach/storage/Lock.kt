@@ -1,6 +1,6 @@
 package nl.roeicoach.storage
 
-/** Een herbetreedbare slot voor schrijvers die vanaf meerdere threads worden aangeroepen (zijspoor): `synchronized` op de JVM en Android, `NSRecursiveLock` op iOS. */
+/** A reentrant lock for writers called from multiple threads (sidecar): `synchronized` on the JVM and Android, `NSRecursiveLock` on iOS. */
 expect class Lock() {
     fun <T> withLock(block: () -> T): T
 }

@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.Test
 
-/** Gelijk aan lab/tests/legsExtension.test.ts: plateau-detectie, terugval, het afkappen van de benen en de aandelen. */
+/** Equal to lab/tests/legsExtension.test.ts: plateau detection, fallback, cutting off the legs and the shares. */
 class LegsExtensionTest {
     private val fps = 30.0
     private val per = 2.5

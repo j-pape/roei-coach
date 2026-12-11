@@ -37,9 +37,9 @@ import nl.roeicoach.core.pairStrokes
 import nl.roeicoach.core.seatSignals
 import nl.roeicoach.core.PhaseCalibrations
 
-/** Per haal van de slag en per andere plaats: timing en kentallen t.o.v. de slag, met de uitspraken (nooit stellig per haal). */
+/** Per stroke of the stroke seat and per other seat: timing and metrics relative to the stroke seat, with the statements (never definitive per stroke). */
 class CrewStroke(
-    /** Index van de gekoppelde haal van de plaats; null = geen partner binnen 0,4 s. */
+    /** Index of the linked stroke of the seat; null = no partner within 0.4 s. */
     val paired: Int?,
     val timing: StrokeTiming,
     val metrics: CrewStrokeMetrics,
@@ -52,44 +52,44 @@ class CrewSeatResult(
     val index: Int,
     val result: AnalysisResult,
     val signals: SeatSignals,
-    /** Alleen voor plaatsen na de slag. */
+    /** Only for seats after the stroke seat. */
     val strokes: List<CrewStroke>,
     val catchSummary: CrewSessionSummary?,
     val finishSummary: CrewSessionSummary?,
-    /** Gemiddelde SPM (robuust) van de plaats over de halen met een SPM. */
+    /** Mean SPM (robust) of the seat over the strokes that have an SPM. */
     val meanSpm: Double?,
     val detectedFraction: Double,
-    /** Per haal van de slag: de plaats is in het venster van de haal (0,5 s voor de catch tot de volgende catch) in minstens 90% van de beelden gevolgd. */
+    /** Per stroke of the stroke seat: the seat is tracked in at least 90% of the frames in the window of the stroke (0.5 s before the catch up to the next catch). */
     val covered: List<Boolean> = emptyList(),
-    /** Beelden die door de ploegregels zijn geweigerd (andere persoon, buiten de slag, gekruiste volgorde). */
+    /** Frames rejected by the crew rules (other person, outside the stroke seat, crossed order). */
     val vetoedFrames: Int,
-    /** Mediaan over de betrouwbare halen van de plaatsingstijd (catch) en uitdraaitijd (finish), gemeten op het handvat (geen blad), in ms. Alleen informatief. */
+    /** Median over the reliable strokes of the placement time (catch) and extraction time (finish), measured at the handle (not the blade), in ms. Informational only. */
     val placementMs: Double? = null,
     val extractionMs: Double? = null,
-    /** Kentallen, O-diagram (gemiddelde van de eigen gekozen halen, `selectStrokes` volgens dezelfde regels als bij één roeier) en volgorde-timing van deze plaats. */
+    /** Metrics, O-diagram (mean of the own selected strokes, `selectStrokes` by the same rules as for a single rower) and sequence timing of this seat. */
     val derived: SessionDerived? = null,
-    /** Kant van de riem (5c); `None` = skullen. */
+    /** Side of the oar (5c); `None` = sculling. */
     val oar: OarSide = OarSide.None,
     /**
-     * De riem hangt aan de van de camera afgekeerde kant (zie `armsBiased`; 6.1: de hele groep van deze plaats): alleen heup en romp tellen mee in de timing en uitspraken
-     * zijn hoogstens "mogelijk"; segmenten, O-diagram, web, handvat- en armgetallen en plaatsings-/uitdraaitijd zijn "niet te beoordelen vanaf deze kant" (niet berekend).
+     * The oar hangs on the side facing away from the camera (see `armsBiased`; 6.1: the whole group of this seat): only hip and trunk count in the timing and statements
+     * are at most "possible"; segments, O-diagram, web, handle and arm numbers and placement/extraction time are "cannot be assessed from this side" (not computed).
      */
     val armsBiased: Boolean = false,
-    /** Index in `CrewResult.groups` van de groep (zelfde kant van de riem) waartoe deze plaats hoort. */
+    /** Index in `CrewResult.groups` of the group (same oar side) this seat belongs to. */
     val group: Int = 0,
-    /** Per haal van de slag: verschil per segment t.o.v. de slag (null = geen partner, geen uitspraak of niet betrouwbaar); alleen voor plaatsen na de slag. */
+    /** Per stroke of the stroke seat: difference per segment relative to the stroke seat (null = no partner, no statement or not reliable); only for seats after the stroke seat. */
     val segments: List<CrewSegmentDiff?> = emptyList(),
-    /** Sessie-niveau per segmentgebeurtenis, sleutel `CrewResult.segKey(metric, segment)`; nooit stellig. */
+    /** Session level per segment event, key `CrewResult.segKey(metric, segment)`; never definitive. */
     val segmentSummaries: Map<String, CrewSessionSummary> = emptyMap(),
 ) {
-    /** Zelfde als [armsBiased]: de plaats hangt aan de van de camera afgekeerde kant (alleen heup en romp). */
+    /** Same as [armsBiased]: the seat hangs on the side facing away from the camera (only hip and trunk). */
     val farSide: Boolean get() = armsBiased
 }
 
-/** Referentie voor de tijdlijn en de samenvatting: de slag ("de slag is de waarheid") of de mediaan van de hele ploeg ("slag wijkt af van de rest"). */
+/** Reference for the timeline and the summary: the stroke seat ("the stroke seat is the truth") or the median of the whole crew ("stroke seat deviates from the rest"). */
 enum class CrewReference { Stroke, Crew }
 
-/** Uitspraken per haal en sessie-niveau van één plaats t.o.v. een gekozen referentie; nooit stellig per haal. */
+/** Statements per stroke and session level of one seat relative to a chosen reference; never definitive per stroke. */
 class SeatTimeline(
     val catchRows: List<CrewStatement>,
     val finishRows: List<CrewStatement>,
@@ -99,12 +99,12 @@ class SeatTimeline(
     val verdict: nl.roeicoach.core.CrewVerdict get() = nl.roeicoach.core.crewVerdict(catchSummary, finishSummary)
 }
 
-/** Segmentgebeurtenissen: start en piek van de drive en de recover. */
+/** Segment events: start and peak of the drive and the recovery. */
 enum class SegMetric(val id: String) { DriveOnset("driveOnset"), DrivePeak("drivePeak"), RecoveryOnset("recoveryOnset"), RecoveryPeak("recoveryPeak") }
 
 /**
- * Een groep roeiers met de riem aan dezelfde kant (6.1) en wat alleen voor die groep geldt: de gecalibreerde haalmarkeringen van de referentieplaats (de "slag" van de groep:
- * de achterste plaats) en of die haal betrouwbaar is, en de offsets per plaats en haal t.o.v. die referentie. Skullen: één groep met de slag als referentie.
+ * A group of rowers with the oar on the same side (6.1) and what applies only to that group: the calibrated stroke markers of the reference seat (the "stroke" of the group:
+ * the rearmost seat) and whether that stroke is reliable, and the offsets per seat and stroke relative to that reference. Sculling: one group with the stroke seat as reference.
  */
 class CrewGroupResult(
     val group: CrewGroup,
@@ -115,15 +115,15 @@ class CrewGroupResult(
     val refSeat: Int get() = group.refSeat
     val far: Boolean get() = group.far
     val oar: OarSide get() = group.oar
-    /** Ploeggemiddelde (mediaan) alleen vanaf drie roeiers in de groep. */
+    /** Crew mean (median) only from three rowers in the group. */
     val hasMedian: Boolean get() = group.hasMedian
-    /** Een groep van één roeier heeft niets om mee te vergelijken. */
+    /** A group of one rower has nothing to compare with. */
     val comparable: Boolean get() = group.comparable
-    /** Offsets (ms) per gebeurtenis: `[sleutel][plaats in de groep][haal]`; de referentieplaats is overal 0 in een betrouwbare haal. Basis voor het ploeggemiddelde van de groep. */
+    /** Offsets (ms) per event: `[key][seat in the group][stroke]`; the reference seat is 0 everywhere in a reliable stroke. Basis for the crew mean of the group. */
     internal var offsets: Map<String, List<List<Double?>>> = emptyMap()
 }
 
-/** Ploeguitkomst: per groep roeiers (zelfde kant van de riem) is de achterste plaats de waarheid; de andere plaatsen van de groep worden er per haal mee vergeleken. */
+/** Crew outcome: per group of rowers (same oar side) the rearmost seat is the truth; the other seats of the group are compared with it per stroke. */
 class CrewResult(
     val fileName: String,
     val seats: List<CrewSeatResult>,
@@ -132,35 +132,35 @@ class CrewResult(
     val direction: Int,
 ) {
     val stroke: CrewSeatResult get() = seats[0]
-    /** Boordroeien: de kant van de riem verschilt per plaats (anders skullen: één groep). */
+    /** Sweep rowing: the oar side differs per seat (otherwise sculling: one group). */
     val sweep: Boolean get() = seats.any { it.oar != OarSide.None }
-    /** Haalmarkeringen en betrouwbaarheid van de groep van de slag (plaats 0); bij skullen die van de hele ploeg. */
+    /** Stroke markers and reliability of the group of the stroke seat (seat 0); with sculling those of the whole crew. */
     val strokeCycles: List<Cycle> get() = groups[0].cycles
     val strokeReliable: List<Boolean> get() = groups[0].reliable
     fun groupOf(seat: Int): CrewGroupResult = groups[seats[seat].group]
     fun isGroupRef(seat: Int): Boolean = groupOf(seat).refSeat == seat
 
-    /** "slag wijkt af van de rest": in de groep liggen minstens twee andere plaatsen allemaal duidelijk (>= 60 ms, zelfde teken) aan dezelfde kant van de referentie. */
+    /** "stroke seat deviates from the rest": in the group at least two other seats all lie clearly (>= 60 ms, same sign) on the same side of the reference. */
     fun isOutlier(g: CrewGroupResult): Boolean {
         val meds = g.seats.filter { it != g.refSeat }.mapNotNull { k -> val s = seats[k]; listOfNotNull(s.catchSummary, s.finishSummary).filter { it.kind != CrewSessionKind.None && it.medianMs != null }.map { it.medianMs!! }.takeIf { it.isNotEmpty() }?.let { crewMedian(it) } }
         return meds.size >= 2 && (meds.all { it >= 60 } || meds.all { it <= -60 })
     }
     val strokeIsOutlier: Boolean get() = isOutlier(groups[0])
 
-    /** Totaaloordeel per plaats t.o.v. de referentie van de groep (zie `crewVerdict`). */
+    /** Overall judgement per seat relative to the reference of the group (see `crewVerdict`). */
     fun verdict(seat: Int): nl.roeicoach.core.CrewVerdict = nl.roeicoach.core.crewVerdict(seats[seat].catchSummary, seats[seat].finishSummary)
 
-    /** Ploeggemiddelde is pas zinvol vanaf drie roeiers in de groep: de mediaan van twee is geen "rest". */
+    /** A crew mean only makes sense from three rowers in the group: the median of two is not a "rest". */
     fun hasCrewReference(g: CrewGroupResult): Boolean = g.hasMedian
-    /** Skullen (één groep): ploeggemiddelde vanaf drie plaatsen. */
+    /** Sculling (one group): crew mean from three seats. */
     val hasCrewReference: Boolean get() = groups.any { it.hasMedian }
 
     private val timelines = HashMap<Pair<CrewReference, Int>, SeatTimeline?>()
 
     /**
-     * Tijdlijn van een plaats t.o.v. de gekozen referentie, binnen de eigen groep (6.1: nooit tussen groepen). Referentie slag: de plaatsen na de referentie van de groep (de referentie
-     * zelf: null). Referentie ploeg: elke plaats van de groep, ook de referentie, t.o.v. de mediaan van de groep per haal, alleen als de groep minstens drie roeiers heeft (anders
-     * valt het terug op de referentieplaats); dezelfde uitsprakenregels (nooit stellig per haal, sessie met de marges; aan de afgekeerde kant hoogstens "mogelijk").
+     * Timeline of a seat relative to the chosen reference, within the own group (6.1: never between groups). Reference stroke seat: the seats after the reference of the group (the reference
+     * itself: null). Reference crew: every seat of the group, including the reference, relative to the median of the group per stroke, only if the group has at least three rowers (otherwise
+     * it falls back to the reference seat); the same statement rules (never definitive per stroke, session with the margins; on the far side at most "possible").
      */
     fun timeline(ref: CrewReference, k: Int): SeatTimeline? = timelines.getOrPut(ref to k) {
         val g = groupOf(k)
@@ -183,10 +183,10 @@ class CrewResult(
         }
     }
 
-    /** Totaaloordeel van een plaats t.o.v. de gekozen referentie. */
+    /** Overall judgement of a seat relative to the chosen reference. */
     fun verdict(ref: CrewReference, k: Int): nl.roeicoach.core.CrewVerdict = timeline(ref, k)?.verdict ?: nl.roeicoach.core.CrewVerdict.Uncertain
 
-    /** Dezelfde "slag wijkt af van de rest" als `isOutlier`, maar t.o.v. de mediaan van de groep: de referentie zelf ligt in catch en finish duidelijk (>= 60 ms, zelfde teken) naast de mediaan. */
+    /** The same "stroke seat deviates from the rest" as `isOutlier`, but relative to the median of the group: the reference itself lies clearly (>= 60 ms, same sign) beside the median in catch and finish. */
     fun deviatesFromMedian(g: CrewGroupResult): Boolean {
         if (!g.hasMedian) return false
         val t = timeline(CrewReference.Crew, g.refSeat) ?: return false
@@ -199,9 +199,9 @@ class CrewResult(
         fun segKey(m: SegMetric, s: SegmentName) = "${m.id}.${s.id}"
 
         /**
-         * `oar`: kant van de riem per plaats (boordroeien); leeg of te kort = skullen. 6.1: de plaatsen worden per kant van de riem in groepen verdeeld (`crewGroups`) en de timing,
-         * de uitspraken en de consistentie worden alleen binnen een groep bepaald, t.o.v. de achterste plaats van de groep. Een groep aan de van de camera afgekeerde kant gebruikt
-         * alleen heup en romp, geeft hoogstens "mogelijk" en laat segmenten, O-diagram, web, handvat- en armgetallen weg ("niet te beoordelen vanaf deze kant").
+         * `oar`: oar side per seat (sweep rowing); empty or too short = sculling. 6.1: the seats are divided into groups per oar side (`crewGroups`) and the timing,
+         * the statements and the consistency are determined only within a group, relative to the rearmost seat of the group. A group on the side facing away from the camera uses
+         * only hip and trunk, gives at most "possible" and omits segments, O-diagram, web, handle and arm numbers ("cannot be assessed from this side").
          */
         fun compute(fileName: String, raw: CrewRaw, baseParams: AnalysisParams, mode: AnalysisMode = AnalysisMode.Live, oar: List<OarSide> = emptyList(), riderHeightCm: Int? = null): CrewResult {
             val results = raw.seats.map { AnalysisResult.compute(fileName, it, baseParams, mode) }
@@ -231,9 +231,9 @@ class CrewResult(
             val groupResults = groups.mapIndexed { gi, g ->
                 val far = g.far
                 val rr = results[g.refSeat]
-                // de referentie van de groep: haalmarkeringen en betrouwbaarheid van de achterste plaats van de groep (bij skullen de slag)
+                // the reference of the group: stroke markers and reliability of the rearmost seat of the group (with sculling the stroke seat)
                 val cycles = rr.cycles.map { calibrateCycle(it, cal) }
-                // gaten: een haal waarin een plaats minder dan 90% van de beelden is gevolgd krijgt voor die plaats "geen uitspraak"
+                // gaps: a stroke in which a seat was tracked in less than 90% of the frames gets "no statement" for that seat
                 fun coveredBy(r: AnalysisResult): List<Boolean> = cycles.map { c ->
                     val fs = r.raw.frames.filter { it.timeSec >= c.catchSec - 0.5 && it.timeSec <= c.nextCatchSec }
                     fs.isNotEmpty() && fs.count { it.persons.isNotEmpty() } >= 0.9 * fs.size
@@ -242,14 +242,14 @@ class CrewResult(
                 val refRel = cycles.indices.map { rr.assessed?.profiles?.getOrNull(it)?.quality?.reliable == true && cover.getValue(g.refSeat)[it] }
                 val rt = rr.track
                 val refSig = if (rt != null) seatSignals(rr.frames, rt.personIndex, rt.side, dir, w, h, mv, boat) else null
-                // offsets per plaats (positie in de groep) en haal voor het ploeggemiddelde van de groep (de referentie is 0 in een betrouwbare haal)
+                // offsets per seat (position in the group) and stroke for the crew mean of the group (the reference is 0 in a reliable stroke)
                 val offs = HashMap<String, List<MutableList<Double?>>>()
                 for (key in listOf("catch", "finish", "catchTurn", "finishTurn")) offs[key] = List(g.seats.size) { MutableList<Double?>(cycles.size) { null } }
                 g.seats.forEachIndexed { pos, k ->
                     val r = results[k]
                     val frac = r.raw.frames.count { it.persons.isNotEmpty() }.toDouble() / maxOf(1, r.raw.frames.size)
                     val spm = r.strokeList.map { it.spmRobust }.filter { !it.isNaN() }.let { if (it.isEmpty()) null else it.sum() / it.size }
-                    // niet te beoordelen vanaf deze kant: geen handvat-, segment-, O-diagram- en web-uitkomsten
+                    // cannot be assessed from this side: no handle, segment, O-diagram and web outcomes
                     val kPlacement = if (far) null else handleTiming(r, "placementMs")
                     val kExtraction = if (far) null else handleTiming(r, "extractionMs")
                     val kDerived = if (far) null else derived[k]
@@ -265,7 +265,7 @@ class CrewResult(
                     val seatCycles = r.cycles.map { calibrateCycle(it, cal) }
                     val pair = pairStrokes(cycles, seatCycles)
                     val rows = cycles.mapIndexed { i, cy ->
-                        // aan de afgekeerde kant (de hele groep): de pols telt niet mee in de timing, heup en romp wel
+                        // on the far side (the whole group): the wrist is not counted in the timing, hip and trunk are
                         val t = crewGroupTiming(refSig, sig, cy, far)
                         val j = pair[i]
                         val seatRel = j != null && cover.getValue(k)[i] && r.assessed?.profiles?.getOrNull(j)?.quality?.reliable == true
@@ -275,7 +275,7 @@ class CrewResult(
                             crewStatement(CrewStatementInput(t.finish.lagSec?.times(1000), refRel[i] && j != null && cover.getValue(k)[i])),
                         )
                     }
-                    // sessie: alleen halen met een betrouwbare referentie-haal, een partner en een meting; afgekeerd: hoogstens "mogelijk"
+                    // session: only strokes with a reliable reference stroke, a partner and a measurement; far side: at most "possible"
                     fun session(sel: (CrewStroke) -> Double?, turn: (CrewStroke) -> Double?): CrewSessionSummary {
                         val ok = rows.filterIndexed { i, s -> refRel[i] && s.paired != null && cover.getValue(k)[i] && sel(s) != null }
                         return crewGroupSummary(ok.map { sel(it)!! * 1000 }, ok.mapNotNull { turn(it)?.times(1000) }, far)
@@ -289,7 +289,7 @@ class CrewResult(
                             offs.getValue("finishTurn")[pos][i] = st.timing.finish.turnSec?.times(1000)
                         }
                     }
-                    // verschil per segment: het eigen cyclusprofiel van elke plaats (benen = heup t.o.v. de eigen bootreferentie), op de gemeenschappelijke tijdas; niet aan de afgekeerde kant
+                    // difference per segment: the own cycle profile of each seat (legs = hip relative to the own boat reference), on the common time axis; not on the far side
                     val segs = if (far) emptyList() else cycles.indices.map { i ->
                         val j = pair[i] ?: return@map null
                         val a = derived[g.refSeat].strokes.getOrNull(i)

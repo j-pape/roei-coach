@@ -7,8 +7,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Eén gedecodeerd videoframe als YUV 4:2:0 (planen met eigen rij- en pixelstap, zoals MediaCodec ze geeft).
- * `width`/`height` = zichtbaar gebied (bronbeeld vóór rotatie), `cropLeft`/`cropTop` = begin daarvan in de planen.
+ * One decoded video frame as YUV 4:2:0 (planes with their own row and pixel stride, as MediaCodec delivers them).
+ * `width`/`height` = visible area (source image before rotation), `cropLeft`/`cropTop` = start of it in the planes.
  */
 class YuvFrame(
     val width: Int,
@@ -18,18 +18,18 @@ class YuvFrame(
     val y: ByteArray, val yRowStride: Int, val yPixelStride: Int,
     val u: ByteArray, val uRowStride: Int, val uPixelStride: Int,
     val v: ByteArray, val vRowStride: Int, val vPixelStride: Int,
-    /** Kleurmatrix: BT.709 (HD) of BT.601, beperkt (16..235) of vol bereik. */
+    /** Colour matrix: BT.709 (HD) or BT.601, limited (16..235) or full range. */
     val bt709: Boolean,
     val fullRange: Boolean,
 )
 
 /**
- * Knipt het kader (genormaliseerd in het getoonde beeld) op volle bronresolutie uit het frame en schaalt het naar `outW x outH` (ARGB).
- * Bilineair; bij verkleinen wordt per uitvoerpixel gemiddeld over maximaal 4x4 deelpunten (anders aliasing). Dit vervangt
- * `canvas.drawImage(video, roi..., 0, 0, w, h)` uit het lab.
+ * Crops the frame (normalised in the displayed image) at full source resolution out of the frame and scales it to `outW x outH` (ARGB).
+ * Bilinear; when shrinking, each output pixel is averaged over at most 4x4 sub-samples (otherwise aliasing). This replaces
+ * `canvas.drawImage(video, roi..., 0, 0, w, h)` from the lab.
  */
 object YuvCrop {
-    /** Traag referentie-algoritme (Double per deelpunt); alleen voor tests (pariteit met `cropToArgb`). */
+    /** Slow reference algorithm (Double per sub-sample); only for tests (parity with `cropToArgb`). */
     fun cropToArgbReference(f: YuvFrame, roi: Roi, rotation: Int, outW: Int, outH: Int, out: IntArray) {
         val rect = CropTransform.sourceRect(roi, f.width, f.height, rotation)
         val rw = rect[2] - rect[0]
@@ -44,7 +44,7 @@ object YuvCrop {
                 var r = 0.0; var g = 0.0; var b = 0.0
                 for (sy in 0 until sub) {
                     for (sx in 0 until sub) {
-                        // punt in het getoonde beeld (genormaliseerd binnen het kader), dan naar bronpixels
+                        // point in the displayed image (normalised within the frame), then to source pixels
                         val du = (ox + (sx + 0.5) / sub) / outW
                         val dv = (oy + (sy + 0.5) / sub) / outH
                         val u = roi.x + du * roi.w
@@ -60,7 +60,7 @@ object YuvCrop {
                         val px = nx * f.width - 0.5
                         val py = ny * f.height - 0.5
                         val yy = sample(f.y, f.yRowStride, f.yPixelStride, f.cropLeft, f.cropTop, f.width, f.height, px, py)
-                        // chroma: halve resolutie, middelpunt van chroma-sample (cx, cy) ligt op luma (2cx + 0.5, 2cy + 0.5)
+                        // chroma: half resolution, centre of chroma sample (cx, cy) lies at luma (2cx + 0.5, 2cy + 0.5)
                         val cx = (px - 0.5) / 2
                         val cy = (py - 0.5) / 2
                         val uu = sample(f.u, f.uRowStride, f.uPixelStride, f.cropLeft / 2, f.cropTop / 2, (f.width + 1) / 2, (f.height + 1) / 2, cx, cy)
@@ -77,12 +77,12 @@ object YuvCrop {
 
 
     /**
-     * Zeer snelle versie voor het gewone geval (geen verkleining, rotatie 0 of 180): luma bilineair, chroma dichtstbijzijnde sample (de chroma
-     * heeft toch halve resolutie), alles in gehele getallen en per rij vooraf berekend. Valt anders terug op [cropToArgbGeneral].
+     * Very fast version for the common case (no shrinking, rotation 0 or 180): luma bilinear, chroma nearest sample (the chroma
+     * has half resolution anyway), everything in integers and precomputed per row. Otherwise falls back to [cropToArgbGeneral].
      */
     /**
-     * True als [cropToArgb] voor deze invoer in het trage algemene pad (supersampling, 4-16 deelpunten per pixel) belandt: bij verkleinen
-     * (de bron-uitsnede is groter dan de uitvoer) tenzij `allowAlias` het snelle pad toestaat tot [ALIAS_MAX_SCALE] x verkleinen.
+     * True if [cropToArgb] ends up in the slow general path (supersampling, 4-16 sub-samples per pixel) for this input: when shrinking
+     * (the source crop is larger than the output) unless `allowAlias` allows the fast path up to [ALIAS_MAX_SCALE] x shrinking.
      */
     fun usesGeneralPath(f: YuvFrame, roi: Roi, rotation: Int, outW: Int, outH: Int, allowAlias: Boolean = false): Boolean {
         val rect = CropTransform.sourceRect(roi, f.width, f.height, rotation)
@@ -91,19 +91,19 @@ object YuvCrop {
         return scale > 1.0 && !(allowAlias && scale <= ALIAS_MAX_SCALE)
     }
 
-    /** Tot deze verkleiningsfactor mag de snelle crop zonder supersampling werken (live): enige aliasing, maar 10-20 x sneller dan het algemene pad. */
+    /** Up to this shrink factor the fast crop may work without supersampling (live): some aliasing, but 10-20 x faster than the general path. */
     const val ALIAS_MAX_SCALE = 3.0
 
     fun cropToArgb(f: YuvFrame, roi: Roi, rotation: Int, outW: Int, outH: Int, out: IntArray, allowAlias: Boolean = false) {
         val rect = CropTransform.sourceRect(roi, f.width, f.height, rotation)
         val rot = ((rotation % 360) + 360) % 360
-        // bij 90/270 loopt de bronbreedte mee met de getoonde hoogte en omgekeerd
+        // at 90/270 the source width follows the displayed height and vice versa
         val scale = if (rot == 90 || rot == 270) max((rect[2] - rect[0]) / outH, (rect[3] - rect[1]) / outW) else max((rect[2] - rect[0]) / outW, (rect[3] - rect[1]) / outH)
         if (scale > 1.0 && !(allowAlias && scale <= ALIAS_MAX_SCALE)) { cropToArgbGeneral(f, roi, rotation, outW, outH, out); return }
         if (rot == 90 || rot == 270) { cropToArgbRotated(f, roi, rot == 270, outW, outH, out, allowAlias); return }
         val flip = rot == 180
         val w = f.width; val h = f.height
-        // kolomtabellen: luma x0/x1/gewicht en chroma-offset
+        // column tables: luma x0/x1/weight and chroma offset
         val xo0 = IntArray(outW); val xo1 = IntArray(outW); val xf = IntArray(outW); val xc = IntArray(outW)
         for (ox in 0 until outW) {
             val u = roi.x + (ox + 0.5) / outW * roi.w
@@ -156,16 +156,16 @@ object YuvCrop {
 
 
     /**
-     * Snelle versie voor 90 en 270 graden (geen verkleining): de uitsnede wordt eerst in bronrichting gemaakt met het snelle pad voor rotatie 0
-     * (zelfde kolom- en rijtabellen, alleen opeenvolgende geheugentoegang) en daarna getransponeerd naar het getoonde beeld. Nodig omdat een camera die in
-     * een andere stand dan de sensor wordt gehouden (CameraX `rotationDegrees` 90 of 270) anders in het trage algemene pad belandde.
-     * 90: getoond (u, v) = bron (nx = v, ny = 1 - u); 270: nx = 1 - v, ny = u.
+     * Fast version for 90 and 270 degrees (no shrinking): the crop is first made in source orientation with the fast path for rotation 0
+     * (same column and row tables, only sequential memory access) and then transposed to the displayed image. Needed because a camera held in
+     * a different orientation than the sensor (CameraX `rotationDegrees` 90 or 270) otherwise ended up in the slow general path.
+     * 90: displayed (u, v) = source (nx = v, ny = 1 - u); 270: nx = 1 - v, ny = u.
      */
     private fun cropToArgbRotated(f: YuvFrame, roi: Roi, r270: Boolean, outW: Int, outH: Int, out: IntArray, allowAlias: Boolean) {
         val n = outW * outH
         val s = scratchInts(n)
         val src = if (r270) Roi(1 - (roi.y + roi.h), roi.x, roi.h, roi.w) else Roi(roi.y, 1 - (roi.x + roi.w), roi.h, roi.w)
-        // bronbeeld-uitsnede: breedte outH (loopt mee met de getoonde rij), hoogte outW (loopt mee met de getoonde kolom)
+        // source image crop: width outH (follows the displayed row), height outW (follows the displayed column)
         cropToArgb(f, src, 0, outH, outW, s, allowAlias)
         if (!r270) {
             for (oy in 0 until outH) { var o = oy * outW; for (ox in 0 until outW) out[o++] = s[(outW - 1 - ox) * outH + oy] }
@@ -175,9 +175,9 @@ object YuvCrop {
     }
 
     /**
-     * Snelle versie van [cropToArgbReference] (zelfde resultaat binnen enkele kleurniveaus): de bronpositie per uitvoerkolom en -rij wordt
-     * eenmalig berekend (de afbeelding is gescheiden: hoogstens kolom- en rij-afhankelijk, ook bij 90/270 graden), bilineaire gewichten en
-     * kleurconversie in gehele getallen (8 bit), geen allocaties per pixel. Bij verkleinen: gemiddelde over `sub` x `sub` deelpunten.
+     * Fast version of [cropToArgbReference] (same result within a few colour levels): the source position per output column and row is
+     * computed once (the mapping is separable: at most column- and row-dependent, also at 90/270 degrees), bilinear weights and
+     * colour conversion in integers (8 bit), no allocations per pixel. When shrinking: average over `sub` x `sub` sub-samples.
      */
     fun cropToArgbGeneral(f: YuvFrame, roi: Roi, rotation: Int, outW: Int, outH: Int, out: IntArray) {
         val rect = CropTransform.sourceRect(roi, f.width, f.height, rotation)
@@ -187,10 +187,10 @@ object YuvCrop {
         val swap = rot == 90 || rot == 270
         val cw = (f.width + 1) / 2
         val ch = (f.height + 1) / 2
-        // per deelpunt-index en per uitvoerkolom (u-richting) en -rij (v-richting): bronpositie langs de x-as of y-as van het bronbeeld
+        // per sub-sample index and per output column (u direction) and row (v direction): source position along the x or y axis of the source image
         val nU = outW
         val nV = outH
-        // plan voor de x-rol en y-rol: lengte nXr / nYr (afhankelijk van rotatie)
+        // plan for the x role and y role: length nXr / nYr (depending on rotation)
         val nXr = if (swap) nV else nU
         val nYr = if (swap) nU else nV
         class Axis(n: Int, size: Int, csize: Int) {
@@ -198,7 +198,7 @@ object YuvCrop {
             val c0 = IntArray(n * sub); val c1 = IntArray(n * sub); val cf = IntArray(n * sub)
             val size = size; val csize = csize
             fun set(i: Int, p: Double) {
-                // luma: p in pixels (middens op gehele getallen)
+                // luma: p in pixels (centres on integers)
                 val cp = min(size - 1.0, max(0.0, p)); val a = floor(cp).toInt(); l0[i] = a; l1[i] = min(size - 1, a + 1); lf[i] = ((cp - a) * 256).toInt()
                 val q = (p - 0.5) / 2
                 val cq = min(csize - 1.0, max(0.0, q)); val b = floor(cq).toInt(); c0[i] = b; c1[i] = min(csize - 1, b + 1); cf[i] = ((cq - b) * 256).toInt()
@@ -210,7 +210,7 @@ object YuvCrop {
             val off = (si + 0.5) / sub
             for (o in 0 until nU) {
                 val u = roi.x + (o + off) / outW * roi.w
-                // u bepaalt: rot0 nx=u, 90: ny=1-u, 180: nx=1-u, 270: ny=u
+                // u determines: rot0 nx=u, 90: ny=1-u, 180: nx=1-u, 270: ny=u
                 when (rot) {
                     0 -> xr.set(o * sub + si, u * f.width - 0.5)
                     90 -> yr.set(o * sub + si, (1 - u) * f.height - 0.5)
@@ -220,7 +220,7 @@ object YuvCrop {
             }
             for (o in 0 until nV) {
                 val v = roi.y + (o + off) / outH * roi.h
-                // v bepaalt: rot0 ny=v, 90: nx=v, 180: ny=1-v, 270: nx=1-v
+                // v determines: rot0 ny=v, 90: nx=v, 180: ny=1-v, 270: nx=1-v
                 when (rot) {
                     0 -> yr.set(o * sub + si, v * f.height - 0.5)
                     90 -> xr.set(o * sub + si, v * f.width - 0.5)
@@ -229,7 +229,7 @@ object YuvCrop {
                 }
             }
         }
-        // kleurcoëfficiënten (x256)
+        // colour coefficients (x256)
         val full = f.fullRange
         val yMul = if (full) 256 else 298
         val yOff = if (full) 0 else 16
@@ -245,7 +245,7 @@ object YuvCrop {
                 var sr = 0; var sg = 0; var sb = 0
                 for (sj in 0 until sub) {
                     for (si in 0 until sub) {
-                        // index in de x-rol en y-rol voor dit deelpunt: de u-richting (kolom) hoort bij si, de v-richting (rij) bij sj
+                        // index in the x role and y role for this sub-sample: the u direction (column) belongs to si, the v direction (row) to sj
                         val xi: Int; val yi: Int
                         if (swap) { xi = oy * sub + sj; yi = ox * sub + si } else { xi = ox * sub + si; yi = oy * sub + sj }
                         val fx = xr.lf[xi]; val fy = yr.lf[yi]
@@ -278,7 +278,7 @@ object YuvCrop {
 
     private fun clamp8(x: Double): Int = min(255, max(0, (x + 0.5).toInt()))
 
-    /** Bilineaire waarde op (x, y) in planecoördinaten (pixelmiddens op gehele getallen), randen vastgeklemd. */
+    /** Bilinear value at (x, y) in plane coordinates (pixel centres on integers), edges clamped. */
     private fun sample(p: ByteArray, rowStride: Int, pixelStride: Int, left: Int, top: Int, w: Int, h: Int, x: Double, y: Double): Double {
         val cx = min(w - 1.0, max(0.0, x))
         val cy = min(h - 1.0, max(0.0, y))

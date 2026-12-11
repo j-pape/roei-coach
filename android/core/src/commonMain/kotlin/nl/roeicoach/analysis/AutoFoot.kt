@@ -14,19 +14,19 @@ import nl.roeicoach.core.legModel
 import nl.roeicoach.core.paramsForMode
 
 /**
- * Automatisch bootpunt ("auto-voetenbord"): op een fiets is een precieze tik op het voetenbord niet te doen, dus zaait de app het punt zelf.
- * Na de eerste [MIN_STROKES] halen schat het beenmodel (:core, `legModel`) waar de voet in beeld staat (voetanker = robuuste mediaan van de
- * enkels, gecombineerd met de catch-geometrie); op die plek start `HullStep.seedTap` de puntvolger. Verliest de volger zijn betrouwbaarheid
- * ([HullStep.tapLost]), dan wordt opnieuw gezaaid vanaf het dan geldende anker. In :core is het een gewoon getikt bootkader (`BoatKind.Tap`)
- * dat per haal alleen wordt gekozen als de romp-referentie de fysische controles niet haalt (§3b-terugval); de bron heet "auto-voetenbord"
- * en telt met een lagere a-priori-confidence ([AUTO_CONFIDENCE_SCALE]) dan een echte tik.
+ * Automatic boat point ("auto foot stretcher"): on a bicycle a precise tap on the foot stretcher is not feasible, so the app seeds the point itself.
+ * After the first [MIN_STROKES] strokes the leg model (:core, `legModel`) estimates where the foot is in the image (foot anchor = robust median of the
+ * ankles, combined with the catch geometry); at that spot `HullStep.seedTap` starts the point tracker. If the tracker loses its reliability
+ * ([HullStep.tapLost]), it is re-seeded from the then-current anchor. In :core it is an ordinary tapped boat frame (`BoatKind.Tap`)
+ * that is chosen per stroke only when the hull reference fails the physical checks (§3b fallback); the source is called "auto-voetenbord"
+ * and counts with a lower a-priori confidence ([AUTO_CONFIDENCE_SCALE]) than a real tap.
  */
 class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullStep) {
     private var lastTryAt = -RETRY_FRAMES
     var tries = 0; private set
     var tryNs = 0L; private set
 
-    /** Aanroepen na elk beeld met alle ruwe frames tot nu toe (alleen het laatste venster wordt gebruikt). */
+    /** Call after each frame with all raw frames so far (only the last window is used). */
     fun onFrame(frames: List<RawFrame>, size: VideoSize, params: AnalysisParams) {
         val n = frames.size
         if (step.tapActive && !step.tapLost) return
@@ -39,7 +39,7 @@ class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullS
         tryNs += nl.roeicoach.core.MonoClock.nanoTime() - t0
     }
 
-    /** Plek van de voet in het laatste beeld (pixels van het getoonde beeld), of null als er nog geen betrouwbare schatting is. */
+    /** Location of the foot in the last frame (pixels of the displayed image), or null if there is no reliable estimate yet. */
     fun estimate(frames: List<RawFrame>, size: VideoSize, params: AnalysisParams): Pt? {
         val window = if (frames.size > WINDOW_FRAMES) frames.subList(frames.size - WINDOW_FRAMES, frames.size) else frames
         val mp = paramsForMode(AnalysisMode.Live, params)
@@ -52,13 +52,13 @@ class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullS
         return seedFrom(legs, a.frames, a.derived.strokes.strokes.size)?.px
     }
 
-    /** Waar en wanneer het voetpunt geschat is (pixels van het getoonde beeld, tijd van dat beeld). */
+    /** Where and when the foot point was estimated (pixels of the displayed image, time of that frame). */
     class Seed(val px: Pt, val timeSec: Double)
 
     companion object {
         /**
-         * Voetpunt uit een beenmodel: het laatste beeld met een modelvoet (niet ouder dan een halve seconde, met persoon), pas na [MIN_STROKES] halen
-         * en als het model een anker heeft (enkels en/of catch-geometrie).
+         * Foot point from a leg model: the last frame with a model foot (not older than half a second, with person), only after [MIN_STROKES] strokes
+         * and if the model has an anchor (ankles and/or catch geometry).
          */
         fun seedFrom(legs: LegModel?, frames: List<Frame>, strokeCount: Int): Seed? {
             if (legs == null || strokeCount < MIN_STROKES || frames.isEmpty()) return null
@@ -68,7 +68,7 @@ class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullS
             return Seed(legs.foot[last]!!, frames[last].timeSec)
         }
 
-        /** Zoals [seedFrom], met de reden als er geen voetpunt is (voor de Analyse-info). */
+        /** Like [seedFrom], with the reason if there is no foot point (for the Analysis info). */
         fun seedDiagnose(legs: LegModel?, frames: List<Frame>, strokeCount: Int): Pair<Seed?, String?> {
             if (strokeCount < MIN_STROKES) return null to "te weinig halen in het venster ($strokeCount < $MIN_STROKES)"
             if (legs == null) return null to "geen beenmodel (geen roeier of zijde bepaald)"
@@ -81,13 +81,13 @@ class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullS
             return Seed(legs.foot[last]!!, frames[last].timeSec) to null
         }
 
-        /** Afstand heup-voet (in romplengtes) van de noodschatting: gemiddeld ~0,7 x (dij + scheen) van een zittende roeier. */
+        /** Hip-foot distance (in trunk lengths) of the fallback estimate: on average ~0.7 x (thigh + shank) of a seated rower. */
         const val FALLBACK_REACH_T = 1.2
 
         /**
-         * Noodschatting zonder beenmodel: de voet ligt aan de voetenkant van de heup (richting uit `Track.direction`), op ~[FALLBACK_REACH_T] romplengtes en iets
-         * onder heuphoogte. Het bootpunt hoeft de voet niet precies te raken: de puntvolger dient als bootreferentie (een rigide stuk boot bij de roeier); een
-         * verkeerd punt valt in de haalbeoordeling af (§3b-terugval op de romp of het heupgemiddelde).
+         * Fallback estimate without leg model: the foot lies on the foot side of the hip (direction from `Track.direction`), at ~[FALLBACK_REACH_T] trunk lengths and slightly
+         * below hip height. The boat point need not hit the foot exactly: the point tracker serves as boat reference (a rigid piece of boat near the rower); a
+         * wrong point drops out in the stroke assessment (§3b fallback to the hull or the hip mean).
          */
         fun fallbackFromHip(frames: List<Frame>, track: nl.roeicoach.core.Track?, width: Double, height: Double): Seed? {
             if (track == null) return null
@@ -107,12 +107,12 @@ class AutoFoot(private val vw: Int, private val vh: Int, private val step: HullS
         }
 
         const val MIN_STROKES = 2
-        /** Eerste poging na 3 s (bij 30 fps), daarna elke seconde. */
+        /** First attempt after 3 s (at 30 fps), then every second. */
         const val MIN_FRAMES = 90
         const val RETRY_FRAMES = 30
-        /** Laatste 10 s. */
+        /** Last 10 s. */
         const val WINDOW_FRAMES = 300
-        /** Vermenigvuldiger op de confidence van het automatische bootpunt t.o.v. een echte tik. */
+        /** Multiplier on the confidence of the automatic boat point relative to a real tap. */
         const val AUTO_CONFIDENCE_SCALE = 0.7
     }
 }

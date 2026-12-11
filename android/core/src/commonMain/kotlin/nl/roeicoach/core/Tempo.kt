@@ -1,5 +1,5 @@
-// Correspondeert met lab/src/analysis/tempo.ts
-// Robuuste SPM per haal (§3b): catch-interval-SPM met terugval op de lokale periode uit de autocorrelatie van het cyclussignaal.
+// Corresponds to lab/src/analysis/tempo.ts
+// Robust SPM per stroke (§3b): catch-interval SPM with fallback to the local period from the autocorrelation of the cycle signal.
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -7,9 +7,9 @@ import kotlin.math.abs
 const val TEMPO_TOLERANCE = 0.08
 
 /**
- * Vult `spmRobust`, `tempoEstimated` en `rollingSpmRobust`. De lokale periode wordt op het midden van de haal genomen; zonder
- * periodeschatting blijft `spmRobust = spm`. De voortschrijdende SPM middelt over de duur (harmonisch) over maximaal `rollingStrokes`
- * aaneensluitende halen.
+ * Fills `spmRobust`, `tempoEstimated` and `rollingSpmRobust`. The local period is taken at the middle of the stroke; without a
+ * period estimate `spmRobust = spm` remains. The rolling SPM averages over the duration (harmonically) over at most `rollingStrokes`
+ * consecutive strokes.
  */
 fun applyRobustTempo(strokes: List<Stroke>, periods: List<PeriodEstimate>, rollingStrokes: Int, tolerance: Double = TEMPO_TOLERANCE): List<Stroke> {
     val out = ArrayList<Stroke>()

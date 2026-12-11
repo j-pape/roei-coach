@@ -1,4 +1,4 @@
-// Correspondeert met lab/src/analysis/crew.ts (ploegtiming t.o.v. de slag, fase 5a). Zelfde formules, zelfde volgorde van bewerkingen.
+// Corresponds to lab/src/analysis/crew.ts (crew timing relative to stroke seat, phase 5a). Same formulas, same order of operations.
 package nl.roeicoach.core
 
 import kotlin.math.abs
@@ -11,21 +11,21 @@ import kotlin.math.sqrt
 
 typealias Sig = List<Double?>
 
-/** Signalen van één plaats in het gedeelde bootkader. Plaats in romplengtes T van de eigen roeier, hoek in graden. */
+/** Signals of one seat in the shared boat frame. Position in trunk lengths T of the rower's own trunk, angle in degrees. */
 class SeatSignals(
     val times: List<Double>,
-    /** Heuppositie langs de bootas in bootcoördinaten: groter = verder naar de voeten (maximum bij de catch, minimum bij de finish). */
+    /** Hip position along the boat axis in boat coordinates: larger = further toward the feet (maximum at the catch, minimum at the finish). */
     val slide: Sig,
-    /** Polspositie (handvat) langs de bootas in bootcoördinaten, zelfde teken. */
+    /** Wrist (handle) position along the boat axis in boat coordinates, same sign. */
     val handle: Sig,
-    /** Rompinclinatie (graden t.o.v. verticaal, positief = voorover). */
+    /** Trunk inclination (degrees relative to vertical, positive = leaning forward). */
     val trunk: Sig,
     val torsoPx: Double,
 )
 
 /**
- * Signalen in bootcoördinaten: `x_boot = x_beeld - boat.offset.x`. `boat` is het bootkader van de SLAG (één stijve boot, het romp-volgen
- * draait één keer per boot); bij een heupgemiddelde-kader hoort het eigen kader van de plaats.
+ * Signals in boat coordinates: `x_boat = x_image - boat.offset.x`. `boat` is the boat frame of the STROKE seat (one rigid boat, hull tracking
+ * runs once per boat); with a hip-average frame the seat's own frame applies.
  */
 fun seatSignals(
     frames: List<Frame>, personIndex: Int, side: Side, direction: Direction, width: Double, height: Double, minVisibility: Double, boat: BoatFrame?,
@@ -56,17 +56,17 @@ fun seatSignals(
     return SeatSignals(times, slide.toList(), handle.toList(), trunk.toList(), torsoPx)
 }
 
-// ---- lag via kruiscorrelatie ----
+// ---- lag via cross-correlation ----
 
 data class LagParams(
-    /** Venster symmetrisch rond het keerpunt van de slag: ± halfWindowSec. */
+    /** Window symmetric around the turning point of the stroke: ± halfWindowSec. */
     val halfWindowSec: Double = 0.4,
-    /** Zoekbereik van het keerpunt rond de markering: catch [markering - pre, markering + post], finish idem. */
+    /** Search range of the turning point around the marker: catch [marker - pre, marker + post], finish likewise. */
     val catchSearchPre: Double = 0.45,
     val catchSearchPost: Double = 0.3,
     val finishSearchPre: Double = 0.2,
     val finishSearchPost: Double = 0.5,
-    /** Gewicht van heup, handvat en romp in de gecombineerde correlatie (0 = telt niet mee). */
+    /** Weight of hip, handle and trunk in the combined correlation (0 = not counted). */
     val weights: List<Double> = listOf(1.0, 2.0, 1.0),
     val maxLagSec: Double = 0.3,
     val stepSec: Double = 1.0 / 30.0,
@@ -77,7 +77,7 @@ data class LagParams(
 
 val DEFAULT_LAG_PARAMS = LagParams()
 
-/** Lineair geïnterpoleerde waarde op tijdstip t (null als een buur ontbreekt of het gat te groot is). */
+/** Linearly interpolated value at time t (null if a neighbour is missing or the gap is too large). */
 fun sampleAt(times: List<Double>, sig: Sig, t: Double, maxGap: Double): Double? {
     val n = times.size
     if (n == 0 || t < times[0] - 1e-9 || t > times[n - 1] + 1e-9) return null
@@ -93,7 +93,7 @@ fun sampleAt(times: List<Double>, sig: Sig, t: Double, maxGap: Double): Double? 
     return a + ((b - a) * (t - times[lo])) / (times[hi] - times[lo])
 }
 
-/** Pearson-correlatie van twee reeksen (null bij < 3 punten of nulvariantie). */
+/** Pearson correlation of two series (null for < 3 points or zero variance). */
 fun pearson(a: List<Double>, b: List<Double>): Double? {
     val n = a.size
     if (n < 3) return null
@@ -109,7 +109,7 @@ fun pearson(a: List<Double>, b: List<Double>): Double? {
     return sab / sqrt(saa * sbb)
 }
 
-/** Top van een parabool door drie punten met stap h: verschuiving t.o.v. het middelste punt (s); null als het geen top is. */
+/** Peak of a parabola through three points with step h: shift relative to the middle point (s); null if it is not a peak. */
 fun parabolicPeak(ym: Double, y0: Double, yp: Double, h: Double): Double? {
     val den = ym - 2 * y0 + yp
     if (!(den < 0)) return null
@@ -122,8 +122,8 @@ class LagResult(val lagSec: Double?, val peak: Double?, val perSignal: List<Doub
 private const val SIGNAL_COUNT = 3
 
 /**
- * Lag van `oth` t.o.v. `ref` in het venster [t0, t1]: maximum over lags van de gewogen gemiddelde Pearson-correlatie van `ref(t)` en
- * `oth(t + tau)` over heup, handvat en romp, verfijnd met een parabool door de drie punten rond het maximum. Positief = `oth` is later.
+ * Lag of `oth` relative to `ref` in the window [t0, t1]: maximum over lags of the weighted mean Pearson correlation of `ref(t)` and
+ * `oth(t + tau)` over hip, handle and trunk, refined with a parabola through the three points around the maximum. Positive = `oth` is later.
  */
 fun windowLag(ref: SeatSignals, oth: SeatSignals, t0: Double, t1: Double, p: LagParams = DEFAULT_LAG_PARAMS): LagResult {
     val rs = listOf(ref.slide, ref.handle, ref.trunk)
@@ -171,16 +171,16 @@ fun windowLag(ref: SeatSignals, oth: SeatSignals, t0: Double, t1: Double, p: Lag
     return LagResult(pk.first, pk.second, perSignal)
 }
 
-// ---- keerpunt ----
+// ---- turning point ----
 
-/** `useHandle` = false: de pols telt niet mee in het keerpuntverschil (boordroeien, 5c). */
+/** `useHandle` = false: the wrist is not counted in the turning-point difference (sweep rowing, 5c). */
 data class TurnParams5(val fitSec: Double = 0.15, val searchSec: Double = 0.3, val useHandle: Boolean = true)
 
 val DEFAULT_TURN5 = TurnParams5()
 
 /**
- * Tijd van het extreem (maximum bij `max`, anders minimum) van `sig` in [t0, t1]: het hoogste sample, verfijnd met een kleinste-kwadraten-
- * parabool door de samples binnen ± fitSec. Een extreem op de rand van het venster telt niet.
+ * Time of the extremum (maximum for `max`, otherwise minimum) of `sig` in [t0, t1]: the highest sample, refined with a least-squares
+ * parabola through the samples within ± fitSec. An extremum at the edge of the window does not count.
  */
 fun turningTime(times: List<Double>, sig: Sig, t0: Double, t1: Double, max: Boolean, fitSec: Double = DEFAULT_TURN5.fitSec): Double? {
     var best = -1
@@ -214,7 +214,7 @@ fun turningTime(times: List<Double>, sig: Sig, t0: Double, t1: Double, max: Bool
     return if (abs(x) <= fitSec) tb + x else tb
 }
 
-/** Verschil in keerpunt (seat - slag) uit heup en handvat (gemiddelde van wat beschikbaar is); null als geen van beide een keerpunt heeft. */
+/** Difference in turning point (seat - stroke) from hip and handle (mean of what is available); null if neither has a turning point. */
 fun turningLag(ref: SeatSignals, oth: SeatSignals, t0: Double, t1: Double, max: Boolean, p: TurnParams5 = DEFAULT_TURN5): Double? {
     val diffs = ArrayList<Double>()
     for ((rs, os) in (if (p.useHandle) listOf(Pair(ref.slide, oth.slide), Pair(ref.handle, oth.handle)) else listOf(Pair(ref.slide, oth.slide)))) {
@@ -225,19 +225,19 @@ fun turningLag(ref: SeatSignals, oth: SeatSignals, t0: Double, t1: Double, max: 
     return if (diffs.isNotEmpty()) diffs.fold(0.0) { x, y -> x + y } / diffs.size else null
 }
 
-// ---- per haal ----
+// ---- per stroke ----
 
 const val AGREE_MS = 40.0
 
 class EventTiming(
-    /** Keerpunt van de slag waaromheen het venster ligt (s); null = niet gevonden. */
+    /** Turning point of the stroke around which the window lies (s); null = not found. */
     val centreSec: Double?,
-    /** Kruiscorrelatie-lag (s), positief = plaats later dan de slag. */
+    /** Cross-correlation lag (s), positive = seat later than the stroke. */
     val lagSec: Double?,
     val peak: Double?,
-    /** Keerpunt-verschil (s) als controle. */
+    /** Turning-point difference (s) as a check. */
     val turnSec: Double?,
-    /** Beide schatters bestaan en liggen binnen `AGREE_MS`. */
+    /** Both estimators exist and lie within `AGREE_MS`. */
     val agree: Boolean,
 )
 
@@ -255,8 +255,8 @@ private fun eventTiming(ref: SeatSignals, oth: SeatSignals, mark: Double, isCatc
 }
 
 /**
- * Timing van één haal van de slag (catch, finish en volgende catch) t.o.v. de slag. `useHandle` = false (boordroeien, zitplaats met een vertekende pols, 5c):
- * de pols telt niet mee in de kruiscorrelatie en het keerpuntverschil; heup en romp blijven.
+ * Timing of one stroke of the stroke seat (catch, finish and next catch) relative to the stroke seat. `useHandle` = false (sweep rowing, seat with a distorted wrist, 5c):
+ * the wrist is not counted in the cross-correlation and the turning-point difference; hip and trunk remain.
  */
 fun strokeTiming(ref: SeatSignals, oth: SeatSignals, cy: Cycle, p0: LagParams = DEFAULT_LAG_PARAMS, tp0: TurnParams5 = DEFAULT_TURN5, useHandle: Boolean = true): StrokeTiming {
     val p = if (useHandle) p0 else p0.copy(weights = listOf(p0.weights[0], 0.0, p0.weights[2]))
@@ -268,18 +268,18 @@ fun strokeTiming(ref: SeatSignals, oth: SeatSignals, cy: Cycle, p0: LagParams = 
     )
 }
 
-// ---- kentallen per haal en plaats t.o.v. de slag ----
+// ---- metrics per stroke and seat relative to the stroke seat ----
 
 class CrewStrokeMetrics(
-    /** Verschil in stuwtijd (s) = finish-offset - catch-offset. */
+    /** Difference in drive time (s) = finish offset - catch offset. */
     val driveDiffSec: Double?,
-    /** Verschil in recovertijd (s) = volgende-catch-offset - finish-offset. */
+    /** Difference in recovery time (s) = next-catch offset - finish offset. */
     val recoveryDiffSec: Double?,
     val trunkCatchDeg: Double?,
     val trunkFinishDeg: Double?,
     val trunkCatchDiffDeg: Double?,
     val trunkFinishDiffDeg: Double?,
-    /** Slaglengte van de plaats als % van die van de slag (indicatief). */
+    /** Stroke length of the seat as % of that of the stroke seat (indicative). */
     val slidePct: Double?,
 )
 
@@ -310,9 +310,9 @@ fun crewStrokeMetrics(ref: SeatSignals, oth: SeatSignals, t: StrokeTiming, maxGa
     )
 }
 
-// ---- koppeling van halen ----
+// ---- matching of strokes ----
 
-/** Per haal van de slag: index van de haal van de plaats, of null. Catch en finish binnen ± tolSec, dichtstbijzijnde, hoogstens eenmaal. */
+/** Per stroke of the stroke seat: index of the stroke of the seat, or null. Catch and finish within ± tolSec, nearest, at most once. */
 fun pairStrokes(ref: List<Cycle>, seat: List<Cycle>, tolSec: Double = 0.4): List<Int?> {
     val used = HashSet<Int>()
     return ref.map { r ->
@@ -329,9 +329,9 @@ fun pairStrokes(ref: List<Cycle>, seat: List<Cycle>, tolSec: Double = 0.4): List
     }
 }
 
-// ---- uitspraken ----
+// ---- statements ----
 
-/** Constanten van het uitsprakenbeleid (voorlopig, J06); zie lab crew.ts en docs hoofdstuk 17. */
+/** Constants of the statement policy (provisional, J06); see lab crew.ts and docs chapter 17. */
 const val CREW_STROKE_MARGIN_MS = 50.0
 const val CREW_SESSION_WITHIN_MS = 60.0
 const val CREW_SESSION_FIRM_MS = 100.0
@@ -342,21 +342,21 @@ const val CREW_STABLE_SD_FINISH_MS = 50.0
 enum class CrewKind { None, Within, Possible }
 
 class CrewStatementInput(
-    /** Offset (ms, positief = plaats later dan slag); null = niet gemeten. */
+    /** Offset (ms, positive = seat later than stroke); null = not measured. */
     val offsetMs: Double?,
     val strokeReliable: Boolean,
 )
 
 class CrewStatement(val kind: CrewKind, val offsetMs: Double?)
 
-/** Uitspraak per haal en gebeurtenis, nooit stellig. */
+/** Statement per stroke and event, never definitive. */
 fun crewStatement(i: CrewStatementInput, marginMs: Double = CREW_STROKE_MARGIN_MS): CrewStatement {
     val off = i.offsetMs
     if (off == null || !i.strokeReliable) return CrewStatement(CrewKind.None, off)
     return CrewStatement(if (abs(off) < marginMs) CrewKind.Within else CrewKind.Possible, off)
 }
 
-// ---- statistiek ----
+// ---- statistics ----
 
 fun crewMedian(a: List<Double>): Double? {
     if (a.isEmpty()) return null
@@ -365,7 +365,7 @@ fun crewMedian(a: List<Double>): Double? {
     return if (s.size % 2 == 1) s[m] else (s[m - 1] + s[m]) / 2
 }
 
-/** Percentiel (lineair geïnterpoleerd). */
+/** Percentile (linearly interpolated). */
 fun crewQuantile(a: List<Double>, q: Double): Double? {
     if (a.isEmpty()) return null
     val s = a.sorted()
@@ -375,14 +375,14 @@ fun crewQuantile(a: List<Double>, q: Double): Double? {
     return s[lo] + (s[hi] - s[lo]) * (pos - lo)
 }
 
-/** Steekproef-standaardafwijking (n - 1). */
+/** Sample standard deviation (n - 1). */
 fun crewStdev(a: List<Double>): Double? {
     if (a.size < 2) return null
     val m = a.sum() / a.size
     return sqrt(a.fold(0.0) { x, y -> x + (y - m) * (y - m) } / (a.size - 1))
 }
 
-/** Deterministische generator (mulberry32), dezelfde reeks als in het lab. Geeft waarden in [0, 1). */
+/** Deterministic generator (mulberry32), the same sequence as in the lab. Returns values in [0, 1). */
 class Mulberry32(seed: Int) {
     private var a = seed
 
@@ -397,7 +397,7 @@ class Mulberry32(seed: Int) {
 
 class Interval(val lo: Double, val hi: Double)
 
-/** Bootstrap-interval (percentielen) van de mediaan; vast zaad. */
+/** Bootstrap interval (percentiles) of the median; fixed seed. */
 fun bootstrapMedian(values: List<Double>, resamples: Int = 1000, lo: Double = 0.05, hi: Double = 0.95, seed: Int = 12345): Interval? {
     if (values.size < 2) return null
     val rnd = Mulberry32(seed)
@@ -414,7 +414,7 @@ enum class CrewSessionKind { None, Within, Possible, Statement }
 
 class CrewSessionSummary(val n: Int, val medianMs: Double?, val ci: Interval?, val kind: CrewSessionKind, val sdMs: Double?, val p90Ms: Double?)
 
-/** Sessie-niveau voor één plaats en één gebeurtenis; zie lab `crewSessionSummary`. `capPossible`: nooit stellig, hoogstens "mogelijk" (groep aan de afgekeerde kant, 6.1). */
+/** Session level for one seat and one event; see lab `crewSessionSummary`. `capPossible`: never definitive, at most "possible" (group on the far side, 6.1). */
 fun crewSessionSummary(offsetsMs: List<Double>, turnOffsetsMs: List<Double> = emptyList(), capPossible: Boolean = false): CrewSessionSummary {
     val n = offsetsMs.size
     val med = crewMedian(offsetsMs)
@@ -431,14 +431,14 @@ fun crewSessionSummary(offsetsMs: List<Double>, turnOffsetsMs: List<Double> = em
     return CrewSessionSummary(n, med, ci, if (firm) CrewSessionKind.Statement else CrewSessionKind.Possible, sd, p90)
 }
 
-/** Consistentie: true = stabiel (sd onder de grens van de gebeurtenis), false = wisselt, null = te weinig halen. */
+/** Consistency: true = stable (sd below the limit of the event), false = fluctuates, null = too few strokes. */
 fun crewStable(sdMs: Double?, isCatch: Boolean): Boolean? = sdMs?.let { it <= (if (isCatch) CREW_STABLE_SD_CATCH_MS else CREW_STABLE_SD_FINISH_MS) }
 
 enum class CrewVerdict { Uncertain, Within, Possible, Statement }
 
 /**
- * Totaaloordeel van een plaats uit de sessie-uitkomsten van catch en finish. "Onzeker" als een van beide te weinig betrouwbare halen heeft of als de timing
- * per haal te sterk wisselt (spreiding boven de grens): dan zegt ook een mediaan niets (J09: ver weg, deels achter riet).
+ * Overall judgement of a seat from the session outcomes of catch and finish. "Uncertain" if either has too few reliable strokes or if the timing
+ * per stroke fluctuates too much (spread above the limit): then even a median says nothing (J09: far away, partly behind reeds).
  */
 fun crewVerdict(c: CrewSessionSummary?, f: CrewSessionSummary?): CrewVerdict {
     if (c == null || f == null || c.kind == CrewSessionKind.None || f.kind == CrewSessionKind.None) return CrewVerdict.Uncertain
@@ -451,21 +451,21 @@ fun crewVerdict(c: CrewSessionSummary?, f: CrewSessionSummary?): CrewVerdict {
 }
 
 
-// ---- verschillen per segment t.o.v. de slag (5c); zie lab crew.ts ----
+// ---- differences per segment relative to the stroke seat (5c); see lab crew.ts ----
 
 val CREW_SEGMENTS = listOf(SegmentName.Legs, SegmentName.Trunk, SegmentName.Arms)
 
-/** Verschil (ms) plaats - slag per segment; positief = de plaats is later. */
+/** Difference (ms) seat - stroke seat per segment; positive = the seat is later. */
 class SegDiff(val legs: Double?, val trunk: Double?, val arms: Double?) {
     operator fun get(s: SegmentName): Double? = when (s) { SegmentName.Legs -> legs; SegmentName.Trunk -> trunk; SegmentName.Arms -> arms }
 }
 
-/** Start en piek van benen, rug en armen in drive en recover, verschil plaats - slag (ms). */
+/** Start and peak of legs, back and arms in drive and recovery, difference seat - stroke seat (ms). */
 class CrewSegmentDiff(val driveOnset: SegDiff, val drivePeak: SegDiff, val recoveryOnset: SegDiff, val recoveryPeak: SegDiff)
 
 /**
- * Tijden van de segmentgebeurtenissen op de gemeenschappelijke tijdas: drive vanaf de (gecalibreerde) catch van de haal, recover vanaf de finish (catch + stuwtijd).
- * Beide plaatsen staan in dezelfde beelden, dus de detectievertraging valt in het verschil weg. Benen = heup t.o.v. de eigen bootreferentie (het eigen cyclusprofiel).
+ * Times of the segment events on the common time axis: drive from the (calibrated) catch of the stroke, recovery from the finish (catch + drive time).
+ * Both seats are in the same frames, so the detection delay cancels out in the difference. Legs = hip relative to the own boat reference (the own cycle profile).
  */
 fun crewSegmentDiff(ref: SequenceTiming, refCatchSec: Double, oth: SequenceTiming, othCatchSec: Double): CrewSegmentDiff {
     fun abs(t: SequenceTiming, catchSec: Double, rec: Boolean, onset: Boolean, s: SegmentName): Double? {
@@ -483,14 +483,14 @@ fun crewSegmentDiff(ref: SequenceTiming, refCatchSec: Double, oth: SequenceTimin
     return CrewSegmentDiff(mk(false, true), mk(false, false), mk(true, true), mk(true, false))
 }
 
-/** Sessie-niveau van een segmentverschil: dezelfde marges als de timing, minstens 5 halen, nooit stellig (geen tweede schatter voor een segmentpiek). */
+/** Session level of a segment difference: the same margins as the timing, at least 5 strokes, never definitive (no second estimator for a segment peak). */
 fun crewSegmentSummary(valuesMs: List<Double>): CrewSessionSummary {
     return crewSessionSummary(valuesMs, emptyList(), true)
 }
 
-// ---- referentie: ploegmediaan (5c) ----
+// ---- reference: crew median (5c) ----
 
-/** Offsets (ms) per plaats en haal t.o.v. de mediaan van alle plaatsen in die haal (de slag telt mee met 0); minder dan 3 waarden in een haal geeft overal null. */
+/** Offsets (ms) per seat and stroke relative to the median of all seats in that stroke (the stroke seat counts as 0); fewer than 3 values in a stroke gives null everywhere. */
 fun crewMedianReference(offsets: List<List<Double?>>): List<List<Double?>> {
     val seats = offsets.size
     val strokes = offsets.firstOrNull()?.size ?: 0
@@ -504,28 +504,28 @@ fun crewMedianReference(offsets: List<List<Double?>>): List<List<Double?>> {
     return out.map { it.toList() }
 }
 
-// ---- boordroeien (5c) ----
+// ---- sweep rowing (5c) ----
 
-/** Kant van de riem; `None` = skullen (twee riemen). */
+/** Side of the oar; `None` = sculling (two oars). */
 enum class OarSide(val id: String) { Port("port"), Starboard("starboard"), None("none");
     companion object { fun of(id: String?): OarSide = entries.firstOrNull { it.id == id } ?: None }
 }
 
-/** Kant van de boot die naar de camera kijkt: de spiegel rechts (direction > 0, boeg links) = altijd de bakboordzijde (spiegelbeeld), anders stuurboord. */
+/** Side of the boat facing the camera: the mirror on the right (direction > 0, bow on the left) = always the port side (mirror image), otherwise starboard. */
 fun cameraSide(direction: Int): OarSide = if (direction > 0) OarSide.Port else OarSide.Starboard
 
 /**
- * Een zitplaats waarvan de riem aan de van de camera afgekeerde kant hangt: de zichtbare arm reikt over het lichaam naar het handvat, de pols (en alles op de arm
- * gebaseerd) kan vertekend zijn (hypothese, niet gevalideerd). Skullen: nooit.
+ * A seat whose oar hangs on the side facing away from the camera: the visible arm reaches across the body to the handle, the wrist (and everything based on the
+ * arm) may be distorted (hypothesis, not validated). Sculling: never.
  */
 fun armsBiased(oar: OarSide, direction: Int): Boolean = oar != OarSide.None && oar != cameraSide(direction)
 
-/** Standaardverdeling: afwisselend, de slag (plaats 0) op bakboord. */
+/** Default distribution: alternating, the stroke seat (seat 0) on port. */
 fun defaultOarSides(seats: Int): List<OarSide> = List(seats) { if (it % 2 == 0) OarSide.Port else OarSide.Starboard }
 
 /**
- * Bootsoorten voor de ploegkeuze (5c). `seats` = aantal roeiers dat geanalyseerd wordt (een stuur telt niet mee: 4+ en 8+ hebben 4 en 8 roeiers).
- * `sweep` = boordroeien: elke roeier heeft één riem aan een kant van de boot (zie `OarSide`); skullen: twee riemen.
+ * Boat types for the crew choice (5c). `seats` = number of rowers being analysed (a cox does not count: 4+ and 8+ have 4 and 8 rowers).
+ * `sweep` = sweep rowing: each rower has one oar on one side of the boat (see `OarSide`); sculling: two oars.
  */
 enum class BoatSpec(val id: String, val seats: Int, val sweep: Boolean) {
     Single("1x", 1, false), Double("2x", 2, false), Quad("4x", 4, false),
@@ -533,36 +533,36 @@ enum class BoatSpec(val id: String, val seats: Int, val sweep: Boolean) {
     companion object { fun of(id: String?): BoatSpec? = entries.firstOrNull { it.id == id } }
 }
 
-// ---- groepen per kant van de riem (6.1); zie lab crew.ts ----
+// ---- groups per oar side (6.1); see lab crew.ts ----
 
 /**
- * Boordroeien: de gelijkheid wordt alleen binnen een groep roeiers met de riem aan dezelfde kant bepaald, nooit tussen de groepen. `seats` = plaatsindices (0 = slag, daarna
- * richting de boeg); `refSeat` = de achterste plaats van de groep (laagste index): de "slag" van die groep. `far` = de groep hangt aan de van de camera afgekeerde kant:
- * alleen heup en romp (geen pols) en uitspraken hoogstens "mogelijk".
+ * Sweep rowing: equality is determined only within a group of rowers with the oar on the same side, never between groups. `seats` = seat indices (0 = stroke, then
+ * toward the bow); `refSeat` = the rearmost seat of the group (lowest index): the "stroke" of that group. `far` = the group hangs on the side facing away from the camera:
+ * only hip and trunk (no wrist) and statements at most "possible".
  */
 class CrewGroup(val oar: OarSide, val seats: List<Int>, val refSeat: Int, val far: Boolean) {
-    /** Ploeggemiddelde (mediaan) alleen vanaf drie roeiers in de groep. */
+    /** Crew mean (median) only from three rowers in the group. */
     val hasMedian: Boolean get() = seats.size >= CREW_MEDIAN_MIN_SEATS
-    /** Een groep van één roeier heeft niets om mee te vergelijken. */
+    /** A group of one rower has nothing to compare with. */
     val comparable: Boolean get() = seats.size >= 2
 }
 
 const val CREW_MEDIAN_MIN_SEATS = 3
 
-/** Groepen per kant van de riem; skullen (geen kant) is één groep met de slag als referentie. Volgorde: de groep met de achterste referentieplaats eerst. */
+/** Groups per oar side; sculling (no side) is one group with the stroke seat as reference. Order: the group with the rearmost reference seat first. */
 fun crewGroups(oar: List<OarSide>, seats: Int, direction: Int): List<CrewGroup> {
     val by = LinkedHashMap<OarSide, MutableList<Int>>()
     for (k in 0 until seats) by.getOrPut(oar.getOrNull(k) ?: OarSide.None) { ArrayList() }.add(k)
     return by.map { (o, ks) -> CrewGroup(o, ks, ks[0], armsBiased(o, direction)) }.sortedBy { it.refSeat }
 }
 
-/** Timing van één haal t.o.v. de referentie van de eigen groep: aan de afgekeerde kant alleen heup en romp (pols 0). */
+/** Timing of one stroke relative to the reference of the own group: on the far side only hip and trunk (wrist 0). */
 fun crewGroupTiming(ref: SeatSignals, oth: SeatSignals, cy: Cycle, far: Boolean, p: LagParams = DEFAULT_LAG_PARAMS, tp: TurnParams5 = DEFAULT_TURN5): StrokeTiming =
     strokeTiming(ref, oth, cy, p, tp, !far)
 
-/** Sessie-niveau van een plaats in een groep: aan de afgekeerde kant begrensd op "mogelijk". */
+/** Session level of a seat in a group: on the far side capped at "possible". */
 fun crewGroupSummary(offsetsMs: List<Double>, turnOffsetsMs: List<Double>, far: Boolean): CrewSessionSummary = crewSessionSummary(offsetsMs, turnOffsetsMs, far)
 
-/** Offsets per plaats van een groep t.o.v. de mediaan van die groep; alleen vanaf drie plaatsen, anders overal null. */
+/** Offsets per seat of a group relative to the median of that group; only from three seats, otherwise null everywhere. */
 fun crewGroupMedianReference(offsets: List<List<Double?>>): List<List<Double?>> =
     if (offsets.size < CREW_MEDIAN_MIN_SEATS) offsets.map { o -> o.map { null } } else crewMedianReference(offsets)

@@ -21,19 +21,19 @@ import kotlin.math.abs
 import kotlin.math.cos
 
 /**
- * Pariteit van de drone-kern (:core, package drone) met het lab (lab/src/drone). Golden data: `node lab/eval/golden-drone.mjs`.
- *  - geometrie: exact (1e-9)
- *  - cycli/SPM/symmetrie/koers/voorcontrole: exact op synthetische reeksen en op de per-frame metingen van 5 echte clips (06, 02, 03, 11, 09)
- *  - romp en lijnscore: op 4 vaste echte frames (gzip), 1e-6 px en 1e-3 op de score; argmax-hoek binnen 0,5 graad
- *  - Viterbi, z-score, mediaan per bin: op een deterministische pseudo-reeks
- * De clips zelf worden niet als frames bewaard (ca. 700 MB per clip): zie de kop van lab/eval/golden-drone.mjs.
+ * Parity of the drone core (:core, package drone) with the lab (lab/src/drone). Golden data: `node lab/eval/golden-drone.mjs`.
+ *  - geometry: exact (1e-9)
+ *  - cycles/SPM/symmetry/heading/precheck: exact on synthetic series and on the per-frame measurements of 5 real clips (06, 02, 03, 11, 09)
+ *  - hull and line score: on 4 fixed real frames (gzip), 1e-6 px and 1e-3 on the score; argmax angle within 0.5 degrees
+ *  - Viterbi, z-score, median per bin: on a deterministic pseudo-series
+ * The clips themselves are not kept as frames (about 700 MB per clip): see the header of lab/eval/golden-drone.mjs.
  */
 class DroneGoldenTest {
     private fun load(name: String): JsonElement {
         return Json.parseToJsonElement(GoldenFiles.text("golden/$name"))
     }
 
-    private fun JsonElement.o(k: String): JsonElement = jsonObject[k] ?: error("sleutel '$k' ontbreekt")
+    private fun JsonElement.o(k: String): JsonElement = jsonObject[k] ?: error("key '$k' missing")
     private fun JsonElement.d(): Double = (this as JsonPrimitive).double
     private fun JsonElement.dn(): Double = if (this is JsonNull) Double.NaN else (this as JsonPrimitive).double
     private fun JsonElement.i(): Int = (this as JsonPrimitive).int
@@ -43,7 +43,7 @@ class DroneGoldenTest {
     private fun JsonElement.items(): JsonArray = jsonArray
 
     private fun near(exp: Double, act: Double, tol: Double, what: String) {
-        if (exp.isNaN()) assertTrue(act.isNaN(), "$what: verwacht NaN, kreeg $act") else assertEquals(exp, act, tol, what)
+        if (exp.isNaN()) assertTrue(act.isNaN(), "$what: expected NaN, got $act") else assertEquals(exp, act, tol, what)
     }
 
     private fun nearOpt(exp: JsonElement?, act: Double?, tol: Double, what: String) {
@@ -54,7 +54,7 @@ class DroneGoldenTest {
     }
 
     private fun checkStrokes(exp: JsonElement, act: List<OarStroke>, tol: Double, what: String) {
-        assertEquals(exp.items().size, act.size, "$what: aantal slagen")
+        assertEquals(exp.items().size, act.size, "$what: stroke count")
         exp.items().forEachIndexed { i, e ->
             val a = act[i]
             assertEquals(e.o("tCatch").d(), a.tCatch, tol, "$what[$i].tCatch")
@@ -67,7 +67,7 @@ class DroneGoldenTest {
     }
 
     @Test
-    fun geometrie() {
+    fun geometry() {
         val g = load("drone-geometry.json")
         for (c in g.o("toBoat").items()) {
             val ax = c.o("axisRad").d()
@@ -95,7 +95,7 @@ class DroneGoldenTest {
     }
 
     @Test
-    fun cycliSynthetisch() {
+    fun cyclesSynthetic() {
         val g = load("drone-cycles.json")
         for ((n, c) in g.o("synth").items().withIndex()) {
             val fps = c.o("fps").d()
@@ -105,7 +105,7 @@ class DroneGoldenTest {
             checkStrokes(c.o("strokes"), st, 1e-9, "synth[$n]")
             nearOpt(c.o("spm"), DroneCycles.spmFromStrokes(st), 1e-9, "synth[$n].spm")
             nearOpt(c.o("spmAuto"), DroneCycles.spmAutocorr(angle, fps), 1e-9, "synth[$n].spmAuto")
-            // timing t.o.v. een referentie
+            // timing relative to a reference
             val ref = c.o("refStrokes").items().map { e ->
                 OarStroke(e.o("tCatch").d(), e.o("tFinish").d(), e.o("catchDeg").d(), e.o("finishDeg").d(), e.o("arcDeg").d(), e.o("periodSec").nullable()?.d())
             }
@@ -120,7 +120,7 @@ class DroneGoldenTest {
     }
 
     @Test
-    fun cycliEchteClips() {
+    fun cyclesRealClips() {
         val g = load("drone-cycles.json")
         for (c in g.o("clips").items()) {
             val id = c.o("id").jsonPrimitive()
@@ -157,15 +157,15 @@ class DroneGoldenTest {
             val ep = e.o("precheck")
             assertEquals(ep.o("level").jsonPrimitive().uppercase(), pre.level.name, "clip $id precheck")
             assertEquals(ep.o("reasons").items().map { it.jsonPrimitive() }, pre.reasons, "clip $id precheck reasons")
-            // samenvatting van de gebruiksklare clips: 06, 02, 03, 11 zijn 'ok', 09 (schaduw) is 'onzeker'
+            // summary of the usable clips: 06, 02, 03, 11 are 'ok', 09 (shadow) is 'uncertain'
             val expectOk = id in setOf("06", "02", "03", "11")
-            assertEquals(if (expectOk) PrecheckLevel.OK else PrecheckLevel.ONZEKER, pre.level, "clip $id precheck-uitkomst")
-            assertTrue(st.size >= 4, "clip $id: halen")
+            assertEquals(if (expectOk) PrecheckLevel.OK else PrecheckLevel.ONZEKER, pre.level, "clip $id precheck outcome")
+            assertTrue(st.size >= 4, "clip $id: strokes")
         }
     }
 
     @Test
-    fun voorcontroleGevallen() {
+    fun precheckCases() {
         for (c in load("drone-cycles.json").o("precheck").items()) {
             val i = c.o("input")
             val sym = i.o("symmetry").nullable()?.let { Symmetry(it.o("rms").d(), it.o("meanDiff").d(), it.o("n").i()) }
@@ -198,11 +198,11 @@ class DroneGoldenTest {
     }
 
     @Test
-    fun rompEnLijnscoreOpEchteFrames() {
+    fun hullAndLineScoreOnRealFrames() {
         val g = load("drone-oars.json")
         for (c in g.o("cases").items()) {
             val id = c.o("id").jsonPrimitive()
-            val raw = GoldenFiles.bytes("golden/" + c.o("file").jsonPrimitive()) // .gz-bestanden zijn door de Gradle-taak prepareGoldenNative uitgepakt
+            val raw = GoldenFiles.bytes("golden/" + c.o("file").jsonPrimitive()) // .gz files are unpacked by the Gradle task prepareGoldenNative
             val f = GrayFrame(c.o("w").i(), c.o("h").i(), raw)
             val fresh = DroneHull.detect(f, null)
             checkPose(c.o("fresh"), fresh, "$id fresh")
@@ -222,7 +222,7 @@ class DroneGoldenTest {
                 var arg = 0
                 for (k in 1 until b0.size) if (b0[k] > b0[arg]) arg = k
                 assertEquals(argExp.toDouble(), (DroneOars.ANGLE_MIN + arg).toDouble(), 0.5, "$id ${side.name} argmax")
-                // met zijdelingse verschuivingen (de lab-golden gebruikt TRACK_OFFSETS)
+                // with lateral shifts (the lab golden uses TRACK_OFFSETS)
                 val b1 = FloatArray(DroneOars.N_BINS)
                 val bl = FloatArray(DroneOars.N_BINS)
                 DroneOars.scoreOarFrame(f, pose, spec, sigma, b1, bl, DroneOars.TRACK_OFFSETS)
@@ -238,14 +238,14 @@ class DroneGoldenTest {
     }
 
     @Test
-    fun viterbiZscoreMediaan() {
+    fun viterbiZscoreMedian() {
         val g = load("drone-oars.json")
         val v = g.o("viterbi")
         val unary = v.o("unary").items().map { it.fArr() }
         val maxStep = v.o("maxStep").dArr()
         val (path, z) = DroneOars.viterbi(unary, maxStep, v.o("lambda").d())
         val ep = v.o("path").items().map { it.i() }
-        assertEquals(ep, path.toList(), "viterbi pad")
+        assertEquals(ep, path.toList(), "viterbi path")
         val ez = v.o("z").dArr()
         for (k in z.indices) assertEquals(ez[k], z[k], 1e-4, "viterbi z[$k]")
         val zs = g.o("zscore")
@@ -257,11 +257,11 @@ class DroneGoldenTest {
         for (k in med.indices) assertEquals(em[k], med[k], 0f, "medianPerBin[$k]")
     }
 
-    // ---- eigen toetsen (zonder golden): conventies en gedrag
+    // ---- own tests (without golden): conventions and behaviour
 
     @Test
-    fun riemhoekConventie() {
-        val axis = -PI / 2 // boeg omhoog
+    fun oarAngleConvention() {
+        val axis = -PI / 2 // bow up
         assertEquals(0.0, DroneGeometry.oarAngleDeg(Vec2(1.0, 0.0), OarSide.STARBOARD, axis), 1e-9)
         assertEquals(45.0, DroneGeometry.oarAngleDeg(Vec2(1.0, 1.0), OarSide.STARBOARD, axis), 1e-9)
         assertEquals(-45.0, DroneGeometry.oarAngleDeg(Vec2(1.0, -1.0), OarSide.STARBOARD, axis), 1e-9)
@@ -282,7 +282,7 @@ class DroneGoldenTest {
     }
 
     @Test
-    fun slagenSchoneReeksEnTimingTovSlag() {
+    fun strokesCleanSeriesAndTimingVsStroke() {
         val (t, a) = series(24.0, 60, 30)
         val st = DroneCycles.detectStrokes(t, a)
         assertTrue(st.size >= 10)

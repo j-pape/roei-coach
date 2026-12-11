@@ -12,7 +12,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-// Spiegel van lab/tests/roi.test.ts (afbeelding, uitsnede, volgcamera) plus wideWindow.
+// Mirror of lab/tests/roi.test.ts (mapping, crop, tracking camera) plus wideWindow.
 
 private const val W = 1280.0
 private const val H = 720.0
@@ -21,7 +21,7 @@ private const val FPS = 30.0
 class RoiTest {
     private val roi = Roi(0.25, 0.5, 0.2, 0.1)
 
-    @Test fun `hoeken van het kader komen op de hoeken van de uitsnede en de rondreis klopt`() {
+    @Test fun `corners of the frame land on the corners of the crop and the round trip is correct`() {
         val tl = mapLandmarkFromRoi(Landmark(0.0, 0.0, 0.0, 1.0), roi)
         assertEquals(0.25, tl.x, 1e-12); assertEquals(0.5, tl.y, 1e-12)
         val br = mapLandmarkFromRoi(Landmark(1.0, 1.0, 0.0, 1.0), roi)
@@ -35,7 +35,7 @@ class RoiTest {
         assertEquals(33, mapPoseFromRoi(blankPose(), roi).size)
     }
 
-    @Test fun `uitsnedegrootte houdt de verhouding en de lange zijde`() {
+    @Test fun `crop size keeps the aspect ratio and the long side`() {
         val s = cropSizePx(Roi(0.0, 0.0, 0.2, 0.1), 1920.0, 1080.0, 512.0)
         assertEquals(512, max(s.width, s.height))
         assertEquals((0.2 * 1920) / (0.1 * 1080), s.width.toDouble() / s.height, 0.02)
@@ -43,7 +43,7 @@ class RoiTest {
         assertEquals(512, tall.height)
     }
 
-    @Test fun `clampRoi houdt het kader binnen het beeld`() {
+    @Test fun `clampRoi keeps the frame inside the image`() {
         val r = clampRoi(Roi(0.9, -0.1, 0.3, 0.2))
         assertTrue(r.x + r.w <= 1)
         assertEquals(0.0, r.y)
@@ -56,7 +56,7 @@ class RoiTest {
         return pose
     }
 
-    @Test fun `poseBounds - omlijning van zichtbare punten en null bij te weinig punten`() {
+    @Test fun `poseBounds - outline of visible points and null with too few points`() {
         val b = poseBounds(bodyPose(0.5, 0.5, 0.05), 0.3)!!
         assertEquals(0.45, b.x, 1e-12)
         assertEquals(0.1, b.w, 1e-12)
@@ -65,7 +65,7 @@ class RoiTest {
 
     private class RowerOpts(val cx: Double, val cy: Double, val torso: Double, val phase: Double)
 
-    /** Roeier waarvan romp, armen en benen periodiek bewegen maar de torso-lengte constant is. */
+    /** Rower whose trunk, arms and legs move periodically but whose torso length is constant. */
     private fun rower(o: RowerOpts): MutableList<Landmark> {
         val pose = blankPose(0.5, 0.5, 0.1)
         val lean = (sin(2 * PI * o.phase) * 30 * PI) / 180
@@ -104,7 +104,7 @@ class RoiTest {
 
     private fun p2p(xs: List<Double>) = (xs.max() - xs.min()) / (xs.sum() / xs.size)
 
-    @Test fun `kadergrootte is stabiel terwijl armen en benen strekken en vouwen`() {
+    @Test fun `frame size is stable while arms and legs extend and fold`() {
         val steady = run(30 * 20).drop(30 * 5)
         assertTrue(p2p(steady.map { it.w }) < 0.03)
         assertTrue(p2p(steady.map { it.h }) < 0.03)
@@ -112,27 +112,27 @@ class RoiTest {
         assertEquals(4 * 80.0, steady[0].h * H, 30.0)
     }
 
-    @Test fun `midden volgt de pan zonder achterstand en zonder grote wiebel`() {
+    @Test fun `centre follows the pan without lag and without large wobble`() {
         val rois = run(30 * 20)
         var maxErr = 0.0
         for (i in 30 * 6 until rois.size) maxErr = max(maxErr, abs((rois[i].x + rois[i].w / 2) * W - (400 + i)))
         assertTrue(maxErr < 40)
     }
 
-    @Test fun `een uitschieter van de pols beweegt de kadergrootte niet`() {
+    @Test fun `an outlier of the wrist does not move the frame size`() {
         val base = run(30 * 12)
         val out = run(30 * 12, outlier = { if (it == 200 || it == 201) "wrist" else null })
         for (i in base.indices) assertEquals(base[i].w, out[i].w, 1e-9)
     }
 
-    @Test fun `een uitschieter in schouder-positie beweegt kadergrootte en midden nauwelijks`() {
+    @Test fun `an outlier in shoulder position hardly moves frame size and centre`() {
         val base = run(30 * 12)
         val out = run(30 * 12, outlier = { if (it == 200) "shoulder" else null })
         assertTrue(p2p(out.drop(30 * 5).map { it.w }) < 0.03)
         for (i in 190 until 230) assertTrue(abs((out[i].x - base[i].x) * W) < 40)
     }
 
-    @Test fun `volgt een stapverandering in afstand zonder overshoot`() {
+    @Test fun `follows a step change in distance without overshoot`() {
         val rois = run(30 * 25, torso = { if (it < 30 * 10) 80.0 else 120.0 })
         val w0 = rois[30 * 9].w
         val target = w0 * 1.5
@@ -142,7 +142,7 @@ class RoiTest {
         assertTrue(p2p(rois.drop(30 * 20).map { it.w }) < 0.03)
     }
 
-    @Test fun `overbrugt gemiste detecties door extrapolatie en groeit begrensd`() {
+    @Test fun `bridges missed detections by extrapolation and grows bounded`() {
         val rois = run(30 * 12, drop = { it in 200 until 215 })
         val r = rois[214]
         assertTrue(abs((r.x + r.w / 2) * W - (400 + 214)) < 80)
@@ -152,18 +152,18 @@ class RoiTest {
         assertTrue(long.last().w <= rois[199].w * DEFAULT_ROI_PARAMS.maxGrow + 1e-9)
     }
 
-    @Test fun `reset naar het startkader na te veel gemiste frames`() {
+    @Test fun `resets to the start frame after too many missed frames`() {
         val initial = Roi(0.1, 0.4, 0.2, 0.2)
         val rois = run(30 * 10, drop = { it >= 60 }, start = initial)
         assertEquals(clampRoi(initial, DEFAULT_ROI_PARAMS.minSize), rois[60 + DEFAULT_ROI_PARAMS.resetAfterMisses - 1])
     }
 
-    @Test fun `start met de grootte van het startkader tot er genoeg metingen zijn`() {
+    @Test fun `starts with the size of the start frame until there are enough measurements`() {
         val start = Roi(0.3, 0.4, 0.2, 0.2)
         assertEquals(start.w, run(3, start = start)[0].w, 1e-9)
     }
 
-    @Test fun `wideWindow blijft binnen het beeld en schuift in de richting van de voeten`() {
+    @Test fun `wideWindow stays inside the image and shifts in the direction of the feet`() {
         val track = Roi(0.4, 0.4, 0.2, 0.2)
         val r = wideWindow(track, 6.0, 1, 1920.0, 1080.0)
         assertTrue(r.x >= 0 && r.y >= 0 && r.x + r.w <= 1 + 1e-12 && r.y + r.h <= 1 + 1e-12)

@@ -1,33 +1,33 @@
-// Correspondeert met lab/src/analysis/gates.ts
+// Corresponds to lab/src/analysis/gates.ts
 package nl.roeicoach.core
 
 import kotlin.math.abs
 import kotlin.math.hypot
 
 data class WristGateParams(
-    /** Pols wijkt per frame meer dan dit (in romplengtes) af van de mediaan van de buurframes: sprong, dus verworpen. */
+    /** Wrist deviates per frame by more than this (in trunk lengths) from the median of the neighbouring frames: jump, so rejected. */
     val wristJumpTorsos: Double = 0.5,
-    /** Buurframes aan elke kant voor de sprongtoets. */
+    /** Neighbouring frames on each side for the jump test. */
     val wristJumpNeighbours: Int = 2,
-    /** Pols meer dan dit (romplengtes) onder de kniehoogte: verworpen. */
+    /** Wrist more than this (trunk lengths) below knee height: rejected. */
     val wristBelowKneeTorsos: Double = 0.15,
-    /** Identiteitstoets via de onderarm; vervangt de "onder de knie"-regel zodra de elleboog zichtbaar is. */
+    /** Identity test via the forearm; replaces the "below the knee" rule as soon as the elbow is visible. */
     val forearmCheck: Boolean = false,
-    /** Toegestane onderarmlengte als factor van de mediane onderarmlengte. */
+    /** Allowed forearm length as a factor of the median forearm length. */
     val forearmMin: Double = 0.6,
     val forearmMax: Double = 1.5,
-    /** Een weggevallen pols wordt tot zoveel seconden vanaf een geldig frame afgeleid uit elleboog + onderarm. */
+    /** A dropped wrist is derived from elbow + forearm up to this many seconds from a valid frame. */
     val fallbackMaxGapSec: Double = 0.4,
 )
 
 val DEFAULT_WRIST_GATE = WristGateParams()
 
-/** Mediaan met de bovenste middelste waarde bij een even aantal (zoals `sorted[len >> 1]` in het lab). */
+/** Median taking the upper middle value for an even count (like `sorted[len >> 1]` in the lab). */
 internal fun upperMedian(a: List<Double>): Double = a.sorted()[a.size shr 1]
 
 /**
- * Per frame of de pols plausibel is. Verworpen alleen bij (a) een sprong t.o.v. de buurframes of (b) een pols onder de kniehoogte.
- * Frames zonder pols (visibility te laag) of zonder persoon geven false.
+ * Per frame whether the wrist is plausible. Rejected only on (a) a jump relative to the neighbouring frames or (b) a wrist below knee height.
+ * Frames without a wrist (visibility too low) or without a person give false.
  */
 fun wristPlausible(
     frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, minVisibility: Double,
@@ -83,8 +83,8 @@ enum class WristSource(val id: String) { Measured("gemeten"), Forearm("onderarm"
 class WristTrack(val pos: List<Pt?>, val source: List<WristSource?>)
 
 /**
- * Polsspoor met terugval: (1) de gemeten pols als die de poort haalt; (2) anders elleboog + onderarmlengte langs de laatste bekende
- * onderarmrichting (hoogstens `fallbackMaxGapSec` van een geldig frame; als de elleboog zichtbaar is).
+ * Wrist track with fallback: (1) the measured wrist if it passes the gate; (2) otherwise elbow + forearm length along the last known
+ * forearm direction (at most `fallbackMaxGapSec` from a valid frame; if the elbow is visible).
  */
 fun wristTrack(
     frames: List<Frame>, personIndex: Int, side: Side, width: Double, height: Double, minVisibility: Double,
@@ -113,7 +113,7 @@ fun wristTrack(
     val times = frames.map { it.timeSec }
     for (i in 0 until n) {
         if (pos[i] != null || el[i] == null) continue
-        // dichtstbijzijnde geldige gemeten frame met elleboog binnen het venster
+        // nearest valid measured frame with an elbow within the window
         var best = -1
         var d = 1
         while (d < n) {

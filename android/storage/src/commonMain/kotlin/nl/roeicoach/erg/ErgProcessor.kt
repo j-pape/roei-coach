@@ -11,7 +11,7 @@ import nl.roeicoach.core.erg.Pm5Event
 import nl.roeicoach.core.erg.RawErgPacket
 
 /**
- * Zet ruwe berichten om in [ErgEvent]s met de parsers uit :core en houdt bij welke velden werkelijk binnenkomen (voor de mogelijkheden). Puur: geen Android, geen klok.
+ * Converts raw messages into [ErgEvent]s with the parsers from :core and tracks which fields actually arrive (for the capabilities). Pure: no Android, no clock.
  * PM5 (en demo): [Pm5Assembler]; FTMS (en demo): [FtmsRowerSession].
  */
 class ErgProcessor(val kind: ErgDeviceKind) {
@@ -63,8 +63,8 @@ class ErgProcessor(val kind: ErgDeviceKind) {
     }
 
     /**
-     * Mogelijkheden gegeven de basis (uit de service-ontdekking) en wat tot nu toe werkelijk binnenkwam. FTMS: pas na het eerste bericht een veld uit als het niet kwam
-     * (vermogen, tempo, pace, hartslag, haalteller). PM5: hartslag alleen als er een geldige waarde kwam (255 = geen band) en dragfactor alleen als die kwam.
+     * Capabilities given the base (from the service discovery) and what has actually arrived so far. FTMS: only after the first message a field is switched off if it did not arrive
+     * (power, rate, pace, heart rate, stroke counter). PM5: heart rate only if a valid value arrived (255 = no strap) and drag factor only if it arrived.
      */
     fun capabilities(base: ErgCapabilities): ErgCapabilities {
         if (samples == 0) return base

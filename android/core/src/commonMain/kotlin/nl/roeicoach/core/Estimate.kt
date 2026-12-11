@@ -1,35 +1,35 @@
-// Correspondeert met lab/src/analysis/estimate.ts
-// Patroon "meerdere schatters + fusie": elke meting kan uit meerdere technieken komen, elk met een vertrouwen; een kleine
-// fusiestap kiest of combineert. Registreert welke schatter is gebruikt en het resulterende vertrouwen.
+// Corresponds to lab/src/analysis/estimate.ts
+// Pattern "multiple estimators + fusion": each measurement can come from several techniques, each with a confidence; a small
+// fusion step chooses or combines. Records which estimator was used and the resulting confidence.
 package nl.roeicoach.core
 
 import kotlin.math.hypot
 
-/** Eén schatting: waarde, vertrouwen (0..1) en de bron (naam van de schatter). */
+/** One estimate: value, confidence (0..1) and the source (name of the estimator). */
 data class Estimate<T>(val value: T, val confidence: Double, val source: String)
 
-/** Kandidaat van één schatter; value = null als die schatter niets kan zeggen. Volgorde in de lijst = prioriteit (beste eerst). */
+/** Candidate from one estimator; value = null if that estimator cannot say anything. Order in the list = priority (best first). */
 class Candidate<T>(val value: T?, val confidence: Double, val source: String)
 
 class WeightedValue<T>(val value: T, val weight: Double)
 
 class FuseOptions<T>(
-    /** Zijn twee waarden het eens? */
+    /** Do two values agree? */
     val agree: (T, T) -> Boolean,
-    /** Vertrouwensgewogen combinatie van de eens zijnde waarden. */
+    /** Confidence-weighted combination of the agreeing values. */
     val blend: (List<WeightedValue<T>>) -> T,
-    /** Kandidaten met minder vertrouwen tellen niet mee. */
+    /** Candidates with less confidence do not count. */
     val minConfidence: Double? = null,
-    /** Factor (0..1) waarmee het vertrouwen daalt als een kandidaat met aanzienlijk vertrouwen het oneens is. */
+    /** Factor (0..1) by which the confidence drops if a candidate with considerable confidence disagrees. */
     val disagreementPenalty: Double? = null,
-    /** Bij onenigheid: kies welke kandidaat wint (standaard de eerste, dus de hoogste prioriteit). */
+    /** On disagreement: choose which candidate wins (by default the first, so the highest priority). */
     val onDisagree: ((Candidate<T>, List<Candidate<T>>) -> Candidate<T>)? = null,
 )
 
 /**
- * Fusie: de eerste bruikbare kandidaat is de primaire. Kandidaten die het ermee eens zijn worden vertrouwensgewogen meegenomen
- * (hogere zekerheid dan elk afzonderlijk, begrensd op 1); is er een kandidaat oneens, dan daalt het vertrouwen met `disagreementPenalty`
- * en kan `onDisagree` een andere winnaar kiezen. De bron noemt alle gebruikte schatters ("a+b") en "(oneens: c)" bij onenigheid.
+ * Fusion: the first usable candidate is the primary one. Candidates that agree with it are included confidence-weighted
+ * (higher certainty than each separately, capped at 1); if a candidate disagrees, the confidence drops by `disagreementPenalty`
+ * and `onDisagree` can choose a different winner. The source lists all estimators used ("a+b") and "(oneens: c)" (Dutch for "disagrees", kept as the literal output) on disagreement.
  */
 fun <T> fuse(cands: List<Candidate<T>>, o: FuseOptions<T>): Estimate<T>? {
     val minC = o.minConfidence ?: 0.0
@@ -57,14 +57,14 @@ fun <T> fuse(cands: List<Candidate<T>>, o: FuseOptions<T>): Estimate<T>? {
     }
     val items = agreeing.map { WeightedValue(v(it), it.confidence) }
     val value = if (items.size == 1) items[0].value else o.blend(items)
-    // gecombineerd vertrouwen: 1 - product(1 - c): meerdere onafhankelijke, eensgezinde schatters verhogen de zekerheid
+    // combined confidence: 1 - product(1 - c): several independent, agreeing estimators raise the certainty
     var conf = 1 - agreeing.fold(1.0) { a, c -> a * (1 - c.confidence) }
     if (penalised) conf *= 1 - (o.disagreementPenalty ?: 0.5)
     val source = agreeing.joinToString("+") { it.source } + (if (disagreeing.isNotEmpty()) " (oneens: ${disagreeing.joinToString(",") { it.source }})" else "")
     return Estimate(value, maxOf(0.0, minOf(1.0, conf)), source)
 }
 
-/** Fusie-instellingen voor punten (x,y): akkoord binnen `tol` en gewogen gemiddelde. */
+/** Fusion options for points (x,y): agreement within `tol` and weighted mean. */
 fun pointFuse(tol: Double, disagreementPenalty: Double? = null, onDisagree: ((Candidate<Pt>, List<Candidate<Pt>>) -> Candidate<Pt>)? = null): FuseOptions<Pt> =
     FuseOptions(
         agree = { a, b -> hypot(a.x - b.x, a.y - b.y) <= tol },

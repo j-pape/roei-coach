@@ -1,6 +1,6 @@
-// Ergometer-synchronisatie (stap A): apparaatklok -> telefoonklok (lineaire onderrand-fit), telefoonklok -> video (gegeven verschuiving), en de koppeling van halen
-// aan de video: EXACT (PM5: begin krachtcurve <-> inpik) en PER_STROKE (FTMS: haalnummer <-> gedetecteerde haal). Alleen Kotlin, puur en deterministisch
-// (geen klok, geen toeval). Wiskunde: docs/analyse-algoritmes.md hoofdstuk 20.
+// Ergometer synchronisation (step A): device clock -> phone clock (linear lower-envelope fit), phone clock -> video (given offset), and the pairing of strokes
+// to the video: EXACT (PM5: start of force curve <-> catch) and PER_STROKE (FTMS: stroke number <-> detected stroke). Kotlin only, pure and deterministic
+// (no clock, no randomness). Maths: docs/analyse-algoritmes.md chapter 20.
 package nl.roeicoach.core.erg
 
 import nl.roeicoach.core.roundHalfUp
@@ -16,7 +16,7 @@ object ErgMath {
         return if (n % 2 == 1) s[n / 2] else (s[n / 2 - 1] + s[n / 2]) / 2
     }
 
-    /** Percentiel (q in 0..1) met lineaire interpolatie. */
+    /** Percentile (q in 0..1) with linear interpolation. */
     fun percentile(xs: List<Double>, q: Double): Double {
         if (xs.isEmpty()) return Double.NaN
         val s = xs.sorted()
@@ -26,14 +26,14 @@ object ErgMath {
         return s[lo] + (s[hi] - s[lo]) * (p - lo)
     }
 
-    /** Robuuste sigma: 1,4826 x mediane absolute afwijking t.o.v. de mediaan. */
+    /** Robust sigma: 1.4826 x median absolute deviation from the median. */
     fun madSigma(xs: List<Double>): Double {
         if (xs.isEmpty()) return Double.NaN
         val m = median(xs)
         return 1.4826 * median(xs.map { abs(it - m) })
     }
 
-    /** Theil-Sen-helling (mediaan van alle paarhellingen); bij meer dan `maxPoints` punten gelijkmatig uitgedund (deterministisch). Null zonder bruikbare paren. */
+    /** Theil-Sen slope (median of all pairwise slopes); with more than `maxPoints` points evenly thinned out (deterministic). Null without usable pairs. */
     fun theilSen(x: List<Double>, y: List<Double>, maxPoints: Int = 400): Double? {
         val n = x.size
         val idx = if (n <= maxPoints) (0 until n).toList() else List(maxPoints) { it * (n - 1) / (maxPoints - 1) }
@@ -48,12 +48,12 @@ object ErgMath {
 
 enum class SyncQuality { GOOD, FAIR, POOR, NONE }
 
-/** Een (apparaattijd, telefoontijd bij ontvangst)-paar voor de klokfit, beide in seconden. */
+/** A (device time, phone time at reception) pair for the clock fit, both in seconds. */
 class ClockPair(val deviceSec: Double, val phoneSec: Double)
 
 /**
- * Apparaatklok -> telefoonklok: `phone = phone0 + intercept + slope * (device - device0)`. Bluetooth-vertraging is altijd positief, dus de fit ligt aan de ONDERrand
- * van de punten (de snelste berichten), niet in het midden. `slope` - 1 is de drift (ppm = (slope-1)*1e6). `latencyMedianMs` = hoeveel de typische ontvangst boven de onderrand ligt.
+ * Device clock -> phone clock: `phone = phone0 + intercept + slope * (device - device0)`. Bluetooth latency is always positive, so the fit lies at the LOWER envelope
+ * of the points (the fastest messages), not in the middle. `slope` - 1 is the drift (ppm = (slope-1)*1e6). `latencyMedianMs` = how far the typical reception lies above the lower envelope.
  */
 class ClockFit(
     private val device0: Double, private val phone0: Double, val interceptSec: Double, val slope: Double,
@@ -64,27 +64,27 @@ class ClockFit(
     fun deviceAt(phoneSec: Double): Double = device0 + (phoneSec - phone0 - interceptSec) / slope
 }
 
-/** Telefoonklok -> videotijd: `video = phone + videoMinusPhoneSec`. De app levert dit uit de absolute cameraklok in de opnamegegevens (nog onzeker op enkele honderden ms). */
+/** Phone clock -> video time: `video = phone + videoMinusPhoneSec`. The app supplies this from the absolute camera clock in the recording metadata (still uncertain to a few hundred ms). */
 class PhoneVideoMap(val videoMinusPhoneSec: Double)
 
 class StrokePair(val ergIndex: Int, val videoIndex: Int, val residualMs: Double)
 
 class ExactSyncConfig(
-    /** Zoekbereik voor de beginverschuiving (s): kleiner dan een halve haalperiode (3,3 s bij 18 spm). */
+    /** Search range for the initial offset (s): smaller than half a stroke period (3.3 s at 18 spm). */
     val searchWindowSec: Double = 0.8,
     val scanStepSec: Double = 0.005,
-    /** Breedte van de score-kernel bij het zoeken (s). */
+    /** Width of the score kernel while searching (s). */
     val kernelSec: Double = 0.15,
-    /** Maximaal verschil om een haal aan een inpik te koppelen (s), eerste ronde. */
+    /** Maximum difference to pair a stroke with a catch (s), first round. */
     val matchTolSec: Double = 0.25,
     val minMatches: Int = 3,
-    /** Drift wordt pas geschat bij minstens zoveel koppelingen over minstens zoveel seconden (anders 0). */
+    /** Drift is only estimated with at least this many pairings over at least this many seconds (otherwise 0). */
     val driftMinMatches: Int = 8,
     val driftMinSpanSec: Double = 60.0,
 )
 
 class ExactSyncResult(
-    /** Extra verschuiving (s) bovenop klokfit en telefoon->video, op `refVideoSec`. */
+    /** Extra offset (s) on top of clock fit and phone->video, at `refVideoSec`. */
     val offsetSec: Double,
     val driftPpm: Double,
     val refVideoSec: Double,
@@ -102,7 +102,7 @@ class ExactSyncResult(
     val autoOffsetMs: Double get() = offsetSec * 1000.0
     val totalOffsetMs: Double get() = autoOffsetMs + manualOffsetMs
 
-    /** Videotijd (s) van een PM5-tijd (s) op het apparaat: klokfit + telefoon->video + gevonden verschuiving en drift + handmatige schuif. */
+    /** Video time (s) of a PM5 time (s) on the device: clock fit + phone->video + found offset and drift + manual shift. */
     fun videoTimeOfPm(pmSec: Double): Double {
         val pred = clock.phoneAt(pmSec) + phoneToVideo.videoMinusPhoneSec
         return pred + offsetSec + driftPpm * 1e-6 * (pred - refVideoSec) + manualOffsetMs / 1000.0
@@ -110,40 +110,40 @@ class ExactSyncResult(
 }
 
 class PerStrokeSyncConfig(
-    /** Typische meldinterval van het apparaat (s): de stated precisie. */
+    /** Typical report interval of the device (s): the stated precision. */
     val updateIntervalSec: Double = 1.0,
-    /** Maximaal aantal haalperioden waarover de verschuiving mag liggen. */
+    /** Maximum number of stroke periods over which the offset may lie. */
     val maxShift: Int = 8,
     val minMatches: Int = 3,
-    /** Straf (in koppelingen) per haalperiode dat de verschuiving afwijkt van de verwachte. */
+    /** Penalty (in pairings) per stroke period that the offset deviates from the expected one. */
     val priorWeight: Double = 0.5,
     /**
-     * Verwachte correctie (s) op de telefoon->video-schuif: de ergometer meldt een haal later dan de inpik, dus negatief. Standaard -(half meldinterval + 0,5 s)
-     * (gemiddelde meldvertraging + geschatte vertraging inpik -> teller omhoog; ONZEKER, te meten met een echte WaterRower).
+     * Expected correction (s) on the phone->video shift: the ergometer reports a stroke later than the catch, so negative. Default -(half report interval + 0.5 s)
+     * (average report delay + estimated delay of the catch -> counter goes up; UNCERTAIN, to be measured with a real WaterRower).
      */
     val priorOffsetSec: Double? = null,
 ) {
     companion object {
-        /** Instelling voor een apparaat dat `rateHz` berichten per seconde stuurt (bv. `ErgCapabilities.updateRateHz`). */
+        /** Setting for a device that sends `rateHz` messages per second (e.g. `ErgCapabilities.updateRateHz`). */
         fun forRateHz(rateHz: Double) = PerStrokeSyncConfig(updateIntervalSec = 1.0 / rateHz)
     }
 }
 
 class PerStrokeSyncResult(
-    /** Extra verschuiving (s): videotijd van haal i = telefoontijd + telefoon->video + offsetSec (+ handmatig). Bevat de gemiddelde meldvertraging (negatief). */
+    /** Extra offset (s): video time of stroke i = phone time + phone->video + offsetSec (+ manual). Contains the average report delay (negative). */
     val offsetSec: Double,
     val manualOffsetMs: Double,
-    /** Mediaan van (videohaal - ergometerhaal) in indexen; 2 = de video begon twee halen eerder. */
+    /** Median of (video stroke - ergometer stroke) in indices; 2 = the video started two strokes earlier. */
     val shift: Int,
     val pairs: List<StrokePair>,
     val ergStrokes: Int,
     val videoStrokes: Int,
     val residualSpreadMs: Double,
-    /** Gestelde precisie (s): max(meldinterval, 2 x spreiding). Toon als "synchronisatie per haal (± ca. x s)". */
+    /** Stated precision (s): max(report interval, 2 x spread). Show as "synchronisatie per haal (± ca. x s)". */
     val precisionSec: Double,
-    /** Verschil in tempo tussen ergometer- en videohalen (Theil-Sen-helling over de koppelingen, afwijking van 1 in %); null bij te weinig koppelingen of te korte tijdspanne. */
+    /** Difference in rate between ergometer and video strokes (Theil-Sen slope over the pairings, deviation from 1 in %); null with too few pairings or too short a time span. */
     val rateMismatchPct: Double?,
-    /** Een tweede verschuiving past even goed op de tijden: de keuze rust dan alleen op de verwachte klokverschuiving. */
+    /** A second offset fits the times equally well: the choice then rests only on the expected clock offset. */
     val shiftIdentifiedByPriorOnly: Boolean,
     val quality: SyncQuality,
     val phoneToVideo: PhoneVideoMap,
@@ -154,15 +154,15 @@ class PerStrokeSyncResult(
 }
 
 object ErgSync {
-    // ---- a) klokfit ----
+    // ---- a) clock fit ----
 
     fun clockPairs(samples: List<ErgSample>): List<ClockPair> =
         samples.mapNotNull { s -> s.deviceElapsedSec?.let { ClockPair(it, s.phoneNanos / 1e9) } }
 
     /**
-     * Onderrand-fit van telefoontijd tegen apparaattijd. Stappen: (1) stukken waar de apparaattijd terugspringt (> 0,5 s; nieuwe training) worden gesplitst en het langste
-     * stuk gebruikt; (2) helling = Theil-Sen over de 30% punten met de laagste vertraging (eerst een Theil-Sen over alles voor de eerste inschatting); zonder 10 punten
-     * over 10 s is de helling 1 (geen drift geschat); (3) offset = 5e percentiel van de resten (robuust voor uitschieters onder de rand). Minimaal 2 punten.
+     * Lower-envelope fit of phone time against device time. Steps: (1) segments where the device time jumps back (> 0.5 s; new workout) are split and the longest
+     * segment used; (2) slope = Theil-Sen over the 30% points with the lowest latency (first a Theil-Sen over everything for the initial estimate); without 10 points
+     * over 10 s the slope is 1 (no drift estimated); (3) offset = 5th percentile of the residuals (robust against outliers below the envelope). Minimum 2 points.
      */
     fun fitClock(pairs: List<ClockPair>): ClockFit? {
         if (pairs.size < 2) return null
@@ -193,9 +193,9 @@ object ErgSync {
         return ClockFit(d0, p0, a, slope, seg.size, (ErgMath.median(r) - a) * 1000.0, segs.size - 1)
     }
 
-    // ---- gedeeld: koppelen ----
+    // ---- shared: pairing ----
 
-    /** Koppelt elke voorspelling aan de dichtstbijzijnde (gesorteerde) inpik binnen `tol`; een inpik hoort bij maximaal één haal (de dichtstbijzijnde wint). Geeft indexen of -1. */
+    /** Pairs each prediction with the nearest (sorted) catch within `tol`; a catch belongs to at most one stroke (the nearest wins). Returns indices or -1. */
     internal fun match(pred: DoubleArray, sortedCatches: DoubleArray, tol: Double): IntArray {
         val res = IntArray(pred.size) { -1 }
         val dist = DoubleArray(pred.size)
@@ -229,11 +229,11 @@ object ErgSync {
     // ---- c) EXACT ----
 
     /**
-     * Koppelt de PM5-halen aan de video-inpikken. Per haal: begin curve (PM5-tijd) = einde drive - drivetijd -> telefoontijd via de klokfit -> videotijd via `phoneToVideo`.
-     * Daarna: (1) grof zoeken van een constante verschuiving in +-`searchWindowSec` (score = som van kernel(afstand tot de dichtstbijzijnde inpik)); (2) ronden van
-     * koppelen (een-op-een, nauwe poort), mediaan van de verschillen = verschuiving, Theil-Sen over de tijd = drift (alleen bij genoeg koppelingen en tijdspanne),
-     * uitschieters (> max(3 sigma, 30 ms)) eruit. Geeft spreiding (robuuste sigma, ms) en kwaliteit. `manualOffsetMs` komt er altijd bovenop en beïnvloedt de fit niet.
-     * `catchesVideoSec`: inpiktijden in videoseconden, oplopend.
+     * Pairs the PM5 strokes with the video catches. Per stroke: start of curve (PM5 time) = end of drive - drive time -> phone time via the clock fit -> video time via `phoneToVideo`.
+     * Then: (1) coarse search of a constant offset in +-`searchWindowSec` (score = sum of kernel(distance to the nearest catch)); (2) rounds of
+     * pairing (one-to-one, narrow gate), median of the differences = offset, Theil-Sen over time = drift (only with enough pairings and time span),
+     * outliers (> max(3 sigma, 30 ms)) removed. Returns spread (robust sigma, ms) and quality. `manualOffsetMs` always comes on top and does not influence the fit.
+     * `catchesVideoSec`: catch times in video seconds, ascending.
      */
     fun syncExact(
         strokes: List<ErgStroke>, clock: ClockFit, phoneToVideo: PhoneVideoMap, catchesVideoSec: List<Double>, manualOffsetMs: Double = 0.0,
@@ -246,7 +246,7 @@ object ErgSync {
         fun none() = ExactSyncResult(0.0, 0.0, if (pred.isEmpty()) 0.0 else pred.average(), manualOffsetMs, emptyList(), used.size, cs.size, Double.NaN, Double.NaN, SyncQuality.NONE, clock, phoneToVideo)
         if (pred.size < cfg.minMatches || cs.size < cfg.minMatches) return none()
 
-        // (1) grof zoeken, kleinste |verschuiving| bij gelijke score
+        // (1) coarse search, smallest |offset| at equal score
         val steps = (cfg.searchWindowSec / cfg.scanStepSec).toInt()
         var off = 0.0
         var bestScore = -1.0
@@ -257,7 +257,7 @@ object ErgSync {
             if (s > bestScore + 1e-9) { bestScore = s; off = o }
         }
 
-        // (2) verfijnen
+        // (2) refine
         var slope = 0.0
         var tRef = pred.average()
         var tol = cfg.matchTolSec
@@ -286,7 +286,7 @@ object ErgSync {
             }
         }
 
-        // eindresultaat met de gevonden parameters
+        // final result with the found parameters
         val corrected = DoubleArray(pred.size) { pred[it] + off + slope * (pred[it] - tRef) }
         val m = match(corrected, cs, tol)
         val idx = pred.indices.filter { m[it] >= 0 }
@@ -313,10 +313,10 @@ object ErgSync {
     private class Cand(val off: Double, val m: IntArray, val matched: Int, val spread: Double, val score: Double)
 
     /**
-     * Koppelt de tijden waarop de haalteller omhoog ging (telefoontijd, oplopend) aan de video-halen. Zoekt de verschuiving (kandidaten = verschillen tussen de eerste
-     * ergometerhalen en alle video-halen, begrensd op `maxShift` periodes rond de verwachte correctie `priorOffsetSec`), verfijnt met de mediaan, en kiest op:
-     * aantal koppelingen - spreiding/poort - straf voor afstand tot de verwachte verschuiving. Is een tweede verschuiving (>= een halve periode verderop) even goed, dan rust
-     * de keuze alleen op de klok (`shiftIdentifiedByPriorOnly`). Het haaltempo (interval-verhouding) is een controle.
+     * Pairs the times at which the stroke counter went up (phone time, ascending) with the video strokes. Searches the offset (candidates = differences between the first
+     * ergometer strokes and all video strokes, bounded to `maxShift` periods around the expected correction `priorOffsetSec`), refines with the median, and chooses on:
+     * number of pairings - spread/gate - penalty for distance to the expected offset. If a second offset (>= half a period further away) is equally good, the
+     * choice rests only on the clock (`shiftIdentifiedByPriorOnly`). The stroke rate (interval ratio) is a check.
      */
     fun syncPerStrokeTimes(
         ergPhoneSec: List<Double>, phoneToVideo: PhoneVideoMap, catchesVideoSec: List<Double>, manualOffsetMs: Double = 0.0, cfg: PerStrokeSyncConfig = PerStrokeSyncConfig(),
@@ -358,7 +358,7 @@ object ErgSync {
         val idx = e.indices.filter { best.m[it] >= 0 }
         val pairs = idx.map { StrokePair(it, order[best.m[it]], (v[best.m[it]] - e[it] - best.off) * 1000.0) }
         val shift = roundHalfUp(ErgMath.median(idx.map { (best.m[it] - it).toDouble() })).toInt()
-        // tempo-controle: helling van videotijd tegen ergometertijd over de gekoppelde halen (Theil-Sen middelt de meldkwantisatie weg); 1 = zelfde tempo
+        // rate check: slope of video time against ergometer time over the paired strokes (Theil-Sen averages out the report quantisation); 1 = same rate
         val mismatch = if (pairs.size >= 6 && e[idx.last()] - e[idx.first()] >= 20.0) ErgMath.theilSen(idx.map { e[it] }, idx.map { v[best.m[it]] })?.let { abs(it - 1.0) * 100.0 } else null
         val consistent = abs(best.off - center) <= 0.45 * period
         val frac = idx.size.toDouble() / min(e.size, v.size)

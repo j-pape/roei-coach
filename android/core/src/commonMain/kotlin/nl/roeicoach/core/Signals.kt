@@ -1,4 +1,4 @@
-// Correspondeert met lab/src/analysis/signals.ts
+// Corresponds to lab/src/analysis/signals.ts
 package nl.roeicoach.core
 
 class FrameSignals(
@@ -12,8 +12,8 @@ class FrameSignals(
 private val EMPTY_FRAME_SIGNALS = FrameSignals(null, null, null, null, null)
 
 /**
- * Berekent de afgeleide signalen voor één pose (gladgestreken landmarks). Alle berekeningen gebeuren in pixelruimte
- * (x*width, y*height) zodat hoeken niet door de beeldverhouding vervormen.
+ * Computes the derived signals for one pose (smoothed landmarks). All calculations happen in pixel space
+ * (x*width, y*height) so that angles are not distorted by the aspect ratio.
  */
 fun frameSignals(pose: Pose, side: Side, direction: Direction, width: Double, height: Double, minVisibility: Double): FrameSignals {
     val idx = sideIndices(side)

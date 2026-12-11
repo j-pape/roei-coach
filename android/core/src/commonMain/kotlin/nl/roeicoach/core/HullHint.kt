@@ -1,10 +1,10 @@
-// Correspondeert met lab/src/analysis/hullHint.ts
-// Hint voor het romp-volgen uit de pose van hetzelfde frame (heup, romplengte, lichaamsomlijning), in volledig-frame-pixels.
+// Corresponds to lab/src/analysis/hullHint.ts
+// Hint for the hull tracking from the pose of the same frame (hip, torso length, body outline), in full-frame pixels.
 package nl.roeicoach.core
 
 private const val HINT_VIS = 0.3
 
-/** Hint uit de ruwe pose (genormaliseerd 0..1); gebruikt het gemiddelde van de zichtbare heupen/schouders. */
+/** Hint from the raw pose (normalised 0..1); uses the mean of the visible hips/shoulders. */
 fun hintFromPose(pose: Pose?, w: Double, h: Double, timeSec: Double): HullHint {
     if (pose == null) return HullHint(timeSec, null, null, null)
     fun mean(ids: IntArray): Pt? {

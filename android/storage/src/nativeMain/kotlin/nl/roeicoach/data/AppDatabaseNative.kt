@@ -8,8 +8,8 @@ import okio.FileSystem
 import okio.Path
 
 /**
- * Native (iOS, en linuxX64 voor de tests op Linux): gebundelde SQLite (`BundledSQLiteDriver`, dezelfde SQLite op elk toestel), databasebestand `roei-coach.db` (dezelfde naam als op
- * Android) in `dir`; de map wordt zo nodig gemaakt. Op iOS roept [openAppDatabase] (zonder argument, iosMain) dit aan met de map Application Support.
+ * Native (iOS, and linuxX64 for the tests on Linux): bundled SQLite (`BundledSQLiteDriver`, the same SQLite on every device), database file `roei-coach.db` (the same name as on
+ * Android) in `dir`; the directory is created if needed. On iOS [openAppDatabase] (without argument, iosMain) calls this with the Application Support directory.
  */
 fun openAppDatabase(dir: Path): AppDatabase {
     FileSystem.SYSTEM.createDirectories(dir)
@@ -20,7 +20,7 @@ fun openAppDatabase(dir: Path): AppDatabase {
         .build()
 }
 
-/** In-memory database voor tests. */
+/** In-memory database for tests. */
 fun inMemoryAppDatabase(): AppDatabase = Room.inMemoryDatabaseBuilder<AppDatabase>()
     .setDriver(BundledSQLiteDriver())
     .setQueryCoroutineContext(Dispatchers.IO)

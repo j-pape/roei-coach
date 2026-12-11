@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 class ErgSyncTest {
-    // ---- klokfit ----
+    // ---- clock fit ----
 
     private val driftPm = 20e-6
     private fun phoneOfPm(pm: Double) = 5000.0 + (1 + driftPm) * pm
@@ -21,7 +21,7 @@ class ErgSyncTest {
         var k = 0
         var pm = 0.0
         while (pm <= durationSec) {
-            var delay = 0.02 + 0.18 * rnd.nextDouble() // Bluetooth-vertraging: alleen positief
+            var delay = 0.02 + 0.18 * rnd.nextDouble() // Bluetooth latency: only positive
             if (outlierEvery > 0 && k % outlierEvery == 0) delay += 2.0
             out += ClockPair(pm, phoneOfPm(pm) + delay)
             pm += 0.5
@@ -31,20 +31,20 @@ class ErgSyncTest {
     }
 
     @Test
-    fun klokfitLigtAanDeOnderrandVanDeVertraging() {
+    fun clockFitLiesAtLowerEnvelopeOfLatency() {
         val fit = ErgSync.fitClock(statusPairs(600.0, 1))!!
         for (pm in listOf(0.0, 100.0, 300.0, 599.0)) {
-            val err = fit.phoneAt(pm) - phoneOfPm(pm) // minimale vertraging is 20 ms
+            val err = fit.phoneAt(pm) - phoneOfPm(pm) // minimum latency is 20 ms
             assertTrue(err > -0.005 && err < 0.08, "pm=$pm err=$err")
         }
         assertEquals(20.0, fit.driftPpm, 120.0)
         assertTrue(fit.latencyMedianMs > 40.0 && fit.latencyMedianMs < 140.0, "latency ${fit.latencyMedianMs}")
-        // en terug
+        // and back
         assertEquals(250.0, fit.deviceAt(fit.phoneAt(250.0)), 1e-9)
     }
 
     @Test
-    fun klokfitIsRobuustTegenTraagBerichten() {
+    fun clockFitIsRobustAgainstSlowMessages() {
         val fit = ErgSync.fitClock(statusPairs(600.0, 2, outlierEvery = 7))!!
         for (pm in listOf(0.0, 300.0, 599.0)) {
             val err = fit.phoneAt(pm) - phoneOfPm(pm)
@@ -53,9 +53,9 @@ class ErgSyncTest {
     }
 
     @Test
-    fun klokfitNegeertEenTerugspringendeApparaatklok() {
+    fun clockFitIgnoresDeviceClockJumpingBack() {
         val a = statusPairs(300.0, 3)
-        val b = statusPairs(60.0, 4).map { ClockPair(it.deviceSec, it.phoneSec + 10_000.0) } // nieuwe training: tijd begint opnieuw
+        val b = statusPairs(60.0, 4).map { ClockPair(it.deviceSec, it.phoneSec + 10_000.0) } // new workout: time starts over
         val fit = ErgSync.fitClock(a + b)!!
         assertEquals(1, fit.segmentsSkipped)
         assertEquals(a.size, fit.points)
@@ -65,14 +65,14 @@ class ErgSyncTest {
     }
 
     @Test
-    fun klokfitZonderGenoegPuntenSchatEenHellingVanEen() {
+    fun clockFitWithoutEnoughPointsEstimatesSlopeOfOne() {
         val fit = ErgSync.fitClock(listOf(ClockPair(0.0, 100.3), ClockPair(1.0, 101.1), ClockPair(2.0, 102.5)))!!
         assertEquals(1.0, fit.slope, 0.0)
-        assertTrue(fit.phoneAt(0.0) in 100.1..100.35) // onderrand rond de snelste
+        assertTrue(fit.phoneAt(0.0) in 100.1..100.35) // lower envelope around the fastest
     }
 
     @Test
-    fun klokPairsUitSamples() {
+    fun clockPairsFromSamples() {
         val p = ErgSync.clockPairs(listOf(ErgSample(2_000_000_000L, deviceElapsedSec = 12.5), ErgSample(3_000_000_000L)))
         assertEquals(1, p.size)
         assertEquals(12.5, p[0].deviceSec, 0.0)
@@ -84,8 +84,8 @@ class ErgSyncTest {
     private class Sim(val strokes: List<ErgStroke>, val starts: DoubleArray, val trueVideo: DoubleArray, val clock: ClockFit)
 
     /**
-     * Synthetisch: haalbegin op de PM5-klok (periode ~2,4 s met variatie), PM5-klok 20 ppm op de telefoon, BLE-vertraging 20-200 ms, video = telefoon + `mapVideoOffset`
-     * + `trueOffset` + 40 ppm drift. De inpik-tijden hebben +-25 ms ruis.
+     * Synthetic: stroke start on the PM5 clock (period ~2.4 s with variation), PM5 clock 20 ppm against the phone, BLE latency 20-200 ms, video = phone + `mapVideoOffset`
+     * + `trueOffset` + 40 ppm drift. The catch times have +-25 ms noise.
      */
     private fun sim(n: Int, trueOffset: Double, seed: Int = 7, videoDrift: Double = 40e-6, driveTime: Double = 0.8): Sim {
         val rnd = Random(seed)
@@ -105,38 +105,38 @@ class ErgSyncTest {
     private fun noisy(video: DoubleArray, seed: Int) = Random(seed).let { r -> video.map { it + (r.nextDouble() - 0.5) * 0.05 } }
 
     @Test
-    fun exactHerstelOffsetEnDriftMetRuisMissendeEnExtraHalen() {
+    fun exactRecoversOffsetAndDriftWithNoiseMissedAndExtraStrokes() {
         val n = 220
         val s = sim(n, trueOffset = 0.237)
-        // video: ruis, 3 inpikken gemist, 4 extra (fout-positieven, ver van elke echte haal)
+        // video: noise, 3 catches missed, 4 extra (false positives, far from any real stroke)
         val missingVideo = setOf(17, 18, 90)
         val missingErg = setOf(40, 41, 120)
         val noisyVideo = noisy(s.trueVideo, 1)
-        val catches = ArrayList<Pair<Double, Int>>() // (tijd, waarheids-index of -1)
+        val catches = ArrayList<Pair<Double, Int>>() // (time, truth index or -1)
         for (k in 0 until n) if (k !in missingVideo) catches += noisyVideo[k] to k
         for (k in listOf(30, 60, 100, 150)) catches += (s.trueVideo[k] + 1.0) to -1
         catches.sortBy { it.first }
         val ergIdx = (0 until n).filter { it !in missingErg }
         val r = ErgSync.syncExact(ergIdx.map { s.strokes[it] }, s.clock, map, catches.map { it.first })
 
-        // het eindresultaat: elke haal (ook de niet gekoppelde) valt binnen 30 ms van de waarheid, de mediaan binnen 10 ms
+        // the end result: every stroke (also the unpaired ones) lies within 30 ms of the truth, the median within 10 ms
         val errs = (0 until n).map { abs(r.videoTimeOfPm(s.starts[it]) - s.trueVideo[it]) }
         assertTrue(errs.max() < 0.03, "max ${errs.max()}")
-        assertTrue(errs.sorted()[n / 2] < 0.01, "mediaan ${errs.sorted()[n / 2]}")
-        // de som van klokdrift en gevonden drift = 20 + 40 ppm
+        assertTrue(errs.sorted()[n / 2] < 0.01, "median ${errs.sorted()[n / 2]}")
+        // the sum of clock drift and found drift = 20 + 40 ppm
         assertEquals(60.0, s.clock.driftPpm + r.driftPpm, 25.0)
-        assertTrue(abs(r.autoOffsetMs - 237.0) < 80.0, "offset ${r.autoOffsetMs}") // 237 ms min de BLE-onderrand (ca. 30 ms)
-        // koppelingen: elk paar hoort bij dezelfde echte haal; alle echte halen zonder gemiste zijn gekoppeld
+        assertTrue(abs(r.autoOffsetMs - 237.0) < 80.0, "offset ${r.autoOffsetMs}") // 237 ms minus the BLE lower envelope (about 30 ms)
+        // pairings: every pair belongs to the same real stroke; all real strokes without the missed ones are paired
         assertEquals(n - 6, r.matched)
         for (p in r.pairs) assertEquals(ergIdx[p.ergIndex], catches[p.videoIndex].second)
         assertEquals(0, r.pairs.count { catches[it.videoIndex].second < 0 })
-        assertTrue(r.residualSpreadMs in 5.0..40.0, "spreiding ${r.residualSpreadMs}")
+        assertTrue(r.residualSpreadMs in 5.0..40.0, "spread ${r.residualSpreadMs}")
         assertEquals(SyncQuality.GOOD, r.quality)
         assertEquals(0.0, r.manualOffsetMs, 0.0)
     }
 
     @Test
-    fun exactZonderDriftHerstelt237ms() {
+    fun exactWithoutDriftRecovers237ms() {
         val s = sim(80, 0.237, seed = 11, videoDrift = 0.0)
         val r = ErgSync.syncExact(s.strokes, s.clock, map, noisy(s.trueVideo, 2))
         assertEquals(80, r.matched)
@@ -145,7 +145,7 @@ class ErgSyncTest {
     }
 
     @Test
-    fun exactVindtOokEenGroteBeginverschuiving() {
+    fun exactAlsoFindsALargeInitialOffset() {
         val s = sim(100, -0.55, seed = 5)
         val r = ErgSync.syncExact(s.strokes, s.clock, map, noisy(s.trueVideo, 3))
         assertEquals(100, r.matched)
@@ -154,7 +154,7 @@ class ErgSyncTest {
     }
 
     @Test
-    fun exactHandmatigeSchuifKomtErBovenopZonderDeFitTeVerstoren() {
+    fun exactManualShiftComesOnTopWithoutDisturbingTheFit() {
         val s = sim(60, 0.2, seed = 9)
         val video = noisy(s.trueVideo, 4)
         val a = ErgSync.syncExact(s.strokes, s.clock, map, video)
@@ -166,21 +166,21 @@ class ErgSyncTest {
     }
 
     @Test
-    fun exactZonderInpikkenOfMetOnbruikbaarePatronenIsGeenGoedeSync() {
+    fun exactWithoutCatchesOrWithUnusablePatternsIsNoGoodSync() {
         val s = sim(60, 0.2, seed = 9)
         val none = ErgSync.syncExact(s.strokes, s.clock, map, emptyList())
         assertEquals(SyncQuality.NONE, none.quality)
         assertEquals(0, none.matched)
-        // een heel ander tempo: geen betrouwbare sync
+        // a completely different rate: no reliable sync
         val other = List(60) { s.trueVideo[0] + 0.3 + it * 1.7 }
         assertNotEquals(SyncQuality.GOOD, ErgSync.syncExact(s.strokes, s.clock, map, other).quality)
-        // halen zonder drivetijd worden overgeslagen
+        // strokes without drive time are skipped
         val noDrive = ErgSync.syncExact(List(10) { ErgStroke(0L, pmTimeSec = 5.0 + it) }, s.clock, map, s.trueVideo.toList())
         assertEquals(SyncQuality.NONE, noDrive.quality)
     }
 
     @Test
-    fun exactResultaatIsDeterministisch() {
+    fun exactResultIsDeterministic() {
         val s = sim(70, 0.237, seed = 21)
         val v = noisy(s.trueVideo, 5)
         val a = ErgSync.syncExact(s.strokes, s.clock, map, v)
@@ -192,9 +192,9 @@ class ErgSyncTest {
 
     // ---- PER_STROKE ----
 
-    private val perMap = PhoneVideoMap(-500.0 + 0.3) // de telefoon->video-schuif zit er 0,3 s naast
+    private val perMap = PhoneVideoMap(-500.0 + 0.3) // the phone->video shift is 0.3 s off
 
-    /** Video-halen (periode ~2,4 s met variatie) en de waargenomen telefoontijden van de tellerstijging op een 1 Hz-raster (+ 40 ms BLE). */
+    /** Video strokes (period ~2.4 s with variation) and the observed phone times of the counter increase on a 1 Hz grid (+ 40 ms BLE). */
     private class PerSim(val video: List<Double>, val observed: List<Double>)
 
     private fun perSim(n: Int = 40, phase: Double = 0.37, variation: Double = 0.2): PerSim {
@@ -209,51 +209,51 @@ class ErgSyncTest {
     }
 
     @Test
-    fun perStrokeHerkentVerschuivingVanTweeHalen() {
+    fun perStrokeRecognisesShiftOfTwoStrokes() {
         val sim = perSim()
-        val erg = sim.observed.drop(2) // de ergometer-registratie begon twee halen later dan de video
+        val erg = sim.observed.drop(2) // the ergometer recording started two strokes later than the video
         val r = ErgSync.syncPerStrokeTimes(erg, perMap, sim.video)
         assertEquals(2, r.shift)
         assertEquals(38, r.matched)
         for (p in r.pairs) assertEquals(p.ergIndex + 2, p.videoIndex)
         assertEquals(SyncQuality.GOOD, r.quality)
         assertEquals(1.0, r.precisionSec, 0.5)
-        assertTrue(r.residualSpreadMs < 600.0, "spreiding ${r.residualSpreadMs}")
-        // de telefoon->video-schuif zat er 0,3 s naast en de melding komt gemiddeld een half interval te laat
+        assertTrue(r.residualSpreadMs < 600.0, "spread ${r.residualSpreadMs}")
+        // the phone->video shift was 0.3 s off and the report comes on average half an interval too late
         assertEquals(-(0.3 + 0.5 + 0.04), r.offsetSec, 0.25)
         assertTrue(r.rateMismatchPct!! < 5.0)
-        // de video tijd van een haal ligt binnen de meldprecisie van de echte
+        // the video time of a stroke lies within the report precision of the real one
         for (p in r.pairs) assertTrue(abs(r.videoTimeOfPhone(erg[p.ergIndex]) - sim.video[p.videoIndex]) < 0.6)
     }
 
     @Test
-    fun perStrokeHerkentVerschuivingAanHetEindEnNegatieveVerschuiving() {
+    fun perStrokeRecognisesShiftAtTheEndAndNegativeShift() {
         val sim = perSim()
-        val erg = sim.observed.take(35) // video heeft vijf extra halen aan het eind
+        val erg = sim.observed.take(35) // video has five extra strokes at the end
         val r = ErgSync.syncPerStrokeTimes(erg, perMap, sim.video)
         assertEquals(0, r.shift)
         assertEquals(35, r.matched)
-        // de ergometer begon eerder dan de video: video start bij haal 3 van de ergometer
+        // the ergometer started earlier than the video: video starts at ergometer stroke 3
         val r2 = ErgSync.syncPerStrokeTimes(sim.observed, perMap, sim.video.drop(3))
         assertEquals(-3, r2.shift)
         for (p in r2.pairs) assertEquals(p.ergIndex - 3, p.videoIndex)
     }
 
     @Test
-    fun perStrokeMetMissendeHalenAanBeideKanten() {
+    fun perStrokeWithMissingStrokesOnBothSides() {
         val sim = perSim()
         val missErg = setOf(10, 25)
         val missVideo = setOf(17)
-        val ergIdx = (2 until 40).filter { it !in missErg } // truth-index = video-index van die haal
+        val ergIdx = (2 until 40).filter { it !in missErg } // truth index = video index of that stroke
         val videoIdx = (0 until 40).filter { it !in missVideo }
         val r = ErgSync.syncPerStrokeTimes(ergIdx.map { sim.observed[it] }, perMap, videoIdx.map { sim.video[it] })
         for (p in r.pairs) assertEquals(ergIdx[p.ergIndex], videoIdx[p.videoIndex])
-        assertEquals(38 - 2 - 1, r.matched) // 38 halen in beide, min de gemiste in elk
+        assertEquals(38 - 2 - 1, r.matched) // 38 strokes in both, minus the missed ones in each
         assertTrue(r.quality == SyncQuality.GOOD || r.quality == SyncQuality.FAIR)
     }
 
     @Test
-    fun perStrokeMetErgStrokeLijstEnHandmatigeSchuif() {
+    fun perStrokeWithErgStrokeListAndManualShift() {
         val sim = perSim()
         val strokes = sim.observed.drop(2).map { ErgStroke(phoneNanos = (it * 1e9).toLong()) }
         val a = ErgSync.syncPerStroke(strokes, perMap, sim.video)
@@ -265,19 +265,19 @@ class ErgSyncTest {
     }
 
     @Test
-    fun perStrokeMeldtDatDeVerschuivingAlleenOpDeKlokRust_enGeenSyncZonderHalen() {
-        val sim = perSim(variation = 0.0) // perfect periodiek: een tweede verschuiving past even goed op de tijden
+    fun perStrokeReportsThatTheShiftRestsOnlyOnTheClock_andNoSyncWithoutStrokes() {
+        val sim = perSim(variation = 0.0) // perfectly periodic: a second offset fits the times equally well
         val r = ErgSync.syncPerStrokeTimes(sim.observed.drop(2), perMap, sim.video)
         assertTrue(r.shiftIdentifiedByPriorOnly)
-        assertEquals(2, r.shift) // de klok kiest toch de dichtstbijzijnde
+        assertEquals(2, r.shift) // the clock chooses the nearest anyway
         assertEquals(SyncQuality.NONE, ErgSync.syncPerStrokeTimes(emptyList(), perMap, sim.video).quality)
         assertEquals(SyncQuality.NONE, ErgSync.syncPerStrokeTimes(sim.observed, perMap, listOf(1.0)).quality)
     }
 
     @Test
-    fun perStrokeMetEenAfwijkendTempoIsGeenGoedeSync() {
+    fun perStrokeWithDeviatingRateIsNoGoodSync() {
         val sim = perSim()
-        // de ergometertijden lopen 25% langzamer dan de video: de koppeling houdt maar een stukje stand
+        // the ergometer times run 25% slower than the video: the pairing holds only a small part
         val fast = sim.observed.map { 700.0 + (it - 500.0) * 1.25 }
         val r = ErgSync.syncPerStrokeTimes(fast, PhoneVideoMap(-700.0), sim.video)
         assertNotEquals(SyncQuality.GOOD, r.quality)

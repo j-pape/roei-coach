@@ -11,8 +11,8 @@ import okio.buffer
 import okio.use
 
 /**
- * Bestandsbewerkingen op Okio voor de opslaglaag (common). Schrijven gaat via een tijdelijk bestand (`<naam>.tmp`) en een hernoeming, zodat een onderbroken schrijfactie nooit een
- * half bestand achterlaat onder de echte naam; de bovenliggende map wordt zo nodig gemaakt.
+ * File operations on Okio for the storage layer (common). Writing goes through a temporary file (`<name>.tmp`) and a rename, so that an interrupted write never leaves a
+ * half file under the real name; the parent directory is created if needed.
  */
 fun FileSystem.writeAtomic(path: Path, write: (BufferedSink) -> Unit) {
     path.parent?.let { createDirectories(it) }
@@ -21,28 +21,28 @@ fun FileSystem.writeAtomic(path: Path, write: (BufferedSink) -> Unit) {
     atomicMove(tmp, path)
 }
 
-/** Als [writeAtomic], maar de inhoud wordt als gzip (één lid) weggeschreven. */
+/** Like [writeAtomic], but the content is written as gzip (one member). */
 fun FileSystem.writeGzipAtomic(path: Path, write: (BufferedSink) -> Unit) = writeAtomic(path) { raw ->
     val gz = GzipSink(raw).buffer()
     write(gz)
-    gz.close() // schrijft de gzip-staart en sluit ook `raw`
+    gz.close() // writes the gzip trailer and also closes `raw`
 }
 
-/** Leest een gzip-bestand (één lid) en geeft de uitgepakte stroom aan `read`. */
+/** Reads a gzip file (one member) and passes the decompressed stream to `read`. */
 fun <T> FileSystem.readGzip(path: Path, read: (BufferedSource) -> T): T = source(path).buffer().use { raw -> GzipSource(raw).buffer().use(read) }
 
-/** Alle bytes van een bestand. */
+/** All bytes of a file. */
 fun FileSystem.readBytes(path: Path): ByteArray = source(path).buffer().use { it.readByteArray() }
 
-/** Schrijft bytes naar een bestand (de map wordt gemaakt), niet atomair; voor kleine bestanden zoals een miniatuur. */
+/** Writes bytes to a file (the directory is created), not atomically; for small files such as a thumbnail. */
 fun FileSystem.writeBytes(path: Path, bytes: ByteArray) {
     path.parent?.let { createDirectories(it) }
     sink(path).buffer().use { it.write(bytes) }
 }
 
 /**
- * Pakt een gzip-bestand uit dat uit **aaneengesloten leden** mag bestaan en mag zijn afgebroken (de erg-log, zie `ErgRecorder`): geeft alles wat te lezen was en of het einde ontbrak.
- * Per platform: JVM/Android met `GZIPInputStream` (kan dit van zichzelf), iOS met Okio's `GzipSource` per lid.
+ * Decompresses a gzip file that may consist of **concatenated members** and may be truncated (the erg log, see `ErgRecorder`): returns everything that could be read and whether the end was missing.
+ * Per platform: JVM/Android with `GZIPInputStream` (can do this by itself), iOS with Okio's `GzipSource` per member.
  */
 class GunzipResult(val bytes: ByteArray, val truncated: Boolean)
 

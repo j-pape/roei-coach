@@ -6,9 +6,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * Plausibiliteitstoets (v0.4.1), Kotlin-tegenhanger van lab/eval/plausibility.mjs: dezelfde pijplijn als de app (beoordeling op het gecalibreerde venster, O-diagram op
- * de keerpunten, gemiddelde van de beste halen) op de golden-invoer van J03, J06 en J07 met coach-markeringen en met gedetecteerde markeringen, en dezelfde toetsen en
- * grenzen. Een FAIL breekt de build; WARN is informatief. Onderbouwing van de grenzen: docs/analyse-algoritmes.md 16.5.
+ * Plausibility test (v0.4.1), Kotlin counterpart of lab/eval/plausibility.mjs: the same pipeline as the app (assessment on the calibrated window, O-diagram on
+ * the turning points, average of the best strokes) on the golden input of J03, J06 and J07 with coach markings and with detected markings, and the same checks and
+ * limits. A FAIL breaks the build; WARN is informational. Rationale for the limits: docs/analyse-algoritmes.md 16.5.
  */
 class PlausibilityTest {
     private enum class St { Pass, Warn, Fail }
@@ -59,7 +59,7 @@ class PlausibilityTest {
             val q = assessed.profiles[k].quality
             val od = strokeOdiagram(assessed.series[k], cy)
             val pathOk = od.result.valid
-            // volgorde-uitspraken gebruiken hetzelfde betrouwbaarheidsoordeel als de rest (geen geldige handvatbaan = onzekere haal)
+            // order verdicts use the same reliability judgement as the rest (no valid handle path = uncertain stroke)
             val prof = cycleProfiles(assessed.series[k], listOf(cy), DEFAULT_SEGMENT_PARAMS, CYCLE_POINTS, null).first().copy(quality = q?.copy(reliable = q.reliable && pathOk))
             val firm = sequenceTiming(prof).statement == SequenceStatement.Firm
             S(k, cy, firm, q?.reliable == true && pathOk, q?.reliable == true && q.source != BoatKind.HipMean && pathOk, od, 60 / (cy.nextCatchSec - cy.catchSec))
@@ -82,7 +82,7 @@ class PlausibilityTest {
             for (side in listOf(o.drive, o.recovery)) side.handle.forEachIndexed { j, h -> val l = side.legs[j]; val t = side.trunk[j]; val a = side.arms[j]; val rs = side.rest[j]; if (h != null && l != null && t != null && a != null && rs != null) maxErr = max(maxErr, abs(l + t + a + rs - h)) }
         }
         out.add(row("som = handvat", if (maxErr <= sumTol) St.Pass else St.Fail, String.format("%.1e", maxErr)))
-        // beensnelheid na het strekmoment = 0 (zodra de benen 0 zijn blijven ze 0; de overgang tussen twee beelden is lineair geinterpoleerd)
+        // leg speed after the extension moment = 0 (once the legs are 0 they stay 0; the transition between two frames is linearly interpolated)
         var maxLegAfter = 0.0
         var nCut = 0
         var rampMax = 0
@@ -118,7 +118,7 @@ class PlausibilityTest {
         out.add(row("haallengte", if (inRange(k["length"], lengthRange)) St.Pass else St.Fail, "${f2(k["length"])} T"))
         out.add(row("ritme", if (inRange(k["rhythm"], rhythmRange)) St.Pass else St.Fail, "${f2(k["rhythm"])}%"))
         out.add(row("stuwtijd", if (inRange(k["driveSec"], driveRange)) St.Pass else St.Fail, "${f2(k["driveSec"])} s"))
-        // handvat-timing (geen blad): waarschuwing buiten het bereik of zonder waarde (J06 139/152, J07 114, J03 160 ms plaatsing; 66-85 ms uitdraai)
+        // handle timing (no blade): warning outside the range or without value (J06 139/152, J07 114, J03 160 ms placement; 66-85 ms extraction)
         for ((id, name, hi) in listOf(Triple("placementMs", "plaatsingstijd", 250.0), Triple("extractionMs", "uitdraaitijd", 150.0))) {
             val v = k[id]
             out.add(row(name, if (v == null || v < 0 || v > hi) St.Warn else St.Pass, if (v == null) "geen waarde" else "${"%.0f".format(v)} ms (handvat)"))

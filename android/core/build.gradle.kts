@@ -1,5 +1,5 @@
-// :core = de analysekern: Kotlin Multiplatform (jvm voor de Android-app, iosArm64/iosSimulatorArm64 voor de iOS-app), geen platformafhankelijkheden
-// (port van lab/src/analysis). Productiecode staat volledig in commonMain.
+// :core = the analysis core: Kotlin Multiplatform (jvm for the Android app, iosArm64/iosSimulatorArm64 for the iOS app), no platform dependencies
+// (port of lab/src/analysis). Production code lives entirely in commonMain.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.zip.GZIPInputStream
 
@@ -8,31 +8,31 @@ plugins {
 }
 
 kotlin {
-    // Gewone JVM-target (geen Android-library-target): :app is een Android-app en haalt de JVM-jar binnen, precies zoals vóór de KMP-omzetting.
+    // Plain JVM target (no Android library target): :app is an Android app and pulls in the JVM jar, exactly as before the KMP conversion.
     jvm {
         compilerOptions {
             jvmTarget = JvmTarget.JVM_17
         }
     }
-    // iOS-targets: bouwen alleen op macOS; op Linux/Docker slaat Gradle ze over (zie kotlin.native.ignoreDisabledTargets in gradle.properties).
+    // iOS targets: build only on macOS; on Linux/Docker Gradle skips them (see kotlin.native.ignoreDisabledTargets in gradle.properties).
     iosArm64()
     iosSimulatorArm64()
-    // Alleen om Kotlin/Native ook zonder Mac te kunnen controleren (compileren + commonTest native draaien in Docker/Linux); niet in de app.
+    // Only to be able to check Kotlin/Native without a Mac too (compile + run commonTest native in Docker/Linux); not in the app.
     linuxX64()
 
     sourceSets {
-        // coroutines: alleen voor `suspend` en annulering in de beeldverwerking (analysis/RiderExtractor, FrameSource); het rekenwerk zelf blijft zonder afhankelijkheden
+        // coroutines: only for `suspend` and cancellation in the image processing (analysis/RiderExtractor, FrameSource); the computation itself stays free of dependencies
         commonMain.dependencies {
             api(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            // alleen voor de tests: de golden-bestanden van schijf lezen en parsen (productiecode blijft zonder afhankelijkheden)
+            // only for the tests: reading and parsing the golden files from disk (production code stays free of dependencies)
             implementation(libs.kotlinx.io.core)
             implementation(libs.kotlinx.serialization.json)
         }
-        // JUnit 5 blijft alleen nodig voor de JVM-only tests (PlausibilityTest, LiveWindowBenchTest, PlatformFreeJvmTest).
+        // JUnit 5 remains needed only for the JVM-only tests (PlausibilityTest, LiveWindowBenchTest, PlatformFreeJvmTest).
         jvmTest.dependencies {
             implementation(project.dependencies.platform(libs.junit.bom))
             implementation(libs.junit.jupiter)
@@ -41,8 +41,8 @@ kotlin {
     }
 }
 
-// Golden-data voor alle testplatforms: kopie van src/test/resources (de plek waar de lab-scripts naartoe schrijven en die :app leest) met de
-// .gz-bestanden uitgepakt (Kotlin/Native heeft geen gzip in de stdlib). De tests lezen de map via de omgevingsvariabele ROEI_GOLDEN_DIR.
+// Golden data for all test platforms: a copy of src/test/resources (the place the lab scripts write to and that :app reads) with the
+// .gz files unpacked (Kotlin/Native has no gzip in the stdlib). The tests read the folder via the environment variable ROEI_GOLDEN_DIR.
 val prepareGoldenNative = tasks.register("prepareGoldenNative") {
     val src = layout.projectDirectory.dir("src/test/resources")
     val out = layout.buildDirectory.dir("golden-native")
@@ -76,8 +76,8 @@ tasks.named<Test>("jvmTest") {
     maxHeapSize = "1g"
 }
 
-// Native testtaken (linuxX64 en iOS-simulator). De simulatortaak start het testproces met `xcrun simctl spawn`, dat alleen variabelen met het
-// voorvoegsel SIMCTL_CHILD_ aan het kindproces doorgeeft; daarom zetten we beide namen (de ongebruikte is onschadelijk).
+// Native test tasks (linuxX64 and iOS simulator). The simulator task starts the test process with `xcrun simctl spawn`, which passes only variables with the
+// prefix SIMCTL_CHILD_ on to the child process; so we set both names (the unused one is harmless).
 tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
     dependsOn(prepareGoldenNative)
     environment("ROEI_GOLDEN_DIR", goldenDir)

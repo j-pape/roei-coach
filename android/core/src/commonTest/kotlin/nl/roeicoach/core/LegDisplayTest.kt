@@ -21,7 +21,7 @@ class LegDisplayTest {
 
     @Test
     fun footTooCloseIsPushedOutAndKneeIsUp() {
-        // voet bijna op de heup: wordt op 0,25 x been (37,5 px) gezet, nooit "voet = heup"
+        // foot almost on the hip: set to 0.25 x leg (37.5 px), never "foot = hip"
         val l = displayLeg(model(Pt(505.0, 402.0)), 0, hip, 1, 0.0)!!
         val v = legViolations(hip, l, 90.0, 60.0, 1)
         assertTrue(v.isEmpty(), v.toString())
@@ -37,7 +37,7 @@ class LegDisplayTest {
 
     @Test
     fun footOnWrongSideOfHipIsRejected() {
-        assertNull(displayLeg(model(Pt(500.0 - 100.0, 450.0)), 0, hip, 1, 0.0)) // richting +1: voeten naar rechts
+        assertNull(displayLeg(model(Pt(500.0 - 100.0, 450.0)), 0, hip, 1, 0.0)) // direction +1: feet to the right
         assertNotNull(displayLeg(model(Pt(500.0 - 100.0, 450.0)), 0, hip, -1, 0.0))
     }
 

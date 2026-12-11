@@ -1,5 +1,5 @@
-// Correspondeert met lab/src/drone/hull.ts: rompdetectie in bovenaanzicht (lokaal contrast, drempel, componenten, PCA, smalle delen).
-// De volgorde van de componentdoorloop en van de sommaties is gelijk aan het lab, zodat de uitkomst op dezelfde frames bit-voor-bit overeenkomt (binnen Double).
+// Corresponds to lab/src/drone/hull.ts: hull detection in top view (local contrast, threshold, components, PCA, narrow parts).
+// The order of the component traversal and of the summations is the same as in the lab, so the outcome on the same frames matches bit for bit (within Double).
 package nl.roeicoach.core.drone
 
 import kotlin.math.abs
@@ -16,7 +16,7 @@ import kotlin.math.sqrt
 data class HullOptions(
     val winFracX: Double = 0.18,
     val winFracY: Double = 0.3,
-    /** Drempel = gemiddelde + k * sd van het contrast in het venster. */
+    /** Threshold = mean + k * sd of the contrast in the window. */
     val k: Double = 2.5,
     val minArea: Int = 25,
     val minElong: Double = 3.0,
@@ -29,7 +29,7 @@ data class HullOptions(
 object DroneHull {
     private class Pca(val mx: Double, val my: Double, val ang: Double, val elong: Double, val l2: Double)
 
-    /** JS Math.round: half omhoog. */
+    /** JS Math.round: half up. */
     private fun jsRound(x: Double): Double = floor(x + 0.5)
 
     private fun pca(pts: IntArray, n: Int, w: Int): Pca {
@@ -50,7 +50,7 @@ object DroneHull {
         return Pca(mx, my, 0.5 * atan2(2 * sxy, sxx - syy), sqrt(l1 / l2), l2)
     }
 
-    /** Detecteer de romp; `prev` = vorige middelpunt (anders beeldmidden). Null als niets lang en helder genoeg is. */
+    /** Detect the hull; `prev` = previous centre (otherwise image centre). Null if nothing is long and bright enough. */
     fun detect(f: GrayFrame, prev: Vec2?, o: HullOptions = HullOptions.DEFAULT): BoatPose? {
         val pcx = prev?.x ?: (f.w / 2.0)
         val pcy = prev?.y ?: (f.h / 2.0)

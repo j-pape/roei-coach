@@ -31,11 +31,11 @@ class RoiSelectionTest {
 
     @Test
     fun tapMapsThroughFitLetterbox() {
-        // beeld 200x100 in vak 400x400: schaal 2, beeld 400x200 gecentreerd (top = 100)
+        // image 200x100 in box 400x400: scale 2, image 400x200 centred (top = 100)
         val c = RoiSelection.tapToImage(200f, 200f, 400f, 400f, 200, 100)
         assertNotNull(c)
         assertEquals(0.5, c!!.first, 1e-6); assertEquals(0.5, c.second, 1e-6)
-        assertNull(RoiSelection.tapToImage(200f, 50f, 400f, 400f, 200, 100)) // in de balk boven het beeld
+        assertNull(RoiSelection.tapToImage(200f, 50f, 400f, 400f, 200, 100)) // in the bar above the image
         val corner = RoiSelection.tapToImage(0f, 100f, 400f, 400f, 200, 100)!!
         assertEquals(0.0, corner.first, 1e-6); assertEquals(0.0, corner.second, 1e-6)
     }

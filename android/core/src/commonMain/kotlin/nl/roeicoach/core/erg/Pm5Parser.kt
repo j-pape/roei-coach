@@ -1,7 +1,7 @@
-// Concept2 PM5-parser (stap A): decodeert de Bluetooth-karakteristieken van de PM5 en bouwt er halen (ErgStroke) uit. Alleen Kotlin, geen lab-tweeling.
-// Bron: "Concept2 PM Bluetooth Smart Communication Interface Definition", rev 1.30 (2022), tabel 3 (directe karakteristieken) en tabel 4 (multiplexed 0x0080).
-// Alles little-endian, tijden in 0,01 s, afstand in 0,1 m, kracht in 0,1 lbf. ONZEKER (niet in rev 1.30) is gemarkeerd: het nieuwe krachtcurve-formaat (0x0043),
-// de eenheid van de krachtpunten, de tijdstap van de punten en het exacte moment waarop de PM5 stroke data meldt.
+// Concept2 PM5 parser (step A): decodes the Bluetooth characteristics of the PM5 and builds strokes (ErgStroke) from them. Kotlin only, no lab twin.
+// Source: "Concept2 PM Bluetooth Smart Communication Interface Definition", rev 1.30 (2022), table 3 (direct characteristics) and table 4 (multiplexed 0x0080).
+// Everything little-endian, times in 0.01 s, distance in 0.1 m, force in 0.1 lbf. UNCERTAIN (not in rev 1.30) is marked: the new force curve format (0x0043),
+// the unit of the force points, the time step of the points and the exact moment at which the PM5 reports stroke data.
 package nl.roeicoach.core.erg
 
 import kotlin.math.abs
@@ -10,7 +10,7 @@ import kotlin.math.ln
 object Pm5 {
     const val BASE_UUID_SUFFIX = "-43E5-11E4-916C-0800200C9A66"
 
-    /** Volledige UUID van een PM5-service of -karakteristiek: CE06xxxx-43E5-11E4-916C-0800200C9A66. */
+    /** Full UUID of a PM5 service or characteristic: CE06xxxx-43E5-11E4-916C-0800200C9A66. */
     fun uuid(id: Int): String = "CE06" + id.toString(16).padStart(4, '0').uppercase() + BASE_UUID_SUFFIX
 
     const val ROWING_SERVICE = 0x0030
@@ -23,20 +23,20 @@ object Pm5 {
     const val ADDITIONAL_STROKE_DATA = 0x0036
     const val FORCE_CURVE = 0x003D
 
-    /** ONZEKER: niet in rev 1.30. Eén open-sourcebron (pm5-force-logger) noemt 0x0043 voor het nieuwe krachtcurve-formaat (firmware .062, maart 2026). */
+    /** UNCERTAIN: not in rev 1.30. One open-source source (pm5-force-logger) names 0x0043 for the new force curve format (firmware .062, March 2026). */
     const val FORCE_CURVE_NEW = 0x0043
     const val MULTIPLEXED = 0x0080
 }
 
-/** Firmwaretekst uit 0x0014 (20 bytes), bv. "8200-000468-459.037" -> versie 459, build 37. */
+/** Firmware text from 0x0014 (20 bytes), e.g. "8200-000468-459.037" -> version 459, build 37. */
 data class Pm5Firmware(val raw: String, val version: Int, val build: Int) {
-    /** ONZEKER: het nieuwe krachtcurve-formaat zou vanaf build .062 bestaan. Het bestaan van karakteristiek 0x0043 is het betrouwbaarder teken. */
+    /** UNCERTAIN: the new force curve format is said to exist from build .062. The existence of characteristic 0x0043 is the more reliable sign. */
     val newForceCurvePossible: Boolean get() = build >= 62
 
     companion object {
         private val re = Regex("""(\d+)\.(\d+)\s*$""")
         fun parse(bytes: ByteArray): Pm5Firmware? {
-            // US-ASCII: ongeldige bytes worden U+FFFD, zoals bij de JVM-decoder
+            // US-ASCII: invalid bytes become U+FFFD, as with the JVM decoder
             val text = CharArray(bytes.size) { i -> val b = bytes[i].toInt(); if (b in 0..127) b.toChar() else '\uFFFD' }.concatToString().trim { it == '\u0000' || it.isWhitespace() }
             val m = re.find(text) ?: return null
             return Pm5Firmware(text, m.groupValues[1].toIntOrNull() ?: return null, m.groupValues[2].toIntOrNull() ?: return null)
@@ -44,7 +44,7 @@ data class Pm5Firmware(val raw: String, val version: Int, val build: Int) {
     }
 }
 
-/** Welke krachtcurve-karakteristieken je in deze volgorde probeert te abonneren: 0x0043 (nieuw) als aanwezig, anders 0x003D. Zonder lijst: afhankelijk van de firmware. */
+/** Which force curve characteristics to try subscribing to, in this order: 0x0043 (new) if present, otherwise 0x003D. Without a list: depends on the firmware. */
 object Pm5CurveChoice {
     fun candidates(available: Set<Int>?, firmware: Pm5Firmware?): List<Int> {
         if (available != null) return listOf(Pm5.FORCE_CURVE_NEW, Pm5.FORCE_CURVE).filter { it in available }
@@ -53,38 +53,38 @@ object Pm5CurveChoice {
 }
 
 sealed class Pm5Message {
-    /** 0x0031 (19 bytes). `dragFactor` null bij 0. */
+    /** 0x0031 (19 bytes). `dragFactor` is null at 0. */
     data class General(
         val elapsedSec: Double, val distanceM: Double, val workoutType: Int, val intervalType: Int, val workoutState: Int, val rowingState: Int,
         val strokeState: Int, val totalWorkDistanceM: Int, val workoutDurationRaw: Int, val durationType: Int, val dragFactor: Int?,
     ) : Pm5Message()
 
-    /** 0x0032 (direct 17 bytes; multiplexed 19 bytes, daar komt `avgPowerW` bij). Hartslag 255 of 0 en pace 0 zijn null. */
+    /** 0x0032 (direct 17 bytes; multiplexed 19 bytes, which adds `avgPowerW`). Heart rate 255 or 0 and pace 0 are null. */
     data class Additional1(
         val elapsedSec: Double, val speedMps: Double, val strokeRateSpm: Int?, val heartRate: Int?, val paceSec500: Double?, val avgPaceSec500: Double?,
         val restDistanceM: Int, val restTimeSec: Double, val avgPowerW: Int?, val machineType: Int,
     ) : Pm5Message()
 
-    /** 0x0033 (direct 20 bytes met `avgPowerW`; multiplexed 18 bytes zonder). */
+    /** 0x0033 (direct 20 bytes with `avgPowerW`; multiplexed 18 bytes without). */
     data class Additional2(
         val elapsedSec: Double, val intervalCount: Int, val avgPowerW: Int?, val totalCalories: Int, val splitAvgPaceSec: Double?, val splitAvgPowerW: Int,
         val splitAvgCaloriesPerHour: Int, val lastSplitTimeSec: Double, val lastSplitDistanceM: Int,
     ) : Pm5Message()
 
-    /** 0x0035 (direct 20 bytes met `workJ`; multiplexed 18 bytes zonder, daar zit de arbeid in 0x0036). Krachten ruw in 0,1 lbf. */
+    /** 0x0035 (direct 20 bytes with `workJ`; multiplexed 18 bytes without, where the work is in 0x0036). Forces raw in 0.1 lbf. */
     data class StrokeData(
         val elapsedSec: Double, val distanceM: Double, val driveLengthM: Double, val driveTimeSec: Double, val recoveryTimeSec: Double, val strokeDistanceM: Double,
         val peakForceRaw: Int, val avgForceRaw: Int, val workJ: Double?, val strokeCount: Int,
     ) : Pm5Message()
 
-    /** 0x0036 (direct 15 bytes; multiplexed 17 bytes met `workJ`). */
+    /** 0x0036 (direct 15 bytes; multiplexed 17 bytes with `workJ`). */
     data class AdditionalStroke(
         val elapsedSec: Double, val powerW: Int, val caloriesPerHour: Int, val strokeCount: Int, val projectedWorkTimeSec: Int, val projectedWorkDistanceM: Int, val workJ: Double?,
     ) : Pm5Message()
 
     /**
-     * Eén bericht van een krachtcurve (0x003D, of 0x0043 ONZEKER). Byte 0: hoog nibble = totaal aantal berichten voor deze curve, laag nibble = aantal 16-bit punten in dit
-     * bericht; byte 1 = volgnummer; daarna de punten als u16 little-endian (LS dan MS). Punten ruw (eenheid: zie [ForceUnit]).
+     * One message of a force curve (0x003D, or 0x0043 UNCERTAIN). Byte 0: high nibble = total number of messages for this curve, low nibble = number of 16-bit points in this
+     * message; byte 1 = sequence number; then the points as u16 little-endian (LS then MS). Points raw (unit: see [ForceUnit]).
      */
     data class ForceCurvePacket(val characteristic: Int, val totalPackets: Int, val sequence: Int, val points: List<Int>) : Pm5Message()
 
@@ -97,7 +97,7 @@ object Pm5Parser {
     private fun pace(v: Int): Double? = if (v == 0 || v == 0xFFFF) null else v / 100.0
     private fun short(id: Int, have: Int, need: Int) = Pm5Message.Unparsed(id, "te kort: $have bytes, minimaal $need")
 
-    /** Decodeert een ruw bericht (ook 0x0080). Onbekende of te korte berichten geven [Pm5Message.Unparsed], nooit een uitzondering. */
+    /** Decodes a raw message (also 0x0080). Unknown or too short messages give [Pm5Message.Unparsed], never an exception. */
     fun decode(p: RawErgPacket): Pm5Message = decode(p.characteristic, p.bytes)
 
     fun decode(characteristic: Int, b: ByteArray): Pm5Message = when (characteristic) {
@@ -109,9 +109,9 @@ object Pm5Parser {
     }
 
     /**
-     * 0x0080: byte 0 = id van de gemultiplexte karakteristiek (tabel 4: "the first byte identifies the payload", totale lengte N+1), daarna een payload die van de
-     * directe karakteristiek verschilt (0x0032 +avg power, 0x0033 -avg power, 0x0035 -arbeid, 0x0036 +arbeid). De krachtcurve (0x003D) staat NIET in de lijst van
-     * multiplexed ids (0x31..0x3C). Let op: de inleiding van de spec zegt "last byte", tabel 4 en de tekst bij 0x0080 "first byte"; hier is de tabel gevolgd (ONZEKER).
+     * 0x0080: byte 0 = id of the multiplexed characteristic (table 4: "the first byte identifies the payload", total length N+1), then a payload that differs from the
+     * direct characteristic (0x0032 +avg power, 0x0033 -avg power, 0x0035 -work, 0x0036 +work). The force curve (0x003D) is NOT in the list of
+     * multiplexed ids (0x31..0x3C). Note: the introduction of the spec says "last byte", table 4 and the text at 0x0080 say "first byte"; here the table is followed (UNCERTAIN).
      */
     private fun decodeMultiplexed(b: ByteArray): Pm5Message {
         if (b.isEmpty()) return Pm5Message.Unparsed(Pm5.MULTIPLEXED, "leeg")
@@ -144,7 +144,7 @@ object Pm5Parser {
             Pm5.ADDITIONAL_STATUS_2 -> {
                 val need = if (mux) 18 else 20
                 if (p.size < need) return short(id, p.size, need)
-                // direct: .. count(3) avgPower(4,5) cals(6,7) pace(8,9) power(10,11) cals/h(12,13) splitTime(14..16) splitDist(17..19); mux: zonder avgPower, alles 2 bytes eerder
+                // direct: .. count(3) avgPower(4,5) cals(6,7) pace(8,9) power(10,11) cals/h(12,13) splitTime(14..16) splitDist(17..19); mux: without avgPower, everything 2 bytes earlier
                 val d = if (mux) 0 else 2
                 Pm5Message.Additional2(
                     t(0), p.u8(3), if (mux) null else p.u16(4), p.u16(4 + d), pace(p.u16(6 + d)), p.u16(8 + d), p.u16(10 + d), p.u24(12 + d) / 10.0, p.u24(15 + d),
@@ -176,7 +176,7 @@ object Pm5Parser {
     }
 }
 
-/** Een compleet samengestelde curve, nog in ruwe punten. */
+/** A fully assembled curve, still in raw points. */
 class RawCurve(val characteristic: Int, val points: List<Int>, val firstPhoneNanos: Long, val lastPhoneNanos: Long, val packets: Int)
 
 enum class CurveDropReason { MISSING_PACKETS, STALE, MALFORMED }
@@ -187,13 +187,13 @@ sealed class CurveEvent {
 }
 
 /**
- * Zet de berichten van één krachtcurve weer in elkaar. De volgnummers zijn niet vast als beginnend bij 0 of 1 gedocumenteerd: een curve is compleet als
- * het aantal verschillende volgnummers gelijk is aan het totaal en ze aaneensluiten. Volgorde van aankomst maakt niet uit. Een onvolledige curve wordt
- * weggegooid (en gemeld) zodra een nieuwe curve begint (zelfde volgnummer nogmaals, ander totaal, of te lange pauze) of bij `expire`/`flush`.
+ * Reassembles the messages of one force curve. The sequence numbers are not documented as fixedly starting at 0 or 1: a curve is complete if
+ * the number of distinct sequence numbers equals the total and they are contiguous. Order of arrival does not matter. An incomplete curve is
+ * discarded (and reported) as soon as a new curve begins (same sequence number again, different total, or too long a pause) or at `expire`/`flush`.
  */
 class ForceCurveAssembler(val characteristic: Int, private val maxGapNanos: Long = 1_500_000_000L) {
     private var total = 0
-    private val parts = HashMap<Int, List<Int>>() // geen TreeMap in common: waar de volgorde telt, sorteren we op sleutel
+    private val parts = HashMap<Int, List<Int>>() // no TreeMap in common: where order matters, we sort by key
     private var firstNanos = 0L
     private var lastNanos = 0L
 
@@ -221,7 +221,7 @@ class ForceCurveAssembler(val characteristic: Int, private val maxGapNanos: Long
         return out
     }
 
-    /** Gooit een onvolledige curve weg als het laatste bericht te lang geleden is. */
+    /** Discards an incomplete curve if the last message is too long ago. */
     fun expire(nowNanos: Long): List<CurveEvent> =
         if (parts.isNotEmpty() && nowNanos - lastNanos > maxGapNanos) listOf(drop(CurveDropReason.STALE, nowNanos)) else emptyList()
 
@@ -235,14 +235,14 @@ class ForceCurveAssembler(val characteristic: Int, private val maxGapNanos: Long
 }
 
 /**
- * Controle op de haalteller (u16): +1 is normaal, gelijk blijft dezelfde haal. Een sprong, achteruit of een omgewisselde byte-volgorde (waarbij de teller wel
- * consistent is als je de bytes omwisselt: één implementatie meldt dat de PM5 MSB/LSB verwisselt, de spec zegt Lo/Hi) wordt als afwijking gemeld.
- * Er wordt niets aangepast. Het wisselt 16-bit over: 65535 -> 0 is +1.
+ * Check on the stroke counter (u16): +1 is normal, equal stays the same stroke. A jump, a step backwards or a swapped byte order (where the counter is
+ * consistent if you swap the bytes: one implementation reports that the PM5 swaps MSB/LSB, the spec says Lo/Hi) is reported as an anomaly.
+ * Nothing is adjusted. It wraps around at 16 bit: 65535 -> 0 is +1.
  */
 class StrokeCountCheck {
     private var last: Int? = null
 
-    /** Aantal keer dat de omgewisselde lezing beter paste dan de gewone. */
+    /** Number of times the swapped reading fit better than the normal one. */
     var swappedHits = 0
         private set
 
@@ -278,13 +278,13 @@ sealed class Pm5Event {
 }
 
 /**
- * Stroke-assembler voor de PM5: leest ruwe berichten (direct en 0x0080) en levert samples, halen en meldingen. Deterministisch; de klok komt uit de berichten.
+ * Stroke assembler for the PM5: reads raw messages (direct and 0x0080) and delivers samples, strokes and notifications. Deterministic; the clock comes from the messages.
  *
- * Halen: de PM5 meldt stroke data (0x0035) aan het einde van de drive en nogmaals aan het einde van de recovery (aanname, ONZEKER; de tijden en `strokeCount`
- * in beide berichten kunnen verschillen). Een haal wordt dus per haalteller opgebouwd: het eerste bericht met een nieuw getal start de haal (`phoneNanos` en
- * `pmTimeSec` van dat bericht), latere berichten met hetzelfde getal vullen aan (recovery, afstand). De haal wordt afgegeven zodra een nieuw getal verschijnt
- * of bij [flush]; [currentStroke] geeft de lopende haal voor een live weergave. 0x0036 (vermogen, arbeid) en de krachtcurve (geen teller erin!) worden aan de lopende
- * haal gekoppeld; een curve die vóór zijn stroke data aankomt, wacht op de volgende haal. Nieuw formaat (0x0043) gaat voor op 0x003D als beide komen.
+ * Strokes: the PM5 reports stroke data (0x0035) at the end of the drive and again at the end of the recovery (assumption, UNCERTAIN; the times and `strokeCount`
+ * in both messages may differ). A stroke is therefore built per stroke counter: the first message with a new number starts the stroke (`phoneNanos` and
+ * `pmTimeSec` of that message), later messages with the same number add to it (recovery, distance). The stroke is emitted as soon as a new number appears
+ * or at [flush]; [currentStroke] gives the current stroke for a live display. 0x0036 (power, work) and the force curve (no counter in it!) are attached to the current
+ * stroke; a curve that arrives before its stroke data waits for the next stroke. The new format (0x0043) takes precedence over 0x003D if both arrive.
  */
 class Pm5Assembler(
     private val countByteOrder: CountByteOrder = CountByteOrder.SPEC_LO_HI,
@@ -318,11 +318,11 @@ class Pm5Assembler(
     var firmware: Pm5Firmware? = null
         private set
 
-    /** Heeft een curve in het nieuwe formaat (0x0043) gestuurd: dan worden klassieke curves genegeerd. */
+    /** Has sent a curve in the new format (0x0043): then classic curves are ignored. */
     var newFormatSeen = false
         private set
 
-    /** Aantal keren dat de haalteller beter paste met omgewisselde bytes (>= 3 is een sterk teken; zet dan `countByteOrder = SWAPPED`). */
+    /** Number of times the stroke counter fit better with swapped bytes (>= 3 is a strong sign; then set `countByteOrder = SWAPPED`). */
     val swappedCountHits: Int get() = countCheck.swappedHits
 
     fun accept(p: RawErgPacket): List<Pm5Event> {
@@ -355,7 +355,7 @@ class Pm5Assembler(
         return out
     }
 
-    /** Geeft de lopende haal af en meldt onvolledige curves (einde van de opname). */
+    /** Emits the current stroke and reports incomplete curves (end of the recording). */
     fun flush(nowNanos: Long): List<Pm5Event> {
         val out = ArrayList<Pm5Event>()
         for (c in curves.values) for (e in c.flush(nowNanos)) if (e is CurveEvent.Dropped) out += Pm5Event.CurveDropped(e)
@@ -364,14 +364,14 @@ class Pm5Assembler(
         return out
     }
 
-    /** De lopende (nog niet afgegeven) haal, voor een live weergave. */
+    /** The current (not yet emitted) stroke, for a live display. */
     fun currentStroke(): ErgStroke? = pending?.let { build(it, false) }
 
     private fun countOf(raw: Int) = if (countByteOrder == CountByteOrder.SWAPPED) StrokeCountCheck.swap(raw) else raw
 
     private fun onStroke(m: Pm5Message.StrokeData, p: RawErgPacket, out: MutableList<Pm5Event>) {
         val c = countOf(m.strokeCount)
-        // vóór de eerste haal meldt de PM5 nullen: geen haal
+        // before the first stroke the PM5 reports zeros: no stroke
         if (c == 0 && m.driveTimeSec == 0.0 && m.peakForceRaw == 0) return
         var pend = pending
         if (pend == null || pend.count != c) {
@@ -421,7 +421,7 @@ class Pm5Assembler(
             cur == null -> pend.curve = raw
             cur.characteristic == raw.characteristic -> held = raw
             raw.characteristic == Pm5.FORCE_CURVE_NEW -> pend.curve = raw
-            // klassiek bericht naast een nieuwe curve: negeren
+            // classic message alongside a new curve: ignore
         }
     }
 
@@ -451,15 +451,15 @@ class Pm5Assembler(
     }
 
     companion object {
-        /** ONZEKER (één bron): ca. 2,96 cm handvatafstand per punt op Model B-D. */
+        /** UNCERTAIN (one source): approx. 2.96 cm handle distance per point on Model B-D. */
         const val NEW_CURVE_SPACING_M = 0.0296
     }
 }
 
 /**
- * Kiest per haal de eenheid van de krachtpunten: ONZEKER of de curve in lbf of in 0,1 lbf komt. Stroke data geeft de piekkracht in 0,1 lbf. Het curvemaximum
- * hoort bij dezelfde piek: verhouding ca. 0,1 (curve in lbf) of ca. 1 (curve in 0,1 lbf). De eenheid met de kleinste log-afstand wint; zekerheid als die
- * binnen een factor 1,8 ligt. Anders: de laatst zekere eenheid, of lbf.
+ * Chooses per stroke the unit of the force points: UNCERTAIN whether the curve comes in lbf or in 0.1 lbf. Stroke data gives the peak force in 0.1 lbf. The curve maximum
+ * belongs to the same peak: ratio approx. 0.1 (curve in lbf) or approx. 1 (curve in 0.1 lbf). The unit with the smallest log distance wins; certain if that one
+ * is within a factor of 1.8. Otherwise: the last certain unit, or lbf.
  */
 object ForceUnitCheck {
     fun decide(curveMaxRaw: Int, peakRaw: Int, last: ForceUnit?): ForceUnitDecision {

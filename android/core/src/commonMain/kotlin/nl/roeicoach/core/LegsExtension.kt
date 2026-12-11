@@ -1,34 +1,34 @@
-// Correspondeert met lab/src/analysis/legsExtension.ts
-// Moment waarop de benen gestrekt zijn (besluit coach, optie C, uitgewerkt als B-toewijzing): daarna rapporteren we de benen niet meer.
-// Regel en onderbouwing: docs/analyse-algoritmes.md 16.4b en docs/uitleg-benen-einde-haal.md.
+// Corresponds to lab/src/analysis/legsExtension.ts
+// Moment at which the legs are extended (coach decision, option C, worked out as B assignment): after that we no longer report the legs.
+// Rule and rationale: docs/analyse-algoritmes.md 16.4b and docs/uitleg-benen-einde-haal.md.
 package nl.roeicoach.core
 
 data class LegsExtParams(
-    /** Zichtbaarheid (heup en enkel) voor een meetpunt van de rechte afstand heup-enkel. */
+    /** Visibility (hip and ankle) for a measurement point of the straight hip-ankle distance. */
     val minVisibility: Double = 0.5,
-    /** Venster (beelden, gecentreerd) van het voortschrijdend gemiddelde op de afstand heup-enkel. */
+    /** Window (frames, centred) of the moving average on the hip-ankle distance. */
     val smoothFrames: Int = 5,
-    /** Minimaal aantal geldige (gladgestreken) punten in de drive; minder = terugval op het huidige gedrag (≈). */
+    /** Minimum number of valid (smoothed) points in the drive; fewer = fallback to the current behaviour (≈). */
     val minValid: Int = 5,
-    /** Gestrekt = eerste moment waarop de gladgestreken afstand >= (maximum in de drive) - tolT (in T). */
+    /** Extended = first moment at which the smoothed distance >= (maximum in the drive) - tolT (in T). */
     val tolT: Double = 0.05,
-    /** De afstand moet vóór het maximum minstens zoveel T gegroeid zijn; anders geen plateau aan te wijzen (terugval, ≈). */
+    /** The distance must have grown by at least this many T before the maximum; otherwise no plateau can be identified (fallback, ≈). */
     val minRiseT: Double = 0.15,
-    /** Een gladgestreken afstand heup-enkel boven dit maximum (T) is geen been: de enkel is onbetrouwbaar, terugval (≈). */
+    /** A smoothed hip-ankle distance above this maximum (T) is not a leg: the ankle is unreliable, fallback (≈). */
     val maxReachT: Double = 1.8,
 )
 val DEFAULT_LEGS_EXT = LegsExtParams()
 
 class LegsExtension(
-    /** Tijdstip waarop de benen gestrekt zijn; null = niet vast te stellen (terugval op het huidige gedrag). */
+    /** Time at which the legs are extended; null = cannot be determined (fallback to the current behaviour). */
     val sec: Double?,
-    /** true = terugval: het einde van de beenfase is onzeker (≈). */
+    /** true = fallback: the end of the leg phase is uncertain (≈). */
     val uncertain: Boolean,
 )
 
 private val LEGS_EXT_FALLBACK = LegsExtension(null, true)
 
-/** Detectie in [catchSec, finishSec]. Zonder `reach` in de reeks (handgemaakte reeksen) is er geen uitspraak mogelijk: terugval. */
+/** Detection in [catchSec, finishSec]. Without `reach` in the series (hand-made series) no statement is possible: fallback. */
 fun legsExtension(series: SegmentSeries, catchSec: Double, finishSec: Double, p: LegsExtParams = DEFAULT_LEGS_EXT): LegsExtension {
     val reach = series.reach
     if (reach.size != series.times.size) return LEGS_EXT_FALLBACK
@@ -54,9 +54,9 @@ fun legsExtension(series: SegmentSeries, catchSec: Double, finishSec: Double, p:
 class CutLegs(val legs: List<Double?>, val rest: List<Double?>)
 
 /**
- * Benensnelheid na het strekmoment is n.v.t.: vanaf `extSec` tot de finish (en daarna zolang de benen nog positief bewegen) wordt de beensnelheid 0.
- * `rest` = origineel - nieuw ("niet toegewezen"): legs + rest = de gemeten beensnelheid. `untilSec` = einde van de haal (volgende catch).
- * Zonder `extSec` (null) is `legs` ongewijzigd en `rest` 0.
+ * Leg velocity after the extension moment is not applicable: from `extSec` to the finish (and afterwards as long as the legs still move positively) the leg velocity becomes 0.
+ * `rest` = original - new ("not assigned"): legs + rest = the measured leg velocity. `untilSec` = end of the stroke (next catch).
+ * Without `extSec` (null) `legs` is unchanged and `rest` is 0.
  */
 fun cutLegs(times: List<Double>, legs: List<Double?>, extSec: Double?, finishSec: Double, untilSec: Double = Double.POSITIVE_INFINITY): CutLegs {
     if (extSec == null) return CutLegs(legs.toList(), legs.map { if (it == null) null else 0.0 })

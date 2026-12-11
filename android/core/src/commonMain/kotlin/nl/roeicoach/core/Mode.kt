@@ -1,8 +1,8 @@
-// Correspondeert met lab/src/analysis/mode.ts
-// Analysemodus: OFFLINE (opgenomen video, de hele clip is bekend) of LIVE (causaal, fase 3).
-// Offline: het heupgemiddelde (bootreferentie zonder romp-volgen) heeft naar binnen geschoven randvensters, zodat het ook in de eerste en
-// laatste ~1,2 s over een volledige haal middelt (anders is de eerste haal vaak "onzeker"). Zero-phase filteren (`twoPass`) is beschikbaar
-// maar staat uit: het verbetert de SPM en de catch/finish-tijden niet eenduidig (zie mode.ts in het lab).
+// Corresponds to lab/src/analysis/mode.ts
+// Analysis mode: OFFLINE (recorded video, the whole clip is known) or LIVE (causal, phase 3).
+// Offline: the hip mean (boat reference without hull tracking) has inward-shifted edge windows, so that it also averages over a full stroke in the first and
+// last ~1.2 s (otherwise the first stroke is often "uncertain"). Zero-phase filtering (`twoPass`) is available
+// but off: it does not unambiguously improve the SPM and the catch/finish times (see mode.ts in the lab).
 package nl.roeicoach.core
 
 enum class AnalysisMode { Offline, Live }

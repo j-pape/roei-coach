@@ -1,23 +1,23 @@
-// Kleine multiplatform-vervangers voor JVM-only API's (java.util.Arrays, Math.round, String.format, System.nanoTime), zodat :core
-// zonder expect/actual in commonMain staat en op iOS exact hetzelfde rekent als op de JVM.
+// Small multiplatform replacements for JVM-only APIs (java.util.Arrays, Math.round, String.format, System.nanoTime), so :core
+// lives in commonMain without expect/actual and computes exactly the same on iOS as on the JVM.
 package nl.roeicoach.core
 
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.time.TimeSource
 
-/** Zoals `java.lang.Math.round(double)` (en JS `Math.round`): half omhoog, NaN -> 0, verzadigend. Exact, ook voor 0.49999999999999994. */
+/** Like `java.lang.Math.round(double)` (and JS `Math.round`): half up, NaN -> 0, saturating. Exact, also for 0.49999999999999994. */
 fun roundHalfUp(x: Double): Long {
     val f = floor(x)
     return (if (x - f >= 0.5) f + 1.0 else f).toLong()
 }
 
-/** Zoals `String.format(Locale.ROOT, "%.<decimals>f", x)`: afronden half omhoog op de kortste decimale weergave van de Double (zoals java.util.Formatter). */
+/** Like `String.format(Locale.ROOT, "%.<decimals>f", x)`: rounds half up on the shortest decimal representation of the Double (like java.util.Formatter). */
 fun formatFixed(x: Double, decimals: Int): String {
     if (x.isNaN()) return "NaN"
     if (x.isInfinite()) return if (x > 0) "Infinity" else "-Infinity"
     val negative = x < 0 || (x == 0.0 && 1.0 / x < 0)
-    // kortste weergave ("123.45", "1.0E-5", "1.2345E10") -> cijfers + positie van de komma
+    // shortest representation ("123.45", "1.0E-5", "1.2345E10") -> digits + position of the decimal point
     val s = abs(x).toString()
     val e = s.indexOf('E')
     val mant = if (e >= 0) s.substring(0, e) else s
@@ -25,7 +25,7 @@ fun formatFixed(x: Double, decimals: Int): String {
     val dot = mant.indexOf('.')
     val digits = StringBuilder(if (dot >= 0) mant.removeRange(dot, dot + 1) else mant)
     var intLen = (if (dot >= 0) dot else mant.length) + exp
-    // voorloopnullen weg (alleen bij 0.xxx-vorm)
+    // drop leading zeros (only for the 0.xxx form)
     while (digits.length > 1 && digits[0] == '0') { digits.deleteAt(0); intLen-- }
     if (intLen < 0) { repeat(-intLen) { digits.insert(0, '0') }; intLen = 0 }
     while (digits.length < intLen + decimals + 1) digits.append('0')
@@ -43,7 +43,7 @@ fun formatFixed(x: Double, decimals: Int): String {
     return if (negative) "-$body" else body
 }
 
-/** Monotone klok in nanoseconden (vervangt `System.nanoTime`); alleen voor verschillen, de nulstand is willekeurig. */
+/** Monotonic clock in nanoseconds (replaces `System.nanoTime`); only for differences, the zero point is arbitrary. */
 internal object MonoClock {
     private val origin = TimeSource.Monotonic.markNow()
     fun nanoTime(): Long = origin.elapsedNow().inWholeNanoseconds

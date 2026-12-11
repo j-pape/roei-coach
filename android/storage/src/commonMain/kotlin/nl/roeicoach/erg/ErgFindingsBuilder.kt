@@ -7,7 +7,7 @@ import nl.roeicoach.core.erg.ErgStrokeInfo
 import nl.roeicoach.data.SessionDerived
 import nl.roeicoach.data.StrokeDerived
 
-/** Zet de erg-gegevens van een sessie en de afgeleide videoanalyse om in de invoer van [ErgCombined] (kern, puur) en draait die. Wordt bij het openen berekend, niet bewaard. */
+/** Converts a session's erg data and the derived video analysis into the input of [ErgCombined] (core, pure) and runs it. Computed on opening, not stored. */
 object ErgFindingsBuilder {
     fun bodyOf(d: StrokeDerived): ErgBodyStroke {
         val pp = d.phaseProfile

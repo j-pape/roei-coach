@@ -4,12 +4,12 @@ import nl.roeicoach.core.Roi
 import nl.roeicoach.core.clampRoi
 import kotlin.math.max
 
-/** Roeierkeuze: van een tik op het beeld naar het startkader van de volgcamera. */
+/** Rower selection: from a tap on the image to the start frame of the tracking camera. */
 object RoiSelection {
     /**
-     * Startkader rond een tik (genormaliseerd 0..1 in het getoonde beeld). Grootte: breedte 15% van de langste beeldzijde met beeldverhouding
-     * 4:3 in pixels; dat is de maat van de startkaders in lab/eval/manifest.json (288 x 216 px op 1080p). De volgcamera past de grootte
-     * na enkele frames aan de romplengte aan (Roi.kt), dus het hoeft niet precies te zijn.
+     * Start frame around a tap (normalised 0..1 in the displayed image). Size: width 15% of the longest image side with aspect ratio
+     * 4:3 in pixels; that is the size of the start frames in lab/eval/manifest.json (288 x 216 px at 1080p). The tracking camera adjusts the size
+     * to the trunk length after a few frames (Roi.kt), so it does not need to be exact.
      */
     fun initialRoiAt(tapX: Double, tapY: Double, videoW: Int, videoH: Int): Roi {
         val wPx = 0.15 * max(videoW, videoH)
@@ -20,8 +20,8 @@ object RoiSelection {
     }
 
     /**
-     * Tikpositie in schermpixels naar genormaliseerde beeldcoördinaten, voor een beeld dat met `ContentScale.Fit` in een vak is getekend.
-     * Geeft null als de tik buiten het beeld valt.
+     * Tap position in screen pixels to normalised image coordinates, for an image drawn with `ContentScale.Fit` in a box.
+     * Returns null if the tap falls outside the image.
      */
     fun tapToImage(tapPx: Float, tapPy: Float, boxW: Float, boxH: Float, imageW: Int, imageH: Int): Pair<Double, Double>? {
         val scale = minOf(boxW / imageW, boxH / imageH)

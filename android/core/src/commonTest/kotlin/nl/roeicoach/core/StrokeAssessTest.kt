@@ -12,7 +12,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-// Spiegel van lab/tests/strokeAssess.test.ts.
+// Mirror of lab/tests/strokeAssess.test.ts.
 
 private const val W = 1280.0
 private const val H = 720.0
@@ -61,7 +61,7 @@ class StrokeAssessTest {
     private val kneeOn = DEFAULT_BOAT_PARAMS.copy(finishKneeMinDeg = 150.0, catchKneeMaxDeg = 75.0)
     private fun run(b: Built = build(), p: BoatParams = DEFAULT_BOAT_PARAMS) = strokePlausibility(b.frames, 0, Side.Left, 1, W, H, zeroBoat(b.frames.size), b.lm, cycle, p)
 
-    @Test fun `plausibele slag - geen gefaalde controles`() {
+    @Test fun `plausible stroke - no failed checks`() {
         val r = run()
         assertTrue(r.codes.isEmpty())
         assertTrue(r.metrics.slideT!! > 0.95)
@@ -69,10 +69,10 @@ class StrokeAssessTest {
         assertEquals(45.0, r.metrics.catchKneeDeg!!, 0.5)
     }
 
-    @Test fun `de afzonderlijke controles slaan aan`() {
+    @Test fun `the separate checks trigger`() {
         assertTrue(CheckCode.SlideShort in run(build(slideT = 0.5)).codes)
         assertTrue(CheckCode.SlideLong in run(build(slideT = 2.4)).codes)
-        // knie-controles staan standaard uit (0.5.0), met eigen grenzen werken ze nog
+        // knee checks are off by default (0.5.0), with custom limits they still work
         assertTrue(CheckCode.LegsNotExtended !in run(build(finishDeg = 120.0)).codes)
         assertTrue(CheckCode.CatchTooOpen !in run(build(catchDeg = 120.0)).codes)
         assertTrue(CheckCode.LegsNotExtended in run(build(finishDeg = 120.0), kneeOn).codes)
@@ -83,7 +83,7 @@ class StrokeAssessTest {
         assertTrue(r.metrics.ankleSpreadT!! > DEFAULT_BOAT_PARAMS.ankleSpreadMaxT)
     }
 
-    @Test fun `een stilstaand voetpunt in de boot geeft geen anchorMoves ook als de boot beweegt`() {
+    @Test fun `a stationary foot point in the boat gives no anchorMoves even if the boat moves`() {
         val b = build()
         val n = b.frames.size
         val offset = List(n) { Pt(3.0 * it, 0.0) }
@@ -96,7 +96,7 @@ class StrokeAssessTest {
         assertFalse(CheckCode.AnchorMoves in strokePlausibility(frames, 0, Side.Left, 1, W, H, boat, b.lm, cycle).codes)
     }
 
-    @Test fun `een onzekere enkel wordt niet beoordeeld`() {
+    @Test fun `an uncertain ankle is not assessed`() {
         val b = build(ankleJitter = 1.5)
         val frames = b.frames.mapIndexed { i, f ->
             val p = f.persons[0].smoothed.toMutableList()
@@ -106,7 +106,7 @@ class StrokeAssessTest {
         assertNull(strokePlausibility(frames, 0, Side.Left, 1, W, H, zeroBoat(frames.size), b.lm, cycle).metrics.ankleSpreadT)
     }
 
-    // ---- keuze tussen hull-kader en heupgemiddelde ----
+    // ---- choice between hull frame and hip mean ----
     private fun mk(boatTx: (Double) -> Double, slide: Double = 1.2): List<Frame> = (0 until 30 * FPS).map { i ->
         val t = i.toDouble() / FPS
         val period = 2.4
@@ -123,7 +123,7 @@ class StrokeAssessTest {
     private val cycles = List(8) { k -> Cycle((k + 1) * 2.4, (k + 1) * 2.4 + 0.96, (k + 2) * 2.4) }
     private val loose = DEFAULT_BOAT_PARAMS.copy(finishKneeMinDeg = 0.0, catchKneeMaxDeg = 180.0)
 
-    @Test fun `hull-kader dat de heup volgt - heupgemiddelde-kader neemt over`() {
+    @Test fun `hull frame that follows the hip - hip-mean frame takes over`() {
         val frames = mk(boatTx = { t -> val ph = (t % 2.4) / 2.4; val f = if (ph < 0.4) ph / 0.4 else 1 - (ph - 0.4) / 0.6; -1.2 * T * f })
         val r = assessedProfiles(frames, 0, Side.Left, 1, W, H, 0.5, cycles, loose)
         assertEquals(BoatKind.Hull, r.boat.source)
@@ -133,14 +133,14 @@ class StrokeAssessTest {
         assertTrue(q.reliable)
     }
 
-    @Test fun `hull faalt en het heupgemiddelde ook - slag onzeker`() {
+    @Test fun `hull fails and the hip mean too - stroke uncertain`() {
         val q = assessedProfiles(mk({ 0.0 }, 0.3), 0, Side.Left, 1, W, H, 0.5, cycles, loose).profiles[2].quality!!
         assertEquals(BoatKind.Hull, q.source)
         assertFalse(q.reliable)
         assertTrue("slideShort" in q.checks!!)
     }
 
-    @Test fun `betrouwbaar hull-kader - slagen blijven hull en betrouwbaar`() {
+    @Test fun `reliable hull frame - strokes stay hull and reliable`() {
         val q = assessedProfiles(mk({ 0.0 }), 0, Side.Left, 1, W, H, 0.5, cycles, loose).profiles[3].quality!!
         assertEquals(emptyList<String>(), q.hullChecks)
         assertEquals(BoatKind.Hull, q.source)

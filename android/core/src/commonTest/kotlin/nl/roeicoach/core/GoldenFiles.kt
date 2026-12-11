@@ -9,29 +9,29 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
-/** Leest een omgevingsvariabele van het testproces (JVM: System.getenv; Native: getenv). */
+/** Reads an environment variable of the test process (JVM: System.getenv; Native: getenv). */
 internal expect fun testEnv(name: String): String?
 
 /**
- * Leest de golden-bestanden van schijf, op alle platforms hetzelfde (JVM, linuxX64, iOS-simulator): de map komt uit de omgevingsvariabele
- * `ROEI_GOLDEN_DIR` die Gradle op de testtaken zet (taak `prepareGoldenNative`: kopie van `core/src/test/resources` met de `.gz`-bestanden uitgepakt).
- * Een naam die op `.gz` eindigt wordt gelezen als het uitgepakte bestand zonder `.gz`.
+ * Reads the golden files from disk, the same on all platforms (JVM, linuxX64, iOS simulator): the directory comes from the environment variable
+ * `ROEI_GOLDEN_DIR` that Gradle sets on the test tasks (task `prepareGoldenNative`: copy of `core/src/test/resources` with the `.gz` files unpacked).
+ * A name ending in `.gz` is read as the unpacked file without `.gz`.
  */
 object GoldenFiles {
     private val dir: String by lazy {
-        testEnv("ROEI_GOLDEN_DIR") ?: error("omgevingsvariabele ROEI_GOLDEN_DIR ontbreekt (Gradle zet die; zie core/build.gradle.kts, taak prepareGoldenNative)")
+        testEnv("ROEI_GOLDEN_DIR") ?: error("environment variable ROEI_GOLDEN_DIR missing (Gradle sets it; see core/build.gradle.kts, task prepareGoldenNative)")
     }
 
     fun bytes(relative: String): ByteArray {
         val path = Path(dir, relative.removeSuffix(".gz"))
-        check(SystemFileSystem.exists(path)) { "golden-bestand ontbreekt: $path" }
+        check(SystemFileSystem.exists(path)) { "golden file missing: $path" }
         return SystemFileSystem.source(path).buffered().use { it.readByteArray() }
     }
 
     fun text(relative: String): String = bytes(relative).decodeToString()
 }
 
-/** Wetenschappelijke notatie `d.ddde-x` voor meldingen en rapporten (alleen diagnostiek, geen Locale/String.format in common). */
+/** Scientific notation `d.ddde-x` for messages and reports (diagnostics only, no Locale/String.format in common). */
 fun sci(x: Double, decimals: Int): String {
     if (x.isNaN() || x.isInfinite()) return x.toString()
     if (x == 0.0) return formatFixed(0.0, decimals) + "e+00"

@@ -24,7 +24,7 @@ import nl.roeicoach.core.spreadKpis
 import nl.roeicoach.core.torsoMetersFromHeight
 import nl.roeicoach.live.GpsPlayback
 
-/** Alles wat per haal wordt afgeleid voor het sessie-overzicht en de opslag. */
+/** Everything derived per stroke for the session overview and the storage. */
 class StrokeDerived(
     val index: Int,
     val cycle: Cycle,
@@ -33,11 +33,11 @@ class StrokeDerived(
     val reasons: List<String>,
     val boatSource: String?,
     val kpi: StrokeKpiResult?,
-    /** O-diagram op de keerpunten van het handvat (met de benen uit de kniehoek als die goed gemeten is); null zonder segmentreeks. */
+    /** O-diagram on the turning points of the handle (with the legs from the knee angle if that is measured well); null without segment series. */
     val od: OdiagramStroke?,
-    /** Betrouwbare haal met gemeten bootreferentie en geldige handvatbaan: mag in het gemiddelde. */
+    /** Reliable stroke with measured boat reference and valid handle path: may be included in the average. */
     val eligible: Boolean,
-    /** Het venster waarop de kentallen zijn berekend (gecalibreerde catch/finish), voor de bijlage. */
+    /** The window on which the metrics were computed (calibrated catch/finish), for the appendix. */
     val calibrated: Cycle,
     val timing: SequenceTiming?,
     val kneeCatchDeg: Double?,
@@ -47,9 +47,9 @@ class StrokeDerived(
     val slideT: Double?,
     val gpsSpeedMps: Double?,
     val gpsSplitSec: Double?,
-    /** Segmentprofiel benen/rug/armen op 101 punten van catch tot volgende catch; null = ontbreekt. */
+    /** Segment profile legs/back/arms on 101 points from catch to next catch; null = missing. */
     val profile: List<List<Double?>>?,
-    /** Cyclusprofiel op het gecalibreerde venster (zie [PhaseCalibrations]), met de kwaliteit van de gedetecteerde haal; basis van het volgorde-oordeel en de tijdgrafiek. */
+    /** Cycle profile on the calibrated window (see [PhaseCalibrations]), with the quality of the detected stroke; basis of the order verdict and the time chart. */
     val phaseProfile: nl.roeicoach.core.CycleProfile?,
 )
 
@@ -58,23 +58,23 @@ class SessionDerived(
     val reliableCount: Int,
     val meanSpm: Double?,
     val spmStd: Double?,
-    /** Gemiddelde, spreiding en O-diagram over de betrouwbare halen met een geldige handvatbaan (null zonder zulke halen). */
+    /** Average, spread and O-diagram over the reliable strokes with a valid handle path (null without such strokes). */
     val kpiMean: Kpis?,
     val kpiSpread: Kpis?,
     val odiagram: ODiagram?,
-    /** Indexen (in `strokes`) van de halen die in het gemiddelde zitten (zelfde halen voor O-diagram, kentallen, spreiding en web). */
+    /** Indices (in `strokes`) of the strokes that are in the average (same strokes for O-diagram, metrics, spread and web). */
     val averageIndices: List<Int>,
-    /** De keuze van de halen voor het gemiddelde: automatisch (de 5 meest consistente) of door de coach aangepast. */
+    /** The choice of strokes for the average: automatic (the 5 most consistent) or adjusted by the coach. */
     val selection: StrokeSelection,
     val quality: SessionQuality?,
-    /** Gebruikte lengte T in meters en of die uit de lengte van de roeier komt (anders de standaardwaarde). */
+    /** Used length T in metres and whether it comes from the rower's height (otherwise the default value). */
     val torsoMeters: Double,
     val torsoFromHeight: Boolean,
 )
 
-/** Leidt de kentallen, het O-diagram en de volgorde-timing per haal af uit een analyse; pure functie van het resultaat en de lengte van de roeier. */
+/** Derives the metrics, the O-diagram and the sequence timing per stroke from an analysis; pure function of the result and the height of the rower. */
 object SessionAnalytics {
-    /** Versie van de rekenregels achter de opgeslagen samenvatting; hoog op bij een wijziging in de kentallen of de volgorde-regels. */
+    /** Version of the calculation rules behind the stored summary; increment on a change in the metrics or the sequence rules. */
     const val VERSION = 4
 
     fun kpiParams(riderHeightCm: Int?): KpiParams {
@@ -92,10 +92,10 @@ object SessionAnalytics {
             val prof = assessed?.profiles?.getOrNull(i)
             val q = prof?.quality
             val cy = r.cycles[i]
-            // kentallen, O-diagram en volgorde op het gecalibreerde venster: de gedetecteerde catch/finish liggen ~0,3 s later dan de coach-markeringen (docs, hoofdstuk 16)
+            // metrics, O-diagram and sequence on the calibrated window: the detected catch/finish are ~0.3 s later than the coach markings (docs, chapter 16)
             val pc = nl.roeicoach.core.calibrateCycle(cy, nl.roeicoach.core.PhaseCalibrations.forMethod(r.params.strokes.method))
             val series = if (assessed != null && i < assessed.series.size) assessed.series[i] else null
-            // handvat- en segmentkentallen en O-diagram op de keerpunten van het handvat, tijdkentallen op de gecalibreerde catch/finish (zie strokeOdiagram)
+            // handle and segment metrics and O-diagram on the turning points of the handle, time metrics on the calibrated catch/finish (see strokeOdiagram)
             val od = if (series != null) strokeOdiagram(series, pc, kp) else null
             val kpi = od?.result
             val pathOk = kpi?.valid == true
