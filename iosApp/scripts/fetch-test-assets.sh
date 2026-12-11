@@ -28,16 +28,16 @@ if [ ! -f Resources/demo-video.mp4 ]; then
 fi
 echo "demo-video.mp4: $(ls -l Resources/demo-video.mp4 | awk '{print $5}') bytes"
 
-# Analysis videos (phase 9c-2): the portrait (cropped to the photo itself, no card border) shown at 620 px height (torso about 20% of the frame height) on a grey 1280x720 canvas that
-# sways gently sideways, 30 fps, H.264, MP4. A real recording of a rower must not go in the public repo; this is a public-domain image with one person, enough to prove
-# the chain runs (decode frames, MediaPipe, follow window, AnalysisResult, player with skeleton). (Shown full-frame the follow window only sees a torso and MediaPipe finds no person; shown tiny with the card border, the full-frame detection finds nobody.)
+# Analysis videos (phase 9c-2): the portrait (cropped to the photo itself, no card border) shown small, 150 px high on a grey 1920x1080 canvas (like a rower in a boat: the initial
+# follow window of the app is 15% x 20% of the frame, so a person must fit in it), swaying gently sideways, 30 fps, H.264, MP4. A real recording of a rower must not go in the
+# public repo; this is a public-domain image with one person, enough to prove the chain runs (decode frames, MediaPipe, follow window, AnalysisResult, player with skeleton).
 #  - analyse-test.mp4: 3 s, stored upright.
-#  - analyse-test-rot.mp4: the same frames, stored sideways (720x1280) with a display rotation of 90 degrees (like a portrait iPhone recording): tests rotation via preferredTransform.
+#  - analyse-test-rot.mp4: the same frames, stored sideways (1080x1920) with a display rotation of 90 degrees (like a portrait iPhone recording): tests rotation via preferredTransform.
 #  - analyse-long.mp4: 40 s, for the screenshot in the middle of a running analysis.
 tmp="$(mktemp -d)"
 make_video() { # seconds, output
-  ffmpeg -y -loglevel error -f lavfi -i "color=c=0x909090:s=1280x720:r=30" -loop 1 -framerate 30 -i build/analyse-person.jpg \
-    -filter_complex "[1:v]crop=628:963:166:86,scale=404:620[p];[0:v][p]overlay=x='438+100*sin(2*PI*t/3)':y=50:shortest=1,format=yuv420p" \
+  ffmpeg -y -loglevel error -f lavfi -i "color=c=0x909090:s=1920x1080:r=30" -loop 1 -framerate 30 -i build/analyse-person.jpg \
+    -filter_complex "[1:v]crop=628:963:166:86,scale=98:150[p];[0:v][p]overlay=x='911+60*sin(2*PI*t/3)':y=465:shortest=1,format=yuv420p" \
     -t "$1" -c:v libx264 -profile:v main -g 15 -movflags +faststart "$2"
 }
 if [ ! -f Resources/analyse-test.mp4 ]; then make_video 3 Resources/analyse-test.mp4; fi
