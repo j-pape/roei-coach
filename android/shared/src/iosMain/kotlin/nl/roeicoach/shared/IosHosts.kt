@@ -58,18 +58,25 @@ import nl.roeicoach.gallery.iosVideoExists
 import nl.roeicoach.gallery.iosVideoUrl
 import nl.roeicoach.gallery.resolveIosVideoPath
 import nl.roeicoach.gallery.probeIosVideo
+import nl.roeicoach.sessions.IosFrameProvider
+import nl.roeicoach.sessions.IosReportPdf
 import nl.roeicoach.sessions.Reference
 import nl.roeicoach.sessions.SessionsHost
 import nl.roeicoach.sessions.Texts
 import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.erg_err_no_ble
+import nl.roeicoach.sessions.displayName
 import nl.roeicoach.ui.fmt
+import nl.roeicoach.ui.shareIosFile
 import nl.roeicoach.ui.str
 import nl.roeicoach.video.AutoPick
 import nl.roeicoach.video.VideoInfo
 
-// The iOS implementation of the platform interfaces of phase 9b-6 (analysing since 9c-2). What has no iOS code yet (pdf and sharing 9c-3, camera 9c-4,
+// The iOS implementation of the platform interfaces of phase 9b-6 (analysing since 9c-2, the PDF report and sharing since 9c-3). What has no iOS code yet (the drone mode and video export never, camera 9c-4,
 // Bluetooth 9c-5) reports "niet beschikbaar"; the screens then leave those buttons disabled. Storage, ViewModels, screens and computation are shared and do work with the fake data.
+
+/** The app version from the Info.plist (the same value the Swift host passes to `MainViewController`). */
+fun iosAppVersion(): String = platform.Foundation.NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: ""
 
 private fun notYet(what: String): Nothing = throw UnsupportedOperationException("$what is op iOS nog niet beschikbaar (volgt in 9c)")
 
@@ -77,8 +84,18 @@ class IosSessionsHost : SessionsHost {
     override fun videoAvailable(videoUri: String): Boolean = iosVideoExists(videoUri)
     override val canReanalyse: Boolean = false
     override suspend fun reanalyse(store: SessionStore, e: SessionEntity, onProgress: (done: Int, total: Int) -> Unit): Pair<AnalysisResult, SessionSettings> = notYet("Opnieuw analyseren")
-    override val canShareReport: Boolean = false
-    override suspend fun shareReport(o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts) = notYet("Het pdf-rapport")
+    override val canShareReport: Boolean = true
+
+    /** The PDF report (the common layout of `ReportPdf` on CoreGraphics) in the temporary folder, then the iOS share sheet. For a session with an ergometer the still frames come from the session video. */
+    override suspend fun shareReport(o: OpenedSession, selected: Int?, ref: Reference?, extras: List<Reference>, texts: Texts) {
+        val path = withContext(Dispatchers.Default) {
+            val file = IosReportPdf.sharedDir() + "/" + IosReportPdf.safeName(o.entity.displayName()) + "-rapport.pdf"
+            IosReportPdf.write(file, o, selected, ref, extras, texts, ergFrames = if (o.result.erg != null) IosFrameProvider(o.entity.videoUri) else null)
+            file
+        }
+        shareIosFile(path)
+    }
+
     override suspend fun openDrone(store: SessionStore, gallery: nl.roeicoach.gallery.GalleryViewModel, id: Long): Boolean = false
 
     /** A video copy stays as long as a session refers to it; after a session is deleted the copy that no longer belongs to anything is removed. */
@@ -148,7 +165,16 @@ class IosGalleryHost : GalleryHost {
     override suspend fun analyseDrone(uri: String, info: VideoInfo, startSec: Double, tap: Pt, onProgress: (done: Int, total: Int) -> Unit): DroneHandle = notYet("De drone-modus")
     override suspend fun thumbnail(uri: String, startSec: Double): ByteArray? = withContext(Dispatchers.Default) { iosThumbnailJpeg(uri, startSec) }
     override suspend fun saveDrone(store: SessionStore, handle: DroneHandle, uri: String, startSec: Double): Long = notYet("De drone-modus")
-    override suspend fun shareCrewReport(store: SessionStore, sessionId: Long, boatType: String, crew: CrewResult, highlight: Int?, references: List<CrewReference>) = notYet("Het ploegrapport")
+    override suspend fun shareCrewReport(store: SessionStore, sessionId: Long, boatType: String, crew: CrewResult, highlight: Int?, references: List<CrewReference>) {
+        val path = withContext(Dispatchers.Default) {
+            val o = store.open(sessionId) ?: error("session not found")
+            val d = o.derived
+            val file = IosReportPdf.sharedDir() + "/ploeg-" + IosReportPdf.safeName(boatType) + "-rapport.pdf"
+            IosReportPdf.write(file, o, null, null, emptyList(), Texts(d.torsoMeters, d.torsoFromHeight, iosAppVersion()), crew, highlight, references)
+            file
+        }
+        shareIosFile(path)
+    }
     override suspend fun shareDroneReport(handle: DroneHandle) = notYet("De drone-modus")
     override suspend fun exportVideo(uri: String, result: AnalysisResult, opts: ExportOptions, onProgress: (done: Int, total: Int) -> Unit): ExportedVideo = notYet("Video exporteren")
 

@@ -28,6 +28,8 @@ import nl.roeicoach.sessions.SessionsViewModel
 import nl.roeicoach.ui.AppNav
 import nl.roeicoach.ui.AppSettings
 import nl.roeicoach.ui.IosPlatformContext
+import nl.roeicoach.ui.IosPlatformActions
+import nl.roeicoach.ui.LocalPlatformActions
 import nl.roeicoach.ui.LocalVideoSurface
 import nl.roeicoach.ui.NavSlots
 import nl.roeicoach.ui.StartScreen
@@ -53,6 +55,8 @@ import platform.UIKit.UIApplication
  * - `-screen pick -demovideo YES`: the flow after choosing a video (copy not needed): the player without analysis;
  * - `-demoseek <s>`: pauses and seeks exactly to that second; `-demoplay YES`: lets it play; `-demospeed <x>`: the speed.
  * The outcome is in the console (`DEMO_SEEK`, `DEMO_PLAY`).
+ *
+ * `-screen pdf -demo YES [-demovideo YES]` (phase 9c-3) writes the PDF reports of the fake sessions to `<Application Support>/pdf-demo/` (see `writeDemoPdfs`); the CI turns them into PNG images.
  */
 @Composable
 fun IosApp(startScreen: String?, version: String, demo: Boolean) {
@@ -91,6 +95,7 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
                 val t0 = nl.roeicoach.ui.elapsedMs()
                 val ids = DemoData.seed(store)
                 logInfo("RoeiCoach", "DEMO_SEEDED ms=${nl.roeicoach.ui.elapsedMs() - t0}")
+                if (name == "pdf") writeDemoPdfs(store, ids, demoVideo, version)
                 when (name) {
                     "sessions" -> sessions.open = true
                     "report" -> { sessions.open = true; sessions.openSession(ids[0]) }
@@ -118,7 +123,7 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
             showIosVideoPicker { gallery.onVideoPicked(it) }
         }
     }
-    CompositionLocalProvider(LocalVideoSurface provides iosVideoSurface) { RoeiCoachTheme {
+    CompositionLocalProvider(LocalVideoSurface provides iosVideoSurface, LocalPlatformActions provides IosPlatformActions) { RoeiCoachTheme {
         if (!ready) androidx.compose.material3.Text("Nepdata laden…", modifier = androidx.compose.ui.Modifier.padding(64.dp))
         else AppNav(
             version = version, settings = settings, gallery = gallery, sessions = sessions, erg = erg,

@@ -53,6 +53,13 @@ fun iosPreviewFrame(uri: String, timeSec: Double): ImageBitmap {
     return SkiaImage.makeFromEncoded(png.toByteArray()).toComposeImageBitmap()
 }
 
+/** The image of a video at `timeSec` (the closest frame, rotated as displayed), at most `maxPx` on the longest side, for the PDF report; null if there is none. */
+fun iosFrameBitmap(uri: String, timeSec: Double, maxPx: Double): ImageBitmap? {
+    val ui = frameAt(uri, timeSec, maxPx) ?: return null
+    val jpeg = UIImageJPEGRepresentation(ui, 0.92) ?: return null
+    return SkiaImage.makeFromEncoded(jpeg.toByteArray()).toComposeImageBitmap()
+}
+
 /** JPEG thumbnail (at most 320 px) of the image at `timeSec`, or null. */
 fun iosThumbnailJpeg(uri: String, timeSec: Double): ByteArray? = try {
     frameAt(uri, timeSec, 320.0)?.let { UIImageJPEGRepresentation(it, 0.8)?.toByteArray() }

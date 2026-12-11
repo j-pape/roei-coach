@@ -173,6 +173,29 @@ jobs:
           # the video picker itself (PHPicker): put a video in the simulator library and show the picker (picking is not possible here, no touch)
           xcrun simctl addmedia "$UDID" Resources/demo-video.mp4 || true
           shot picker -screen gallery -demovideo YES -demopicker YES
+      - name: "PDF report (9c-3): the fake sessions as PDF files, the pages as PNG images"
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+          mkdir -p ../screenshots/pdf
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          sleep 2
+          # `-screen pdf` seeds the fake sessions and writes the reports to <Application Support>/pdf-demo (session, session with reference, erg session with frames of
+          # demo-video.mp4, crew report, and a page with cropped frames and the skeleton over them); every file is reported as PDF_DEMO on the console
+          xcrun simctl launch --console "$UDID" nl.roeicoach -screen pdf -demo YES -demovideo YES > app-console-pdf.log 2>&1 &
+          for i in $(seq 1 900); do
+            grep -q "DEMO_READY" app-console-pdf.log && break
+            grep -qE "Uncaught Kotlin exception|Fatal error" app-console-pdf.log && { cat app-console-pdf.log; exit 1; }
+            sleep 1
+          done
+          grep -q "DEMO_READY" app-console-pdf.log || { echo "Timeout waiting for DEMO_READY"; cat app-console-pdf.log; exit 1; }
+          cp app-console-pdf.log ../screenshots/
+          grep -E "PDF_DEMO|E/RoeiCoach" app-console-pdf.log
+          test "$(grep -c 'PDF_DEMO name=' app-console-pdf.log)" -eq 5
+          DATA="$(xcrun simctl get_app_container "$UDID" nl.roeicoach data)/Library/Application Support/pdf-demo"
+          cp "$DATA"/*.pdf ../screenshots/pdf/
+          swift scripts/pdf-to-png.swift ../screenshots/pdf 2
+          ls -la ../screenshots/pdf
       - name: "Analysis of a recording (9c-2): progress, player with skeleton, session in the overview, rotation, timings and memory"
         working-directory: iosApp
         run: |

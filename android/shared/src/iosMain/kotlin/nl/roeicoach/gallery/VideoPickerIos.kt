@@ -43,7 +43,7 @@ actual fun rememberVideoPicker(onPicked: (String) -> Unit): VideoPicker {
 /** The picker holds the delegate only weakly: hold on to it as long as the picker is open. */
 private var activeDelegate: PickerDelegate? = null
 
-private fun topViewController(): UIViewController? {
+internal fun topViewController(): UIViewController? {
     var top = UIApplication.sharedApplication.keyWindow?.rootViewController
     while (top?.presentedViewController != null) top = top.presentedViewController
     return top

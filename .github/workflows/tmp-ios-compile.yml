@@ -1,0 +1,42 @@
+# TEMPORARY (removed before the 9c-3 pull request is finished): compiles only the Kotlin of :shared for the iOS simulator, to see compiler errors in minutes instead of after the whole app build.
+name: tmp-ios-compile
+
+on:
+  push:
+    branches: [ios/9c-3-report]
+    paths:
+      - "android/shared/**"
+      - ".github/workflows/tmp-ios-compile.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: tmp-ios-compile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+      - name: Compile :shared for the iOS simulator
+        run: ./gradlew --no-daemon --console=plain :shared:compileKotlinIosSimulatorArm64 2>&1 | tee /tmp/compile.log | tail -n 80
+      - name: Compiler errors
+        if: failure()
+        run: grep -E "^e: |What went wrong" -A3 /tmp/compile.log | head -80 || true
