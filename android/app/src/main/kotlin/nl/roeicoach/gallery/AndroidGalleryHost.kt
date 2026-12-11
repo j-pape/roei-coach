@@ -49,7 +49,7 @@ import nl.roeicoach.export.ExportOptions
 import nl.roeicoach.export.VideoExporter
 import nl.roeicoach.live.SidecarReader
 import nl.roeicoach.live.readGpsOnly
-import nl.roeicoach.sessions.ReportPdf
+import nl.roeicoach.sessions.AndroidReportPdf
 import nl.roeicoach.sessions.Texts
 import nl.roeicoach.sessions.sharePdf
 import nl.roeicoach.ui.AppSettings
@@ -217,7 +217,7 @@ class AndroidGalleryHost(private val app: Application) : GalleryHost {
             val texts = Texts(d.torsoMeters, d.torsoFromHeight, appVersion(app))
             val dir = File(app.cacheDir, "shared").apply { mkdirs() }
             val f = File(dir, "ploeg-$boatType-rapport.pdf")
-            ReportPdf.write(f, o, null, null, emptyList(), texts, crew, highlight, references)
+            AndroidReportPdf.write(f, o, null, null, emptyList(), texts, crew, highlight, references)
             if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) f.copyTo(File(app.getExternalFilesDir(null), "ploeg-$boatType-rapport.pdf"), true)
             f
         }
