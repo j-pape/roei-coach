@@ -317,10 +317,10 @@ jobs:
           xcrun simctl terminate "$UDID" nl.roeicoach || true
           xcrun simctl uninstall "$UDID" nl.roeicoach
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
-          # There is no camera in the simulator: `-livecamera debug` plays a test video from the bundle (analyse-long.mp4, a public-domain photo on a grey canvas, see scripts/fetch-test-assets.sh) in real
+          # There is no camera in the simulator: `-livecamera debug` plays a test video from the bundle (analyse-live.mp4, a public-domain photo on a grey canvas, see scripts/fetch-test-assets.sh) in real
           # time through the same route as the real camera (frames for the engine, the recording with AVAssetWriter). The app taps the rower itself, records for 4 s, saves the session and opens
           # the overview; `-liveanalyse YES` then runs the heavy analysis on the recorded video. The console prints a marker at every step; this script takes the screenshots after each marker.
-          xcrun simctl launch --console "$UDID" nl.roeicoach -screen live -livecamera debug -livevideo analyse-long -livedebug YES -liveanalyse YES -liveholdms 9000 > app-console-live.log 2>&1 &
+          xcrun simctl launch --console "$UDID" nl.roeicoach -screen live -livecamera debug -livevideo analyse-live -livedebug YES -liveanalyse YES -liveholdms 9000 > app-console-live.log 2>&1 &
           waitfor() { # pattern, seconds
             for i in $(seq 1 "$2"); do
               grep -qE "$1" app-console-live.log && return 0

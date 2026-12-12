@@ -14,7 +14,7 @@ import platform.Foundation.NSUserDefaults
  * The video is a public-domain photo on a grey canvas (see `iosApp/scripts/fetch-test-assets.sh`), not a real rower.
  */
 suspend fun runLiveDemo(vm: LiveViewModel, sessions: SessionsViewModel, source: DebugVideoCameraSource, defaults: NSUserDefaults, hold: suspend () -> Unit) {
-    val videoName = defaults.stringForKey("livevideo") ?: "analyse-long"
+    val videoName = defaults.stringForKey("livevideo") ?: "analyse-live"
     val path = NSBundle.mainBundle.pathForResource(videoName, "mp4") ?: error("$videoName.mp4 is missing from the bundle")
     val recordSec = defaults.stringForKey("liverecordsec")?.toDoubleOrNull() ?: 4.0
     vm.replay = true
@@ -25,7 +25,11 @@ suspend fun runLiveDemo(vm: LiveViewModel, sessions: SessionsViewModel, source: 
     // tap on the middle of the picture, where the person of the test video stands
     vm.onTapRower(0.5, 0.5)
     var waited = 0
-    while ((vm.view?.hasPerson != true || vm.engine.stats.framesDone < 30) && waited < 600) { delay(100); waited++ }
+    while ((vm.view?.hasPerson != true || vm.engine.stats.framesDone < 30) && waited < 900) {
+        // the slow simulator can lose the small person: tap again, as the coach would
+        if (vm.lostNotice) vm.onTapRower(0.5, 0.5)
+        delay(100); waited++
+    }
     val v = vm.view
     val st = vm.engine.stats
     logInfo("RoeiCoach", "LIVE_TRACKING hasPerson=${v?.hasPerson} roi=${v?.roi?.let { "${fmt(it.x, 3)},${fmt(it.y, 3)},${fmt(it.w, 3)},${fmt(it.h, 3)}" }} framesIn=${st.framesIn} framesDone=${st.framesDone} dropped=${st.framesDropped} " +
@@ -40,7 +44,7 @@ suspend fun runLiveDemo(vm: LiveViewModel, sessions: SessionsViewModel, source: 
     // the length of the recording is video time, not wall time: the simulator plays slower than real time
     val from = source.core.lastFrameSec
     waited = 0
-    while (source.core.lastFrameSec - from < recordSec && !source.ended && waited < 3000) { delay(100); waited++ }
+    while (source.core.lastFrameSec - from < recordSec && !source.ended && waited < 3000) { if (vm.lostNotice) vm.onTapRower(0.5, 0.5); delay(100); waited++ }
     vm.stopRecording(source.core)
     waited = 0
     while (vm.rec !is RecState.Saved && vm.rec !is RecState.Failed && waited < 1200) { delay(100); waited++ }
