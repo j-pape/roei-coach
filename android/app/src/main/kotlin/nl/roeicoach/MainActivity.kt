@@ -11,7 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import nl.roeicoach.drone.DroneScreen
+import nl.roeicoach.erg.ErgBlock
 import nl.roeicoach.erg.ErgDebugScreen
+import nl.roeicoach.erg.ErgPermissions
 import nl.roeicoach.erg.ErgLiveHooks
 import nl.roeicoach.erg.ErgViewModel
 import nl.roeicoach.gallery.DebugAutoRun
@@ -71,7 +73,7 @@ class MainActivity : ComponentActivity() {
                             onLive = { live.liveOpen = true },
                             drone = { s, player, onClose -> DroneScreen(s, (player as ExoVideoPlayer).exo, onClose = onClose, vm = gallery) },
                             ergCamera = { onBack, onAnalysis ->
-                                LiveScreen(live, livePlatform, onBack = { live.exit(); onBack() }, erg = ErgLiveHooks(erg, onAnalysis = { id -> live.exit(); onAnalysis(id) }).asLiveMode())
+                                LiveScreen(live, livePlatform, onBack = { live.exit(); onBack() }, erg = ErgLiveHooks(erg, AppSettings.get(this@MainActivity), ErgPermissions.message(this@MainActivity, ErgBlock.NO_PERMISSION), onAnalysis = { id -> live.exit(); onAnalysis(id) }).asLiveMode())
                             },
                             ergDebug = if (debuggable) ({ onBack -> ErgDebugScreen(erg, onBack = onBack) }) else null,
                             onOpenUrl = ::openUrl,

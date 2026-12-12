@@ -11,11 +11,13 @@ import platform.Foundation.NSLocale
 import platform.posix.fflush
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.timeIntervalSince1970
+import platform.QuartzCore.CACurrentMediaTime
 import platform.UIKit.UIApplication
 
 private val clockOrigin = kotlin.time.TimeSource.Monotonic.markNow()
 actual fun elapsedMs(): Long = clockOrigin.elapsedNow().inWholeMilliseconds
-actual fun phoneNanos(): Long = elapsedMs() * 1_000_000L
+/** `CACurrentMediaTime`: the clock of the camera frames (host time), so erg messages and video share a clock like with `elapsedRealtimeNanos` on Android (phase 9c-5). */
+actual fun phoneNanos(): Long = (CACurrentMediaTime() * 1e9).toLong()
 actual fun epochMs(): Long = (NSDate().timeIntervalSince1970 * 1000.0).toLong()
 
 /** To the app's console, written out directly (the CI reads that line by line). */

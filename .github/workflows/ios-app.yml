@@ -132,6 +132,8 @@ jobs:
           shot report -screen report -demo YES
           shot report-erg -screen report-erg -demo YES
           shot erg -screen erg -demo YES
+          # Bluetooth (phase 9c-5): the simulator has no Bluetooth, so a scan for a PM5 must end in a clear notice (not a crash or an endless "Zoeken")
+          shot erg-scan -screen erg -ergscan YES
           shot gallery -screen gallery -demo YES
           shot player -screen player -demo YES
           shot crew -screen crew -demo YES
