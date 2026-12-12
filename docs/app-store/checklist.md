@@ -6,7 +6,7 @@ Bestanden in deze map: `store-listing.md` (alle teksten), `app-privacy.md` (priv
 
 ## 0. Voorbereiding (voor je begint)
 
-**Stop:** dien niet in voordat de MediaPipe-logging uit `app-privacy.md` ("Bevinding") is opgelost of er een besluit over is. Het App Privacy-antwoord en de privacytekst hangen ervan af.
+De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de app geen verbinding maakt; de belofte "alles blijft op je toestel" en het antwoord "Gegevens niet verzameld" gelden zolang die groen is. Controleer vlak voor het indienen dat de laatste run van `ios-screenshots` op `main` groen is.
 
 1. **Privacypagina aanvullen.** Laat de tekst uit `privacy-tekst-ios.md` op https://roei-coach.nl/privacy/ zetten en controleer dat de site live is. Apple eist de URL bij het indienen en controleert dat hij werkt en over de app gaat.
 2. **Hulppagina:** controleer dat https://roei-coach.nl/hulp/ opent (ondersteunings-URL).
