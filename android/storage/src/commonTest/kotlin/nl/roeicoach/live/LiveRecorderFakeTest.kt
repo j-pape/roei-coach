@@ -164,6 +164,44 @@ class LiveRecorderFakeTest {
     }
 
     @Test
+    fun gpsTrackOfAFakeSourceEndsUpInTheSidecar() {
+        // the GPS chain of Live: fixes of the platform source, smoothed and recorded as GpsPoints (a boat at 4 m/s)
+        val track = GpsTrack()
+        for (i in 0 until 5) track.record(GpsFix(i.toDouble(), 4.0, 5.0, 52.0 + i * 3.6e-5, 4.9), i.toDouble())
+        gps = track.points()
+        monitor.start()
+        recorder.start(camera, RecState.Idle)
+        val rec = states.last() as RecState.Recording
+        val sink = assertNotNull(engine.frameSink)
+        for (i in 1..5) sink(frame(i, 3.0 + i / 15.0))
+        recorder.stop(camera, rec)
+        camera.finish("file:///videos/Roei-coach-20261212-101500.mp4")
+        val data = SidecarReader.read(fs, host.sidecarDir / "Roei-coach-20261212-101500.roei.json")
+        assertEquals(5, data.gps.size)
+        assertEquals(3.0, data.gps[3].t, 1e-9)
+        assertEquals(4.0, data.gps[3].speedMps!!, 1e-9)
+        assertEquals(5.0, data.gps[3].accuracyM!!, 1e-9)
+        assertEquals(52.0 + 3 * 3.6e-5, data.gps[3].lat, 1e-9)
+        // the smoothed reading of the same points, as the gallery shows it on playback
+        assertEquals(125.0, GpsPlayback.at(data.gps, 4.0).splitSec!!, 1e-9)
+    }
+
+    @Test
+    fun aRecordingWithoutGpsIsValid() {
+        monitor.start()
+        recorder.start(camera, RecState.Idle)
+        val rec = states.last() as RecState.Recording
+        val sink = assertNotNull(engine.frameSink)
+        for (i in 1..5) sink(frame(i, 3.0 + i / 15.0))
+        recorder.stop(camera, rec)
+        camera.finish("file:///videos/Roei-coach-20261212-101500.mp4")
+        val data = SidecarReader.read(fs, host.sidecarDir / "Roei-coach-20261212-101500.roei.json")
+        assertTrue(data.gps.isEmpty())
+        assertEquals(5, data.frames.size)
+        assertNull(GpsPlayback.at(data.gps, 1.0).speedMps)
+    }
+
+    @Test
     fun withoutMicrophonePermissionTheRecordingHasNoSound() {
         host.audio = false
         assertTrue(recorder.start(camera, RecState.Idle))

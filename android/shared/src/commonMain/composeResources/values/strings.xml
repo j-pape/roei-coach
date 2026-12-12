@@ -351,7 +351,7 @@
     <string name="live_saved_later">Later</string>
     <string name="live_gps_weak">GPS zwak</string>
     <string name="live_gps_none">Geen GPS</string>
-    <string name="live_gps_later">GPS volgt in een volgende versie</string>
+    <string name="live_gps_settings">Instellingen</string>
     <string name="live_gps_denied">Geen locatietoestemming: geen snelheid en split</string>
     <string name="live_record">Opnemen</string>
     <string name="live_record_stop">Stoppen</string>

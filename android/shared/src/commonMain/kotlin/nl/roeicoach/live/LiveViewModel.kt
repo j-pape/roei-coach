@@ -17,12 +17,6 @@ import kotlin.math.abs
 /** `osApi` = the Android API level; null on iOS (the info line then names iOS instead of Android). */
 class LiveDeviceInfo(val appVersion: String, val appBuild: String, val manufacturer: String, val model: String, val osRelease: String, val osApi: Int?)
 
-/** GPS tracking of the platform; every fix goes to the callback given at creation. Foreground only. */
-interface LiveGps {
-    fun start()
-    fun stop()
-}
-
 /** Everything the live ViewModel needs from the platform (phase 9c-4): see the Android and iOS implementations (`AndroidLiveHost`, `IosLiveHost`). */
 interface LiveHost {
     val runtime: LiveRuntime
@@ -33,8 +27,6 @@ interface LiveHost {
     val recorderHost: LiveRecorderHost
     val deviceProbe: DeviceProbe
     val deviceInfo: LiveDeviceInfo
-    /** False if this platform has no GPS (yet): the split panel then says so. */
-    val gpsAvailable: Boolean get() = true
     /** Does Live try the GPU for the pose? Android: never (as before); iOS: the setting, which defaults to on. */
     fun livePreferGpu(): Boolean = false
     /** Null if there is no GPS on this platform. */
@@ -85,9 +77,8 @@ class LiveViewModel(val host: LiveHost, val settings: AppSettings) : ViewModel()
 
     // ---- engine, GPS ----
     val engine = LiveEngine(rt, host.detectors, { settings.eventDefinition }, ::onView, ::onEvent) { host.livePreferGpu() }
-    private val smoother = SpeedSmoother()
+    private val track = GpsTrack()
     private val gpsTracker: LiveGps? = host.newGps { fix -> onFix(fix) }
-    private val gpsPoints = ArrayList<GpsPoint>()
     private val gpsLock = rt.newLock()
     private var recStartElapsedMs = 0L
     val autoZoomCtl = AutoZoom()
@@ -163,18 +154,17 @@ class LiveViewModel(val host: LiveHost, val settings: AppSettings) : ViewModel()
     private fun nowSec() = rt.elapsedNs() / 1e9
 
     private fun onFix(fix: GpsFix) {
-        smoother.add(fix)
-        gps = smoother.reading(nowSec())
+        gps = track.onFix(fix, nowSec())
         if (rec is RecState.Recording) {
             val t = (rt.elapsedMs() - recStartElapsedMs) / 1000.0
-            gpsLock.withLock { gpsPoints.add(GpsPoint(t, fix.lat, fix.lon, fix.speedMps, fix.accuracyM)) }
+            gpsLock.withLock { track.record(fix, t) }
         }
     }
 
     /** Every second: ageing of the GPS value ("GPS zwak" if no new fix arrives). */
     fun tickGps() {
         if (gpsDenied) return
-        gps = smoother.reading(nowSec())
+        gps = track.reading(nowSec())
     }
 
     // ---- recording (logic in LiveRecorder; the state goes via these callbacks) ----
@@ -183,9 +173,9 @@ class LiveViewModel(val host: LiveHost, val settings: AppSettings) : ViewModel()
             if (s is RecState.Recording) recStartElapsedMs = s.startMs
             rec = s
         }
-        override fun onPrepare(noAudio: Boolean) { gpsLock.withLock { gpsPoints.clear() }; recNoAudio = noAudio }
+        override fun onPrepare(noAudio: Boolean) { gpsLock.withLock { track.clear() }; recNoAudio = noAudio }
         override fun rowerTap(): Pt? = this@LiveViewModel.rowerTap
-        override fun gpsPoints(): List<GpsPoint> = gpsLock.withLock { this@LiveViewModel.gpsPoints.toList() }
+        override fun gpsPoints(): List<GpsPoint> = gpsLock.withLock { track.points() }
         override fun infoText(): String = LiveInfo.text(this@LiveViewModel)
     })
 

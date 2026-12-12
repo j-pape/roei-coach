@@ -53,7 +53,7 @@ private fun machineId(): String = memScoped {
     if (uname(u.ptr) == 0) u.machine.toKString() else UIDevice.currentDevice.model
 }
 
-/** The iOS implementation of [LiveHost] (phase 9c-4). GPS is a stub until 9c-6; there is no real GPS fix, and the split panel says so. */
+/** The iOS implementation of [LiveHost] (phase 9c-4). GPS comes from CoreLocation ([IosGps]); `-livegps debug` (CI) replaces it by a simulated boat ([SimulatedGps]). */
 class IosLiveHost(private val settings: AppSettings, private val store: SessionStore, private val version: String) : LiveHost {
     private val defaults = NSUserDefaults.standardUserDefaults
     override val runtime: LiveRuntime = IosLiveRuntime
@@ -64,9 +64,8 @@ class IosLiveHost(private val settings: AppSettings, private val store: SessionS
     override val recorderHost: LiveRecorderHost = IosRecorderHost(settings, store, version)
     override val deviceProbe: DeviceProbe = IosDeviceProbe()
     override val deviceInfo = LiveDeviceInfo(version, (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") as? String) ?: "-", "Apple", machineId(), UIDevice.currentDevice.systemVersion, null)
-    override val gpsAvailable: Boolean = false
     override fun livePreferGpu(): Boolean = settings.useGpu
-    override fun newGps(onFix: (GpsFix) -> Unit): LiveGps? = null
+    override fun newGps(onFix: (GpsFix) -> Unit): LiveGps = if (defaults.stringForKey("livegps") == "debug") SimulatedGps(onFix) else IosGps(onFix)
 }
 
 class IosRecorderHost(private val settings: AppSettings, private val store: SessionStore, private val version: String) : LiveRecorderHost {

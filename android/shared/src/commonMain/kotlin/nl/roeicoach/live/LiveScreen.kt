@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -89,7 +91,7 @@ import nl.roeicoach.shared.resources.live_exit_msg
 import nl.roeicoach.shared.resources.live_exit_stop
 import nl.roeicoach.shared.resources.live_exit_title
 import nl.roeicoach.shared.resources.live_gps_denied
-import nl.roeicoach.shared.resources.live_gps_later
+import nl.roeicoach.shared.resources.live_gps_settings
 import nl.roeicoach.shared.resources.live_gps_none
 import nl.roeicoach.shared.resources.live_gps_weak
 import nl.roeicoach.shared.resources.live_info_title
@@ -175,6 +177,9 @@ interface LivePlatform {
     fun GpsLifecycle(vm: LiveViewModel, locationGranted: Boolean)
 
     fun createCamera(vm: LiveViewModel): LiveCameraUi
+
+    /** Opens the system settings of the app, for the button in the split panel when the location permission is refused; null = no such button (Android: the permission screen has it). */
+    val openLocationSettings: (() -> Unit)? get() = null
 }
 
 /** The Ergometer mode on top of the live camera (Android only): the erg state, the HUD and what happens after the recording. */
@@ -202,7 +207,7 @@ fun LiveScreen(vm: LiveViewModel, platform: LivePlatform, onBack: () -> Unit, er
     // Ergometer mode: no GPS, so do not ask for location either
     val perm = platform.rememberPermissions(withLocation = erg == null)
     if (!perm.cameraGranted) {
-        PermissionScreen(perm, withLocation = vm.host.gpsAvailable, onBack = onBack)
+        PermissionScreen(perm, withLocation = true, onBack = onBack)
         return
     }
     // Ergometer mode: GPS is off (the split comes from the device)
@@ -289,7 +294,7 @@ private fun LiveContent(vm: LiveViewModel, platform: LivePlatform, onBack: () ->
                 if (erg != null && vm.rowerTap == null && ergTick >= 0) for (cd in vm.engine.autoCandidates) drawTarget(Color(0xFFFFFFFF), Offset((cd.x * size.width).toFloat(), (cd.y * size.height).toFloat()), 12.dp.toPx(), 2.dp.toPx())
             }
         }
-        Hud(vm, tick, showGps = erg == null, autoMode = erg != null, showVideoSpm = !(erg != null && ergCaps?.strokeRate == true))
+        Hud(vm, tick, onLocationSettings = platform.openLocationSettings, showGps = erg == null, autoMode = erg != null, showVideoSpm = !(erg != null && ergCaps?.strokeRate == true))
         if (erg != null) erg.overlay(vm, camera)
         Controls(vm, camera, tryBack, onSettings = { showSettings = true }, Modifier.align(Alignment.CenterEnd), onRecordTap = erg?.let { h -> { h.vm.onRecordButton() } })
         vm.cameraError?.let { Text(stringResource(Res.string.live_camera_error, it), color = BAD, modifier = Modifier.align(Alignment.Center).background(PANEL).padding(8.dp)) }
@@ -325,7 +330,7 @@ fun SavedDialog(sessionId: Long?, onNow: (Long) -> Unit, onLater: () -> Unit) {
 }
 
 @Composable
-private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode: Boolean = false, showVideoSpm: Boolean = true) {
+private fun Hud(vm: LiveViewModel, tick: Long, onLocationSettings: (() -> Unit)? = null, showGps: Boolean = true, autoMode: Boolean = false, showVideoSpm: Boolean = true) {
     val v = vm.view
     val g = vm.gps
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
@@ -337,8 +342,10 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
         // top right: split (GPS), large
         if (showGps) HudSplit(g.splitSec?.let { GpsMath.formatSplit(it) } ?: "—", warn = g.weak) {
             when {
-                !vm.host.gpsAvailable -> Text(stringResource(Res.string.live_gps_later), color = WARN, fontSize = 12.sp)
-                vm.gpsDenied -> Text(stringResource(Res.string.live_gps_denied), color = WARN, fontSize = 12.sp)
+                vm.gpsDenied -> {
+                    Text(stringResource(Res.string.live_gps_denied), color = WARN, fontSize = 12.sp)
+                    if (onLocationSettings != null) OutlinedButton(onClick = onLocationSettings, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp), modifier = Modifier.height(30.dp)) { Text(stringResource(Res.string.live_gps_settings), fontSize = 12.sp) }
+                }
                 !g.hasFix -> Text(stringResource(Res.string.live_gps_none), color = WARN, fontSize = 13.sp)
                 g.weak -> Text(stringResource(Res.string.live_gps_weak), color = WARN, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
