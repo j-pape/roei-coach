@@ -6,7 +6,7 @@
 # Usage: network-gate.sh <simulator udid> <output dir> [extra launch arguments for every scenario...]
 set -uo pipefail
 UDID="$1"; OUT="$2"; shift 2
-EXTRA=("$@")
+EXTRA=("$@") # macOS bash 3.2: an empty array needs the ${EXTRA[@]+...} form under `set -u`
 mkdir -p "$OUT"
 : > "$OUT/sockets.txt"; : > "$OUT/dns.txt"
 
@@ -21,21 +21,21 @@ scenario() { # name, marker (regex), max seconds, launch arguments...
   local name="$1" marker="$2" max="$3"; shift 3
   xcrun simctl terminate "$UDID" nl.roeicoach >/dev/null 2>&1 || true
   sleep 2
-  xcrun simctl launch --console "$UDID" nl.roeicoach "$@" "${EXTRA[@]}" > "$OUT/app-$name.log" 2>&1 &
+  xcrun simctl launch --console "$UDID" nl.roeicoach "$@" ${EXTRA[@]+"${EXTRA[@]}"} > "$OUT/app-$name.log" 2>&1 &
   for i in $(seq 1 "$max"); do
     grep -qE "$marker" "$OUT/app-$name.log" && break
     grep -qE "Uncaught Kotlin exception|Fatal error|ANALYSE_FAILED|LIVE_FAILED" "$OUT/app-$name.log" && { echo "scenario $name failed:"; cat "$OUT/app-$name.log"; return 1; }
     sleep 1
   done
   grep -qE "$marker" "$OUT/app-$name.log" || { echo "scenario $name: marker '$marker' not seen"; cat "$OUT/app-$name.log"; return 1; }
-  sleep 45 # time for a periodic flush of a logger
+  sleep 40 # time for a periodic flush of a logger
   echo "scenario $name done; NETWORK_BLOCK lines: $(grep -c 'NETWORK_BLOCK' "$OUT/app-$name.log"), blocked requests: $(grep -c 'NETWORK_BLOCKED' "$OUT/app-$name.log")"
 }
 
 rc=0
-scenario analyse "DEMO_SEEK want_ms=1500" 900 -screen analyse -analysevideo analyse-test -demoseek 1.5 || rc=1
-scenario live "LIVE_SESSIONS" 900 -screen live -livecamera debug -livegps debug -livevideo analyse-live -livedebug YES -liveholdms 6000 || rc=1
-scenario erg "DEMO_READY" 600 -screen erg -demo YES || rc=1
+scenario analyse "DEMO_SEEK want_ms=1500" 420 -screen analyse -analysevideo analyse-test -demoseek 1.5 || rc=1
+scenario live "LIVE_SESSIONS" 420 -screen live -livecamera debug -livegps debug -livevideo analyse-live -livedebug YES -liveholdms 6000 || rc=1
+scenario erg "DEMO_READY" 300 -screen erg -demo YES || rc=1
 xcrun simctl terminate "$UDID" nl.roeicoach >/dev/null 2>&1 || true
 cleanup
 trap - EXIT

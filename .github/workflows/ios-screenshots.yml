@@ -24,7 +24,7 @@ jobs:
   screenshots:
     name: Store screenshots and privacy audit
     runs-on: macos-latest
-    timeout-minutes: 75
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
