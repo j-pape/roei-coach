@@ -1,7 +1,18 @@
 # Wijzigingen
 
-Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 0.8.1. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
+Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 1.0.0. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
+
+## 1.0.0
+
+**Eerste versie voor iPhone en Android samen. Voor Android grotendeels interne herstructurering: eerst testen op een echte telefoon voordat deze versie wordt uitgebracht.**
+
+- **Gedeelde code:** de schermen Sessies, Rapport, Ergometer, Galerij, Speler en Ploeg, het live-scherm met de engine en de opnamefunctie (`LiveEngine`, `LiveRecorder`, `LiveViewModel`), de ergometer-weergave (`ErgOverlay`, met de geluidssignalen op Android ongewijzigd in `ErgBeeper`), de opslag (Room KMP, `SessionStore`), het rekenwerk en de analysepijplijn (`:core`) en de PDF-opmaak (`ReportPdf`, nu achter een tekeninterface) staan nu in gedeelde modules (`android/core`, `android/storage`, `android/shared`) die Android en iPhone samen gebruiken. Alle teksten staan in Compose Resources.
+- **Geen bedoelde zichtbare wijzigingen op Android.** De uitkomsten zijn per stap gecontroleerd met de bestaande golden-, sidecar-, sessie- en pdf-tests (de pdf-tekenopdrachten zijn opdracht voor opdracht gelijk aan de oude), plus een nieuwe test die de ruwe ergometer-logs van de oude en nieuwe schrijver vergelijkt. Het databaseschema en de bestandsformaten (video, zijspoor, ergometer-log) zijn ongewijzigd; bestaande sessies blijven behouden.
+- **Speler:** soepeler scrubben (de beeldpositie volgt je vinger met een beperkt aantal zoekopdrachten per seconde en zoekt bij loslaten exact).
+- **Kleine tekstwijziging:** op de ploegkaart staat nu een spatie vóór "t.o.v. het ploeggemiddelde".
+- **Nieuw:** de iPhone-app (Live met camera en gps, opname analyseren, rapport en delen, ergometer via Bluetooth). Voor Android verandert hierdoor niets, behalve de gedeelde code hierboven.
+- **Voor het uitbrengen:** deze versie is voor Android nog niet op een echt toestel getest. Test eerst Live (camera, gps, opnemen), Ergometer (PM5 en WaterRower), analyse van een opname, het rapport (pdf), delen en het updaten vanaf 0.8.1 met behoud van sessies en instellingen. Er is geen Android-release gebouwd of gepubliceerd.
 
 ## 0.8.1
 

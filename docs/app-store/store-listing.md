@@ -1,7 +1,7 @@
 # App Store-vermelding (Nederlands, iPhone)
 
 
-Concept voor App Store Connect, voor iOS-versie 0.8.0 (de versie die al op TestFlight staat). Gebaseerd op `docs/play-store/store-listing.md`, aangepast aan wat iOS v1 kan: geen drone, geen video-export. Lengtes gecontroleerd met `wc -m` (tekens, niet bytes). Apple wijzigt velden en limieten regelmatig: de limieten hieronder zijn die van App Store Connect in december 2026 (zie ook `checklist.md`).
+Concept voor App Store Connect, voor iOS-versie 1.0.0 (de eerste publieke versie). Gebaseerd op `docs/play-store/store-listing.md`, aangepast aan wat iOS v1 kan: geen drone, geen video-export. Lengtes gecontroleerd met `wc -m` (tekens, niet bytes). Apple wijzigt velden en limieten regelmatig: de limieten hieronder zijn die van App Store Connect in december 2026 (zie ook `checklist.md`).
 
 ## Naam en teksten (pagina "App-informatie" en de versiepagina)
 
@@ -16,7 +16,7 @@ Concept voor App Store Connect, voor iOS-versie 0.8.0 (de versie die al op TestF
 | Marketing-URL | https://roei-coach.nl | optioneel |
 | Privacybeleid-URL | https://roei-coach.nl/privacy/ (zie `privacy-tekst-ios.md`: de tekst moet eerst voor iOS zijn aangevuld) | verplicht |
 | Copyright | `2026 Jos Pape` (Apple zet het jaartal en de naam; geen `(c)` nodig) | |
-| Versie | 0.8.0 (moet gelijk zijn aan de versie van de gekozen build) | |
+| Versie | 1.0.0 (moet exact gelijk zijn aan de versie van de gekozen build; die komt uit `versionName` van Android) | |
 
 **Naam:** "Roei-coach" is de naam in `Info.plist` en op Android. Of de naam in de App Store nog vrij is, blijkt pas bij het invullen (de app-record bestaat al, dus de naam is bij het aanmaken geclaimd).
 

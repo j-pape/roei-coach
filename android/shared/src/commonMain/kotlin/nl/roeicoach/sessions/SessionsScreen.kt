@@ -543,7 +543,7 @@ private fun ColumnScope.Overview(vm: SessionsViewModel, o: OpenedSession, galler
     }
     SelectionBar(vm, o, texts, videoOk, gallery)
     val model = remember(o, vm.selectedStroke, vm.refId, texts) { buildReport(o, vm.selectedStroke?.takeIf { it in d.strokes.indices }, vm.reference(vm.refId), texts) }
-    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState(nl.roeicoach.ui.LocalDebugInitialScroll.current)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (d.strokes.isEmpty()) {
             Text(stringResource(Res.string.ov_nothing), style = MaterialTheme.typography.bodyMedium)
             OtherCard(vm, o, texts) { heightDialog = true }
