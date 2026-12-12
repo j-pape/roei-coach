@@ -15,6 +15,7 @@ struct RoeiCoachApp: App {
         // the bridge: hand the Swift implementation of the pose detector (MediaPipe) to Kotlin
         PoseBridge.shared.factory = SwiftPoseBackendFactory()
         OrientationBridge.shared.backend = SwiftOrientationBackend()
+        BleBridge.shared.backend = SwiftBleBackend()
     }
 
     var body: some Scene {
