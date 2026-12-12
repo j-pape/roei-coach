@@ -3,6 +3,8 @@ import Shared
 
 @main
 struct RoeiCoachApp: App {
+    // portrait everywhere except the live screen (see Orientation/OrientationBackend.swift)
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     // CI screenshots only: `-screen home|help|settings|sessions|report|report-erg|gallery|player|crew|erg|pick|analyse` opens that screen directly (without argument: the normal start screen).
     private let screen: String? = UserDefaults.standard.string(forKey: "screen")
     // CI screenshots only: `-demo YES` puts fake sessions (made in code, no real footage) in storage.
@@ -12,6 +14,7 @@ struct RoeiCoachApp: App {
     init() {
         // the bridge: hand the Swift implementation of the pose detector (MediaPipe) to Kotlin
         PoseBridge.shared.factory = SwiftPoseBackendFactory()
+        OrientationBridge.shared.backend = SwiftOrientationBackend()
     }
 
     var body: some Scene {

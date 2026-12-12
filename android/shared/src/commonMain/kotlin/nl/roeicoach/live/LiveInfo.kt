@@ -12,6 +12,7 @@ import nl.roeicoach.shared.resources.live_gps_weak
 import nl.roeicoach.shared.resources.live_info_camera
 import nl.roeicoach.shared.resources.live_info_copy
 import nl.roeicoach.shared.resources.live_info_device
+import nl.roeicoach.shared.resources.live_info_device_ios
 import nl.roeicoach.shared.resources.live_info_frames
 import nl.roeicoach.shared.resources.live_info_gps
 import nl.roeicoach.shared.resources.live_info_h_camera
@@ -43,7 +44,7 @@ object LiveInfo {
         val out = ArrayList<String>()
         out.add(s(Res.string.info_h_app))
         out.add(s(Res.string.info_app, di.appVersion, di.appBuild))
-        out.add(s(Res.string.info_device, di.manufacturer, di.model, di.osRelease, di.osApi))
+        out.add(if (di.osApi != null) s(Res.string.info_device, di.manufacturer, di.model, di.osRelease, di.osApi) else s(Res.string.live_info_device_ios, di.manufacturer, di.model, di.osRelease))
         out.add(s(Res.string.live_info_h_camera))
         val caps = vm.caps
         val on = s(Res.string.live_info_on); val off = s(Res.string.live_info_off)

@@ -15,11 +15,7 @@ import nl.roeicoach.core.withEventDefinition
  */
 object SessionReanalysis {
     /** Start frame and start time from the live result: the follow frame of the first image with a rower, otherwise the tap frame of the recording. */
-    fun startOf(raw: RawExtraction): Pair<Roi, Double> {
-        val f = raw.frames.firstOrNull { it.persons.isNotEmpty() && !it.rois.isNullOrEmpty() }
-        val roi = f?.rois?.firstOrNull()?.roi
-        return if (f != null && roi != null) roi to f.timeSec else raw.initialRoi to raw.startSec
-    }
+    fun startOf(raw: RawExtraction): Pair<Roi, Double> = LiveSessions.startOf(raw)
 
     /** Can the session's video still be opened (deleted or permission expired = no)? */
     fun videoAvailable(context: Context, e: SessionEntity): Boolean = try {

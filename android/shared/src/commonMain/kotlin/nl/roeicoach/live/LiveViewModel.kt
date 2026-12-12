@@ -14,7 +14,8 @@ import kotlin.concurrent.Volatile
 import kotlin.math.abs
 
 /** What the platform tells about the app and the device, for the analysis info (Android: BuildConfig and Build; iOS: the Info.plist and uname). */
-class LiveDeviceInfo(val appVersion: String, val appBuild: String, val manufacturer: String, val model: String, val osRelease: String, val osApi: Int)
+/** `osApi` = the Android API level; null on iOS (the info line then names iOS instead of Android). */
+class LiveDeviceInfo(val appVersion: String, val appBuild: String, val manufacturer: String, val model: String, val osRelease: String, val osApi: Int?)
 
 /** GPS tracking of the platform; every fix goes to the callback given at creation. Foreground only. */
 interface LiveGps {

@@ -25,6 +25,15 @@ import nl.roeicoach.video.ScrubController
 import nl.roeicoach.gallery.iosVideoSurface
 import nl.roeicoach.gallery.showIosVideoPicker
 import nl.roeicoach.sessions.SessionsViewModel
+import nl.roeicoach.live.DebugVideoCameraSource
+import nl.roeicoach.live.IosLiveHost
+import nl.roeicoach.live.IosLivePlatform
+import nl.roeicoach.live.IosLiveRuntime
+import nl.roeicoach.live.LiveScreen
+import nl.roeicoach.live.LiveViewModel
+import nl.roeicoach.live.runLiveDemo
+import nl.roeicoach.data.appSupportDir
+import okio.Path.Companion.toPath
 import nl.roeicoach.ui.AppNav
 import nl.roeicoach.ui.AppSettings
 import nl.roeicoach.ui.IosPlatformContext
@@ -61,15 +70,19 @@ import platform.UIKit.UIApplication
 @Composable
 fun IosApp(startScreen: String?, version: String, demo: Boolean) {
     val settings = remember { AppSettings.get(IosPlatformContext) }
-    val store: SessionStore = remember { FileSessionStore(openAppDatabase(), sessionsRoot(), null, appVersion = version, onWarning = { m, t -> logError("RoeiCoach", m, t) }) }
+    val store: SessionStore = remember { FileSessionStore(openAppDatabase(), sessionsRoot(), (appSupportDir().toString() + "/sidecars").toPath(), appVersion = version, onWarning = { m, t -> logError("RoeiCoach", m, t) }) }
     val gallery = remember { GalleryViewModel(store, IosGalleryHost(), settings) }
-    val sessions = remember { SessionsViewModel(store, IosSessionsHost(), version) }
+    val sessions = remember { SessionsViewModel(store, IosSessionsHost(settings), version) }
+    val live = remember { LiveViewModel(IosLiveHost(settings, store, version), settings) }
     val erg = remember { ErgViewModel(IosErgHost(version)) }
     val name = startScreen?.lowercase()
     val start = remember { StartScreen.entries.firstOrNull { it.name.equals(name?.substringBefore('-'), ignoreCase = true) } ?: StartScreen.Home }
     var ready by remember { mutableStateOf(false) }
     val defaults = NSUserDefaults.standardUserDefaults
     val demoVideo = remember { if (defaults.boolForKey("demovideo")) NSBundle.mainBundle.pathForResource("demo-video", "mp4") else null }
+    // CI only: `-screen live -livecamera debug` plays a test video as the camera (the simulator has none)
+    val debugCamera = remember { if (name == "live" && defaults.stringForKey("livecamera") == "debug") DebugVideoCameraSource(live.engine, IosLiveRuntime, live) else null }
+    val livePlatform = remember { IosLivePlatform(IosLiveRuntime, debugCamera) }
     LaunchedEffect(Unit) {
         var playUri = ""
         try {
@@ -86,6 +99,10 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
                 gallery.onVideoPicked(copied)
                 repeat(600) { if (!gallery.selectionReady()) delay(100) }
                 logInfo("RoeiCoach", "PICK_SELECTED ${gallery.selectionSummary()}")
+            } else if (name == "live") {
+                // the live screen (phase 9c-4); with `-livecamera debug` the whole flow on a test video, see `runLiveDemo`
+                ready = true
+                if (debugCamera != null) runLiveDemo(live, sessions, debugCamera, defaults) { delay(defaults.stringForKey("liveholdms")?.toLongOrNull() ?: 8000L) } else live.liveOpen = true
             } else if (name == "analyse") {
                 // the full flow on a test video from the bundle (phase 9c-2): pick, find rider, analyse with progress, the player, save as a session
                 gallery.galleryOpen = true
@@ -128,7 +145,11 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
         else AppNav(
             version = version, settings = settings, gallery = gallery, sessions = sessions, erg = erg,
             bluetooth = { IosBluetoothAccess },
-            slots = NavSlots(onOpenUrl = { url, _ -> NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any?>(), completionHandler = null) } }),
+            slots = NavSlots(
+                liveOpen = live.liveOpen,
+                live = { onAnalyse -> LiveScreen(live, livePlatform, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; onAnalyse(id) }) },
+                onLive = { live.liveOpen = true },
+                onOpenUrl = { url, _ -> NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any?>(), completionHandler = null) } }),
             startScreen = start,
         )
     } }

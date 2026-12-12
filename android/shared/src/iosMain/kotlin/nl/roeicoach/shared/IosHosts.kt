@@ -27,12 +27,17 @@ import nl.roeicoach.analysis.CrewReference
 import nl.roeicoach.analysis.CrewResult
 import nl.roeicoach.core.AnalysisMode
 import nl.roeicoach.core.AnalysisParams
+import nl.roeicoach.core.DEFAULT_PARAMS
+import nl.roeicoach.core.withEventDefinition
+import nl.roeicoach.ui.AppSettings
 import nl.roeicoach.core.OarSide
 import nl.roeicoach.core.Pose
 import nl.roeicoach.core.Pt
 import nl.roeicoach.core.Roi
 import nl.roeicoach.core.erg.ErgDeviceKind
+import nl.roeicoach.data.LiveSessions
 import nl.roeicoach.data.OpenedSession
+import nl.roeicoach.data.RawStore
 import nl.roeicoach.data.SessionEntity
 import nl.roeicoach.data.SessionSettings
 import nl.roeicoach.data.SessionStore
@@ -80,10 +85,25 @@ fun iosAppVersion(): String = platform.Foundation.NSBundle.mainBundle.objectForI
 
 private fun notYet(what: String): Nothing = throw UnsupportedOperationException("$what is op iOS nog niet beschikbaar (volgt in 9c)")
 
-class IosSessionsHost : SessionsHost {
+class IosSessionsHost(private val settings: AppSettings) : SessionsHost {
     override fun videoAvailable(videoUri: String): Boolean = iosVideoExists(videoUri)
-    override val canReanalyse: Boolean = false
-    override suspend fun reanalyse(store: SessionStore, e: SessionEntity, onProgress: (done: Int, total: Int) -> Unit): Pair<AnalysisResult, SessionSettings> = notYet("Opnieuw analyseren")
+    override val canReanalyse: Boolean = true
+
+    /**
+     * The heavy after-the-fact analysis of a saved live recording (phase 9c-4), the same as `SessionReanalysis` on Android: the heavy model on the saved video, with the follow frame of the live
+     * recording as the start frame; GPS comes from the session's raw file.
+     */
+    override suspend fun reanalyse(store: SessionStore, e: SessionEntity, onProgress: (done: Int, total: Int) -> Unit): Pair<AnalysisResult, SessionSettings> {
+        val bundle = RawStore.read(store.fileSystem, store.fileOf(e))
+        val (roi, startSec) = LiveSessions.startOf(bundle.raw)
+        val useGpu = settings.useGpu
+        val raw = RiderExtractor.extract(IosFrameSource(e.videoUri), IosPoseDetectorFactory, roi, startSec, preferGpu = useGpu, footTap = null, hullTracking = true, autoFoot = true, onProgress = onProgress)
+        val params = DEFAULT_PARAMS.withEventDefinition(settings.eventDefinition)
+        val mode = AnalysisMode.Live
+        var r = AnalysisResult.compute(e.videoName, raw, params, mode)
+        if (bundle.gps.isNotEmpty()) r = r.withGps(bundle.gps)
+        return r to SessionSettings(params.strokes.method, mode, if (useGpu) "GPU" else "CPU", true, params.strokes.eventDefinition)
+    }
     override val canShareReport: Boolean = true
 
     /** The PDF report (the common layout of `ReportPdf` on CoreGraphics) in the temporary folder, then the iOS share sheet. For a session with an ergometer the still frames come from the session video. */

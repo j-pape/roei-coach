@@ -134,7 +134,7 @@ class IosFrameSource(private val uri: String) : FrameSource {
     }
 
     /** Copy of the last frame in Kotlin arrays (reused as long as the dimensions stay the same). */
-    private class FrameBuffer {
+    internal class FrameBuffer {
         var has = false
         var pts = 0.0
         private var w = 0

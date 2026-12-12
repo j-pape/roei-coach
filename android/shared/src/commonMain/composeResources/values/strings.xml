@@ -382,6 +382,7 @@
     <string name="live_info_size">Roeiergrootte: romp mediaan %1$s px (zacht &lt; %2$s, hard &lt; %3$s), niveau %4$s</string>
     <string name="live_info_gps">GPS: %1$s, snelheid %2$s m/s, %3$s</string>
     <string name="live_info_device">Batterij %1$d%, verbruik sinds start %2$s mAh, stroom %3$s mA, thermisch %4$s (headroom %5$s), %6$s min bezig</string>
+    <string name="live_info_device_ios">Toestel %1$s %2$s, iOS %3$s</string>
     <string name="live_info_rec">Opname: %1$s, %2$s beelden meetdata (%3$s per s; alleen tijdens de opname, op de analyse-fps)</string>
     <string name="live_info_result">%1$d halen in deze sessie, laatste SPM %2$s, verhouding haal:recover %3$s</string>
     <string name="live_info_on">aan</string>
