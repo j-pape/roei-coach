@@ -65,6 +65,7 @@ class IosLiveHost(private val settings: AppSettings, private val store: SessionS
     override val deviceProbe: DeviceProbe = IosDeviceProbe()
     override val deviceInfo = LiveDeviceInfo(version, (NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleVersion") as? String) ?: "-", "Apple", machineId(), UIDevice.currentDevice.systemVersion, null)
     override val gpsAvailable: Boolean = false
+    override fun livePreferGpu(): Boolean = settings.useGpu
     override fun newGps(onFix: (GpsFix) -> Unit): LiveGps? = null
 }
 

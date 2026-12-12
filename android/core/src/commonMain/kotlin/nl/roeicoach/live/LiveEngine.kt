@@ -54,6 +54,8 @@ class LiveEngine(
     private val eventDefinition: () -> EventDefinition,
     private val onView: (LiveView) -> Unit,
     private val onEvent: (LiveEvent) -> Unit,
+    /** Whether the follower's main pose detector tries the GPU (falls back to the CPU); Android Live always uses the CPU, iOS follows the setting. */
+    private val preferGpu: () -> Boolean = { false },
 ) {
     val stats = LiveStats()
     val pool = FramePool(rt.newLock(), 5)
@@ -279,7 +281,7 @@ class LiveEngine(
     private fun beginTracking(tap: Tap) {
         resetPipeline("tik")
         val roi = RoiSelection.initialRoiAt(tap.roiCenter.x, tap.roiCenter.y, dispW, dispH)
-        follower = PersonFollower(detectors, dispW.toDouble(), dispH.toDouble(), rotation, RiderExtractor.FPS, roi, preferGpu = false, model = PoseModel.forUse(PoseUse.Live), fastDownscale = true)
+        follower = PersonFollower(detectors, dispW.toDouble(), dispH.toDouble(), rotation, RiderExtractor.FPS, roi, preferGpu = preferGpu(), model = PoseModel.forUse(PoseUse.Live), fastDownscale = true)
         delegateUsed = follower!!.delegateUsed
         tracking = true
         onEvent(LiveEvent.Started)

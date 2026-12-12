@@ -35,6 +35,8 @@ interface LiveHost {
     val deviceInfo: LiveDeviceInfo
     /** False if this platform has no GPS (yet): the split panel then says so. */
     val gpsAvailable: Boolean get() = true
+    /** Does Live try the GPU for the pose? Android: never (as before); iOS: the setting, which defaults to on. */
+    fun livePreferGpu(): Boolean = false
     /** Null if there is no GPS on this platform. */
     fun newGps(onFix: (GpsFix) -> Unit): LiveGps?
 }
@@ -82,7 +84,7 @@ class LiveViewModel(val host: LiveHost, val settings: AppSettings) : ViewModel()
     }
 
     // ---- engine, GPS ----
-    val engine = LiveEngine(rt, host.detectors, { settings.eventDefinition }, ::onView, ::onEvent)
+    val engine = LiveEngine(rt, host.detectors, { settings.eventDefinition }, ::onView, ::onEvent) { host.livePreferGpu() }
     private val smoother = SpeedSmoother()
     private val gpsTracker: LiveGps? = host.newGps { fix -> onFix(fix) }
     private val gpsPoints = ArrayList<GpsPoint>()
