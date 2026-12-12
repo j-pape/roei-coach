@@ -30,10 +30,7 @@ import platform.AVFoundation.AVVideoHeightKey
 import platform.AVFoundation.AVVideoProfileLevelH264HighAutoLevel
 import platform.AVFoundation.AVVideoProfileLevelKey
 import platform.AVFoundation.AVVideoWidthKey
-import platform.AVFoundation.AVEncoderBitRateKey
-import platform.AVFoundation.AVFormatIDKey
-import platform.AVFoundation.AVNumberOfChannelsKey
-import platform.AVFoundation.AVSampleRateKey
+import platform.AVFoundation.transform
 import platform.CoreGraphics.CGAffineTransformMakeRotation
 import platform.CoreMedia.CMSampleBufferGetImageBuffer
 import platform.CoreMedia.CMSampleBufferGetPresentationTimeStamp
@@ -244,7 +241,7 @@ class IosCaptureCore(private val engine: LiveEngine, private val rt: LiveRuntime
         var audio: AVAssetWriterInput? = null
         if (req.withAudio) {
             // AAC, mono, 44.1 kHz, 96 kbit/s (kAudioFormatMPEG4AAC = 'aac ')
-            val audioSettings = mapOf<Any?, Any?>(AVFormatIDKey to NSNumber.numberWithUnsignedInt(0x61616320u), AVSampleRateKey to 44100.0, AVNumberOfChannelsKey to 1, AVEncoderBitRateKey to 96000)
+            val audioSettings = mapOf<Any?, Any?>("AVFormatIDKey" to NSNumber.numberWithUnsignedInt(0x61616320u), "AVSampleRateKey" to 44100.0, "AVNumberOfChannelsKey" to 1, "AVEncoderBitRateKey" to 96000)
             val a = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeAudio, outputSettings = audioSettings)
             a.expectsMediaDataInRealTime = true
             if (writer.canAddInput(a)) { writer.addInput(a); audio = a }

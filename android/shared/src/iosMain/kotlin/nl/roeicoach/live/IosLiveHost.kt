@@ -29,9 +29,7 @@ import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
 import platform.Foundation.NSProcessInfo
-import platform.Foundation.NSProcessInfoThermalStateCritical
-import platform.Foundation.NSProcessInfoThermalStateFair
-import platform.Foundation.NSProcessInfoThermalStateSerious
+import platform.Foundation.NSNumber
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIDevice
 import platform.posix.uname
@@ -110,10 +108,11 @@ class IosDeviceProbe : DeviceProbe {
     override fun read(tSec: Double): DeviceSample {
         val level = UIDevice.currentDevice.batteryLevel // -1 if unknown (the simulator)
         val pct = if (level < 0f) 0 else (level * 100f).roundToInt()
-        val thermal = when (NSProcessInfo.processInfo.thermalState) {
-            NSProcessInfoThermalStateFair -> 1
-            NSProcessInfoThermalStateSerious -> 3
-            NSProcessInfoThermalStateCritical -> 4
+        // ProcessInfo.ThermalState: nominal 0, fair 1, serious 2, critical 3 (read through key-value coding)
+        val thermal = when ((NSProcessInfo.processInfo.valueForKey("thermalState") as? NSNumber)?.intValue ?: 0) {
+            1 -> 1
+            2 -> 3
+            3 -> 4
             else -> 0
         }
         return DeviceSample(tSec, pct, 0L, null, thermal, null)

@@ -30,6 +30,10 @@ import platform.AVFoundation.AVLayerVideoGravityResizeAspect
 import platform.AVFoundation.AVMediaTypeAudio
 import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.authorizationStatusForMediaType
+import platform.AVFoundation.deviceType
+import platform.AVFoundation.maxAvailableVideoZoomFactor
+import platform.AVFoundation.videoStabilizationSupported
+import platform.AVFoundation.videoZoomFactor
 import platform.CoreGraphics.CGRectMake
 import platform.CoreMedia.CMSampleBufferRef
 import platform.CoreMedia.CMTimeMake
