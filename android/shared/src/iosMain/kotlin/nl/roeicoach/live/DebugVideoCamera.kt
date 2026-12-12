@@ -38,7 +38,7 @@ private fun argbToImage(px: IntArray, w: Int, h: Int): ImageBitmap {
 /**
  * Only for the CI and the simulator (no camera there): a video file from the app bundle plays in real time as the camera. The samples (420f, with their own timestamps) take the same route as
  * those of the real camera ([IosCaptureCore]): frames for the engine, the recording with `AVAssetWriter`, so that a CI run exercises the live engine, the writer, the sidecar and the session.
- * The screen shows the frames of the video itself (`LiveViewModel.replayFrame`, like the Android debug replay), every third frame.
+ * The screen shows the frames of the video itself (`LiveViewModel.replayFrame`, like the Android debug replay), every sixth frame.
  */
 @OptIn(ExperimentalForeignApi::class)
 class DebugVideoCameraSource(engine: LiveEngine, private val rt: LiveRuntime, private val vm: LiveViewModel) {
@@ -52,7 +52,7 @@ class DebugVideoCameraSource(engine: LiveEngine, private val rt: LiveRuntime, pr
         val fb = IosFrameSource.FrameBuffer()
         val px = IntArray(PREVIEW_W * PREVIEW_H)
         core.previewSink = { pb, rot ->
-            if (n++ % 3 == 0) {
+            if (n++ % 6 == 0) {
                 fb.copyFrom(pb)
                 YuvCrop.cropToArgb(fb.frame(), Roi(0.0, 0.0, 1.0, 1.0), rot, PREVIEW_W, PREVIEW_H, px)
                 vm.replayFrame = argbToImage(px, PREVIEW_W, PREVIEW_H)
@@ -91,5 +91,5 @@ class DebugVideoCameraSource(engine: LiveEngine, private val rt: LiveRuntime, pr
         reader.cancelReading()
     }
 
-    private companion object { const val PREVIEW_W = 960; const val PREVIEW_H = 540 }
+    private companion object { const val PREVIEW_W = 640; const val PREVIEW_H = 360 }
 }

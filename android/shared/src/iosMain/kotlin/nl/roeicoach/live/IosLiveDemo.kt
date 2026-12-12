@@ -37,7 +37,10 @@ suspend fun runLiveDemo(vm: LiveViewModel, sessions: SessionsViewModel, source: 
     while (vm.rec !is RecState.Recording && waited < 100) { delay(100); waited++ }
     logInfo("RoeiCoach", "LIVE_RECORDING state=${vm.rec::class.simpleName}")
     hold()
-    delay((recordSec * 1000).toLong())
+    // the length of the recording is video time, not wall time: the simulator plays slower than real time
+    val from = source.core.lastFrameSec
+    waited = 0
+    while (source.core.lastFrameSec - from < recordSec && !source.ended && waited < 3000) { delay(100); waited++ }
     vm.stopRecording(source.core)
     waited = 0
     while (vm.rec !is RecState.Saved && vm.rec !is RecState.Failed && waited < 1200) { delay(100); waited++ }

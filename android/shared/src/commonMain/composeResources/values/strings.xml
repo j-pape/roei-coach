@@ -328,6 +328,7 @@
     <string name="live_title">Live</string>
     <string name="live_perm_title">Toestemmingen</string>
     <string name="live_perm_intro">Voor de live-stand heeft de app drie toestemmingen nodig:</string>
+    <string name="live_perm_intro_two">Voor de live-stand heeft de app twee toestemmingen nodig:</string>
     <string name="live_perm_camera">Camera: om de roeier te filmen en te analyseren (verplicht).</string>
     <string name="live_perm_mic">Microfoon: voor het geluid bij de opname (mag overgeslagen worden, de opname heeft dan geen geluid).</string>
     <string name="live_perm_location">Locatie: alleen terwijl de app open is, voor de snelheid en de split per 500 m (mag overgeslagen worden, er is dan geen split).</string>

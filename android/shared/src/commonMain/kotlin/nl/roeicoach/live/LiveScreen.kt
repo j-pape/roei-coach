@@ -98,6 +98,7 @@ import nl.roeicoach.shared.resources.live_perm_camera
 import nl.roeicoach.shared.resources.live_perm_camera_denied
 import nl.roeicoach.shared.resources.live_perm_grant
 import nl.roeicoach.shared.resources.live_perm_intro
+import nl.roeicoach.shared.resources.live_perm_intro_two
 import nl.roeicoach.shared.resources.live_perm_location
 import nl.roeicoach.shared.resources.live_perm_mic
 import nl.roeicoach.shared.resources.live_perm_settings
@@ -201,7 +202,7 @@ fun LiveScreen(vm: LiveViewModel, platform: LivePlatform, onBack: () -> Unit, er
     // Ergometer mode: no GPS, so do not ask for location either
     val perm = platform.rememberPermissions(withLocation = erg == null)
     if (!perm.cameraGranted) {
-        PermissionScreen(perm, onBack = onBack)
+        PermissionScreen(perm, withLocation = vm.host.gpsAvailable, onBack = onBack)
         return
     }
     // Ergometer mode: GPS is off (the split comes from the device)
@@ -211,14 +212,14 @@ fun LiveScreen(vm: LiveViewModel, platform: LivePlatform, onBack: () -> Unit, er
 }
 
 @Composable
-private fun PermissionScreen(perm: LivePermissionState, onBack: () -> Unit) {
+private fun PermissionScreen(perm: LivePermissionState, withLocation: Boolean, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(24.dp)) {
         Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(Res.string.live_perm_title), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(Res.string.live_perm_intro))
+            Text(stringResource(if (withLocation) Res.string.live_perm_intro else Res.string.live_perm_intro_two))
             Text("• " + stringResource(Res.string.live_perm_camera))
             Text("• " + stringResource(Res.string.live_perm_mic))
-            Text("• " + stringResource(Res.string.live_perm_location))
+            if (withLocation) Text("• " + stringResource(Res.string.live_perm_location))
             if (perm.asked) Text(stringResource(Res.string.live_perm_camera_denied), color = BAD)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = perm.request) { Text(stringResource(Res.string.live_perm_grant)) }
