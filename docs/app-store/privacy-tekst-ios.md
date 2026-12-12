@@ -1,5 +1,7 @@
 # Voorstel: aanvulling op de privacyverklaring voor iOS
 
+> **Let op:** deze tekst veronderstelt dat de iPhone-app niets naar Google stuurt. Dat is nu niet waar (MediaPipe-logging, zie `app-privacy.md`). Publiceer pas na een besluit.
+
 De privacypagina https://roei-coach.nl/privacy/ (`website/i18n/nl.ts`, sectie `privacy`) is voor Android geschreven. Voor de App Store moet de pagina ook iOS dekken (Apple eist een privacybeleid-URL die de app beschrijft). Dit document bevat voorgestelde teksten; `website/` is in een andere sessie in beheer, dus de eigenaar laat dit daar verwerken. Nederlands, in dezelfde stijl als de bestaande tekst. Per onderdeel staat welk veld in `nl.ts` het raakt.
 
 ## 1. In het kort (`privacy.summary`): vervang de derde bullet

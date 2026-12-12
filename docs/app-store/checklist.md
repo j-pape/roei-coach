@@ -6,6 +6,8 @@ Bestanden in deze map: `store-listing.md` (alle teksten), `app-privacy.md` (priv
 
 ## 0. Voorbereiding (voor je begint)
 
+**Stop:** dien niet in voordat de MediaPipe-logging uit `app-privacy.md` ("Bevinding") is opgelost of er een besluit over is. Het App Privacy-antwoord en de privacytekst hangen ervan af.
+
 1. **Privacypagina aanvullen.** Laat de tekst uit `privacy-tekst-ios.md` op https://roei-coach.nl/privacy/ zetten en controleer dat de site live is. Apple eist de URL bij het indienen en controleert dat hij werkt en over de app gaat.
 2. **Hulppagina:** controleer dat https://roei-coach.nl/hulp/ opent (ondersteunings-URL).
 3. **Controleer dat de PR `ios/recording-to-photos` is samengevoegd** (opslaan van opnames in Foto's, met `NSPhotoLibraryAddUsageDescription` in `Info.plist`) en dat er daarna een nieuwe build op TestFlight staat: de beoordelaar test Live en ziet anders een andere toestemmingsvraag dan hier staat.

@@ -1,5 +1,7 @@
 # Notities voor de App Review
 
+> **Let op:** de zinnen "makes no network connections" en "collects no data" in het blok hieronder kloppen pas als de MediaPipe-logging is opgelost; zie `app-privacy.md`.
+
 Plak het blok "Notes" hieronder (Engels, want de beoordelaar leest Engels) in App Store Connect, versiepagina, sectie **App Review Information** > **Notes**. Daar vul je ook contactgegevens in (naam, telefoonnummer, e-mail: verplicht en alleen voor Apple zichtbaar).
 
 - **Sign-in required:** uitvinken. De app heeft geen account en geen inlog.

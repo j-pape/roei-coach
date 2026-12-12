@@ -1,5 +1,7 @@
 # App Store-vermelding (Nederlands, iPhone)
 
+> **Let op:** de privacyregels in de beschrijving ("geen netwerkverbinding", "nergens heen") zijn pas waar als de MediaPipe-logging is opgelost; zie `app-privacy.md`, "Bevinding". Pas de tekst aan als er een andere keuze wordt gemaakt.
+
 Concept voor App Store Connect, voor iOS-versie 0.8.0 (de versie die al op TestFlight staat). Gebaseerd op `docs/play-store/store-listing.md`, aangepast aan wat iOS v1 kan: geen drone, geen video-export. Lengtes gecontroleerd met `wc -m` (tekens, niet bytes). Apple wijzigt velden en limieten regelmatig: de limieten hieronder zijn die van App Store Connect in december 2026 (zie ook `checklist.md`).
 
 ## Naam en teksten (pagina "App-informatie" en de versiepagina)
