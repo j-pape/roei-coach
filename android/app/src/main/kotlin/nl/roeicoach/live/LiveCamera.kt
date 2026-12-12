@@ -39,23 +39,12 @@ import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.Executors
 import kotlin.math.hypot
 
-/** A rear camera known to CameraX (on many devices this is only the logical main camera; the telephoto is then within the zoom range). */
-class LensOption(val id: String, val label: String, val equivMm: Double, val selector: CameraSelector)
-
-/** What the device can do, for the settings. */
-class CameraCaps(
-    val lenses: List<LensOption>, val supports4k: Boolean, val videoStabilization: Boolean, val previewStabilization: Boolean,
-    val minZoom: Float, val maxZoom: Float, val zoom: Float,
-    /** The resolution of the analysis frame and the recording that CameraX actually chose (after fallback). */
-    val analysisSize: Size?, val recordQuality: String,
-)
-
 /**
  * CameraX for the live mode: Preview + ImageAnalysis (YUV 1080p, KEEP_ONLY_LATEST: the crop for the analysis comes from this full frame, not from
  * the downscaled preview) + VideoCapture (1080p, 4K optional, H.264, with sound). All three 16:9 and landscape.
  * The analysis callback copies the frame into a buffer from the [FramePool] and closes the camera frame immediately.
  */
-class LiveCamera(private val context: Context, private val engine: LiveEngine) {
+class LiveCamera(private val context: Context, private val engine: LiveEngine) : CameraSource {
     class Config(val lensId: String? = null, val record4k: Boolean = false, val stabilization: Boolean = true)
 
     private var provider: ProcessCameraProvider? = null
@@ -64,6 +53,8 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     private var analysis: ImageAnalysis? = null
     private var recording: Recording? = null
     private var preview: Preview? = null
+    /** CameraX selector per lens id (the shared [LensOption] only carries id and label). */
+    private val selectors = HashMap<String, CameraSelector>()
     private val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
     /** Rotation of the screen (not of the View, which may still be in the old orientation at binding time): determines `rotationDegrees` of the analysis frames and the recording. */
     @Volatile var displayRotation = Surface.ROTATION_90; private set
@@ -90,28 +81,28 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     private var t0Ns = Long.MIN_VALUE
 
     /** Absolute camera timestamp (ns) at analysis time `sec` (the analysis time is relative to the first analysis frame); null as long as there was no frame. */
-    fun cameraNsAt(sec: Double): Long? = if (t0Ns == Long.MIN_VALUE) null else t0Ns + Math.round(sec * 1e9)
+    override fun cameraNsAt(sec: Double): Long? = if (t0Ns == Long.MIN_VALUE) null else t0Ns + Math.round(sec * 1e9)
 
     /** Analysis time (s) of a phone time (`elapsedRealtimeNanos`), for linking erg strokes to frames; null as long as there was no frame. */
-    fun analysisSecOfPhone(phoneNanos: Long): Double? {
+    override fun analysisSecOfPhone(phoneNanos: Long): Double? {
         if (t0Ns == Long.MIN_VALUE) return null
         val camNs = if (timestampSource == "REALTIME") phoneNanos else phoneNanos - (SystemClock.elapsedRealtimeNanos() - System.nanoTime())
         return (camNs - t0Ns) / 1e9
     }
 
     /** SENSOR_INFO_TIMESTAMP_SOURCE of the bound camera: REALTIME (stamps in `elapsedRealtimeNanos`) or UNKNOWN (arbitrary monotonic clock). */
-    @Volatile var timestampSource = "UNKNOWN"; private set
+    @Volatile override var timestampSource = "UNKNOWN"; private set
 
     /** Reference pair (`elapsedRealtimeNanos`, `System.nanoTime`) taken at a single instant when the recording starts. */
-    @Volatile var clockRef: Pair<Long, Long> = 0L to 0L; private set
+    @Volatile override var clockRef: Pair<Long, Long> = 0L to 0L; private set
     private var lastAcceptedSec = -1.0
     @Volatile var analysisSize: Size? = null; private set
     @Volatile var lastRotation = 0; private set
     var recordQuality = "-"; private set
-    val isRecording: Boolean get() = recording != null
+    override val isRecording: Boolean get() = recording != null
 
     /** Time (s) in the time base of the analysis (camera timestamps since the first), for aligning the recording. */
-    @Volatile var lastFrameSec = 0.0; private set
+    @Volatile override var lastFrameSec = 0.0; private set
 
     fun bind(owner: LifecycleOwner, previewView: PreviewView, cfg: Config, onBound: (CameraCaps) -> Unit, onError: (Throwable) -> Unit) {
         val future = ProcessCameraProvider.getInstance(context)
@@ -134,7 +125,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
             val sz = c.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return@mapNotNull null
             Triple(info, c.cameraId, f * 43.27 / hypot(sz.width.toDouble(), sz.height.toDouble()))
         }
-        if (withMm.isEmpty()) return infos.map { LensOption(Camera2CameraInfo.from(it).cameraId, "achter", 0.0, it.cameraSelector) }
+        if (withMm.isEmpty()) return infos.map { LensOption(Camera2CameraInfo.from(it).cameraId, "achter", 0.0).also { l -> selectors[l.id] = it.cameraSelector } }
         val main = withMm.minByOrNull { kotlin.math.abs(it.third - 26) }!!.third
         return withMm.map { (info, id, mm) ->
             val rel = mm / main
@@ -143,7 +134,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
                 rel > 1.4 -> "tele ${"%.0f".format(rel)}×"
                 else -> "hoofd"
             }
-            LensOption(id, label, mm, info.cameraSelector)
+            LensOption(id, label, mm).also { selectors[id] = info.cameraSelector }
         }.sortedBy { it.equivMm }
     }
 
@@ -154,7 +145,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
         val lenses = lensList(p)
         // by default the ordinary rear camera of CameraX (picks the logical main camera); another lens only if the coach chose it
         val lens = lenses.firstOrNull { it.id == cfg.lensId }
-        var selector = lens?.selector ?: CameraSelector.DEFAULT_BACK_CAMERA
+        var selector = lens?.let { selectors[it.id] } ?: CameraSelector.DEFAULT_BACK_CAMERA
         var info: CameraInfo = runCatching { p.availableCameraInfos.firstOrNull { selector.filter(listOf(it)).isNotEmpty() } }.getOrNull() ?: p.availableCameraInfos.first()
         val rotation = readDisplayRotation()
         displayRotation = rotation
@@ -222,14 +213,14 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
         onBound(
             CameraCaps(
                 lenses, has4k, videoStab, previewStab, zs?.minZoomRatio ?: 1f, zs?.maxZoomRatio ?: 1f, zs?.zoomRatio ?: 1f,
-                analysisSize, recordQuality,
+                analysisSize?.let { FrameSize(it.width, it.height) }, recordQuality,
             ),
         )
     }
 
     fun zoomState() = camera?.cameraInfo?.zoomState
 
-    fun setZoom(ratio: Float) { camera?.cameraControl?.setZoomRatio(ratio) }
+    override fun setZoom(ratio: Float) { camera?.cameraControl?.setZoomRatio(ratio) }
 
     fun release() {
         dm.unregisterDisplayListener(displayListener)
@@ -253,7 +244,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
             val pf = engine.pool.obtain() ?: run { engine.stats.framesDropped++; return }
             val pl = image.planes
             val c0 = System.nanoTime()
-            pf.fill(
+            pf.fillPlanes(
                 pl[0].buffer, pl[1].buffer, pl[2].buffer, pl[0].rowStride, pl[0].pixelStride, pl[1].rowStride, pl[1].pixelStride, pl[2].rowStride, pl[2].pixelStride,
                 image.width, image.height, image.cropRect.left, image.cropRect.top, image.imageInfo.rotationDegrees, bt709 = false, fullRange = true,
             )
@@ -269,10 +260,8 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
     }
 
     // ---- recording ----
-    class RecordResult(val uri: Uri?, val error: Int, val durationSec: Double)
-
     /** Starts the recording to MediaStore (Movies/Roei-coach). `onStarted` gets the time (in the time base of the analysis) of the first video frame, approximately. */
-    fun startRecording(displayName: String, withAudio: Boolean, onStarted: (Double) -> Unit, onFinished: (RecordResult) -> Unit): Boolean {
+    override fun startRecording(displayName: String, withAudio: Boolean, onStarted: (Double) -> Unit, onFinished: (RecordResult) -> Unit): Boolean {
         val v = videoCapture ?: return false
         if (recording != null) return false
         clockRef = SystemClock.elapsedRealtimeNanos() to System.nanoTime()
@@ -290,7 +279,7 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
                 is VideoRecordEvent.Start -> onStarted(lastFrameSec)
                 is VideoRecordEvent.Finalize -> {
                     recording = null
-                    onFinished(RecordResult(if (ev.hasError()) null else ev.outputResults.outputUri, ev.error, ev.recordingStats.recordedDurationNanos / 1e9))
+                    onFinished(RecordResult(if (ev.hasError()) null else ev.outputResults.outputUri.toString(), ev.error, ev.recordingStats.recordedDurationNanos / 1e9))
                 }
                 else -> {}
             }
@@ -298,5 +287,21 @@ class LiveCamera(private val context: Context, private val engine: LiveEngine) {
         return true
     }
 
-    fun stopRecording() { recording?.stop() }
+    override fun stopRecording() { recording?.stop() }
+}
+
+private fun copyBuffer(b: java.nio.ByteBuffer, into: ByteArray): ByteArray {
+    val d = b.duplicate()
+    val a = if (into.size == d.remaining()) into else ByteArray(d.remaining())
+    d.get(a)
+    return a
+}
+
+/** Copies the three camera planes into the buffers of the pooled frame (reused as long as the size stays the same). */
+fun PooledFrame.fillPlanes(
+    py: java.nio.ByteBuffer, pu: java.nio.ByteBuffer, pv: java.nio.ByteBuffer, yRow: Int, yPix: Int, uRow: Int, uPix: Int, vRow: Int, vPix: Int,
+    w: Int, h: Int, cropLeft: Int, cropTop: Int, rotationDeg: Int, bt709: Boolean, fullRange: Boolean,
+) {
+    y = copyBuffer(py, y); u = copyBuffer(pu, u); v = copyBuffer(pv, v)
+    setLayout(yRow, yPix, uRow, uPix, vRow, vPix, w, h, cropLeft, cropTop, rotationDeg, bt709, fullRange)
 }

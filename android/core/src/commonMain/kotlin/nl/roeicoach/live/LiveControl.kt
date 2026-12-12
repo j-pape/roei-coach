@@ -1,6 +1,5 @@
 package nl.roeicoach.live
 
-import kotlin.math.max
 import kotlin.math.min
 
 /** Level of the rower size warning. */
@@ -95,5 +94,3 @@ class AnalysisGovernor {
     }
 }
 
-/** Small helper functions for the time distribution. */
-internal fun maxOf2(a: Double, b: Double) = max(a, b)

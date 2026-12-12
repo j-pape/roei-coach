@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.roeicoach.core.erg.ForceCurve
 import nl.roeicoach.live.LiveScreen
+import nl.roeicoach.live.asLiveHooks
 import nl.roeicoach.live.HudSplit
 import nl.roeicoach.live.HudSpm
 import nl.roeicoach.live.LiveViewModel
@@ -112,7 +113,10 @@ import nl.roeicoach.shared.resources.live_saved_title
 import nl.roeicoach.ui.str
 
 /** What the Live camera needs to work as the Ergometer mode (see `LiveScreen(erg = ...)`): the erg state and what happens after the recording. */
-class ErgLiveHooks(val vm: ErgViewModel, val onAnalysis: (Long?) -> Unit)
+class ErgLiveHooks(val vm: ErgViewModel, val onAnalysis: (Long?) -> Unit) {
+    /** The Ergometer mode as the common live screen wants it: the erg state, the recording hooks (the erg log) and the HUD on top of the camera. */
+    fun asLiveMode(): nl.roeicoach.live.LiveErgMode = nl.roeicoach.live.LiveErgMode(vm, vm.recordHooks.asLiveHooks()) { live, camera -> ErgOverlay(this, live, camera) }
+}
 
 private val WARN = Color(0xFFFFB300)
 private val PANEL = Color(0x99000000)
@@ -125,7 +129,7 @@ private fun mmss(sec: Long) = "%d:%02d".format(sec / 60, sec % 60)
  * hands-free start and stop ([ErgRecordFlow]) and a summary afterwards. The camera carries out the actions of the flow.
  */
 @Composable
-fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.live.LiveCamera) {
+fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.live.CameraSource) {
     val vm = hooks.vm
     val ctx = LocalContext.current
     val state by vm.state.collectAsState()

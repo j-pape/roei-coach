@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -95,7 +96,7 @@ object LiveReplay {
                 YuvCrop.cropToArgb(frame, Roi(0.0, 0.0, 1.0, 1.0), forcedRotation ?: info.rotation, w, h, px)
                 b.setPixels(px, 0, w, 0, 0, w, h)
                 bg = Bitmap.createBitmap(b)
-                vm.replayFrame = bg
+                vm.replayFrame = bg.asImageBitmap()
             }
         }
         // let the last frames and snapshots drain
@@ -104,7 +105,7 @@ object LiveReplay {
         write(ctx, vm, name, realtime, offered, skipped, ms)
         if (writer != null) {
             engine.frameSink = null
-            val strokes = synchronized(engine.sessionStrokes) { engine.sessionStrokes.toList() }
+            val strokes = engine.sessionStrokesSnapshot()
             writer.finish(SidecarWriter.Footer(strokes, listOf(GpsPoint(1.0, 52.0, 5.0, 4.0, 5.0), GpsPoint(2.0, 52.0, 5.00006, 4.0, 5.0)), null, "none", null, 0, ms / 1000.0, "-", emptyMap(), emptyList()))
             val back = SidecarReader.read(sideFile)
             val nonEmpty = back.frames.count { it.persons.isNotEmpty() }
@@ -116,7 +117,7 @@ object LiveReplay {
             }
             android.util.Log.i("RoeiCoach", "SIDECAR_TEST written=${writer.frameCount} read=${back.frames.size} withPerson=$nonEmpty strokes=${back.strokes.size} gps=${back.gps.size} bytes=${sideFile.length()} wh=${back.width}x${back.height}")
         }
-        android.util.Log.i("RoeiCoach", "LIVE_REPLAY_DONE name=$name mode=${if (realtime) "realtime" else "parity"} offered=$offered strokes=${engine.sessionStrokes.size} ms=$ms")
+        android.util.Log.i("RoeiCoach", "LIVE_REPLAY_DONE name=$name mode=${if (realtime) "realtime" else "parity"} offered=$offered strokes=${engine.sessionStrokesSnapshot().size} ms=$ms")
         if (holdMs > 0) delay(holdMs)
     }
 
@@ -139,14 +140,14 @@ object LiveReplay {
             JSONObject().put("crop", st.cropMs).put("pose", st.poseMs).put("poseThread", st.poseThreadMs).put("fastSnapshot", st.fastMs).put("latency", st.latencyMs),
         )
         val strokes = JSONArray()
-        synchronized(e.sessionStrokes) {
-            for (s in e.sessionStrokes) strokes.put(JSONObject().put("catch", s.catchTimeSec).put("finish", s.finishTimeSec).put("next", s.nextCatchTimeSec).put("spm", s.spm).put("spmRobust", s.spmRobust).put("rollingSpmRobust", s.rollingSpmRobust))
+        run {
+            for (s in e.sessionStrokesSnapshot()) strokes.put(JSONObject().put("catch", s.catchTimeSec).put("finish", s.finishTimeSec).put("next", s.nextCatchTimeSec).put("spm", s.spm).put("spmRobust", s.spmRobust).put("rollingSpmRobust", s.rollingSpmRobust))
         }
         o.put("strokes", strokes)
         val tr = JSONArray()
-        synchronized(e.spmTrace) { for ((t, v) in e.spmTrace) tr.put(JSONArray(listOf(t, v))) }
+        for ((t, v) in e.spmTraceSnapshot()) tr.put(JSONArray(listOf(t, v)))
         o.put("spmTrace", tr)
-        o.put("analysisInfo", LiveInfo.text(ctx, vm))
+        o.put("analysisInfo", LiveInfo.text(vm))
         val f = File(ctx.getExternalFilesDir(null), "export/$name-live.json")
         f.parentFile?.mkdirs()
         f.writeText(o.toString())
