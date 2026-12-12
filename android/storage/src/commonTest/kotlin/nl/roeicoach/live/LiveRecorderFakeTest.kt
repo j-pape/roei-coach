@@ -65,6 +65,14 @@ class LiveRecorderFakeTest {
             return 7L
         }
         var lastVideo: Pair<String, String>? = null
+        val library = ArrayList<String>()
+        var libraryAnswer: LibraryResult? = LibraryResult.Saved
+        var libraryThrows = false
+        override fun addToLibrary(videoUri: String, onResult: (LibraryResult) -> Unit) {
+            library.add(videoUri)
+            if (libraryThrows) error("photos unavailable")
+            libraryAnswer?.let(onResult)
+        }
     }
 
     private class FakeCamera(val rt: InlineRuntime) : CameraSource {
@@ -110,6 +118,8 @@ class LiveRecorderFakeTest {
         override fun rowerTap(): Pt? = Pt(0.4, 0.5)
         override fun gpsPoints(): List<GpsPoint> = gps
         override fun infoText() = "info"
+        val library = ArrayList<LibraryResult>()
+        override fun onLibraryResult(r: LibraryResult) { library.add(r) }
     }
     private val recorder = LiveRecorder(rt, host, engine, monitor, cb)
     private val camera = FakeCamera(rt)
@@ -199,6 +209,41 @@ class LiveRecorderFakeTest {
         assertTrue(data.gps.isEmpty())
         assertEquals(5, data.frames.size)
         assertNull(GpsPlayback.at(data.gps, 1.0).speedMps)
+    }
+
+    @Test
+    fun theVideoIsAddedToTheLibraryAfterTheSessionIsStored() {
+        recorder.start(camera, RecState.Idle)
+        camera.finish("file:///v.mp4")
+        assertEquals(listOf("file:///v.mp4"), host.library)
+        assertEquals(listOf(LibraryResult.Saved), cb.library)
+        // after the Saved state, never before
+        assertTrue(states.last() is RecState.Saved)
+    }
+
+    @Test
+    fun aRefusedLibraryDoesNotAffectTheSessionAndIsReported() {
+        host.libraryAnswer = LibraryResult.Denied
+        recorder.start(camera, RecState.Idle)
+        camera.finish("file:///v.mp4")
+        assertEquals(7L, (states.last() as RecState.Saved).sessionId)
+        assertEquals(listOf(LibraryResult.Denied), cb.library)
+    }
+
+    @Test
+    fun aLibraryThatThrowsDoesNotBreakTheSavedRecording() {
+        host.libraryThrows = true
+        recorder.start(camera, RecState.Idle)
+        camera.finish("file:///v.mp4")
+        assertEquals(7L, (states.last() as RecState.Saved).sessionId)
+        assertTrue(rt.errors.any { it.contains("library") })
+    }
+
+    @Test
+    fun aFailedRecordingIsNotAddedToTheLibrary() {
+        recorder.start(camera, RecState.Idle)
+        camera.finish(null, error = 5)
+        assertTrue(host.library.isEmpty())
     }
 
     @Test

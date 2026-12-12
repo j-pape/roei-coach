@@ -24,7 +24,18 @@ import platform.AVFoundation.AVAuthorizationStatusAuthorized
 import platform.AVFoundation.AVCaptureDevice
 import platform.AVFoundation.AVMediaTypeAudio
 import platform.AVFoundation.authorizationStatusForMediaType
+import nl.roeicoach.gallery.iosVideoUrl
+import nl.roeicoach.gallery.resolveIosVideoPath
+import nl.roeicoach.ui.logInfo
 import platform.Foundation.NSBundle
+import platform.Photos.PHAccessLevelAddOnly
+import platform.Photos.PHAssetCreationRequest
+import platform.Photos.PHAssetResourceCreationOptions
+import platform.Photos.PHAssetResourceTypeVideo
+import platform.Photos.PHAuthorizationStatusAuthorized
+import platform.Photos.PHAuthorizationStatusLimited
+import platform.Photos.PHAuthorizationStatusNotDetermined
+import platform.Photos.PHPhotoLibrary
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
@@ -85,6 +96,35 @@ class IosRecorderHost(private val settings: AppSettings, private val store: Sess
     @OptIn(ExperimentalForeignApi::class)
     override val deviceName: String get() = "Apple ${machineId()}"
     override val osVersion: String get() = "iOS ${UIDevice.currentDevice.systemVersion}"
+
+    /**
+     * A copy of the video in the Photos library, so the recording shows up in the phone's gallery like on Android (MediaStore). Add-only access: the app can add, but not read or change the library,
+     * so no "Roei-coach" album (Android's `Movies/Roei-coach` folder) can be made; the original file name is kept. The app's own file stays the source of the session. Asks for the permission at
+     * the first save. The CI demo logs the outcome as `PHOTOS_SAVE`.
+     */
+    override fun addToLibrary(videoUri: String, onResult: (LibraryResult) -> Unit) {
+        val url = iosVideoUrl(videoUri)
+        val name = resolveIosVideoPath(videoUri).substringAfterLast('/')
+        fun finish(r: LibraryResult, detail: String) { logInfo("RoeiCoach", "PHOTOS_SAVE result=$r $detail name=$name"); onResult(r) }
+        fun save() {
+            PHPhotoLibrary.sharedPhotoLibrary().performChanges({
+                val request = PHAssetCreationRequest.creationRequestForAsset()
+                val options = PHAssetResourceCreationOptions()
+                options.originalFilename = name
+                options.shouldMoveFile = false // a copy: the session keeps its own file
+                request.addResourceWithType(PHAssetResourceTypeVideo, fileURL = url, options = options)
+            }) { ok, error -> if (ok) finish(LibraryResult.Saved, "") else finish(LibraryResult.Failed, "error=${error?.localizedDescription}") }
+        }
+        fun allowed(s: Long) = s == PHAuthorizationStatusAuthorized || s == PHAuthorizationStatusLimited
+        val status = PHPhotoLibrary.authorizationStatusForAccessLevel(PHAccessLevelAddOnly)
+        when {
+            allowed(status) -> save()
+            status == PHAuthorizationStatusNotDetermined -> PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) { s ->
+                if (allowed(s)) save() else finish(LibraryResult.Denied, "status=$s")
+            }
+            else -> finish(LibraryResult.Denied, "status=$status")
+        }
+    }
 
     /** iOS has no Documents copy: the sidecar stays with the app (the video is in the app's own folder too). */
     override fun copySidecarToDocuments(file: Path, name: String) {}
