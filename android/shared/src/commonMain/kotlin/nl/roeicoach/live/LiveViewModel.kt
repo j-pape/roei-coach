@@ -177,7 +177,18 @@ class LiveViewModel(val host: LiveHost, val settings: AppSettings) : ViewModel()
         override fun rowerTap(): Pt? = this@LiveViewModel.rowerTap
         override fun gpsPoints(): List<GpsPoint> = gpsLock.withLock { track.points() }
         override fun infoText(): String = LiveInfo.text(this@LiveViewModel)
+        override fun onLibraryResult(r: LibraryResult) { this@LiveViewModel.handleLibraryResult(r) }
     })
+
+    /** The recording could not be added to the photo library because the permission is refused: shown once (not again after it was closed), with a way to the settings. */
+    var libraryNotice by mutableStateOf(false)
+        private set
+
+    private fun handleLibraryResult(r: LibraryResult) {
+        if (r == LibraryResult.Denied && !prefs.getBoolean("photosNoticeShown", false)) { prefs.putBoolean("photosNoticeShown", true); libraryNotice = true }
+    }
+
+    fun dismissLibraryNotice() { libraryNotice = false }
 
     fun startRecording(cam: CameraSource): Boolean = recorder.start(cam, rec)
 

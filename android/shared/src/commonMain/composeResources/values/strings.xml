@@ -350,6 +350,7 @@
     <string name="live_saved_now">Nu analyseren</string>
     <string name="live_saved_later">Later</string>
     <string name="live_gps_weak">GPS zwak</string>
+    <string name="live_photos_denied">De opname staat in de app, maar niet in Foto's: de app mag geen video's aan Foto's toevoegen. Dat kun je aanzetten in de instellingen van je iPhone.</string>
     <string name="live_gps_none">Geen GPS</string>
     <string name="live_gps_settings">Instellingen</string>
     <string name="live_gps_denied">Geen locatietoestemming: geen snelheid en split</string>

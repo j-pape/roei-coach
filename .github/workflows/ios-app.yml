@@ -322,6 +322,8 @@ jobs:
           # There is no camera in the simulator: `-livecamera debug` plays a test video from the bundle (analyse-live.mp4, a public-domain photo on a grey canvas, see scripts/fetch-test-assets.sh) in real
           # time through the same route as the real camera (frames for the engine, the recording with AVAssetWriter). The app taps the rower itself, records for 4 s, saves the session and opens
           # the overview; `-liveanalyse YES` then runs the heavy analysis on the recorded video. The console prints a marker at every step; this script takes the screenshots after each marker.
+          # the recording is also added to the Photos library (add-only); the simulator would show the permission prompt, so grant it here. The app logs PHOTOS_SAVE.
+          xcrun simctl privacy "$UDID" grant photos-add nl.roeicoach
           xcrun simctl launch --console "$UDID" nl.roeicoach -screen live -livecamera debug -livegps debug -livevideo analyse-live -livedebug YES -liveanalyse YES -liveholdms 6000 > app-console-live.log 2>&1 &
           waitfor() { # pattern, seconds
             for i in $(seq 1 "$2"); do
@@ -336,6 +338,7 @@ jobs:
           waitfor "LIVE_TRACKING" 900; shot live-tracking turn
           waitfor "LIVE_RECORDING" 60; shot live-recording turn
           waitfor "LIVE_SAVED" 300; shot live-saved turn
+          waitfor "PHOTOS_SAVE" 60
           waitfor "LIVE_SESSIONS" 120; shot live-sessions
           waitfor "LIVE_ANALYSED" 1200; shot live-analysed
           cp app-console-live.log ../screenshots/
@@ -379,6 +382,7 @@ jobs:
           assert t.group(7) == "pose_landmarker_full"
           s = re.search(r"LIVE_SAVED name=(\S+) frames=(\d+) durationSec=([\d.]+) sessionId=(\d+)", log)
           assert s, "the recording was not saved as a session"
+          assert re.search(r"PHOTOS_SAVE result=Saved ", log), "the recording was not added to the Photos library"
           assert re.search(r"LIVE_SESSIONS count=1 pending=1", log), "the session must be in the overview, not yet analysed"
           a = re.search(r"LIVE_ANALYSED ok=true", log)
           assert a, "the heavy analysis of the recording failed"

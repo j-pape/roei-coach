@@ -24,6 +24,9 @@ interface LiveRecordHooks {
     fun onFinished(name: String, ok: Boolean, sessionId: Long?)
 }
 
+/** The outcome of adding a recording to the phone's photo library. */
+enum class LibraryResult { Saved, Denied, Failed }
+
 /** What the recorder needs from the platform: where the sidecar goes, who the app and the device are, and how a session is saved. */
 interface LiveRecorderHost {
     val fileSystem: FileSystem
@@ -42,6 +45,11 @@ interface LiveRecorderHost {
     fun copySidecarToDocuments(file: Path, name: String)
     /** Turns the sidecar into a session in the list (runs the calculation core; blocking, called on the saving thread). Returns the session id; throws on failure. */
     fun saveSession(data: SidecarData, videoName: String, videoUri: String, fps: Double): Long?
+    /**
+     * Called after the session is stored: put a copy of the video where the coach sees it in the phone's gallery. Android: nothing (the video is recorded straight into MediaStore);
+     * iOS: the Photos library, add-only. May be asynchronous (permission prompt); `onResult` comes at most once. A failure never affects the session.
+     */
+    fun addToLibrary(videoUri: String, onResult: (LibraryResult) -> Unit) {}
 }
 
 /**
@@ -58,6 +66,9 @@ class LiveRecorder(private val rt: LiveRuntime, private val host: LiveRecorderHo
         fun rowerTap(): Pt?
         fun gpsPoints(): List<GpsPoint>
         fun infoText(): String
+
+        /** The outcome of [LiveRecorderHost.addToLibrary]; from any thread. */
+        fun onLibraryResult(r: LibraryResult) {}
     }
 
     var hooks: LiveRecordHooks? = null
@@ -152,6 +163,8 @@ class LiveRecorder(private val rt: LiveRuntime, private val host: LiveRecorderHo
                 }
                 hooks?.onFinished(name, true, id)
                 cb.onState(RecState.Saved(name, frames, res.durationSec, id))
+                // after the session is stored: the copy for the phone's gallery; whatever happens there, the recording stays saved
+                try { host.addToLibrary(uri) { r -> cb.onLibraryResult(r) } } catch (e: Throwable) { rt.logError("adding the recording to the library failed", e) }
             } catch (e: Throwable) {
                 rt.logError("saving sidecar failed", e)
                 hooks?.onFinished(name, false, null)

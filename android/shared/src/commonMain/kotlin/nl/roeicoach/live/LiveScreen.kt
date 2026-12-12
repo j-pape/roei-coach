@@ -97,6 +97,7 @@ import nl.roeicoach.shared.resources.live_gps_weak
 import nl.roeicoach.shared.resources.live_info_title
 import nl.roeicoach.shared.resources.live_lost
 import nl.roeicoach.shared.resources.live_perm_camera
+import nl.roeicoach.shared.resources.live_photos_denied
 import nl.roeicoach.shared.resources.live_perm_camera_denied
 import nl.roeicoach.shared.resources.live_perm_grant
 import nl.roeicoach.shared.resources.live_perm_intro
@@ -178,7 +179,7 @@ interface LivePlatform {
 
     fun createCamera(vm: LiveViewModel): LiveCameraUi
 
-    /** Opens the system settings of the app, for the button in the split panel when the location permission is refused; null = no such button (Android: the permission screen has it). */
+    /** Opens the system settings of the app, for the buttons in the split panel (location refused) and in the notice about the photo library; null = no such button (Android: the permission screen has it). */
     val openLocationSettings: (() -> Unit)? get() = null
 }
 
@@ -298,6 +299,16 @@ private fun LiveContent(vm: LiveViewModel, platform: LivePlatform, onBack: () ->
         if (erg != null) erg.overlay(vm, camera)
         Controls(vm, camera, tryBack, onSettings = { showSettings = true }, Modifier.align(Alignment.CenterEnd), onRecordTap = erg?.let { h -> { h.vm.onRecordButton() } })
         vm.cameraError?.let { Text(stringResource(Res.string.live_camera_error, it), color = BAD, modifier = Modifier.align(Alignment.Center).background(PANEL).padding(8.dp)) }
+        if (vm.libraryNotice) Column(
+            Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(8.dp).widthIn(max = 420.dp).background(PANEL, RoundedCornerShape(8.dp)).padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(Res.string.live_photos_denied), color = WARN, fontSize = 13.sp)
+            Row {
+                platform.openLocationSettings?.let { open -> TextButton(onClick = open) { Text(stringResource(Res.string.live_perm_settings)) } }
+                TextButton(onClick = { vm.dismissLibraryNotice() }) { Text(stringResource(Res.string.live_close)) }
+            }
+        }
     }
     if (confirmExit) AlertDialog(
         onDismissRequest = { confirmExit = false }, title = { Text(stringResource(Res.string.live_exit_title)) }, text = { Text(stringResource(Res.string.live_exit_msg)) },
