@@ -30,6 +30,7 @@ import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSLocale
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSNumber
+import platform.Foundation.valueForKey
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIDevice
 import platform.posix.uname

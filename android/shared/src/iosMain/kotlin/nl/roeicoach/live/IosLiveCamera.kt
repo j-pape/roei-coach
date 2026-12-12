@@ -32,7 +32,6 @@ import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.authorizationStatusForMediaType
 import platform.AVFoundation.deviceType
 import platform.AVFoundation.maxAvailableVideoZoomFactor
-import platform.AVFoundation.videoStabilizationSupported
 import platform.AVFoundation.videoZoomFactor
 import platform.CoreGraphics.CGRectMake
 import platform.CoreMedia.CMSampleBufferRef
@@ -131,7 +130,7 @@ class IosLiveCamera(engine: LiveEngine, rt: LiveRuntime) {
             if (!session.canAddOutput(video)) { onError("videobeeld kan niet worden gebruikt"); return }
             session.addOutput(video)
             video.connectionWithMediaType(AVMediaTypeVideo)?.let { c ->
-                if (c.videoStabilizationSupported) c.preferredVideoStabilizationMode = if (cfg.stabilization) AVCaptureVideoStabilizationModeAuto else AVCaptureVideoStabilizationModeOff
+                if (dev.activeFormat.isVideoStabilizationModeSupported(AVCaptureVideoStabilizationModeAuto)) c.preferredVideoStabilizationMode = if (cfg.stabilization) AVCaptureVideoStabilizationModeAuto else AVCaptureVideoStabilizationModeOff
             }
             if (withAudio) {
                 AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeAudio)?.let { mic ->
@@ -154,7 +153,7 @@ class IosLiveCamera(engine: LiveEngine, rt: LiveRuntime) {
         }
         core.zoomHandler = { z -> applyZoom(z) }
         dispatch_async(sessionQueue) { if (!session.running) session.startRunning() }
-        val stab = session.outputs.filterIsInstance<AVCaptureVideoDataOutput>().firstOrNull()?.connectionWithMediaType(AVMediaTypeVideo)?.videoStabilizationSupported ?: false
+        val stab = dev.activeFormat.isVideoStabilizationModeSupported(AVCaptureVideoStabilizationModeAuto)
         val maxZoom = min(dev.maxAvailableVideoZoomFactor.toDouble(), 10.0).toFloat()
         onBound(CameraCaps(lenses, false, stab, false, 1f, maxZoom, 1f, FrameSize(1920, 1080), "1080p"))
     }
