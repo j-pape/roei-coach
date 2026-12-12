@@ -380,6 +380,9 @@ jobs:
           s = re.search(r"LIVE_SAVED name=(\S+) frames=(\d+) durationSec=([\d.]+) sessionId=(\d+)", log)
           assert s, "the recording was not saved as a session"
           assert re.search(r"LIVE_SESSIONS count=1 pending=1", log), "the session must be in the overview, not yet analysed"
+          o = re.findall(r"ORIENTATION request=(\w+)", log)
+          print("orientation requests:", o)
+          assert "LANDSCAPE_SENSOR" in o and "LANDSCAPE_LOCKED" in o, "the live screen must ask for landscape and lock it while recording"
           a = re.search(r"LIVE_ANALYSED ok=true", log)
           assert a, "the heavy analysis of the recording failed"
           print("LIVE_CHECK ok")
