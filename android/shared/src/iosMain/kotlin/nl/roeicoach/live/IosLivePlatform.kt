@@ -16,9 +16,13 @@ import platform.AVFoundation.AVMediaTypeAudio
 import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.authorizationStatusForMediaType
 import platform.AVFoundation.requestAccessForMediaType
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationOpenSettingsURLString
+import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIInterfaceOrientationLandscapeLeft
 import platform.UIKit.UIInterfaceOrientationLandscapeRight
 import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
@@ -48,6 +52,10 @@ private fun interfaceRotation(): Int? {
     }
 }
 
+private fun openAppSettings() {
+    NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any?>(), completionHandler = null) }
+}
+
 /** The iOS implementation of what differs in the live screen (phase 9c-4): permission dialogs, orientation, screen-on and the camera. `debug` is the test video of the CI (no camera in the simulator). */
 @OptIn(ExperimentalForeignApi::class)
 class IosLivePlatform(private val rt: LiveRuntime, private val debug: DebugVideoCameraSource? = null) : LivePlatform {
@@ -75,25 +83,41 @@ class IosLivePlatform(private val rt: LiveRuntime, private val debug: DebugVideo
         var cameraOk by remember { mutableStateOf(AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo) == AVAuthorizationStatusAuthorized) }
         var asked by remember { mutableStateOf(false) }
         return LivePermissionState(
-            cameraOk, locationGranted = true, asked = asked,
+            cameraOk, locationGranted = IosLocation.granted, asked = asked,
             request = {
                 // camera first, then the microphone (may be refused: the recording then has no sound), like the two dialogs of Android
                 AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { _ ->
                     AVCaptureDevice.requestAccessForMediaType(AVMediaTypeAudio) { _ ->
                         dispatch_async(dispatch_get_main_queue()) {
+                            // location last ("while using the app"; may be refused: Live then has no speed and split)
+                            if (withLocation) IosLocation.requestWhenInUse()
                             cameraOk = AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo) == AVAuthorizationStatusAuthorized
                             asked = true
                         }
                     }
                 }
             },
-            openSettings = { NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any?>(), completionHandler = null) } },
+            openSettings = ::openAppSettings,
         )
     }
 
-    /** No GPS on iOS yet (a stub until phase 9c-6). */
+    override val openLocationSettings: (() -> Unit) = ::openAppSettings
+
+    /**
+     * GPS runs while the screen is open and the app is in the foreground (Android: lifecycle START/STOP); there is no background mode, so iOS would stop the updates anyway, this makes it explicit
+     * and starts them again on return. If the permission was never asked (the camera was already allowed), the dialog comes now: Live is the place where location is needed.
+     */
     @Composable
-    override fun GpsLifecycle(vm: LiveViewModel, locationGranted: Boolean) {}
+    override fun GpsLifecycle(vm: LiveViewModel, locationGranted: Boolean) {
+        DisposableEffect(locationGranted) {
+            if (!locationGranted && IosLocation.notDetermined) IosLocation.requestWhenInUse()
+            vm.startGps(locationGranted)
+            val center = NSNotificationCenter.defaultCenter
+            val toBackground = center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) { _ -> vm.stopGps() }
+            val toForeground = center.addObserverForName(UIApplicationWillEnterForegroundNotification, null, NSOperationQueue.mainQueue) { _ -> vm.startGps(locationGranted) }
+            onDispose { center.removeObserver(toBackground); center.removeObserver(toForeground); vm.stopGps() }
+        }
+    }
 
     override fun createCamera(vm: LiveViewModel): LiveCameraUi = debug?.let { DebugCameraUi(it) } ?: IosLiveCameraUi(vm, rt)
 }

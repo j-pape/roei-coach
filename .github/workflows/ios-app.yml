@@ -320,7 +320,7 @@ jobs:
           # There is no camera in the simulator: `-livecamera debug` plays a test video from the bundle (analyse-live.mp4, a public-domain photo on a grey canvas, see scripts/fetch-test-assets.sh) in real
           # time through the same route as the real camera (frames for the engine, the recording with AVAssetWriter). The app taps the rower itself, records for 4 s, saves the session and opens
           # the overview; `-liveanalyse YES` then runs the heavy analysis on the recorded video. The console prints a marker at every step; this script takes the screenshots after each marker.
-          xcrun simctl launch --console "$UDID" nl.roeicoach -screen live -livecamera debug -livevideo analyse-live -livedebug YES -liveanalyse YES -liveholdms 6000 > app-console-live.log 2>&1 &
+          xcrun simctl launch --console "$UDID" nl.roeicoach -screen live -livecamera debug -livegps debug -livevideo analyse-live -livedebug YES -liveanalyse YES -liveholdms 6000 > app-console-live.log 2>&1 &
           waitfor() { # pattern, seconds
             for i in $(seq 1 "$2"); do
               grep -qE "$1" app-console-live.log && return 0
@@ -357,7 +357,15 @@ jobs:
           # 4 s of video at 10 to 15 fps analysis (the governor goes to 10 fps on the slow simulator): 40 to 60 frames, nearly all with a pose
           assert 25 <= len(frames) <= 250, len(frames)
           assert with_person >= 0.8 * len(frames), (with_person, len(frames))
-          assert d["gps"] == [] and len(d["device"]) >= 1
+          assert len(d["device"]) >= 1
+          # the simulated boat (`-livegps debug`, 4 m/s): GPS points in the same format as Android, at about 1 Hz while recording
+          assert len(d["gps"]) >= 2, d["gps"]
+          for g in d["gps"]:
+              assert set(g) >= {"t", "lat", "lon", "speed", "acc"}, g
+              assert 3.8 <= g["speed"] <= 4.2 and g["t"] >= 0, g
+          gl = re.search(r"LIVE_GPS hasFix=true speedMps=(\S+) split=(\d+:\d\d) denied=false", log)
+          assert gl and gl.group(2) == "2:05", "no speed and split of 2:05 on the live screen"
+          print("live gps: points", len(d["gps"]), "split", gl.group(2))
           pr = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,duration", "-of", "json", os.environ["LIVE_VIDEO"]]))
           v = [s for s in pr["streams"] if s["codec_type"] == "video"][0]
           print("video:", v)

@@ -18,6 +18,7 @@
     <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>NSCameraUsageDescription</key><string>Roei-coach gebruikt de camera om de roeier live te filmen en de slagfrequentie te bepalen.</string>
     <key>NSMicrophoneUsageDescription</key><string>Roei-coach neemt het geluid op bij de video van een live-opname. Zonder toestemming heeft de opname geen geluid.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>Roei-coach gebruikt je locatie alleen terwijl de app open is, om tijdens het roeien je snelheid en split per 500 m te tonen en bij de opname te bewaren.</string>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/> <!-- Compose Multiplatform requires this for smooth rendering on 120 Hz iPhones -->
     <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict>
