@@ -4,7 +4,7 @@ const t = useStrings()
 const p = t.privacy
 usePageSeo(p.seoTitle, p.seoDescription, '/privacy/')
 const sections = [
-  ['who', p.whoTitle, p.who], ['ondevice', p.onDeviceTitle, p.onDevice], ['delen', p.sharingTitle, p.sharing],
+  ['who', p.whoTitle, p.who], ['ondevice', p.onDeviceTitle, p.onDevice], ['delen', p.sharingTitle, p.sharing], ['winkels', p.storesTitle, p.stores],
   ['tracking', p.noTrackingTitle, p.noTracking], ['mensen', p.peopleTitle, p.people], ['kinderen', p.childrenTitle, p.children],
   ['webanalyse', p.webAnalyseTitle, p.webAnalyse], ['website', p.websiteTitle, p.website]
 ] as const
@@ -14,6 +14,8 @@ const sections = [
     <h1>{{ p.title }}</h1>
     <p class="note">{{ p.updated }}: {{ SITE.privacyUpdated }}. {{ p.versionNote }} {{ SITE.appVersion }}.</p>
 
+    <p>{{ p.appliesTo }}</p>
+
     <h2>{{ p.summaryTitle }}</h2>
     <ul><li v-for="i in p.summary" :key="i">{{ i }}</li></ul>
 
@@ -21,6 +23,7 @@ const sections = [
     <p>{{ p.who }}</p>
 
     <h2 id="machtigingen">{{ p.permissionsTitle }}</h2>
+    <p>{{ p.permissionsIntro }}</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th scope="col">{{ p.permissionsHead.permission }}</th><th scope="col">{{ p.permissionsHead.why }}</th><th scope="col">{{ p.permissionsHead.where }}</th></tr></thead>
