@@ -7,6 +7,6 @@ export const SITE = {
   // TODO(coach): Play Store-URL zodra de app live is. Leeg = knop "binnenkort" (niet klikbaar).
   playStoreUrl: '',
   // Datum van de laatste wijziging van de privacyverklaring (nalopen voor publicatie).
-  privacyUpdated: '2 december 2026',
+  privacyUpdated: '13 december 2026',
   appVersion: '0.7.0'
 }

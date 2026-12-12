@@ -13,7 +13,7 @@ Afwijkingen: (1) de DNS had eerst een verkeerd A- en AAAA-adres; certbot is pas 
 
 1. [x] **Mensen in de schermafbeeldingen:** gedaan. De coach gaf toestemming om te publiceren onder de voorwaarde dat alle hoofden onherkenbaar zijn; die zijn geblurd in `public/screenshots/*.webp` (en in de Play Store-schermafbeeldingen). De ruwe originelen staan niet in de repo.
 2. [x] **Contactadres:** gedaan. Naam en adres (Jos Pape, `contactEmail` in `i18n/site.ts`) staan op de privacyverklaring, als mailto-link, en nergens anders op de site.
-3. [ ] **Privacyverklaring** nagelopen tegen de app die in de Play Store komt (machtigingen, versie, datum in `i18n/site.ts`).
+3. [ ] **Privacyverklaring** nagelopen tegen de app die in de Play Store komt (machtigingen, versie, datum in `i18n/site.ts`). Bijgewerkt op 2026-12-13 voor ook de iPhone-app (App Store); opnieuw uitrollen voor de App Store-indiening.
 4. [ ] Play Store-URL ingevuld (`playStoreUrl`) zodra die bestaat; tot dan blijft de knop "binnenkort".
 5. [ ] DNS van `roei-coach.nl` (A, optioneel AAAA) wijst naar de VPS en `www` is een CNAME naar de apex. Dat doet de coach zelf.
 
