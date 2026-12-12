@@ -41,9 +41,12 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
-      - name: Fetch the pose models (SHA-256 verified)
+      - name: Fetch the pose models (SHA-256 verified) and the test videos for the network check
         working-directory: iosApp
-        run: ./scripts/fetch-models.sh
+        run: |
+          brew install ffmpeg
+          ./scripts/fetch-models.sh
+          ./scripts/fetch-test-assets.sh
       - name: Install XcodeGen and generate the Xcode project
         working-directory: iosApp
         run: |
@@ -96,6 +99,29 @@ jobs:
           # a clean status bar: 9:41, full battery and signal
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName ""
           xcrun simctl install "$UDID" iosApp/build/Build/Products/Release-iphonesimulator/RoeiCoach.app
+      - name: "Network check: does the app (or MediaPipe inside it) open any connection while it analyses a video?"
+        working-directory: iosApp
+        run: |
+          mkdir -p ../audit
+          # MediaPipe Tasks contains a logging client (HttpLoggingClient, https://play.googleapis.com/log). Run the full analysis of the test video (the pose landmarker is
+          # created and used) and sample the open sockets of the RoeiCoach process every second, and record all DNS queries on the machine in the same period.
+          sudo tcpdump -i any -nn -l 'udp port 53' > ../audit/dns.txt 2>/dev/null &
+          TCPDUMP=$!
+          (while true; do lsof -nP -i 2>/dev/null | awk 'NR==1 || /RoeiCoach/' >> ../audit/sockets-sample.txt; sleep 1; done) &
+          SAMPLER=$!
+          xcrun simctl launch --console "$UDID" nl.roeicoach -screen analyse -analysevideo analyse-test -demoseek 1.5 > ../audit/net-app.log 2>&1 &
+          for i in $(seq 1 600); do grep -qE "DEMO_SEEK want_ms=1500|ANALYSE_FAILED" ../audit/net-app.log && break; sleep 1; done
+          sleep 60 # leave time for a periodic flush of any logger
+          kill $SAMPLER || true
+          sudo kill $TCPDUMP || true
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          grep -E "ANALYSE_DONE|POSE_INIT" ../audit/net-app.log | head -n 5
+          echo "== sockets of the RoeiCoach process (lines other than the lsof header):"
+          grep -c RoeiCoach ../audit/sockets-sample.txt || true
+          grep RoeiCoach ../audit/sockets-sample.txt | sort | uniq -c | head -n 20 || true
+          echo "== DNS names asked on this machine during the run (unique):"
+          awk '/ A\? | AAAA\? /{for(i=1;i<=NF;i++) if($i=="A?"||$i=="AAAA?") print $(i+1)}' ../audit/dns.txt | sort | uniq -c | sort -rn | head -n 40
+          if grep -qi "googleapis\|google" ../audit/dns.txt; then echo "NETWORK_CHECK: a Google name was resolved"; else echo "NETWORK_CHECK: no Google DNS name was resolved"; fi
       - name: Take the screenshots
         working-directory: iosApp
         run: |

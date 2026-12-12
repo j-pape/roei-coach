@@ -1,0 +1,69 @@
+# Checklist: Roei-coach indienen in de App Store (alleen de eigenaar kan dit)
+
+Je hebt alleen een browser en een iPhone nodig. Alles gebeurt op https://appstoreconnect.apple.com. De build staat er al (TestFlight); de teksten staan in dit mapje. Schermnamen in App Store Connect kunnen iets afwijken: Apple past de site regelmatig aan (controleer dit lijstje vlak voor het indienen).
+
+Bestanden in deze map: `store-listing.md` (alle teksten), `app-privacy.md` (privacyvragen), `review-notes.md` (notitie voor de beoordelaar), `privacy-tekst-ios.md` (aanvulling voor de website).
+
+## 0. Voorbereiding (voor je begint)
+
+1. **Privacypagina aanvullen.** Laat de tekst uit `privacy-tekst-ios.md` op https://roei-coach.nl/privacy/ zetten en controleer dat de site live is. Apple eist de URL bij het indienen en controleert dat hij werkt en over de app gaat.
+2. **Hulppagina:** controleer dat https://roei-coach.nl/hulp/ opent (ondersteunings-URL).
+3. **Test de app op je iPhone** via TestFlight met de testlijsten in `docs/fase-9b-plan.md` (Uitkomst 9c-1 tot en met 9c-6): vooral Live met echte camera, GPS en een echte PM5 of WaterRower. Dien niet in voordat Live en de ergometer op een echt toestel zijn geprobeerd; Apple probeert ze ook.
+4. **Schermafbeeldingen ophalen:** GitHub > Actions > workflow **ios-screenshots** > **Run workflow** (tak `main`; na het samenvoegen van deze PR). Download na ca. 30 minuten het artefact **ios-store-screenshots** (zip). Daarin staat `6.9-inch/` met `01-start.jpeg` tot en met `06-ergometer.jpeg` (de zes voor de Store, in volgorde) en een paar extra kandidaten (`x-...`). Elk bestand is 1320 x 2868, zonder transparantie. Kijk zelf of ze je bevallen: het zijn schermen met gegenereerde demodata (een stokfiguur), geen echte roeier. Zie "Bekende beperkingen" onderaan.
+
+## 1. Build kiezen
+
+1. App Store Connect > **Apps** > Roei-coach > links **iOS-app** onder "Distributie" (App Store-tab) > **+ Versie of platform** > iOS > versienummer **0.8.0** (gelijk aan de build; Apple vraagt een puntgetal, 0.8.0 mag; wil je met 1.0 starten, start dan `ios-testflight` opnieuw nadat `versionName` is aangepast, zie `docs/ios/testflight.md`).
+2. Scroll naar **Build** > **Voeg build toe** > kies de recentste build van versie 0.8.0 (status "Gereed om in te dienen"; wacht tot Apple hem heeft verwerkt, 5 tot 30 minuten na de upload).
+3. **Exportconformiteit:** de build zet `ITSAppUsesNonExemptEncryption = NO`, dus Apple vraagt niets meer. Verschijnt er toch een vraag: "Gebruikt de app encryptie?" > Ja, maar alleen standaard (HTTPS/Apple-systeembibliotheken) > "vrijgesteld"; de app gebruikt geen eigen encryptie. (Er is zelfs geen netwerkgebruik.)
+
+## 2. Versiepagina (links: "0.8.0 Voorbereiden op indienen")
+
+1. **Schermafbeeldingen:** kies bij "iPhone" de groep **6,9-inch scherm** en sleep de zes `01`..`06` JPEG's erin (volgorde zoals de bestandsnamen). Als Apple vraagt om 6,5-inch: die wordt automatisch van de 6,9-inch afgeleid, upload niets extra's. iPad: niet nodig (de app is iPhone-only).
+2. **Promotietekst:** plak uit `store-listing.md` (161 tekens).
+3. **Beschrijving:** plak het blok uit `store-listing.md`.
+4. **Trefwoorden:** plak de regel uit `store-listing.md` (97 tekens).
+5. **Ondersteunings-URL:** `https://roei-coach.nl/hulp/`. **Marketing-URL:** `https://roei-coach.nl`.
+6. **Wat is er nieuw:** plak uit `store-listing.md`.
+7. **Copyright:** `2026 Jos Pape`.
+8. **Inloggegevens voor review:** "Inloggen vereist" **uit**. Vul **Contactgegevens** in (naam, telefoon, e-mail) en plak bij **Notities** het Engelse blok uit `review-notes.md`.
+9. **Versievrijgave:** kies "Handmatig deze versie vrijgeven" als je het moment zelf wilt bepalen, of "Automatisch na goedkeuring".
+
+## 3. App-informatie (links, onder "Algemeen")
+
+1. **Naam** "Roei-coach", **Ondertitel** "Roeitechniek met je camera" (uit `store-listing.md`).
+2. **Categorie:** primair **Sport**, secundair **Gezondheid en fitness** (of leeg laten).
+3. **Inhoudsrechten:** "Bevat de app inhoud van derden?" > **Nee** (zie `store-listing.md`).
+4. **Leeftijdsclassificatie:** **Bewerk** > beantwoord de vragenlijst met de antwoorden uit `store-listing.md`; verwacht **4+**.
+5. **Privacybeleid-URL:** `https://roei-coach.nl/privacy/`.
+
+## 4. App-privacy (links, onder "Beleid"/"Apps privacy")
+
+1. **Privacybeleid-URL** (zelfde als hierboven).
+2. **Privacypraktijken van de app:** Aan de slag > "Verzamel je of je partners gegevens van deze app?" > **Nee, we verzamelen geen gegevens van deze app** > **Opslaan** > **Publiceren**. Het label wordt dan "Gegevens niet verzameld". De onderbouwing staat in `app-privacy.md`.
+
+## 5. Prijs en beschikbaarheid
+
+1. **Prijs:** Gratis (prijsniveau 0).
+2. **Beschikbaarheid:** landen naar keuze (alle landen kan). Zet uit: beschikbaarheid op **Apple Silicon Mac** en op **Apple Vision Pro** (de app is iPhone-only en daar niet getest).
+3. **Handelaarsstatus EU (DSA):** App Store Connect vraagt of je "handelaar" bent (verplicht om in de EU te verspreiden). Een gratis hobby-app zonder inkomsten is meestal **geen handelaar**; dan kun je alleen in de EU verspreiden zonder je adres te publiceren. Ben je wel handelaar (je biedt de app aan in het kader van een beroep of bedrijf), dan toont Apple je adres, telefoonnummer en e-mail in de Store. Dit is jouw beslissing; zie de officiele uitleg van Apple onder "Accounts" > "Handelaarsstatus beheren".
+4. **Belastingen en bankzaken:** niet nodig voor een gratis app (de "Betaalde apps"-overeenkomst is alleen voor betaalde apps).
+
+## 6. Indienen
+
+1. Controleer bovenaan de versiepagina dat er geen rode waarschuwingen staan.
+2. **Voeg toe voor beoordeling** > **Dien in voor beoordeling**. De beoordeling duurt meestal 1 tot 2 dagen.
+3. Wijst Apple af, dan staat de reden in "Beoordelingsberichten" en per e-mail. Meest voorkomend voor deze app: de beoordelaar kan Live niet beproeven (zie `review-notes.md`), of een tekst/privacy-URL klopt niet. Antwoord in de "Resolution Center" en dien opnieuw in; een nieuwe build is meestal niet nodig.
+
+## Bekende beperkingen van de schermafbeeldingen (lees dit)
+
+- De CI heeft geen echte roeier (geen foto's of video's van echte mensen in de repository). De zes schermen tonen daarom **gegenereerde demodata** (stokfiguur, nepsessies). Ze zijn eerlijk (zo ziet de app eruit met die data) maar minder aantrekkelijk dan beelden van een echte analyse.
+- De schermafbeelding van "de speler" toont een stokfiguur op een donkere achtergrond, zonder O-diagram en web (de nepdata levert geen betrouwbare halen). Wil je mooiere beelden, maak dan zelf met je iPhone schermafbeeldingen van een echte sessie (met toestemming van de roeier; geen herkenbare minderjarigen) en upload die: de iPhone 6,9-inch Pro Max maakt precies 1320 x 2868; andere iPhones moet je op die afmeting brengen (6,5-inch 1242 x 2688 of 1284 x 2778 wordt ook geaccepteerd).
+- De Live-schermafbeelding ontbreekt bewust: in de simulator is er geen camera en de testbeelden tonen een oude portretfoto, wat niet geschikt is voor de Store.
+- Apple eist dat schermafbeeldingen de app tonen zoals hij werkt (richtlijn 2.3): gebruik geen bewerkte beelden die functies tonen die er niet zijn.
+
+## Na goedkeuring
+
+- Controleer de pagina in de App Store op je iPhone (zoek "Roei-coach").
+- Zet de link in `README.md` en op de website (buiten dit plan).
+- Volgende updates: `ios-testflight` draaien, in App Store Connect een nieuwe versie maken, build kiezen, indienen.
