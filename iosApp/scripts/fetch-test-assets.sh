@@ -47,5 +47,7 @@ if [ ! -f Resources/analyse-test-rot.mp4 ]; then
   ffmpeg -y -loglevel error -display_rotation:v:0 270 -i "$tmp/side.mp4" -c copy -movflags +faststart Resources/analyse-test-rot.mp4
 fi
 if [ ! -f Resources/analyse-long.mp4 ]; then make_video 40 Resources/analyse-long.mp4; fi
+#  - analyse-live.mp4: 240 s, played in real time as the camera of the live-screen CI (the simulator can be slow; the video must not run out before the recording).
+if [ ! -f Resources/analyse-live.mp4 ]; then make_video 240 Resources/analyse-live.mp4; fi
 rm -rf "$tmp"
 ls -l Resources/analyse-*.mp4

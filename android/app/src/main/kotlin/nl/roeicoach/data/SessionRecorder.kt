@@ -20,21 +20,7 @@ object SessionRecorder {
     const val SOURCE_GALLERY = "gallery"
     const val SOURCE_LIVE = "live"
 
-    fun rawFromSidecar(d: SidecarData, fps: Double, mime: String = "video/avc"): RawExtraction {
-        val frames = d.frames
-        val seed = d.footSeedPx
-        val auto = d.footMode == "auto" || d.footMode == "late"
-        val timing = Timing(0, 0, 0, 0, null, null, false, "CPU", 0.0, 0.0, 0.0, 0.0)
-        val tap = d.rowerTap
-        val roi = if (tap != null) Roi((tap.x - 0.1).coerceIn(0.0, 0.8), (tap.y - 0.1).coerceIn(0.0, 0.8), 0.2, 0.2) else Roi(0.0, 0.0, 1.0, 1.0)
-        return RawExtraction(
-            VideoInfo(d.width, d.height, d.rotation, d.durationSec, mime, fps), fps, frames, roi, 0, frames.count { it.persons.isNotEmpty() }, frames.firstOrNull()?.timeSec ?: 0.0,
-            d.width, d.height, 0, 0, 0, 0, timing, null,
-            footTapPx = seed, footAuto = auto, autoReseeds = 0,
-            tapLabel = if (auto) (if (d.footMode == "late") "tap-late" else "tap-auto") else null,
-            tapScale = if (auto && d.footMode != "late") AutoFoot.AUTO_CONFIDENCE_SCALE else 1.0,
-        )
-    }
+    fun rawFromSidecar(d: SidecarData, fps: Double, mime: String = "video/avc"): RawExtraction = LiveSessions.rawFromSidecar(d, fps, mime)
 
     /** Saves the live recording as a session (from the sidecar); returns the session id. Runs the calculation core, so not on the main thread. */
     suspend fun saveLive(context: Context, d: SidecarData, videoName: String, videoUri: String, fps: Double): Long {

@@ -51,6 +51,18 @@ class AppSettingsTest {
         assertFalse(p.getBoolean("ergSounds", true)); assertTrue(p.getBoolean("bladeEvents", false))
     }
 
+    @Test fun gpuDefaultIsPerPlatformAndAStoredValueWins() {
+        // Android: off (AppSettings.get); iOS passes defaultUseGpu = true
+        prefs().edit().clear().commit()
+        assertFalse(AppSettings(SharedPreferencesStore(prefs())).useGpu)
+        assertTrue(AppSettings(SharedPreferencesStore(prefs()), defaultUseGpu = true).useGpu)
+        // a user who turned it off explicitly keeps that on iOS; one who turned it on keeps it on Android
+        prefs().edit().putBoolean("gpu", false).commit()
+        assertFalse(AppSettings(SharedPreferencesStore(prefs()), defaultUseGpu = true).useGpu)
+        prefs().edit().putBoolean("gpu", true).commit()
+        assertTrue(AppSettings(SharedPreferencesStore(prefs())).useGpu)
+    }
+
     @Test fun getReturnsOneInstance() {
         assertTrue(AppSettings.get(ctx) === AppSettings.get(ctx))
     }

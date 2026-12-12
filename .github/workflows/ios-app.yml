@@ -39,7 +39,7 @@ jobs:
   simulator:
     name: iOS app on the simulator
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -307,6 +307,72 @@ jobs:
               assert mean < 0.005 and mx < 0.03, f"deviation between upright and rotated too large at frame {f}"
               worst_mean = max(worst_mean, mean)
           print(f"ANALYSE_COMPARISON ok, worst mean deviation {worst_mean:.4f}")
+          PY
+      - name: "Live camera (9c-4): a test video as the camera, pose found live, a short recording, the session in the overview"
+        working-directory: iosApp
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | jq -r '[.devices[][] | select(.state == "Booted")][0].udid')
+          mkdir -p ../screenshots/live
+          # clean start: reinstalling wipes the storage (sessions and videos of the earlier steps)
+          xcrun simctl terminate "$UDID" nl.roeicoach || true
+          xcrun simctl uninstall "$UDID" nl.roeicoach
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/RoeiCoach.app
+          # There is no camera in the simulator: `-livecamera debug` plays a test video from the bundle (analyse-live.mp4, a public-domain photo on a grey canvas, see scripts/fetch-test-assets.sh) in real
+          # time through the same route as the real camera (frames for the engine, the recording with AVAssetWriter). The app taps the rower itself, records for 4 s, saves the session and opens
+          # the overview; `-liveanalyse YES` then runs the heavy analysis on the recorded video. The console prints a marker at every step; this script takes the screenshots after each marker.
+          xcrun simctl launch --console "$UDID" nl.roeicoach -screen live -livecamera debug -livevideo analyse-live -livedebug YES -liveanalyse YES -liveholdms 6000 > app-console-live.log 2>&1 &
+          waitfor() { # pattern, seconds
+            for i in $(seq 1 "$2"); do
+              grep -qE "$1" app-console-live.log && return 0
+              grep -qE "LIVE_FAILED|Uncaught Kotlin exception|Fatal error" app-console-live.log && { cat app-console-live.log; return 1; }
+              sleep 1
+            done
+            echo "Timeout waiting for '$1'"; cat app-console-live.log; return 1
+          }
+          # the simulator screenshot is always in portrait: the live screen is landscape, so those are turned a quarter (the overview after it is portrait again)
+          shot() { sleep 3; xcrun simctl io "$UDID" screenshot "../screenshots/live/$1.png" || true; if [ "${2:-}" = turn ]; then sips -r 270 "../screenshots/live/$1.png" > /dev/null || true; fi; }
+          waitfor "LIVE_TRACKING" 900; shot live-tracking turn
+          waitfor "LIVE_RECORDING" 60; shot live-recording turn
+          waitfor "LIVE_SAVED" 300; shot live-saved turn
+          waitfor "LIVE_SESSIONS" 120; shot live-sessions
+          waitfor "LIVE_ANALYSED" 1200; shot live-analysed
+          cp app-console-live.log ../screenshots/
+          grep -E "LIVE_|REC_|SESSION_|SIDECAR" app-console-live.log
+          # the recorded video and the sidecar, as the gallery and the sessions read them
+          DATA="$(xcrun simctl get_app_container "$UDID" nl.roeicoach data)/Library/Application Support"
+          ls -la "$DATA/videos" "$DATA/sidecars"
+          VIDEO="$(ls "$DATA"/videos/Roei-coach-*.mp4 | head -n 1)"
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,duration:stream_side_data=rotation -of json "$VIDEO" | tee ../screenshots/live/recorded-video-ffprobe.json
+          SIDECAR="$(ls "$DATA"/sidecars/Roei-coach-*.roei.json | head -n 1)"
+          LIVE_SIDECAR="$SIDECAR" LIVE_VIDEO="$VIDEO" python3 - <<'PY'
+          import json, os, re, subprocess
+          log = open("app-console-live.log").read()
+          d = json.load(open(os.environ["LIVE_SIDECAR"]))
+          frames = d["frames"]
+          with_person = sum(1 for f in frames if f["p"])
+          print("sidecar: schema", d["schemaVersion"], "frames", len(frames), "with a person", with_person, "device", d["device"], d["android"], "video", d["video"], "duration", d["durationSec"], "strokes", len(d["strokes"]), "gps points", len(d["gps"]), "device samples", len(d["device"]))
+          assert d["format"] == "roei-coach-live-sidecar" and d["schemaVersion"] == 2 and "clock" in d
+          assert d["video"]["fileName"].endswith(".mp4") and d["video"]["width"] == 1920 and d["video"]["height"] == 1080
+          assert d["model"] == "pose_landmarker_full"
+          # 4 s of video at 10 to 15 fps analysis (the governor goes to 10 fps on the slow simulator): 40 to 60 frames, nearly all with a pose
+          assert 25 <= len(frames) <= 250, len(frames)
+          assert with_person >= 0.8 * len(frames), (with_person, len(frames))
+          assert d["gps"] == [] and len(d["device"]) >= 1
+          pr = json.loads(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate,duration", "-of", "json", os.environ["LIVE_VIDEO"]]))
+          v = [s for s in pr["streams"] if s["codec_type"] == "video"][0]
+          print("video:", v)
+          assert v["codec_name"] == "h264" and v["width"] == 1920 and v["height"] == 1080
+          assert 3.0 <= float(v["duration"]) <= 40.0, v["duration"]
+          t = re.search(r"LIVE_TRACKING hasPerson=true .* framesDone=(\d+) dropped=(\d+) fps=(\d+) avgMs=([\d.]+) poseMs=([\d.]+) .*delegate=(\S+) model=(\S+)", log)
+          assert t, "no LIVE_TRACKING with a person"
+          print("live pose: frames done", t.group(1), "dropped", t.group(2), "analysis fps", t.group(3), "ms per frame", t.group(4), "pose ms", t.group(5), "delegate", t.group(6), "model", t.group(7))
+          assert t.group(7) == "pose_landmarker_full"
+          s = re.search(r"LIVE_SAVED name=(\S+) frames=(\d+) durationSec=([\d.]+) sessionId=(\d+)", log)
+          assert s, "the recording was not saved as a session"
+          assert re.search(r"LIVE_SESSIONS count=1 pending=1", log), "the session must be in the overview, not yet analysed"
+          a = re.search(r"LIVE_ANALYSED ok=true", log)
+          assert a, "the heavy analysis of the recording failed"
+          print("LIVE_CHECK ok")
           PY
       - name: Keep screenshots
         if: always()

@@ -14,7 +14,10 @@
     <key>LSRequiresIPhoneOS</key><true/>
     <key>UILaunchScreen</key><dict/>
     <key>UISupportedInterfaceOrientations</key>
-    <array><string>UIInterfaceOrientationPortrait</string></array>
+    <!-- landscape only for the live screen: the AppDelegate lets portrait through everywhere else (Sources/Orientation) -->
+    <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+    <key>NSCameraUsageDescription</key><string>Roei-coach gebruikt de camera om de roeier live te filmen en de slagfrequentie te bepalen.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Roei-coach neemt het geluid op bij de video van een live-opname. Zonder toestemming heeft de opname geen geluid.</string>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/> <!-- Compose Multiplatform requires this for smooth rendering on 120 Hz iPhones -->
     <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict>

@@ -10,10 +10,14 @@ import nl.roeicoach.core.TrailMode
  * The settings of the app in one place (on Android SharedPreferences "settings", on iOS NSUserDefaults; see [KeyValueStore]). These are only the default values for new analyses and
  * views; everything stays adjustable per analysis or per screen. The camera settings (lens, 4K, stabilisation, auto-zoom) stay with Live.
  */
-class AppSettings(private val store: KeyValueStore) {
+class AppSettings(
+    private val store: KeyValueStore,
+    /** Value of [useGpu] when the user never set it: off on Android, on on iOS (about twice as fast there, see docs/fase-9b-plan.md). A stored value always wins. */
+    defaultUseGpu: Boolean = false,
+) {
 
     /** Try the GPU for pose recognition (falling back to the CPU). Off by default. */
-    var useGpu by mutableStateOf(store.getBoolean(GPU, false))
+    var useGpu by mutableStateOf(store.getBoolean(GPU, defaultUseGpu))
         private set
     /** Default length of the rower in cm for new analyses; 0 = not set (the app then uses a default trunk size). */
     var heightCm by mutableIntStateOf(store.getInt(HEIGHT, 0))

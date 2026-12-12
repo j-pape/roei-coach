@@ -1,10 +1,7 @@
 package nl.roeicoach.live
 
+import nl.roeicoach.ui.fmt
 import nl.roeicoach.ui.str
-import android.content.Context
-import android.os.Build
-import nl.roeicoach.BuildConfig
-import java.util.Locale
 import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.info_app
 import nl.roeicoach.shared.resources.info_device
@@ -15,6 +12,7 @@ import nl.roeicoach.shared.resources.live_gps_weak
 import nl.roeicoach.shared.resources.live_info_camera
 import nl.roeicoach.shared.resources.live_info_copy
 import nl.roeicoach.shared.resources.live_info_device
+import nl.roeicoach.shared.resources.live_info_device_ios
 import nl.roeicoach.shared.resources.live_info_frames
 import nl.roeicoach.shared.resources.live_info_gps
 import nl.roeicoach.shared.resources.live_info_h_camera
@@ -35,17 +33,18 @@ import nl.roeicoach.shared.resources.live_level_soft
 
 /** Analysis info for the live mode, in the same style as that of the gallery (plain text, copyable) and with the same labels where possible. */
 object LiveInfo {
-    fun text(context: Context, vm: LiveViewModel): String {
+    fun text(vm: LiveViewModel): String {
         fun s(id: org.jetbrains.compose.resources.StringResource, vararg a: Any) = str(id, *a)
-        fun f1(x: Double) = "%.1f".format(Locale.US, x)
-        fun f0(x: Double) = "%.0f".format(Locale.US, x)
+        fun f1(x: Double) = fmt(x, 1)
+        fun f0(x: Double) = fmt(x, 0)
+        val di = vm.host.deviceInfo
         val e = vm.engine
         val st = e.stats
         val v = vm.view
         val out = ArrayList<String>()
         out.add(s(Res.string.info_h_app))
-        out.add(s(Res.string.info_app, BuildConfig.VERSION_NAME, BuildConfig.BUILD_TIME))
-        out.add(s(Res.string.info_device, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+        out.add(s(Res.string.info_app, di.appVersion, di.appBuild))
+        out.add(if (di.osApi != null) s(Res.string.info_device, di.manufacturer, di.model, di.osRelease, di.osApi) else s(Res.string.live_info_device_ios, di.manufacturer, di.model, di.osRelease))
         out.add(s(Res.string.live_info_h_camera))
         val caps = vm.caps
         val on = s(Res.string.live_info_on); val off = s(Res.string.live_info_off)
@@ -69,10 +68,10 @@ object LiveInfo {
         out.add(s(Res.string.info_h_result))
         out.add(s(Res.string.live_info_result, v?.strokeCount ?: 0, v?.spm?.let { f1(it) } ?: "-", nl.roeicoach.core.LiveRatio.format(v?.ratio)))
         vm.device.last()?.let { d ->
-            out.add(s(Res.string.live_info_device, d.batteryPct, vm.device.consumedMah()?.let { f1(it) } ?: "-", d.currentMa?.let { f0(it) } ?: "-", DeviceMonitor.thermalName(d.thermalStatus), d.thermalHeadroom?.let { "%.2f".format(Locale.US, it) } ?: "-", f0(d.tSec / 60)))
+            out.add(s(Res.string.live_info_device, d.batteryPct, vm.device.consumedMah()?.let { f1(it) } ?: "-", d.currentMa?.let { f0(it) } ?: "-", DeviceMonitor.thermalName(d.thermalStatus), d.thermalHeadroom?.let { fmt(it.toDouble(), 2) } ?: "-", f0(d.tSec / 60)))
         }
         val g = vm.gps
-        out.add(s(Res.string.live_info_gps, if (vm.gpsDenied) "geweigerd" else if (g.hasFix) "fix" else "geen fix", g.speedMps?.let { "%.2f".format(Locale.US, it) } ?: "-", if (g.weak) s(Res.string.live_gps_weak) else "ok"))
+        out.add(s(Res.string.live_info_gps, if (vm.gpsDenied) "geweigerd" else if (g.hasFix) "fix" else "geen fix", g.speedMps?.let { fmt(it.toDouble(), 2) } ?: "-", if (g.weak) s(Res.string.live_gps_weak) else "ok"))
         val r = vm.rec
         out.add(s(Res.string.live_info_rec, when (r) { is RecState.Recording -> "bezig"; is RecState.Saved -> "bewaard"; is RecState.Failed -> "mislukt"; RecState.Saving -> "bewaren"; RecState.Starting -> "starten"; RecState.Idle -> "-" }, (r as? RecState.Saved)?.frames ?: 0, (r as? RecState.Saved)?.let { if (it.durationSec > 0) f1(it.frames / it.durationSec) else "-" } ?: "-"))
         return out.joinToString("\n")

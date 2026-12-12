@@ -328,6 +328,7 @@
     <string name="live_title">Live</string>
     <string name="live_perm_title">Toestemmingen</string>
     <string name="live_perm_intro">Voor de live-stand heeft de app drie toestemmingen nodig:</string>
+    <string name="live_perm_intro_two">Voor de live-stand heeft de app twee toestemmingen nodig:</string>
     <string name="live_perm_camera">Camera: om de roeier te filmen en te analyseren (verplicht).</string>
     <string name="live_perm_mic">Microfoon: voor het geluid bij de opname (mag overgeslagen worden, de opname heeft dan geen geluid).</string>
     <string name="live_perm_location">Locatie: alleen terwijl de app open is, voor de snelheid en de split per 500 m (mag overgeslagen worden, er is dan geen split).</string>
@@ -350,6 +351,7 @@
     <string name="live_saved_later">Later</string>
     <string name="live_gps_weak">GPS zwak</string>
     <string name="live_gps_none">Geen GPS</string>
+    <string name="live_gps_later">GPS volgt in een volgende versie</string>
     <string name="live_gps_denied">Geen locatietoestemming: geen snelheid en split</string>
     <string name="live_record">Opnemen</string>
     <string name="live_record_stop">Stoppen</string>
@@ -381,6 +383,7 @@
     <string name="live_info_size">Roeiergrootte: romp mediaan %1$s px (zacht &lt; %2$s, hard &lt; %3$s), niveau %4$s</string>
     <string name="live_info_gps">GPS: %1$s, snelheid %2$s m/s, %3$s</string>
     <string name="live_info_device">Batterij %1$d%, verbruik sinds start %2$s mAh, stroom %3$s mA, thermisch %4$s (headroom %5$s), %6$s min bezig</string>
+    <string name="live_info_device_ios">Toestel %1$s %2$s, iOS %3$s</string>
     <string name="live_info_rec">Opname: %1$s, %2$s beelden meetdata (%3$s per s; alleen tijdens de opname, op de analyse-fps)</string>
     <string name="live_info_result">%1$d halen in deze sessie, laatste SPM %2$s, verhouding haal:recover %3$s</string>
     <string name="live_info_on">aan</string>

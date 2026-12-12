@@ -1,19 +1,8 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package nl.roeicoach.live
 
 import nl.roeicoach.ui.str
-import android.Manifest
-import android.app.Activity
-import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.SystemClock
-import android.provider.Settings
-import android.view.WindowManager
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,6 +43,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,11 +52,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -75,16 +64,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import nl.roeicoach.core.erg.ErgCapabilities
+import nl.roeicoach.erg.ErgViewModel
+import nl.roeicoach.ui.LocalPlatformActions
 import nl.roeicoach.ui.drawTarget
-import nl.roeicoach.erg.ErgLiveHooks
-import nl.roeicoach.erg.recordHooks
-import nl.roeicoach.erg.ErgOverlay
+import nl.roeicoach.ui.elapsedMs
+import nl.roeicoach.ui.fmt
 import nl.roeicoach.shared.resources.Res
 import nl.roeicoach.shared.resources.analysing_continue
 import nl.roeicoach.shared.resources.back
@@ -102,6 +89,7 @@ import nl.roeicoach.shared.resources.live_exit_msg
 import nl.roeicoach.shared.resources.live_exit_stop
 import nl.roeicoach.shared.resources.live_exit_title
 import nl.roeicoach.shared.resources.live_gps_denied
+import nl.roeicoach.shared.resources.live_gps_later
 import nl.roeicoach.shared.resources.live_gps_none
 import nl.roeicoach.shared.resources.live_gps_weak
 import nl.roeicoach.shared.resources.live_info_title
@@ -110,6 +98,7 @@ import nl.roeicoach.shared.resources.live_perm_camera
 import nl.roeicoach.shared.resources.live_perm_camera_denied
 import nl.roeicoach.shared.resources.live_perm_grant
 import nl.roeicoach.shared.resources.live_perm_intro
+import nl.roeicoach.shared.resources.live_perm_intro_two
 import nl.roeicoach.shared.resources.live_perm_location
 import nl.roeicoach.shared.resources.live_perm_mic
 import nl.roeicoach.shared.resources.live_perm_settings
@@ -144,76 +133,97 @@ private val WARN = Color(0xFFFFB300)
 private val BAD = Color(0xFFE53935)
 private val PANEL = Color(0x99000000)
 
-private fun granted(ctx: android.content.Context, p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+/** What the platform tells the screen about the permissions (camera, microphone and, for Live, location). */
+class LivePermissionState(
+    val cameraGranted: Boolean,
+    val locationGranted: Boolean,
+    /** The permission dialog has been shown at least once (then a refusal gets an explanation and a button to the settings). */
+    val asked: Boolean,
+    val request: () -> Unit,
+    val openSettings: () -> Unit,
+)
+
+/** The camera of one live screen: the source for the recording and the zoom, the picture and the binding to the lifecycle. */
+interface LiveCameraUi {
+    val source: CameraSource
+
+    /** The camera picture (Android: `PreviewView`, iOS: `AVCaptureVideoPreviewLayer` in a `UIKitView`). */
+    @Composable
+    fun Preview(modifier: Modifier)
+
+    /** Binds the camera as long as this is in the composition and again at a change of lens, 4K or stabilisation; releases it on leaving. */
+    @Composable
+    fun Bind(vm: LiveViewModel)
+}
+
+/** What differs per platform in the live screen (phase 9c-4). */
+interface LivePlatform {
+    /** While the screen is open: landscape, screen stays on. */
+    @Composable
+    fun ScreenEffects()
+
+    /** Locks the orientation during the recording (otherwise landscape with the sensor). */
+    @Composable
+    fun RecordingLock(recording: Boolean)
+
+    /** Camera and microphone (and location if `withLocation`) permissions. */
+    @Composable
+    fun rememberPermissions(withLocation: Boolean): LivePermissionState
+
+    /** GPS starts when the screen is visible and stops when it is not (Android: lifecycle START/STOP). */
+    @Composable
+    fun GpsLifecycle(vm: LiveViewModel, locationGranted: Boolean)
+
+    fun createCamera(vm: LiveViewModel): LiveCameraUi
+}
+
+/** The Ergometer mode on top of the live camera (Android only): the erg state, the HUD and what happens after the recording. */
+class LiveErgMode(
+    val vm: ErgViewModel,
+    val recordHooks: LiveRecordHooks,
+    val overlay: @Composable (live: LiveViewModel, camera: CameraSource) -> Unit,
+)
 
 /**
  * Live mode (simple since 0.8.0): camera image for aiming, the tempo (SPM) large, the split from GPS and optionally the stroke : recovery ratio; recording with sidecar.
  * No skeleton or other drawing: the extended analysis follows afterwards. After stopping, a dialog asks whether the recording is analysed now or later.
- * Landscape, screen stays on, camera is released on pause.
+ * Landscape, screen stays on, camera is released on pause. Common code since phase 9c-4; the camera, permissions and orientation come from the [LivePlatform].
  */
 @Composable
-fun LiveScreen(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks? = null, onAnalyse: (Long) -> Unit = {}) {
-    val ctx = LocalContext.current
-    val activity = ctx as? Activity
+fun LiveScreen(vm: LiveViewModel, platform: LivePlatform, onBack: () -> Unit, erg: LiveErgMode? = null, onAnalyse: (Long) -> Unit = {}) {
     BackHandler { onBack() }
+    // landscape as the main orientation, screen on during live
+    platform.ScreenEffects()
     DisposableEffect(Unit) {
-        // landscape as the main orientation, screen on during live
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         vm.enter()
-        onDispose {
-            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        onDispose { }
     }
-    if (vm.replay) { LiveContent(vm, onBack, erg, onAnalyse); return }
-    var cameraOk by remember { mutableStateOf(granted(ctx, Manifest.permission.CAMERA)) }
-    var asked by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        cameraOk = granted(ctx, Manifest.permission.CAMERA)
-        asked = true
-    }
-    if (!cameraOk) {
-        PermissionScreen(asked, onGrant = {
-            // Ergometer mode: no GPS, so do not ask for location either
-            launcher.launch(
-                if (erg != null) arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-                else arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-            )
-        }, onBack = onBack)
+    if (vm.replay) { LiveContent(vm, platform, onBack, erg, onAnalyse); return }
+    // Ergometer mode: no GPS, so do not ask for location either
+    val perm = platform.rememberPermissions(withLocation = erg == null)
+    if (!perm.cameraGranted) {
+        PermissionScreen(perm, withLocation = vm.host.gpsAvailable, onBack = onBack)
         return
     }
-    // location can be requested separately if the rest has already been granted (the first time together with the rest)
-    val locGranted = granted(ctx, Manifest.permission.ACCESS_FINE_LOCATION) || granted(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)
-    val owner = LocalLifecycleOwner.current
     // Ergometer mode: GPS is off (the split comes from the device)
-    if (erg == null) DisposableEffect(owner, locGranted) {
-        val obs = LifecycleEventObserver { _, e ->
-            if (e == Lifecycle.Event.ON_START) vm.startGps(locGranted)
-            if (e == Lifecycle.Event.ON_STOP) vm.stopGps()
-        }
-        owner.lifecycle.addObserver(obs)
-        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) vm.startGps(locGranted)
-        onDispose { owner.lifecycle.removeObserver(obs); vm.stopGps() }
-    }
+    if (erg == null) platform.GpsLifecycle(vm, perm.locationGranted)
     if (erg == null) LaunchedEffect(Unit) { while (true) { delay(1000); vm.tickGps() } }
-    LiveContent(vm, onBack, erg, onAnalyse)
+    LiveContent(vm, platform, onBack, erg, onAnalyse)
 }
 
 @Composable
-private fun PermissionScreen(asked: Boolean, onGrant: () -> Unit, onBack: () -> Unit) {
-    val ctx = LocalContext.current
+private fun PermissionScreen(perm: LivePermissionState, withLocation: Boolean, onBack: () -> Unit) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(24.dp)) {
         Column(Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(Res.string.live_perm_title), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(Res.string.live_perm_intro))
+            Text(stringResource(if (withLocation) Res.string.live_perm_intro else Res.string.live_perm_intro_two))
             Text("• " + stringResource(Res.string.live_perm_camera))
             Text("• " + stringResource(Res.string.live_perm_mic))
-            Text("• " + stringResource(Res.string.live_perm_location))
-            if (asked) Text(stringResource(Res.string.live_perm_camera_denied), color = BAD)
+            if (withLocation) Text("• " + stringResource(Res.string.live_perm_location))
+            if (perm.asked) Text(stringResource(Res.string.live_perm_camera_denied), color = BAD)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onGrant) { Text(stringResource(Res.string.live_perm_grant)) }
-                if (asked) OutlinedButton(onClick = { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }) { Text(stringResource(Res.string.live_perm_settings)) }
+                Button(onClick = perm.request) { Text(stringResource(Res.string.live_perm_grant)) }
+                if (perm.asked) OutlinedButton(onClick = perm.openSettings) { Text(stringResource(Res.string.live_perm_settings)) }
                 OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
             }
         }
@@ -221,12 +231,9 @@ private fun PermissionScreen(asked: Boolean, onGrant: () -> Unit, onBack: () -> 
 }
 
 @Composable
-private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks?, onAnalyse: (Long) -> Unit) {
-    val ctx = LocalContext.current
-    val owner = LocalLifecycleOwner.current
-    val activity = ctx as? Activity
-    val previewView = remember { PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER; implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
-    val camera = remember { LiveCamera(ctx.applicationContext, vm.engine) }
+private fun LiveContent(vm: LiveViewModel, platform: LivePlatform, onBack: () -> Unit, erg: LiveErgMode?, onAnalyse: (Long) -> Unit) {
+    val cameraUi = remember { platform.createCamera(vm) }
+    val camera = cameraUi.source
     val replay = vm.replay
     var showSettings by remember { mutableStateOf(false) }
     val recording = vm.rec is RecState.Recording || vm.rec is RecState.Saving || vm.rec is RecState.Starting
@@ -240,39 +247,21 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
 
     // Ergometer mode: the recording also saves the erg log under the same name
     DisposableEffect(erg) {
-        vm.recorder.hooks = erg?.vm?.recordHooks
+        vm.recorder.hooks = erg?.recordHooks
         onDispose { vm.recorder.hooks = null }
     }
     // bind the camera and release it on pause/reconfigure
-    DisposableEffect(owner, vm.lensId, vm.record4k, vm.stabilization, replay) {
-        if (replay) return@DisposableEffect onDispose { }
-        vm.cameraError = null
-        camera.bind(
-            owner, previewView, LiveCamera.Config(vm.lensId, vm.record4k, vm.stabilization),
-            onBound = { caps ->
-                vm.caps = caps
-                vm.displayRotationText = (camera.displayRotation * 90).toString()
-                vm.zoomSetter = { z -> camera.setZoom(z) }
-                camera.zoomState()?.observe(owner) { z -> vm.onZoomChanged(z.zoomRatio) }
-            },
-            onError = { vm.cameraError = it.message ?: it.javaClass.simpleName },
-        )
-        onDispose { camera.release(); vm.zoomSetter = null }
-    }
+    if (!replay) cameraUi.Bind(vm)
     // lock the orientation during the recording; afterwards landscape with sensor again
-    DisposableEffect(recording) {
-        if (recording) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
-        else activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        onDispose { }
-    }
+    platform.RecordingLock(recording)
     var boxSize by remember { mutableStateOf(IntSize(1, 1)) }
-    val ergCaps by (erg?.vm?.capabilities ?: kotlinx.coroutines.flow.MutableStateFlow<nl.roeicoach.core.erg.ErgCapabilities?>(null)).collectAsState()
+    val ergCaps by (erg?.vm?.capabilities ?: MutableStateFlow<ErgCapabilities?>(null)).collectAsState()
     val view = vm.view
     var tick by remember { mutableStateOf(0L) }
-    LaunchedEffect(recording) { while (recording) { delay(500); tick = SystemClock.elapsedRealtime() } }
+    LaunchedEffect(recording) { while (recording) { delay(500); tick = elapsedMs() } }
     // Ergometer mode: refresh the search markers (the engine has no compose state for them)
     var ergTick by remember { mutableStateOf(0L) }
-    if (erg != null) LaunchedEffect(Unit) { while (true) { delay(400); ergTick = SystemClock.elapsedRealtime() } }
+    if (erg != null) LaunchedEffect(Unit) { while (true) { delay(400); ergTick = elapsedMs() } }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Box(
@@ -286,7 +275,7 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
                     }
                 },
         ) {
-            if (replay) vm.replayFrame?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) } else AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+            if (replay) vm.replayFrame?.let { Image(it, null, Modifier.fillMaxSize()) } else cameraUi.Preview(Modifier.fillMaxSize())
             Canvas(Modifier.fillMaxSize()) {
                 val v = view
                 if (v != null && vm.rowerTap != null) v.roi?.let {
@@ -301,8 +290,8 @@ private fun LiveContent(vm: LiveViewModel, onBack: () -> Unit, erg: ErgLiveHooks
             }
         }
         Hud(vm, tick, showGps = erg == null, autoMode = erg != null, showVideoSpm = !(erg != null && ergCaps?.strokeRate == true))
-        if (erg != null) ErgOverlay(erg, vm, camera)
-        Controls(vm, camera, previewView, tryBack, onSettings = { showSettings = true }, Modifier.align(Alignment.CenterEnd), onRecordTap = erg?.let { h -> { h.vm.onRecordButton() } })
+        if (erg != null) erg.overlay(vm, camera)
+        Controls(vm, camera, tryBack, onSettings = { showSettings = true }, Modifier.align(Alignment.CenterEnd), onRecordTap = erg?.let { h -> { h.vm.onRecordButton() } })
         vm.cameraError?.let { Text(stringResource(Res.string.live_camera_error, it), color = BAD, modifier = Modifier.align(Alignment.Center).background(PANEL).padding(8.dp)) }
     }
     if (confirmExit) AlertDialog(
@@ -341,13 +330,14 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
     val g = vm.gps
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
         // top left: tempo (video), large; hidden in the Ergometer mode as soon as the ergometer itself supplies the tempo
-        if (showVideoSpm) HudSpm(if (v == null || v.lost) "--" else v.spm?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
+        if (showVideoSpm) HudSpm(if (v == null || v.lost) "--" else v.spm?.let { fmt(it, 0) } ?: "--") {
             // stroke : recovery ratio; only with catch/finish at the blade ([LiveParams.showRatio])
-            if (LiveParams.showRatio(nl.roeicoach.ui.AppSettings.get(LocalContext.current).eventDefinition)) RatioLine(nl.roeicoach.core.LiveRatio.format(if (v == null || v.lost) null else v.ratio), null)
+            if (LiveParams.showRatio(vm.settings.eventDefinition)) RatioLine(nl.roeicoach.core.LiveRatio.format(if (v == null || v.lost) null else v.ratio), null)
         }
         // top right: split (GPS), large
         if (showGps) HudSplit(g.splitSec?.let { GpsMath.formatSplit(it) } ?: "—", warn = g.weak) {
             when {
+                !vm.host.gpsAvailable -> Text(stringResource(Res.string.live_gps_later), color = WARN, fontSize = 12.sp)
                 vm.gpsDenied -> Text(stringResource(Res.string.live_gps_denied), color = WARN, fontSize = 12.sp)
                 !g.hasFix -> Text(stringResource(Res.string.live_gps_none), color = WARN, fontSize = 13.sp)
                 g.weak -> Text(stringResource(Res.string.live_gps_weak), color = WARN, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -357,10 +347,10 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
         Column(Modifier.align(Alignment.TopCenter), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val rec = vm.rec
             if (rec is RecState.Recording) {
-                val sec = ((SystemClock.elapsedRealtime() - rec.startMs) / 1000).coerceAtLeast(0)
+                val sec = ((elapsedMs() - rec.startMs) / 1000).coerceAtLeast(0)
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.background(PANEL, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 3.dp)) {
                     Box(Modifier.size(12.dp).background(BAD, CircleShape))
-                    Text(" REC %d:%02d".format(sec / 60, sec % 60) + (if (tick < 0) "" else ""), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(" REC ${sec / 60}:${(sec % 60).toString().padStart(2, '0')}" + (if (tick < 0) "" else ""), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
             when {
@@ -383,8 +373,8 @@ private fun Hud(vm: LiveViewModel, tick: Long, showGps: Boolean = true, autoMode
         if (vm.showDebug && v != null) {
             val st = vm.engine.stats
             Text(
-                "%.0f fps · %.0f ms · pose %.0f · %.0f px · drop %d".format(java.util.Locale.US, v.analysisFps, v.avgMs, st.poseMs, v.torsoPx, st.framesDropped) +
-                    (vm.device.last()?.let { d -> " · acc %d%% %s mAh · therm %s".format(java.util.Locale.US, d.batteryPct, vm.device.consumedMah()?.let { "%.0f".format(it) } ?: "-", DeviceMonitor.thermalName(d.thermalStatus)) } ?: ""),
+                "${fmt(v.analysisFps, 0)} fps · ${fmt(v.avgMs, 0)} ms · pose ${fmt(st.poseMs, 0)} · ${fmt(v.torsoPx, 0)} px · drop ${st.framesDropped}" +
+                    (vm.device.last()?.let { d -> " · acc ${d.batteryPct}% ${vm.device.consumedMah()?.let { fmt(it, 0) } ?: "-"} mAh · therm ${DeviceMonitor.thermalName(d.thermalStatus)}" } ?: ""),
                 color = Color(0xFFB0BEC5), fontSize = 10.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 76.dp).widthIn(max = 420.dp).background(PANEL).padding(2.dp),
             )
         }
@@ -431,7 +421,7 @@ private fun Banner(text: String, color: Color) {
 }
 
 @Composable
-private fun Controls(vm: LiveViewModel, camera: LiveCamera, previewView: PreviewView, onBack: () -> Unit, onSettings: () -> Unit, modifier: Modifier, onRecordTap: (() -> Unit)? = null) {
+private fun Controls(vm: LiveViewModel, camera: CameraSource, onBack: () -> Unit, onSettings: () -> Unit, modifier: Modifier, onRecordTap: (() -> Unit)? = null) {
     val rec = vm.rec
     val recording = rec is RecState.Recording
     Column(modifier.safeDrawingPadding().padding(end = 6.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -442,7 +432,7 @@ private fun Controls(vm: LiveViewModel, camera: LiveCamera, previewView: Preview
             val presets = listOf(0.5f, 1f, 2f, 3f, 5f, 10f).filter { it >= caps.minZoom - 0.01f && it <= caps.maxZoom + 0.01f }
             for (z in presets.take(4)) {
                 val sel = kotlin.math.abs(vm.zoom - z) < 0.15f
-                SmallBtn((if (z < 1f) "0,5" else "%.0f".format(z)) + "×", stringResource(Res.string.live_cd_zoom, if (z < 1f) "0,5" else "%.0f".format(z)), { camera.setZoom(z) }, sel)
+                SmallBtn((if (z < 1f) "0,5" else fmt(z.toDouble(), 0)) + "×", stringResource(Res.string.live_cd_zoom, if (z < 1f) "0,5" else fmt(z.toDouble(), 0)), { camera.setZoom(z) }, sel)
             }
         }
         // record button
@@ -468,8 +458,8 @@ private fun SmallBtn(label: String, description: String, onClick: () -> Unit, se
 
 @Composable
 private fun SettingsDialog(vm: LiveViewModel, recording: Boolean, onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    val info = remember { LiveInfo.text(ctx, vm) }
+    val actions = LocalPlatformActions.current
+    val info = remember { LiveInfo.text(vm) }
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(Res.string.live_close)) } },
@@ -492,9 +482,8 @@ private fun SettingsDialog(vm: LiveViewModel, recording: Boolean, onClose: () ->
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.live_info_title), style = MaterialTheme.typography.titleSmall)
                     TextButton(onClick = {
-                        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        cm.setPrimaryClip(android.content.ClipData.newPlainText("analyse-info", info))
-                        android.widget.Toast.makeText(ctx, str(Res.string.info_copied), android.widget.Toast.LENGTH_SHORT).show()
+                        actions.copyText("analyse-info", info)
+                        actions.toast(str(Res.string.info_copied))
                     }) { Text(stringResource(Res.string.info_copy)) }
                 }
                 Text(info, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = FontFamily.Monospace)

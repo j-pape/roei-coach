@@ -17,6 +17,8 @@ import nl.roeicoach.erg.ErgViewModel
 import nl.roeicoach.gallery.DebugAutoRun
 import nl.roeicoach.gallery.ExoVideoPlayer
 import nl.roeicoach.gallery.GalleryViewModel
+import nl.roeicoach.live.AndroidLiveHost
+import nl.roeicoach.live.AndroidLivePlatform
 import nl.roeicoach.live.LiveScreen
 import nl.roeicoach.live.LiveViewModel
 import nl.roeicoach.sessions.SessionsDebug
@@ -42,7 +44,8 @@ private inline fun <reified T : ViewModel> ComponentActivity.vm(crossinline make
 
 class MainActivity : ComponentActivity() {
     private val gallery: GalleryViewModel by vm { GalleryViewModel(application) }
-    private val live: LiveViewModel by viewModels()
+    private val live: LiveViewModel by vm { LiveViewModel(AndroidLiveHost(application), AppSettings.get(application)) }
+    private val livePlatform by lazy { AndroidLivePlatform(this) }
     private val sessions: SessionsViewModel by vm { SessionsViewModel(application) }
     private val erg: ErgViewModel by vm { ErgViewModel(application) }
 
@@ -64,11 +67,11 @@ class MainActivity : ComponentActivity() {
                         bluetooth = { onResult -> rememberAndroidBluetoothAccess(onResult) },
                         slots = NavSlots(
                             liveOpen = live.liveOpen,
-                            live = { onAnalyse -> LiveScreen(live, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; onAnalyse(id) }) },
+                            live = { onAnalyse -> LiveScreen(live, livePlatform, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; onAnalyse(id) }) },
                             onLive = { live.liveOpen = true },
                             drone = { s, player, onClose -> DroneScreen(s, (player as ExoVideoPlayer).exo, onClose = onClose, vm = gallery) },
                             ergCamera = { onBack, onAnalysis ->
-                                LiveScreen(live, onBack = { live.exit(); onBack() }, erg = ErgLiveHooks(erg, onAnalysis = { id -> live.exit(); onAnalysis(id) }))
+                                LiveScreen(live, livePlatform, onBack = { live.exit(); onBack() }, erg = ErgLiveHooks(erg, onAnalysis = { id -> live.exit(); onAnalysis(id) }).asLiveMode())
                             },
                             ergDebug = if (debuggable) ({ onBack -> ErgDebugScreen(erg, onBack = onBack) }) else null,
                             onOpenUrl = ::openUrl,

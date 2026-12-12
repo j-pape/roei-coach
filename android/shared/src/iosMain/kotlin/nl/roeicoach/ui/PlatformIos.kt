@@ -17,6 +17,6 @@ class UserDefaultsStore(private val defaults: NSUserDefaults = NSUserDefaults.st
     override fun putString(key: String, value: String) = defaults.setObject(value, forKey = key)
 }
 
-private val instance: AppSettings by lazy { AppSettings(UserDefaultsStore()) }
+private val instance: AppSettings by lazy { AppSettings(UserDefaultsStore(), defaultUseGpu = true) }
 
 internal actual fun sharedAppSettings(context: PlatformContext): AppSettings = instance
