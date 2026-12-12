@@ -12,6 +12,8 @@ struct RoeiCoachApp: App {
     private let version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
     init() {
+        // first of all: no outbound networking, also not from the MediaPipe library (see Network/NetworkBlock.swift)
+        NetworkBlock.install()
         // the bridge: hand the Swift implementation of the pose detector (MediaPipe) to Kotlin
         PoseBridge.shared.factory = SwiftPoseBackendFactory()
         OrientationBridge.shared.backend = SwiftOrientationBackend()

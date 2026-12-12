@@ -1,0 +1,165 @@
+# App Store screenshots (6.9 inch, 1320x2868) and a privacy audit of the built app (phase 9e).
+# Also the network gate: the app must make no outbound connection and no DNS lookup (scripts/network-gate.sh), with a self-test that proves the gate detects traffic.
+# Builds the app for the simulator (Release), shows the screens with the generated demo data (`-demo YES`: a stick figure, no real footage) on an iPhone Pro Max
+# simulator and keeps them as an artifact (`ios-store-screenshots`). Also lists which privacy manifests and "required reason" API symbols the built app contains.
+# No secrets, no upload: the owner puts the screenshots in App Store Connect by hand (docs/app-store/checklist.md).
+name: ios-screenshots
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/ios-screenshots.yml"
+      - "iosApp/**"
+      - "android/shared/src/iosMain/**"
+
+concurrency:
+  group: ios-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Store screenshots and privacy audit
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: konan-${{ runner.os }}-
+      - name: Fetch the pose models (SHA-256 verified) and the test videos for the network check
+        working-directory: iosApp
+        run: |
+          brew install ffmpeg
+          ./scripts/fetch-models.sh
+          ./scripts/fetch-test-assets.sh
+      - name: Install XcodeGen and generate the Xcode project
+        working-directory: iosApp
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build the app for the simulator (Release)
+        working-directory: iosApp
+        run: |
+          set -o pipefail
+          # the same version as the TestFlight build (shown on the start screen)
+          VERSION=$(sed -n 's/^ *versionName = "\([0-9][0-9.]*\)".*/\1/p' ../android/app/build.gradle.kts | head -n 1)
+          echo "Version $VERSION"
+          mkdir -p build
+          xcodebuild -project RoeiCoach.xcodeproj -scheme RoeiCoach -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$VERSION" build | tee build/xcodebuild.log | tail -n 40
+      - name: Privacy audit (manifests and required-reason API symbols in the built app)
+        working-directory: iosApp
+        run: |
+          APP=build/Build/Products/Release-iphonesimulator/RoeiCoach.app
+          mkdir -p ../audit
+          {
+            echo "== Privacy manifests inside the app"
+            find "$APP" -name PrivacyInfo.xcprivacy | sort
+            echo
+            echo "== Info.plist"
+            plutil -p "$APP/Info.plist" | grep -E "UIDeviceFamily|MinimumOSVersion|UISupportedInterfaceOrientations|Usage|ITSAppUses|UIRequiredDeviceCapabilities" || true
+            echo
+            echo "== Required-reason API symbols (undefined symbols per Mach-O file; the symbols of statically linked libraries show up in the file they are linked into)"
+            for f in "$APP/RoeiCoach" $(find "$APP" -path '*.framework/*' -type f ! -name '*.plist' ! -name '*.xcprivacy' ! -name '*.h' ! -name '*.modulemap' ! -name '*.car' ! -name '*.nib' ! -name '*.png' | head -50); do
+              file "$f" | grep -q "Mach-O" || continue
+              echo "-- $f"
+              xcrun nm -u "$f" 2>/dev/null | grep -E "^ *_(stat|fstat|lstat|fstatat|stat64|fstat64|lstat64|getattrlist|fgetattrlist|getattrlistat|getattrlistbulk|setattrlist|mach_absolute_time|mach_continuous_time|clock_gettime_nsec_np|statfs|fstatfs|statvfs|fstatvfs|statfs64|fstatfs64)$|systemUptime|NSUserDefaults|NSFileSystemFreeSize|NSFileSystemSize|volumeAvailableCapacity|NSFileCreationDate|NSFileModificationDate|CACurrentMediaTime|activeInputModes|NSURLContentModificationDateKey|NSURLCreationDateKey|NSURLVolume" | sort -u || true
+            done
+            echo
+            echo "== Network-capable symbols (expected: none that we use)"
+            for f in "$APP/RoeiCoach" $(find "$APP/Frameworks" -maxdepth 2 -type f -perm -u+x | head -20); do
+              file "$f" | grep -q "Mach-O" || continue
+              echo "-- $f"
+              xcrun nm -u "$f" 2>/dev/null | grep -E "NSURLSession|NSURLConnection|CFNetwork|_getaddrinfo|_connect$|WKWebView|_nw_connection" | sort -u || true
+            done
+          } | tee ../audit/privacy-audit.txt
+      - name: Create an iPhone Pro Max simulator (6.9 inch) and boot it
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.isAvailable and .platform == "iOS")] | sort_by(.version) | last | .identifier')
+          TYPE=$(xcrun simctl list devicetypes -j | jq -r '[.devicetypes[] | select(.name | test("^iPhone 1[6-9] Pro Max$"))] | sort_by(.name) | last | .identifier')
+          echo "Runtime: $RUNTIME, device type: $TYPE"
+          [ -n "$RUNTIME" ] && [ "$RUNTIME" != "null" ] && [ -n "$TYPE" ] && [ "$TYPE" != "null" ]
+          UDID=$(xcrun simctl create store-shots "$TYPE" "$RUNTIME")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          # a clean status bar: 9:41, full battery and signal
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName ""
+          xcrun simctl install "$UDID" iosApp/build/Build/Products/Release-iphonesimulator/RoeiCoach.app
+      - name: Take the screenshots
+        working-directory: iosApp
+        run: |
+          mkdir -p ../store-screenshots/raw ../store-screenshots/6.9-inch ../store-screenshots/logs
+          running() { xcrun simctl spawn "$UDID" launchctl list | grep "UIKitApplication:nl.roeicoach" | grep -qvE '^-'; }
+          # Each screen: restart the app with `-screen <name>`, wait for DEMO_READY (fake data), let it draw, take the screenshot, check that the app still runs.
+          shot() { # file name, arguments
+            name="$1"; shift
+            xcrun simctl terminate "$UDID" nl.roeicoach || true
+            sleep 2
+            xcrun simctl launch --console "$UDID" nl.roeicoach "$@" > "../store-screenshots/logs/$name.log" 2>&1 &
+            for i in $(seq 1 90); do running && break; sleep 1; done
+            case "$*" in *-demo*) for i in $(seq 1 300); do grep -q DEMO_READY "../store-screenshots/logs/$name.log" && break; sleep 1; done;; esac
+            sleep 15
+            xcrun simctl io "$UDID" screenshot "../store-screenshots/raw/$name.png"
+            running || { echo "The app is not running at '$name'"; cat "../store-screenshots/logs/$name.log"; exit 1; }
+            if grep -qiE "Uncaught Kotlin exception|Fatal error" "../store-screenshots/logs/$name.log"; then cat "../store-screenshots/logs/$name.log"; exit 1; fi
+          }
+          # the six screens for the store, in order, then a few extra candidates
+          shot 01-start
+          shot 02-analyses -screen sessions -demo YES
+          shot 03-kerngetallen -screen report -demo YES
+          shot 04-ploeg -screen crew -demo YES
+          shot 05-speler -screen player -demo YES
+          shot 06-ergometer -screen erg -demo YES
+          shot x-erg-rapport -screen report-erg -demo YES
+          shot x-hulp -screen help
+          shot x-instellingen -screen settings
+          # App Store Connect wants 1320x2868 (6.9 inch) without transparency: the simulator screenshot is a PNG with an alpha channel, so convert to JPEG (flat)
+          for f in ../store-screenshots/raw/*.png; do
+            b="$(basename "$f" .png)"
+            sips -s format jpeg -s formatOptions 100 "$f" --out "../store-screenshots/6.9-inch/$b.jpeg" > /dev/null
+          done
+          for f in ../store-screenshots/6.9-inch/*.jpeg; do
+            w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}'); h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}')
+            echo "$f: ${w}x${h}"
+            [ "$w" = 1320 ] && [ "$h" = 2868 ] || { echo "Wrong size (expected 1320x2868)"; exit 1; }
+          done
+      - name: "Network gate: the app makes no connection and no DNS lookup (video analysis, live camera, demo ergometer)"
+        working-directory: iosApp
+        run: ./scripts/network-gate.sh "$UDID" ../audit/network-gate
+      - name: "Network gate self-test: without the block the gate must detect MediaPipe's logging traffic"
+        # `-nonetblock YES` skips the NetworkBlock of the app. This shows that the gate above is sensitive: here it must FAIL (exit code not 0).
+        working-directory: iosApp
+        run: |
+          if ./scripts/network-gate.sh "$UDID" ../audit/network-gate-selftest -nonetblock YES; then
+            echo "SELFTEST_FAIL: the gate did not detect any traffic although the block was off"
+            exit 1
+          fi
+          echo "SELFTEST_OK: the gate detected the traffic of the app without the block"
+      - name: Keep screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-store-screenshots
+          path: |
+            store-screenshots/6.9-inch/
+            store-screenshots/logs/
+            audit/
+          if-no-files-found: warn
