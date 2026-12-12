@@ -869,4 +869,110 @@
     <string name="erg_seg_legs">de benen</string>
     <string name="erg_seg_trunk">de rug</string>
     <string name="erg_seg_arms">de armen</string>
+    <!-- Crew analysis texts (CrewTexts) and the crew sections of the PDF report (ReportPdf), moved from the code in 9c-3 -->
+    <string name="crewt_label">lichaam/handvat-timing (geen bladmeting)</string>
+    <string name="crewt_not_assessable">niet te beoordelen vanaf deze kant</string>
+    <string name="crewt_far_less_sure">(minder zeker: alleen heup en romp)</string>
+    <string name="crewt_far_only_body">alleen heup en romp</string>
+    <string name="crewt_no_comparison">geen vergelijking: enige roeier aan deze kant</string>
+    <string name="crewt_median_unavailable">Ploeggemiddelde pas vanaf 3 roeiers aan deze kant.</string>
+    <string name="crewt_group_note">Boordroeien: de gelijkheid van de timing wordt alleen binnen een groep bepaald (roeiers met de riem aan dezelfde kant), t.o.v. de achterste plaats van die groep. Er is geen vergelijking tussen de groepen.</string>
+    <string name="crewt_far_note">Riem aan de van de camera afgekeerde kant: de zichtbare arm reikt over het lichaam naar het handvat, dus de pols en alles op basis van de arm (handvat, armen, segmenten, O-diagram, web, plaatsing en uitdraai) zijn niet te beoordelen vanaf deze kant. De timing gebruikt alleen heup en romp en een uitspraak is hoogstens "mogelijk".</string>
+    <string name="crewt_outlier">slag wijkt af van de rest</string>
+    <string name="crewt_outlier_median">slag wijkt af van de rest (t.o.v. het ploeggemiddelde)</string>
+    <string name="crewt_segment_label">lichaam-timing (geen bladmeting)</string>
+    <string name="crewt_segment_title">Lichaam-timing per segment t.o.v. de slag (ms)</string>
+    <string name="crewt_segment_hint">Per haal en plaats: start en piek van benen, rug en armen, later (+) of eerder (-) dan bij de slag. Per haal nooit stellig; de tabel is de mediaan over de betrouwbare halen met de marges: binnen 60 ms = binnen de meetmarge, daarboven "mogelijk". Benen = heup t.o.v. de eigen bootreferentie van de plaats.</string>
+    <string name="crewt_segment_legend">Groen = binnen de meetmarge (&lt; 60 ms), oranje met ? = mogelijk (nog niet zeker), — = te weinig betrouwbare halen (minder dan 5). Stippen per haal: grijs = binnen 50 ms, gekleurd = mogelijk.</string>
+    <string name="crewt_sweep_hint">Boordroeien: kies per plaats de kant van de riem (standaard afwisselend, de slag op bakboord). Tik op een plaats om de kant te wisselen.</string>
+    <string name="crewt_sweep_appendix">Boordroeien: de roeiers worden in twee groepen verdeeld naar de kant van de riem (bakboord en stuurboord, dus bij de standaardverdeling de even en de oneven plaatsen). De gelijkheid van de timing (catch, finish en consistentie) wordt alleen binnen een groep bepaald, t.o.v. de achterste plaats van die groep (voor de ene groep de slag, voor de andere de plaats ervoor); er is geen vergelijking tussen de groepen. Het ploeggemiddelde (mediaan) bestaat alleen vanaf drie roeiers in een groep; een groep van één roeier heeft geen vergelijking. De camera ziet één kant van de boot (altijd de bakboordzijde als de spiegel rechts in beeld staat, anders stuurboord, afgeleid uit de richting van de voeten van de slag). Bij een roeier met de riem aan de kant die van de camera af kijkt reikt de zichtbare arm over het lichaam naar het handvat; de pols (en alles wat op de arm gebaseerd is) kan daardoor een eigen fase hebben die niet de timing van de roeier is. Voor die groep gebruikt de timing alleen heup en romp, is een uitspraak hoogstens "mogelijk" (met minder signalen is de onzekerheid groter en de controle met het keerpunt gebruikt dan alleen de heup), en staat er voor segmenten, O-diagram, web, handvat- en armgetallen en plaatsings- en uitdraaitijd "niet te beoordelen vanaf deze kant". Dit is een hypothese uit de geometrie: er is geen opname met bekende bladtiming van een boordboot om het te valideren.</string>
+    <string name="crewt_appendix_why">De app ziet het lichaam en de handen, niet de bladen. Een vast verschil kleiner dan ca. 0,1 seconde kan evengoed een verschil zijn in hoe iemand het blad laat vallen of ophaalt als een verschil in timing, en met alleen video van opzij is dat niet uit elkaar te halen. Op de testopname (twee roeiers) week de timing van het lichaam ca. 55 ms af van wat de coach aan de bladen zag, en het teken kon zelfs omslaan. Daarom geldt: per haal nooit een stellige uitspraak (hooguit "mogelijk"); voor de hele sessie pas een stellige uitspraak vanaf 100 ms, bij minstens 5 betrouwbare halen, een interval dat 0 uitsluit en een controle op een tweede manier (keerpunten) die dezelfde kant op wijst. Onder 60 ms staat er "binnen de meetmarge". Dit is één opname; de grenzen zijn voorlopig.</string>
+    <string name="crewt_appendix_method">Methode: de halen worden één keer op de slagroeier bepaald. Per haal wordt het verloop van heup, handvat en romp van elke andere roeier met dat van de slag vergeleken (kruiscorrelatie in een venster van 0,8 s rond het keerpunt, met een parabool door de top voor een nauwkeurigheid onder één beeld). Beide roeiers staan in dezelfde beelden, dus de vertraging van de haaldetectie (ca. 0,3 s) valt in het verschil weg. Alle plaatsen delen één bootreferentie (het romp-volgen van de slag): de boot is stijf en die referentie is een verplaatsing, geen positie, dus een eigen voetpunt per plaats voegt niets toe. Een haal waarin een plaats minder dan 90% van de beelden is gevolgd krijgt voor die plaats geen uitspraak; is de slag zelf onzeker, dan geldt dat voor alle plaatsen.</string>
+    <string name="crewt_title_stroke">%1$d (slag)</string>
+    <string name="crewt_title_bow">%1$d (boeg)</string>
+    <string name="crewt_short_stroke">%1$d slag</string>
+    <string name="crewt_short_bow">%1$d boeg</string>
+    <string name="crewt_group_title">%1$s: slag = plaats %2$d</string>
+    <string name="crewt_side_after">%1$s ms na de slag</string>
+    <string name="crewt_side_before">%1$s ms voor de slag</string>
+    <string name="crewt_late_behind">achter</string>
+    <string name="crewt_late_ahead">voor</string>
+    <string name="crewt_event_few">%1$s: te weinig betrouwbare halen voor een uitspraak</string>
+    <string name="crewt_event_within">%1$s gemiddeld %2$s — binnen de meetmarge</string>
+    <string name="crewt_event_possible">%1$s: mogelijk ca. %2$s ms %3$s (nog niet zeker)</string>
+    <string name="crewt_event_varies">%1$s: mogelijk ca. %2$s ms %3$s (de timing wisselt per haal: nog niet zeker)</string>
+    <string name="crewt_event_statement">zit gemiddeld ca. %1$s ms %2$s (%3$s)</string>
+    <string name="crewt_verdict_uncertain">onzeker: te weinig betrouwbare halen of de timing wisselt te sterk</string>
+    <string name="crewt_verdict_within">binnen de meetmarge</string>
+    <string name="crewt_verdict_possible">mogelijk een verschil (nog niet zeker)</string>
+    <string name="crewt_verdict_statement">duidelijk verschil in timing</string>
+    <string name="crewt_consistency_few">Consistentie: te weinig halen</string>
+    <string name="crewt_consistency_spread">catch %1$d ms (grens 40), finish %2$d ms (grens 50)</string>
+    <string name="crewt_consistency_stable">Timing per haal stabiel: spreiding %1$s</string>
+    <string name="crewt_consistency_varies">Timing per haal wisselt sterk: spreiding %1$s</string>
+    <string name="crewt_coverage_line">%1$s: %2$d% van de video gevolgd</string>
+    <string name="crewt_coverage_short">Gevolgd: %1$d% van de video</string>
+    <string name="crewt_handle_timing">Handvat-timing (informatief): plaatsing ≈%1$s ms (slag ≈%2$s), uitdraai %3$s ms (slag %4$s)</string>
+    <string name="crewt_ref_stroke">slag</string>
+    <string name="crewt_ref_crew">ploeggemiddelde</string>
+    <string name="crewt_ref_explain_group_stroke">Referentie: de slag van deze groep (plaats %1$d, de achterste plaats met de riem aan deze kant): offset van elke plaats van de groep t.o.v. die plaats.</string>
+    <string name="crewt_ref_explain_group_crew">Referentie: het ploeggemiddelde van deze groep = de mediaan van alle plaatsen van de groep per haal (plaats %1$d telt mee). Een plaats die ernaast ligt, wijkt af van de rest van de groep.</string>
+    <string name="crewt_ref_explain_stroke">Referentie: de slag (offset van elke plaats t.o.v. de slag).</string>
+    <string name="crewt_ref_explain_crew">Referentie: het ploeggemiddelde = de mediaan van alle plaatsen per haal (de slag telt mee). Een plaats of de slag die ernaast ligt, wijkt af van de rest.</string>
+    <string name="crewt_seg_legs">Benen</string>
+    <string name="crewt_seg_trunk">Rug</string>
+    <string name="crewt_seg_arms">Armen</string>
+    <string name="crewt_metric_drive_onset">start drive</string>
+    <string name="crewt_metric_drive_peak">piek drive</string>
+    <string name="crewt_metric_recovery_onset">start recover</string>
+    <string name="crewt_metric_recovery_peak">piek recover</string>
+    <string name="crewt_oar_port">bakboord</string>
+    <string name="crewt_oar_starboard">stuurboord</string>
+    <string name="crewt_oar_sculling">skullen</string>
+    <string name="crewt_arms_bias_note">Riem aan de van de camera afgekeerde kant: %1$s (alleen heup en romp).</string>
+    <string name="rpc_stroke_spm">%1$s spm</string>
+    <string name="rpc_col_stroke">Haal</string>
+    <string name="rpc_col_in_mean">In gem.</string>
+    <string name="rpc_col_boat">Boot</string>
+    <string name="rpc_col_detected">Detectie c/f</string>
+    <string name="rpc_col_calibrated">Gecalibreerd c/f</string>
+    <string name="rpc_col_turning">Keerpunten c/f/volgende</string>
+    <string name="rpc_ap_f">Ploeganalyse: methode en grenzen</string>
+    <string name="rpc_f1_title">Methode</string>
+    <string name="rpc_f2_title">Waarom geen stellige uitspraak over kleine vaste verschillen</string>
+    <string name="rpc_f3_title">Label</string>
+    <string name="rpc_f3_body">Alle timing in dit rapport is %1$s. Per haal worden alleen "binnen de meetmarge" (&lt; 50 ms) of "mogelijk" (&gt;= 50 ms) gemeld. Een plaats die in een haal minder dan 90% gevolgd is krijgt voor die haal geen uitspraak.</string>
+    <string name="rpc_f4_title">Lichaam-timing per segment</string>
+    <string name="rpc_f4_body">Per haal en plaats worden start en piek van benen, rug en armen vergeleken met die van de slag, op de gemeenschappelijke tijdas (beide roeiers staan in dezelfde beelden, dus de detectievertraging valt weg). De benen van elke plaats zijn de heup t.o.v. de eigen bootreferentie. Per haal nooit een stellige uitspraak (stippen: grijs = binnen 50 ms); per sessie de mediaan over de betrouwbare halen met de marges (binnen 60 ms = binnen de meetmarge, daarboven "mogelijk"), minstens 5 halen, nooit stellig: er is voor een segmentpiek geen tweede schatter. Label: %1$s.</string>
+    <string name="rpc_f5_title">Referentie</string>
+    <string name="rpc_f5_body">De referentie is de slag ("de slag is de waarheid") of het ploeggemiddelde: de mediaan van alle plaatsen per haal, de slag meegeteld. Daarmee is zichtbaar dat de slag afwijkt van de rest. De mediaan van twee plaatsen is geen "rest": het ploeggemiddelde bestaat vanaf drie plaatsen. Bij boordroeien geldt dat per groep: de slag van de groep is de achterste plaats van die groep en het ploeggemiddelde de mediaan binnen de groep.</string>
+    <string name="rpc_f6_title">Boordroeien</string>
+    <string name="rpc_crew_title">Ploeganalyse</string>
+    <string name="rpc_highlight_note">Uitgelicht: plaats %1$s (volle kleur, dikke lijn; de andere plaatsen grijs en dun).</string>
+    <string name="rpc_handle_not_assessable">Handvat-timing, plaatsing en uitdraai: %1$s</string>
+    <string name="rpc_oar">Riem: %1$s</string>
+    <string name="rpc_seat_vs_crew">%1$s t.o.v. het ploeggemiddelde: %2$s</string>
+    <string name="rpc_seat_verdict">%1$s: %2$s</string>
+    <string name="rpc_seg_title">Lichaam-timing per segment</string>
+    <string name="rpc_seg_n">n = %1$d halen met een betrouwbare haal bij de referentie van de groep en de plaats</string>
+    <string name="rpc_peak_per_stroke">: %1$s per haal</string>
+    <string name="rpc_od_title">O-diagram per roeier t.o.v. de slag</string>
+    <string name="rpc_od_title_group">O-diagram per roeier t.o.v. de slag van de groep</string>
+    <string name="rpc_od_hint">Het gemiddelde van de gekozen halen van elke plaats (elke plaats kiest zijn eigen beste halen volgens dezelfde regels) in de plaatskleur, over dat van de slag (grijs). Handvat, benen, rug en armen apart.</string>
+    <string name="rpc_od_hint_group">Het gemiddelde van de gekozen halen van elke plaats (elke plaats kiest zijn eigen beste halen volgens dezelfde regels) in de plaatskleur, over dat van de slag van de groep (grijs). Handvat, benen, rug en armen apart.</string>
+    <string name="rpc_highlighted">Uitgelicht: plaats %1$s.</string>
+    <string name="rpc_name_handle">Handvat</string>
+    <string name="rpc_no_od">Geen O-diagram: te weinig betrouwbare halen met een gemeten bootreferentie.</string>
+    <string name="rpc_od_vs_stroke">%1$s t.o.v. de slag (%2$d halen, referentie %3$d)</string>
+    <string name="rpc_od_vs_stroke_group">%1$s t.o.v. de slag van de groep (%2$d halen, referentie %3$d)</string>
+    <string name="rpc_web_title">Web per roeier t.o.v. de slag</string>
+    <string name="rpc_web_title_group">Web per roeier t.o.v. de slag van de groep</string>
+    <string name="rpc_no_web">Geen web: eén roeier aan deze kant, dus geen referentie om mee te vergelijken (%1$s).</string>
+    <string name="rpc_web_word">Web</string>
+    <string name="rpc_web_solo">Eén roeier aan deze kant: de eigen waarden zijn 100% (de middelste ring); %1$s.</string>
+    <string name="rpc_web_hint">Elke as is een kental als % van dezelfde waarde bij de slag (100% = de middelste ring); gemiddelde van de gekozen halen per plaats.</string>
+    <string name="rpc_web_hint_group">Elke as is een kental als % van dezelfde waarde bij de slag van de groep (100% = de middelste ring); gemiddelde van de gekozen halen per plaats.</string>
+    <string name="rpc_dots_range">±160 ms; boven = later dan de referentie</string>
+    <string name="rpc_tl_later">+160 ms: later dan %1$s</string>
+    <string name="rpc_tl_earlier">-160 ms: eerder dan %1$s; driehoek aan de rand = buiten ±160 ms</string>
 </resources>

@@ -1,0 +1,82 @@
+# The PDF report on a real Android (emulator): `ReportPdfRenderTest` (androidTest) makes the reports of the fake sessions (`DemoData`, the same ones the iOS CI uses) with the real
+# `PdfDocument`, turns every page into a PNG with `PdfRenderer` and the job keeps them as an artifact, so the Android and the iOS report can be compared side by side
+# (the iOS one is in the artifact `ios-schermafdruk`, folder `pdf/`). Robolectric has no native PDF layer, so this is the only place where the Android PDF is really drawn.
+name: android-pdf
+
+on:
+  pull_request:
+    paths:
+      - "android/shared/**"
+      - "android/app/**"
+      - "android/core/**"
+      - "android/storage/**"
+      - "android/build.gradle.kts"
+      - "android/settings.gradle.kts"
+      - "android/gradle/**"
+      - ".github/workflows/android-pdf.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: android-pdf-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Android report PDF on the emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Android SDK (the platform and build tools of the project)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" > /dev/null
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Demo video (ffmpeg testsrc, 20 s, burned-in time; no people) for the still frames
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          mkdir -p android/app/src/androidTest/assets
+          ffmpeg -y -loglevel error -f lavfi -i "testsrc=size=1280x720:rate=30:duration=20" -c:v libx264 -profile:v main -pix_fmt yuv420p -g 15 -movflags +faststart android/app/src/androidTest/assets/demo-video.mp4
+      - name: Run the render test on an emulator and fetch the PDFs and PNGs
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          working-directory: android
+          script: |
+            ./gradlew --console=plain :app:installDebug :app:installDebugAndroidTest
+            adb shell am instrument -w -e class nl.roeicoach.sessions.ReportPdfRenderTest nl.roeicoach.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.log
+            grep -q "^OK (1 test)" instrument.log
+            mkdir -p ../android-pdf
+            adb pull /sdcard/Android/data/nl.roeicoach/files/pdf-demo/. ../android-pdf/
+      - name: Keep the PDFs and PNGs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-pdf
+          path: android-pdf/
+          if-no-files-found: warn
+      - name: Keep test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-pdf-reports
+          path: android/app/build/reports/androidTests/
+          if-no-files-found: ignore

@@ -9,8 +9,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-/** Consistency between the outcome of the calculation core and the text the coach sees: no firmer words than the data allows. */
+/** Consistency between the outcome of the calculation core and the text the coach sees: no firmer words than the data allows. (Robolectric since 9c-3: the texts now come from `strings.xml`.) */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class CrewTextsTest {
     private fun sum(vararg v: Double) = crewSessionSummary(v.toList(), List(v.size) { v.average() })
 

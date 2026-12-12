@@ -42,7 +42,7 @@ class AndroidSessionsHost(private val app: Application) : SessionsHost {
             val f = File(dir, "$base-rapport.pdf")
             // erg section: still frames from the video of the session (only for a session with an ergometer)
             val frames = if (o.result.erg != null) MediaFrameProvider(app, o.entity.videoUri) else null
-            try { ReportPdf.write(f, o, selected, ref, extras, texts, ergFrames = frames) } finally { frames?.close() }
+            try { AndroidReportPdf.write(f, o, selected, ref, extras, texts, ergFrames = frames) } finally { frames?.close() }
             if (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) f.copyTo(File(app.getExternalFilesDir(null), "$base-rapport.pdf"), true)
             f
         }
