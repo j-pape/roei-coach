@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.delay
 import nl.roeicoach.ui.KeepScreenOn
+import nl.roeicoach.ui.logInfo
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
 import platform.AVFoundation.AVCaptureDevice
 import platform.AVFoundation.AVMediaTypeAudio
@@ -59,12 +60,18 @@ private fun openAppSettings() {
 /** The iOS implementation of what differs in the live screen (phase 9c-4): permission dialogs, orientation, screen-on and the camera. `debug` is the test video of the CI (no camera in the simulator). */
 @OptIn(ExperimentalForeignApi::class)
 class IosLivePlatform(private val rt: LiveRuntime, private val debug: DebugVideoCameraSource? = null) : LivePlatform {
+    /** One policy per live screen visit: the requests to the Swift side go through it, so a late recording flip after leaving can never put the app back in landscape. */
+    private val orientation = OrientationPolicy { r ->
+        logInfo("RoeiCoach", "ORIENTATION request=$r")
+        OrientationBridge.backend?.apply(landscape = r != OrientationRequest.FREE_PORTRAIT, lockCurrent = r == OrientationRequest.LANDSCAPE_LOCKED)
+    }
+
     @Composable
     override fun ScreenEffects() {
         KeepScreenOn()
         DisposableEffect(Unit) {
-            OrientationBridge.backend?.apply(landscape = true, lockCurrent = false)
-            onDispose { OrientationBridge.backend?.apply(landscape = false, lockCurrent = false) }
+            orientation.enter()
+            onDispose { orientation.leave() }
         }
         // the interface orientation is read on the main thread; the camera thread only reads the result
         LaunchedEffect(Unit) { while (true) { interfaceRotation()?.let { IosLiveOrientation.rotation = it }; delay(200) } }
@@ -73,7 +80,7 @@ class IosLivePlatform(private val rt: LiveRuntime, private val debug: DebugVideo
     @Composable
     override fun RecordingLock(recording: Boolean) {
         DisposableEffect(recording) {
-            OrientationBridge.backend?.apply(landscape = true, lockCurrent = recording)
+            orientation.setRecording(recording)
             onDispose { }
         }
     }
