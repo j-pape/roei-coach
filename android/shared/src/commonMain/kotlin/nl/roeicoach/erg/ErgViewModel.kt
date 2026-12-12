@@ -38,23 +38,6 @@ data class ErgLive(
     val ratio: Double? get() = nl.roeicoach.core.LiveRatio.recoveryPerDrive(driveSec, recoverySec)
 }
 
-/** A raw data log that is being written (on Android `ErgRecorder`, gz-JSONL with concatenated members). Paths are text, so common does not need a `File` for it. */
-interface ErgLogSink {
-    /** The current path of the file (changes after [renameTo]). */
-    val path: String
-    val packetCount: Int
-    fun write(p: RawErgPacket)
-    fun note(phoneNanos: Long, text: String)
-    fun info(phoneNanos: Long, key: String, value: String)
-
-    /** Renames the file while it is open; false if it did not work (the path then stays the old one). */
-    fun renameTo(target: String): Boolean
-
-    /** Makes a valid gzip copy of the log as it is now, for sharing while the recording is running. */
-    fun snapshotTo(target: String): Boolean
-    fun close()
-}
-
 /**
  * What the platform provides for the ergometer. Android: BLE (`Pm5Source`, `FtmsRowerSource`, `BleScanner`), files and sharing (`AndroidErgHost` in :app). iOS: only the
  * demo sources; BLE, the log file and sharing come in 9c-5 (until then the scanner finds nothing and the recording writes no log).

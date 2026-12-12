@@ -20,7 +20,7 @@ class ScanList {
     fun clear() = byAddress.clear()
 }
 
-/** Searches for ergometers (BLE). Android: `BleScanner`; iOS: `NoErgScanner` until the CoreBluetooth layer in 9c-5. */
+/** Searches for ergometers (BLE). Android: `BleScanner`; iOS: [LinkErgScanner] on CoreBluetooth. */
 interface ErgScanner {
     val devices: StateFlow<List<ErgDeviceInfo>>
 
@@ -34,11 +34,14 @@ interface ErgScanner {
 enum class ErgBlock { NO_BLE, BLUETOOTH_OFF, NO_PERMISSION, LOCATION_OFF }
 
 /**
- * Bluetooth permission and state behind an interface (on Android `ErgPermissions` with the system dialogs, on iOS a stub: `NO_BLE` with the text that it is not possible yet).
+ * Bluetooth permission and state behind an interface (on Android `ErgPermissions` with the system dialogs, on iOS `IosBluetoothAccess` on CoreBluetooth).
  * `check` returns null if scanning is possible; `request` asks for the permission or asks to turn Bluetooth on, and then calls the registered result (then scan again).
  */
 interface BluetoothAccess {
     fun check(): ErgBlock?
     fun message(b: ErgBlock): String
     fun request(b: ErgBlock)
+
+    /** Opens the settings of the app, for when the permission was refused and the system will not ask again (iOS); null if the platform has no such button (Android). */
+    val openSettings: (() -> Unit)? get() = null
 }

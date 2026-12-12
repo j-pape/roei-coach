@@ -22,7 +22,7 @@ fun roundL(x: Double): Long = nl.roeicoach.core.roundHalfUp(x)
 /** Monotonic clock in milliseconds (Android: `SystemClock.elapsedRealtime`, so it can also be controlled in the tests with Robolectric); only for differences. */
 expect fun elapsedMs(): Long
 
-/** The clock used to time erg messages and the video sidecar (Android: `SystemClock.elapsedRealtimeNanos`, the same as the camera); iOS: monotonic. */
+/** The clock used to time erg messages and the video sidecar (Android: `SystemClock.elapsedRealtimeNanos`, the same as the camera); iOS: `CACurrentMediaTime`, also the camera clock. */
 expect fun phoneNanos(): Long
 
 /** Wall-clock time in milliseconds since 1970 (replaces `System.currentTimeMillis`). */

@@ -39,6 +39,7 @@ import nl.roeicoach.shared.resources.erg_device
 import nl.roeicoach.shared.resources.erg_disclaimer
 import nl.roeicoach.shared.resources.erg_name_hint
 import nl.roeicoach.shared.resources.erg_no_log
+import nl.roeicoach.shared.resources.erg_open_settings
 import nl.roeicoach.shared.resources.erg_pick_intro
 import nl.roeicoach.shared.resources.erg_scan
 import nl.roeicoach.shared.resources.erg_screen_title
@@ -58,7 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Ergometer mode: (a) choose a device and connect, then (b) the Live camera: tap the rower (as in Live) and fill in a name, (c) record (video and Bluetooth at the same time),
  * (d) stop and (e) to the analysis. The camera and recording logic is that of Live and stays in :app (`camera`; on iOS `null` until 9c-4: then "Verder" is disabled);
- * gps is off. `bluetooth` gives the permission and state of the platform (on iOS a stub until 9c-5).
+ * gps is off. `bluetooth` gives the permission and state of the platform.
  */
 @Composable
 fun ErgScreen(
@@ -110,6 +111,10 @@ private fun ErgConnectStage(vm: ErgViewModel, settings: AppSettings, bluetooth: 
                     } else {
                         AppButton({ startScan() }) { Text(stringResource(Res.string.erg_scan)) }
                         if (scanState != ErgConnState.Idle) Text(ergStateText(scanState, noPermission), style = MaterialTheme.typography.bodySmall)
+                        val settingsAction = access.openSettings
+                        if (settingsAction != null && (scanState is ErgConnState.NoPermission || state is ErgConnState.NoPermission)) {
+                            AppOutlinedButton({ settingsAction() }) { Text(stringResource(Res.string.erg_open_settings)) }
+                        }
                         for (d in devices) AppOutlinedButton({ vm.connect(d) }, Modifier.fillMaxWidth()) { Text("${d.name}  (${d.rssi} dBm)") }
                     }
                     message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }

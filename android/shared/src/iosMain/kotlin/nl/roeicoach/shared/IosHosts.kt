@@ -1,8 +1,6 @@
 package nl.roeicoach.shared
 
 import androidx.compose.ui.graphics.ImageBitmap
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import nl.roeicoach.analysis.AnalysisResult
 import nl.roeicoach.analysis.CrewExtractor
 import nl.roeicoach.analysis.DetectMode
@@ -34,23 +32,12 @@ import nl.roeicoach.core.OarSide
 import nl.roeicoach.core.Pose
 import nl.roeicoach.core.Pt
 import nl.roeicoach.core.Roi
-import nl.roeicoach.core.erg.ErgDeviceKind
 import nl.roeicoach.data.LiveSessions
 import nl.roeicoach.data.OpenedSession
 import nl.roeicoach.data.RawStore
 import nl.roeicoach.data.SessionEntity
 import nl.roeicoach.data.SessionSettings
 import nl.roeicoach.data.SessionStore
-import nl.roeicoach.erg.BluetoothAccess
-import nl.roeicoach.erg.ErgBlock
-import nl.roeicoach.erg.ErgConnState
-import nl.roeicoach.erg.ErgChoice
-import nl.roeicoach.erg.ErgDeviceInfo
-import nl.roeicoach.erg.ErgHost
-import nl.roeicoach.erg.ErgLogSink
-import nl.roeicoach.erg.ErgScanTarget
-import nl.roeicoach.erg.ErgScanner
-import nl.roeicoach.erg.ErgometerSource
 import nl.roeicoach.export.ExportOptions
 import nl.roeicoach.gallery.ClockVideoPlayer
 import nl.roeicoach.gallery.DroneHandle
@@ -68,8 +55,6 @@ import nl.roeicoach.sessions.IosReportPdf
 import nl.roeicoach.sessions.Reference
 import nl.roeicoach.sessions.SessionsHost
 import nl.roeicoach.sessions.Texts
-import nl.roeicoach.shared.resources.Res
-import nl.roeicoach.shared.resources.erg_err_no_ble
 import nl.roeicoach.sessions.displayName
 import nl.roeicoach.ui.fmt
 import nl.roeicoach.ui.shareIosFile
@@ -208,29 +193,4 @@ class IosGalleryHost : GalleryHost {
 fun peakMemoryMb(): Long = kotlinx.cinterop.memScoped {
     val ru = alloc<platform.posix.rusage>()
     if (platform.posix.getrusage(platform.posix.RUSAGE_SELF, ru.ptr) == 0) ru.ru_maxrss / (1024 * 1024) else -1L // in bytes on Darwin
-}
-
-/** Finds nothing: Bluetooth on the iPhone comes in 9c-5. */
-object NoErgScanner : ErgScanner {
-    override val devices: StateFlow<List<ErgDeviceInfo>> = MutableStateFlow(emptyList())
-    override val state: StateFlow<ErgConnState> = MutableStateFlow(ErgConnState.Idle)
-    override fun start(target: ErgScanTarget, timeoutMs: Long) {}
-    override fun stop() {}
-}
-
-class IosErgHost(override val appVersion: String) : ErgHost {
-    override val scanner: ErgScanner = NoErgScanner
-    override fun bleSource(choice: ErgChoice, device: ErgDeviceInfo): ErgometerSource? = null
-    override fun newLog(sessionMode: Boolean, choice: ErgChoice, name: String, src: ErgometerSource): ErgLogSink? = null
-    override fun deleteFile(path: String) {}
-    override suspend fun finishRecording(name: String, sessionId: Long, rowerName: String, finishedLog: String, kind: ErgDeviceKind, deviceName: String, firmware: String?): String? = null
-    override fun shareableLog(current: ErgLogSink?, lastRecordingLog: String?): String? = null
-    override fun shareLog(path: String) {}
-}
-
-/** Bluetooth is not on the iPhone yet: the notice says so. */
-object IosBluetoothAccess : BluetoothAccess {
-    override fun check(): ErgBlock? = ErgBlock.NO_BLE
-    override fun message(b: ErgBlock): String = str(Res.string.erg_err_no_ble)
-    override fun request(b: ErgBlock) {}
 }

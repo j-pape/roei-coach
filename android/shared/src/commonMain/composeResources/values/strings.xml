@@ -725,6 +725,8 @@
     <string name="erg_err_bt_off">Bluetooth staat uit. Zet Bluetooth aan om de ergometer te koppelen.</string>
     <string name="erg_err_perm_31">Geen toestemming voor Bluetooth. Sta "Apparaten in de buurt" toe om de ergometer te zoeken en te verbinden.</string>
     <string name="erg_err_perm_29">Geen toestemming om apparaten te zoeken. Sta locatie toe: Android 10 en 11 eisen dat om Bluetooth-apparaten te vinden (de app gebruikt de locatie daar niet voor).</string>
+    <string name="erg_err_perm_ios">Roei-coach heeft geen toegang tot Bluetooth. Zet dat aan in Instellingen, onder Roei-coach, om de ergometer te zoeken en te verbinden.</string>
+    <string name="erg_open_settings">Open Instellingen</string>
     <string name="erg_err_location_off">Locatie staat uit. Android 10 en 11 kunnen zonder locatie geen Bluetooth-apparaten zoeken. Zet locatie aan.</string>
     <string name="erg_err_scan_failed">Zoeken mislukt (code %1$d)</string>
     <string name="erg_err_bad_address">Ongeldig apparaatadres</string>

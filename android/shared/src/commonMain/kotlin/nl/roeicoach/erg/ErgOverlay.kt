@@ -1,10 +1,5 @@
 package nl.roeicoach.erg
 
-import android.bluetooth.BluetoothAdapter
-import android.content.Intent
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -46,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.roeicoach.core.erg.ForceCurve
 import nl.roeicoach.live.LiveScreen
-import nl.roeicoach.live.asLiveHooks
 import nl.roeicoach.live.HudSplit
 import nl.roeicoach.live.HudSpm
 import nl.roeicoach.live.LiveViewModel
@@ -110,18 +103,29 @@ import nl.roeicoach.shared.resources.live_saved_later
 import nl.roeicoach.shared.resources.live_saved_msg
 import nl.roeicoach.shared.resources.live_saved_now
 import nl.roeicoach.shared.resources.live_saved_title
+import nl.roeicoach.ui.AppSettings
+import nl.roeicoach.ui.elapsedMs
+import nl.roeicoach.ui.fmt
 import nl.roeicoach.ui.str
+import nl.roeicoach.live.LiveRecordHooks
+import okio.Path as OkioPath
 
 /** What the Live camera needs to work as the Ergometer mode (see `LiveScreen(erg = ...)`): the erg state and what happens after the recording. */
-class ErgLiveHooks(val vm: ErgViewModel, val onAnalysis: (Long?) -> Unit) {
+class ErgLiveHooks(val vm: ErgViewModel, val settings: AppSettings, val noPermissionText: String, val onAnalysis: (Long?) -> Unit) {
     /** The Ergometer mode as the common live screen wants it: the erg state, the recording hooks (the erg log) and the HUD on top of the camera. */
-    fun asLiveMode(): nl.roeicoach.live.LiveErgMode = nl.roeicoach.live.LiveErgMode(vm, vm.recordHooks.asLiveHooks()) { live, camera -> ErgOverlay(this, live, camera) }
+    fun asLiveMode(): nl.roeicoach.live.LiveErgMode = nl.roeicoach.live.LiveErgMode(vm, vm.liveRecordHooks()) { live, camera -> ErgOverlay(this, live, camera) }
+}
+
+/** The erg log gets the name of the live recording when it starts and is closed (and linked to the session) when it stops. */
+fun ErgViewModel.liveRecordHooks(): LiveRecordHooks = object : LiveRecordHooks {
+    override fun onStarted(name: String, sidecarDir: OkioPath) = onRecordingStarted(name, sidecarDir.toString())
+    override fun onFinished(name: String, ok: Boolean, sessionId: Long?) = onRecordingFinished(name, ok, sessionId)
 }
 
 private val WARN = Color(0xFFFFB300)
 private val PANEL = Color(0x99000000)
 
-private fun mmss(sec: Long) = "%d:%02d".format(sec / 60, sec % 60)
+private fun mmss(sec: Long) = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
 
 /**
  * Erg HUD on top of the Live camera, large enough to read from 2-3 m: split, watts, rate and heart rate (only what the capabilities of the device say), for the PM5 the force curve of the
@@ -131,12 +135,11 @@ private fun mmss(sec: Long) = "%d:%02d".format(sec / 60, sec % 60)
 @Composable
 fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.live.CameraSource) {
     val vm = hooks.vm
-    val ctx = LocalContext.current
     val state by vm.state.collectAsState()
     val caps by vm.capabilities.collectAsState()
     val data by vm.live.collectAsState()
     val phase by vm.phase.collectAsState()
-    var now by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
+    var now by remember { mutableStateOf(elapsedMs()) }
     val c = caps
     val rec = live.rec
 
@@ -157,15 +160,15 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
         }
     }
     // sound cues (the rower is not looking at the screen): rower found, recording running, stopped, connection lost; on by default, can be turned off when choosing the device
-    val settings = nl.roeicoach.ui.AppSettings.get(ctx)
+    val settings = hooks.settings
     val signals = remember { ErgSignalLogic() }
-    val beeper = remember { ErgBeeper(ctx) }
+    val beeper = rememberErgBeeper()
     DisposableEffect(Unit) { onDispose { beeper.release() } }
     val chosenNow by androidx.compose.runtime.rememberUpdatedState(live.rowerTap != null)
     val connectedNow by androidx.compose.runtime.rememberUpdatedState(state is ErgConnState.Connected)
     LaunchedEffect(Unit) {
         while (true) {
-            kotlinx.coroutines.delay(250); now = android.os.SystemClock.elapsedRealtime(); vm.tickFlow()
+            kotlinx.coroutines.delay(250); now = elapsedMs(); vm.tickFlow()
             val sig = signals.update(now, chosenNow, vm.flow.phase, connectedNow)
             if (settings.ergSounds) sig.forEach { beeper.play(it) }
         }
@@ -174,7 +177,7 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
 
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
         // same panels as Live: SPM top left (with the PM5 ratio below it), split top right; both from the device
-        if (c == null || c.strokeRate) HudSpm(data.spm?.takeIf { it > 0 }?.let { "%.0f".format(java.util.Locale.US, it) } ?: "--") {
+        if (c == null || c.strokeRate) HudSpm(data.spm?.takeIf { it > 0 }?.let { fmt(it, 0) } ?: "--") {
             if (ergProvidesRatio(vm.choice, data)) nl.roeicoach.live.RatioLine(nl.roeicoach.core.LiveRatio.format(data.ratio), stringResource(Res.string.erg_ratio_source_pm5))
         }
         if (c == null || c.splitPace) HudSplit(data.paceSec500?.let { ergPaceText(it).substringBeforeLast('.') } ?: "—")
@@ -217,7 +220,7 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
                 is ErgConnState.Reconnecting -> stringResource(Res.string.erg_hud_reconnecting) to WARN
                 is ErgConnState.Lost -> stringResource(Res.string.erg_hud_lost) to WARN
                 is ErgConnState.Failed -> stringResource(Res.string.erg_hud_failed) to WARN
-                else -> ergStateText(ctx, s) to WARN
+                else -> ergStateText(s, hooks.noPermissionText) to WARN
             }
             Row(Modifier.background(PANEL, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(if (state is ErgConnState.Connected) "●" else "⚠", color = if (state is ErgConnState.Connected) Color(0xFF66BB6A) else WARN, fontSize = 14.sp)
@@ -260,7 +263,7 @@ fun ErgOverlay(hooks: ErgLiveHooks, live: LiveViewModel, camera: nl.roeicoach.li
             confirmButton = { TextButton(onClick = { val id = (rec as? RecState.Saved)?.sessionId; live.dismissRec(); hooks.onAnalysis(id) }) { Text(stringResource(Res.string.live_saved_now)) } },
             dismissButton = {
                 Row {
-                    TextButton(enabled = log != null, onClick = { log?.let { ErgShare.share(ctx, java.io.File(it)) } }) { Text(stringResource(Res.string.erg_after_share)) }
+                    TextButton(enabled = log != null, onClick = { log?.let { vm.host.shareLog(it) } }) { Text(stringResource(Res.string.erg_after_share)) }
                     TextButton(onClick = { live.dismissRec() }) { Text(stringResource(Res.string.live_saved_later)) }
                 }
             },
@@ -280,4 +283,4 @@ private fun NameField(vm: ErgViewModel) {
 
 
 /** The stroke : recovery ratio only comes from a PM5 (which reports drive and recovery time per stroke); the WaterRower/FTMS does not report them, so there is no ratio there. */
-internal fun ergProvidesRatio(choice: ErgChoice, data: ErgLive): Boolean = choice == ErgChoice.PM5 || choice == ErgChoice.DEMO_PM5
+fun ergProvidesRatio(choice: ErgChoice, data: ErgLive): Boolean = choice == ErgChoice.PM5 || choice == ErgChoice.DEMO_PM5

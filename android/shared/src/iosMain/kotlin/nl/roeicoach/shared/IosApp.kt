@@ -14,7 +14,11 @@ import nl.roeicoach.data.SessionStore
 import nl.roeicoach.data.openAppDatabase
 import nl.roeicoach.data.sessionsRoot
 import nl.roeicoach.demo.DemoData
+import nl.roeicoach.erg.ErgBlock
 import nl.roeicoach.erg.ErgChoice
+import nl.roeicoach.erg.ErgLiveHooks
+import nl.roeicoach.erg.IosBluetoothAccess
+import nl.roeicoach.erg.IosErgHost
 import nl.roeicoach.erg.ErgViewModel
 import nl.roeicoach.gallery.GalleryState
 import nl.roeicoach.gallery.IosVideoStore
@@ -54,7 +58,7 @@ import platform.UIKit.UIApplication
 
 /**
  * The iOS app (phase 9b-6): the same navigation chain as Android (`AppNav`): Home, Gallery (with player and crew screen), Sessions with the report, Ergometer, Settings and Help.
- * What has no iOS code yet (pdf and sharing, camera, Bluetooth) is disabled or reports that it is not possible yet; see `IosHosts`.
+ * What has no iOS code yet (the drone mode and video export) is disabled or reports that it is not possible yet; see `IosHosts`.
  *
  * Only for the CI and getting acquainted: `-demo` clears the storage and puts fake sessions in it (stick figure, made in code; no real footage), `-screen <name>` opens that screen directly
  * (with `-demo`: `sessions`, `report`, `report-erg`, `gallery`, `player`, `crew`, `erg`).
@@ -74,7 +78,7 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
     val gallery = remember { GalleryViewModel(store, IosGalleryHost(), settings) }
     val sessions = remember { SessionsViewModel(store, IosSessionsHost(settings), version) }
     val live = remember { LiveViewModel(IosLiveHost(settings, store, version), settings) }
-    val erg = remember { ErgViewModel(IosErgHost(version)) }
+    val erg = remember { ErgViewModel(IosErgHost(version, store)) }
     val name = startScreen?.lowercase()
     val start = remember { StartScreen.entries.firstOrNull { it.name.equals(name?.substringBefore('-'), ignoreCase = true) } ?: StartScreen.Home }
     var ready by remember { mutableStateOf(false) }
@@ -125,7 +129,11 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
             } else when (name) {
                 "sessions" -> sessions.open = true
                 "gallery" -> gallery.galleryOpen = true
-                "erg" -> { erg.sessionMode = true; erg.screenOpen = true }
+                "erg" -> {
+                    erg.sessionMode = true; erg.screenOpen = true
+                    // CI only: `-ergscan YES` starts a scan for a PM5 (the simulator has no Bluetooth: the screen must say so)
+                    if (defaults.boolForKey("ergscan")) { erg.choice = ErgChoice.PM5; erg.scan() }
+                }
             }
             if (demoVideo != null && name == "player") driveDemoPlayer(gallery, playUri.ifEmpty { demoVideo }, defaults)
         } catch (t: Throwable) {
@@ -144,11 +152,17 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
         if (!ready) androidx.compose.material3.Text("Nepdata laden…", modifier = androidx.compose.ui.Modifier.padding(64.dp))
         else AppNav(
             version = version, settings = settings, gallery = gallery, sessions = sessions, erg = erg,
-            bluetooth = { IosBluetoothAccess },
+            bluetooth = { onResult -> remember { IosBluetoothAccess() }.onResult(onResult) },
             slots = NavSlots(
                 liveOpen = live.liveOpen,
                 live = { onAnalyse -> LiveScreen(live, livePlatform, onBack = { live.exit(); live.liveOpen = false }, onAnalyse = { id -> live.exit(); live.liveOpen = false; onAnalyse(id) }) },
                 onLive = { live.liveOpen = true },
+                ergCamera = { onBack, onAnalysis ->
+                    LiveScreen(
+                        live, livePlatform, onBack = { live.exit(); onBack() },
+                        erg = ErgLiveHooks(erg, settings, IosBluetoothAccess().message(ErgBlock.NO_PERMISSION), onAnalysis = { id -> live.exit(); onAnalysis(id) }).asLiveMode(),
+                    )
+                },
                 onOpenUrl = { url, _ -> NSURL.URLWithString(url)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any?>(), completionHandler = null) } }),
             startScreen = start,
         )
