@@ -8,12 +8,12 @@ import android.os.Handler
 import android.os.Looper
 
 /** Plays the patterns through an AudioTrack (media volume); short tones, so they do not disturb the recording (which includes audio). */
-class ErgBeeper(private val context: Context) {
+class ErgBeeper(private val context: Context) : ErgBeeperPlayer {
     private val handler = Handler(Looper.getMainLooper())
     private var track: AudioTrack? = null
     private val sampleRate = 22050
 
-    fun play(s: ErgSignal) {
+    override fun play(s: ErgSignal) {
         val pattern = ErgSignalPatterns.of(s)
         val pcm = ToneSynth.render(pattern, sampleRate)
         runCatching {
@@ -30,5 +30,11 @@ class ErgBeeper(private val context: Context) {
         }.onFailure { android.util.Log.w("RoeiCoach", "beep failed", it) }
     }
 
-    fun release() { track?.let { runCatching { it.stop() }; runCatching { it.release() } }; track = null }
+    override fun release() { track?.let { runCatching { it.stop() }; runCatching { it.release() } }; track = null }
+}
+
+@androidx.compose.runtime.Composable
+actual fun rememberErgBeeper(): ErgBeeperPlayer {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember { ErgBeeper(ctx) }
 }

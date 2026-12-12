@@ -18,6 +18,7 @@
     <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>NSCameraUsageDescription</key><string>Roei-coach gebruikt de camera om de roeier live te filmen en de slagfrequentie te bepalen.</string>
     <key>NSMicrophoneUsageDescription</key><string>Roei-coach neemt het geluid op bij de video van een live-opname. Zonder toestemming heeft de opname geen geluid.</string>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Roei-coach gebruikt Bluetooth om te verbinden met je ergometer (Concept2 PM5 of WaterRower) en de slagen en de krachtcurve live te tonen en te bewaren.</string>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/> <!-- Compose Multiplatform requires this for smooth rendering on 120 Hz iPhones -->
     <key>ITSAppUsesNonExemptEncryption</key><false/>
 </dict>

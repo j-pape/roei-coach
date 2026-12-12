@@ -1,15 +1,11 @@
 package nl.roeicoach.erg
 
-import nl.roeicoach.core.erg.ErgCapabilities
 import nl.roeicoach.core.erg.RawErgPacket
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStreamWriter
 import java.util.zip.GZIPOutputStream
-
-/** Header line of a raw data log: who, which firmware, what the device can do, and the start times (phone clock and wall-clock time). */
-data class ErgLogHeader(val deviceName: String, val kind: String, val firmware: String?, val capabilities: ErgCapabilities, val startPhoneNanos: Long, val startEpochMillis: Long, val appVersion: String = "")
 
 /**
  * Writes ALL raw messages streaming to a gz-JSONL file (one JSON object per line). After every line the gzip stream is "sync-flushed" (and synchronised to disk at most every 2 s),
