@@ -56,10 +56,13 @@ jobs:
         working-directory: iosApp
         run: |
           set -o pipefail
+          # the same version as the TestFlight build (shown on the start screen)
+          VERSION=$(sed -n 's/^ *versionName = "\([0-9][0-9.]*\)".*/\1/p' ../android/app/build.gradle.kts | head -n 1)
+          echo "Version $VERSION"
           mkdir -p build
           xcodebuild -project RoeiCoach.xcodeproj -scheme RoeiCoach -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build | tee build/xcodebuild.log | tail -n 40
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$VERSION" build | tee build/xcodebuild.log | tail -n 40
       - name: Privacy audit (manifests and required-reason API symbols in the built app)
         working-directory: iosApp
         run: |
