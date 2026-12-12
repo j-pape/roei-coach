@@ -36,7 +36,7 @@ The app is for iPhone only, Dutch language only. The numbers are estimates from 
 ## Waarom deze tekst (voor jou)
 
 - **Geen inlog:** de grootste reden voor afwijzing van apps met speciale hardware is dat de beoordelaar de functie niet kan proberen (richtlijn 2.1, volledigheid). Daarom staat de demo-ergometer vooraan, met de exacte knopnamen uit de app.
-- **Foto's (alleen toevoegen):** `NSPhotoLibraryAddUsageDescription` komt via een aparte PR (tak `ios/recording-to-photos`); die moet **voor** het indienen zijn samengevoegd, anders mist de tekst of crasht de app bij het opslaan. Controleer dat de sleutel in `iosApp/Info.plist` staat en in het Nederlands is.
+- **Foto's (alleen toevoegen):** `NSPhotoLibraryAddUsageDescription` staat in `iosApp/Info.plist` (PR #29, samengevoegd): Live-opnames worden na toestemming als kopie in Foto's bewaard; de app leest de bibliotheek niet.
 - **Machtigingen:** richtlijn 5.1.1 eist dat elke vraag naar toegang een duidelijke reden heeft en dat de app ook werkt als je weigert. Dat klopt hier: zonder microfoon is de opname stil, zonder locatie ontbreekt de split, zonder Bluetooth werkt de rest.
 - **Bluetooth zonder apparaat:** de simulatie (demo) gebruikt geen Bluetooth; alleen "Zoek apparaten" doet dat. Zonder PM5 in de buurt toont de app na 15 s dat er niets gevonden is.
 - **Video's van mensen:** de beoordelaar kan zijn eigen video kiezen. Er zit bewust geen echte roeivideo in de repository of de app (geen foto's of video's van echte mensen in git).

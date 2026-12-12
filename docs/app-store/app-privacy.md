@@ -42,6 +42,6 @@ Bewijs dat dit genoeg was: de upload van 0.8.0 (build 3) kreeg geen ITMS-91053-m
 
 ## Overige privacy-onderdelen van de app
 
-- Toestemmingsteksten (`Info.plist`): camera, microfoon, locatie tijdens gebruik, Bluetooth (en straks Foto's toevoegen uit de PR `ios/recording-to-photos`), allemaal Nederlands en met reden. Geen Foto's-leestoestemming: `PHPicker` geeft alleen de gekozen video.
+- Toestemmingsteksten (`Info.plist`): camera, microfoon, locatie tijdens gebruik, Bluetooth en Foto's toevoegen (`NSPhotoLibraryAddUsageDescription`), allemaal Nederlands en met reden. Geen Foto's-leestoestemming: `PHPicker` geeft alleen de gekozen video.
 - Locatie alleen op de voorgrond; geen achtergrondmodi (`UIBackgroundModes` ontbreekt).
 - Back-up: de database en live-opnames staan in `Application Support` en zijn dus onderdeel van de iOS-back-up van de gebruiker (Apple); alleen de gekopieerde galerijvideo's zijn uitgesloten. Dat is geen verzameling door ons.
