@@ -135,6 +135,7 @@ jobs:
           shot gallery -screen gallery -demo YES
           shot player -screen player -demo YES
           shot crew -screen crew -demo YES
+          grep "CHART_LABEL_FONT" app-console-crew.log
           # the player on a real video (phase 9c-1): `demo-video.mp4` (ffmpeg testsrc, 20 s, with burned-in time) in the bundle, the fake analysis (stick figure) over it.
           # `-demoseek` pauses and seeks exactly (zero tolerance), `-demoplay` plays for 3 s, `-demospeed` sets the speed; the app writes DEMO_SEEK/DEMO_PLAY to the console.
           shot video-player-seek5 -screen player -demovideo YES -demoseek 5
