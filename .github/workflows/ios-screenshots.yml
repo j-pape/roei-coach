@@ -1,4 +1,5 @@
 # App Store screenshots (6.9 inch, 1320x2868) and a privacy audit of the built app (phase 9e).
+# Also the network gate: the app must make no outbound connection and no DNS lookup (scripts/network-gate.sh), with a self-test that proves the gate detects traffic.
 # Builds the app for the simulator (Release), shows the screens with the generated demo data (`-demo YES`: a stick figure, no real footage) on an iPhone Pro Max
 # simulator and keeps them as an artifact (`ios-store-screenshots`). Also lists which privacy manifests and "required reason" API symbols the built app contains.
 # No secrets, no upload: the owner puts the screenshots in App Store Connect by hand (docs/app-store/checklist.md).
@@ -9,8 +10,8 @@ on:
   pull_request:
     paths:
       - ".github/workflows/ios-screenshots.yml"
-      - "iosApp/PrivacyInfo.xcprivacy"
-      - "iosApp/Info.plist"
+      - "iosApp/**"
+      - "android/shared/src/iosMain/**"
 
 concurrency:
   group: ios-screenshots-${{ github.ref }}
@@ -102,29 +103,6 @@ jobs:
           # a clean status bar: 9:41, full battery and signal
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName ""
           xcrun simctl install "$UDID" iosApp/build/Build/Products/Release-iphonesimulator/RoeiCoach.app
-      - name: "Network check: does the app (or MediaPipe inside it) open any connection while it analyses a video?"
-        working-directory: iosApp
-        run: |
-          mkdir -p ../audit
-          # MediaPipe Tasks contains a logging client (HttpLoggingClient, https://play.googleapis.com/log). Run the full analysis of the test video (the pose landmarker is
-          # created and used) and sample the open sockets of the RoeiCoach process every second, and record all DNS queries on the machine in the same period.
-          sudo tcpdump -i any -nn -l 'udp port 53' > ../audit/dns.txt 2>/dev/null &
-          TCPDUMP=$!
-          (while true; do lsof -nP -i 2>/dev/null | awk 'NR==1 || /RoeiCoach/' >> ../audit/sockets-sample.txt; sleep 1; done) &
-          SAMPLER=$!
-          xcrun simctl launch --console "$UDID" nl.roeicoach -screen analyse -analysevideo analyse-test -demoseek 1.5 > ../audit/net-app.log 2>&1 &
-          for i in $(seq 1 600); do grep -qE "DEMO_SEEK want_ms=1500|ANALYSE_FAILED" ../audit/net-app.log && break; sleep 1; done
-          sleep 60 # leave time for a periodic flush of any logger
-          kill $SAMPLER || true
-          sudo kill $TCPDUMP || true
-          xcrun simctl terminate "$UDID" nl.roeicoach || true
-          grep -E "ANALYSE_DONE|POSE_INIT" ../audit/net-app.log | head -n 5
-          echo "== sockets of the RoeiCoach process (lines other than the lsof header):"
-          grep -c RoeiCoach ../audit/sockets-sample.txt || true
-          grep RoeiCoach ../audit/sockets-sample.txt | sort | uniq -c | head -n 20 || true
-          echo "== DNS names asked on this machine during the run (unique):"
-          awk '/ A\? | AAAA\? /{for(i=1;i<=NF;i++) if($i=="A?"||$i=="AAAA?") print $(i+1)}' ../audit/dns.txt | sort | uniq -c | sort -rn | head -n 40
-          if grep -qi "googleapis\|google" ../audit/dns.txt; then echo "NETWORK_CHECK: a Google name was resolved"; else echo "NETWORK_CHECK: no Google DNS name was resolved"; fi
       - name: Take the screenshots
         working-directory: iosApp
         run: |
@@ -163,6 +141,18 @@ jobs:
             echo "$f: ${w}x${h}"
             [ "$w" = 1320 ] && [ "$h" = 2868 ] || { echo "Wrong size (expected 1320x2868)"; exit 1; }
           done
+      - name: "Network gate: the app makes no connection and no DNS lookup (video analysis, live camera, demo ergometer)"
+        working-directory: iosApp
+        run: ./scripts/network-gate.sh "$UDID" ../audit/network-gate
+      - name: "Network gate self-test: without the block the gate must detect MediaPipe's logging traffic"
+        # `-nonetblock YES` skips the NetworkBlock of the app. This shows that the gate above is sensitive: here it must FAIL (exit code not 0).
+        working-directory: iosApp
+        run: |
+          if ./scripts/network-gate.sh "$UDID" ../audit/network-gate-selftest -nonetblock YES; then
+            echo "SELFTEST_FAIL: the gate did not detect any traffic although the block was off"
+            exit 1
+          fi
+          echo "SELFTEST_OK: the gate detected the traffic of the app without the block"
       - name: Keep screenshots
         if: always()
         uses: actions/upload-artifact@v4
