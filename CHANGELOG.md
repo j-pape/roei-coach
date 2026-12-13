@@ -9,6 +9,7 @@ uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in
 
 - **Nieuw: Instellingen > Ergometer > "Demo-ergometers tonen".** De gesimuleerde PM5 en WaterRower verschijnen alleen nog bij het kiezen van een apparaat als deze instelling aan staat. Standaard is hij uit, zodat gewone gebruikers alleen hun echte ergometer zien. Een nieuwe installatie begint ook op "PM5" in plaats van op de demo. Dit is een bewuste gedragswijziging op Android en iPhone; wie de demo wil gebruiken (bijvoorbeeld de App Store-beoordelaar) zet de instelling aan.
 - **Versie:** 1.0.1 (Android `versionCode` 1000100; de iPhone-app volgt `versionName`).
+- **Getest op Android:** 1.0.1 is op 2026-12-13 door de eigenaar getest op zijn eigen Android-telefoon via de interne testtrack van Google Play, als update over 0.8.1.
 
 ## 1.0.0
 
@@ -19,7 +20,7 @@ uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in
 - **Speler:** soepeler scrubben (de beeldpositie volgt je vinger met een beperkt aantal zoekopdrachten per seconde en zoekt bij loslaten exact).
 - **Kleine tekstwijziging:** op de ploegkaart staat nu een spatie vóór "t.o.v. het ploeggemiddelde".
 - **Nieuw:** de iPhone-app (Live met camera en gps, opname analyseren, rapport en delen, ergometer via Bluetooth). Voor Android verandert hierdoor niets, behalve de gedeelde code hierboven.
-- **Voor het uitbrengen:** deze versie is voor Android nog niet op een echt toestel getest. Test eerst Live (camera, gps, opnemen), Ergometer (PM5 en WaterRower), analyse van een opname, het rapport (pdf), delen en het updaten vanaf 0.8.1 met behoud van sessies en instellingen. Er is geen Android-release gebouwd of gepubliceerd.
+- **Voor het uitbrengen:** deze versie is voor Android nog niet op een echt toestel getest. Test eerst Live (camera, gps, opnemen), Ergometer (PM5 en WaterRower), analyse van een opname, het rapport (pdf), delen en het updaten vanaf 0.8.1 met behoud van sessies en instellingen. Er is geen Android-release gebouwd of gepubliceerd. (bijgewerkt: zie 1.0.1)
 
 ## 0.8.1
 
