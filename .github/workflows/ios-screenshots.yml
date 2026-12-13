@@ -140,7 +140,7 @@ jobs:
           for y in 0 1000 4200 5200 5900 6100 6600; do shot "c-report-$y" -screen report $D -scrolly $y; done
           for y in 0 4200 4800 5050 5400; do shot "c-report-erg-$y" -screen report-erg $D -scrolly $y; done
           shot c-crew -screen crew $D
-          shot c-erg -screen erg -demo YES
+          shot c-erg -screen erg -demo YES -ergdemo YES
           # the choice of the six for the store, in order (first two matter most); format: <number>-<name>=<candidate>
           SELECT="01-speler=c-player-b 02-o-diagram=c-report-6100 03-ploeg=c-crew 04-krachtcurve=c-report-erg-5050 05-kerngetallen=c-report-0 06-start=c-home"
           mkdir -p ../store-screenshots/candidates

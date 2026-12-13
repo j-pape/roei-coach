@@ -74,7 +74,7 @@ import platform.UIKit.UIApplication
  */
 @Composable
 fun IosApp(startScreen: String?, version: String, demo: Boolean) {
-    val settings = remember { AppSettings.get(IosPlatformContext) }
+    val settings = remember { AppSettings.get(IosPlatformContext).also { s -> NSUserDefaults.standardUserDefaults.let { d -> if (d.objectForKey("ergdemo") != null) s.updateShowDemoErgs(d.boolForKey("ergdemo")) } } } // CI only: `-ergdemo YES|NO` sets the setting "Demo-ergometers tonen"
     val store: SessionStore = remember { FileSessionStore(openAppDatabase(), sessionsRoot(), (appSupportDir().toString() + "/sidecars").toPath(), appVersion = version, onWarning = { m, t -> logError("RoeiCoach", m, t) }) }
     val gallery = remember { GalleryViewModel(store, IosGalleryHost(), settings) }
     val sessions = remember { SessionsViewModel(store, IosSessionsHost(settings), version) }

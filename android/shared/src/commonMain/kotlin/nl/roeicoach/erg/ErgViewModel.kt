@@ -23,7 +23,12 @@ import nl.roeicoach.ui.phoneNanos
 import nl.roeicoach.ui.runBlockingPlatform
 
 enum class ErgChoice(val label: String, val demo: Boolean = false) {
-    PM5("PM5"), FTMS("WaterRower / FTMS"), DEMO_PM5("Demo PM5", true), DEMO_WATERROWER("Demo WaterRower", true)
+    PM5("PM5"), FTMS("WaterRower / FTMS"), DEMO_PM5("Demo PM5", true), DEMO_WATERROWER("Demo WaterRower", true);
+
+    companion object {
+        /** The devices a user can pick: the demos only when the setting "Demo-ergometers tonen" is on. */
+        fun available(showDemos: Boolean): List<ErgChoice> = entries.filter { showDemos || !it.demo }
+    }
 }
 
 /** The latest numbers, as the screens show them. Everything that has not arrived yet is null. */
@@ -73,7 +78,7 @@ class ErgViewModel(val host: ErgHost) : ViewModel() {
 
     /** The Ergometer mode (ErgScreen) is open. */
     var screenOpen by mutableStateOf(false)
-    var choice by mutableStateOf(ErgChoice.DEMO_PM5)
+    var choice by mutableStateOf(ErgChoice.PM5)
     val scanner: ErgScanner = host.scanner
     val state = MutableStateFlow<ErgConnState>(ErgConnState.Idle)
     val capabilities = MutableStateFlow<ErgCapabilities?>(null)

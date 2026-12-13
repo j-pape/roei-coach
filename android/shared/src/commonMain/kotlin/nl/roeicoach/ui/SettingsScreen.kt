@@ -34,6 +34,9 @@ import nl.roeicoach.shared.resources.settings_analysis
 import nl.roeicoach.shared.resources.settings_blade_events
 import nl.roeicoach.shared.resources.settings_blade_events_hint
 import nl.roeicoach.shared.resources.settings_display
+import nl.roeicoach.shared.resources.settings_demo_ergs
+import nl.roeicoach.shared.resources.settings_demo_ergs_hint
+import nl.roeicoach.shared.resources.settings_erg
 import nl.roeicoach.shared.resources.settings_erg_debug
 import nl.roeicoach.shared.resources.settings_experimental
 import nl.roeicoach.shared.resources.settings_gpu
@@ -80,6 +83,12 @@ fun SettingsScreen(settings: AppSettings, onBack: () -> Unit, onUseGpuChanged: (
                     Text(stringResource(Res.string.settings_trail), style = MaterialTheme.typography.bodyMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (m in TrailMode.entries) AppChip(settings.trail == m, { settings.updateTrail(m) }, trailLabel(m))
+                    }
+                }
+                AppCard(stringResource(Res.string.settings_erg), hint = stringResource(Res.string.settings_demo_ergs_hint)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(Res.string.settings_demo_ergs), modifier = Modifier.weight(1f))
+                        Switch(checked = settings.showDemoErgs, onCheckedChange = { settings.updateShowDemoErgs(it) })
                     }
                 }
                 AppCard(stringResource(Res.string.settings_live), hint = stringResource(Res.string.settings_live_hint)) {}

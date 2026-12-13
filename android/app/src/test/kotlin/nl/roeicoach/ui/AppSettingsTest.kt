@@ -24,7 +24,7 @@ class AppSettingsTest {
         prefs().edit().clear().commit()
         val s = AppSettings(SharedPreferencesStore(prefs()))
         assertFalse(s.useGpu); assertEquals(0, s.heightCm); assertEquals(TrailMode.Normal, s.trail)
-        assertTrue(s.ergSounds); assertFalse(s.bladeEvents)
+        assertTrue(s.ergSounds); assertFalse(s.bladeEvents); assertFalse(s.showDemoErgs)
         assertEquals(EventDefinition.HAND_EXTREMA, s.eventDefinition); assertNull(s.defaultHeightOrNull())
     }
 
@@ -65,5 +65,17 @@ class AppSettingsTest {
 
     @Test fun getReturnsOneInstance() {
         assertTrue(AppSettings.get(ctx) === AppSettings.get(ctx))
+    }
+
+    @Test fun demoErgometersAreOffByDefaultAndTheChoiceIsFilteredAndStored() {
+        prefs().edit().clear().commit()
+        val s = AppSettings(SharedPreferencesStore(prefs()))
+        assertFalse(s.showDemoErgs)
+        assertEquals(listOf(nl.roeicoach.erg.ErgChoice.PM5, nl.roeicoach.erg.ErgChoice.FTMS), nl.roeicoach.erg.ErgChoice.available(s.showDemoErgs))
+        s.updateShowDemoErgs(true)
+        assertEquals(nl.roeicoach.erg.ErgChoice.entries.toList(), nl.roeicoach.erg.ErgChoice.available(s.showDemoErgs))
+        assertTrue(AppSettings(SharedPreferencesStore(prefs())).showDemoErgs) // stored
+        assertTrue(nl.roeicoach.erg.ErgChoice.available(false).none { it.demo })
+        assertEquals(nl.roeicoach.erg.ErgChoice.PM5, nl.roeicoach.erg.ErgViewModel(nl.roeicoach.erg.AndroidErgHost(ctx as android.app.Application)).choice) // a new user starts on the PM5, not on a demo
     }
 }

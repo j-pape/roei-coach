@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
         nl.roeicoach.erg.ErgDebugAttach.handle(this, intent)
         // `--es debug_erg pm5demo|wrdemo|open`: opens the ergometer test screen (connected right away for the demos); `flow`: the Ergometer mode (pick the device yourself)
         intent.getStringExtra("debug_erg")?.let { mode ->
+            AppSettings.get(this).updateShowDemoErgs(true) // the demo ergometers are hidden behind a setting; these debug flows need them
             erg.sessionMode = mode == "flow"
             if (mode == "flow") erg.screenOpen = true else erg.open = true
             when (mode) {

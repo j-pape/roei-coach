@@ -746,6 +746,9 @@
     <!-- Ergometer-stand (stap C) -->
     <string name="erg_screen_title">Ergometer</string>
     <string name="erg_pick_intro">Kies de ergometer en verbind. Zet de telefoon op een statief: de app kiest zelf de roeier en neemt hands-free op (Start, eerste haal, stopt als de haal ophoudt). Tikken in beeld kan altijd. Video en ergometerdata worden tegelijk bewaard.</string>
+    <string name="settings_erg">Ergometer</string>
+    <string name="settings_demo_ergs">Demo-ergometers tonen</string>
+    <string name="settings_demo_ergs_hint">Om de Ergometer-stand uit te proberen zonder apparaat: toont een gesimuleerde PM5 en WaterRower bij het kiezen van een apparaat.</string>
     <string name="erg_demo_label">demo</string>
     <string name="erg_demo_hint">Demo: gesimuleerde ergometer, geen echt apparaat.</string>
     <string name="erg_continue">Verder naar de camera</string>

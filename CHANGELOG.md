@@ -3,6 +3,13 @@
 Alle noemenswaardige wijzigingen per versie, van de laatste commit (0.4.1) tot 1.0.0. De tussenversies 0.5.0 en 0.5.1 zijn niet apart
 uitgebracht; ze staan hier samen onder 0.5.x, ingedeeld naar de fase-notities in `docs/`.
 
+## 1.0.1
+
+**Demo-ergometers staan standaard uit (iPhone en Android).**
+
+- **Nieuw: Instellingen > Ergometer > "Demo-ergometers tonen".** De gesimuleerde PM5 en WaterRower verschijnen alleen nog bij het kiezen van een apparaat als deze instelling aan staat. Standaard is hij uit, zodat gewone gebruikers alleen hun echte ergometer zien. Een nieuwe installatie begint ook op "PM5" in plaats van op de demo. Dit is een bewuste gedragswijziging op Android en iPhone; wie de demo wil gebruiken (bijvoorbeeld de App Store-beoordelaar) zet de instelling aan.
+- **Versie:** 1.0.1 (Android `versionCode` 1000100; de iPhone-app volgt `versionName`).
+
 ## 1.0.0
 
 **Eerste versie voor iPhone en Android samen. Voor Android grotendeels interne herstructurering: eerst testen op een echte telefoon voordat deze versie wordt uitgebracht.**

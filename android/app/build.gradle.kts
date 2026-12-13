@@ -57,7 +57,7 @@ android {
         applicationId = "nl.roeicoach"
         minSdk = 29 // Android 10
         targetSdk = 37 // Android 17
-        versionName = "1.0.0"
+        versionName = "1.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" // only the PDF render test on the emulator in the CI (.github/workflows/android-pdf.yml)
         // versionCode follows from versionName (see docs/play-store/release-bouwen.md): major*1.000.000 + minor*10.000 + patch*100 + rebuild (-PversionBuild=N, 0-99)
         versionCode = versionName!!.split(".").map { it.toInt() }.let { (ma, mi, pa) -> ma * 1_000_000 + mi * 10_000 + pa * 100 } +

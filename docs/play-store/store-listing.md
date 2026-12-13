@@ -37,7 +37,7 @@ ERGOMETER
 • Stand Ergometer: film de roeier op een Concept2 PM5 of een WaterRower en lees de gegevens van de ergometer mee via Bluetooth
 • Handen vrij: de app kiest de roeier, begint bij de eerste haal en stopt vanzelf
 • Krachtcurve (PM5), vermogen, split en tempo naast de video, met een bevindingenkaart (bijvoorbeeld een late piek of een deuk in de curve) en stilstaande beelden in het PDF-rapport
-• Demo-ergometers om de functie uit te proberen zonder apparaat
+• Demo-ergometers om de functie uit te proberen zonder apparaat (aan te zetten in Instellingen)
 
 ANALYSE
 • Bewaarde sessies met tempo, O-diagram, bewegingsvolgorde en kentallen per haal
