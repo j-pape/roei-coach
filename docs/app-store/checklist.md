@@ -12,15 +12,15 @@ De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de ap
 2. **Hulppagina:** controleer dat https://roei-coach.nl/hulp/ opent (ondersteunings-URL).
 3. **Nieuwe build:** zorg dat de TestFlight-build die je indient na de samenvoeging van PR #29 (opslaan van opnames in Foto's, toestemming "alleen toevoegen") en PR #28 is gemaakt; de beoordelaar ziet anders andere toestemmingsvragen dan in `review-notes.md`.
 4. **Test de app op je iPhone** via TestFlight met de testlijsten in `docs/fase-9b-plan.md` (Uitkomst 9c-1 tot en met 9c-6): vooral Live met echte camera, GPS en een echte PM5 of WaterRower. Dien niet in voordat Live en de ergometer op een echt toestel zijn geprobeerd; Apple probeert ze ook.
-5. **Schermafbeeldingen ophalen:** GitHub > Actions > workflow **ios-screenshots** > **Run workflow** (tak `main`; na het samenvoegen van deze PR). Download na ca. 30 minuten het artefact **ios-store-screenshots** (zip). Daarin staat `6.9-inch/` met `01-start.jpeg` tot en met `06-ergometer.jpeg` (de zes voor de Store, in volgorde) en een paar extra kandidaten (`x-...`). Elk bestand is 1320 x 2868, zonder transparantie. Kijk zelf of ze je bevallen: het zijn schermen met gegenereerde demodata (een stokfiguur), geen echte roeier. Zie "Bekende beperkingen" onderaan.
+5. **Schermafbeeldingen ophalen:** GitHub > Actions > workflow **ios-screenshots** > **Run workflow** (tak `main`; na het samenvoegen van deze PR). Download na ca. 30 minuten het artefact **ios-store-screenshots** (zip). Daarin staat `6.9-inch/` met de zes voor de Store, in volgorde (`01-speler` tot en met `06-start`), en `candidates/` met alle andere opnames (andere scrollposities en schermen) als je een ander beeld wilt. Elk bestand is 1320 x 2868, JPEG zonder transparantie. De beelden tonen een getekende roeier (illustratie, geen echt persoon) met door de app berekende waarden. Zie "Bekende beperkingen" onderaan.
 
 ## 1. Build kiezen
 
-1. App Store Connect > **Apps** > Roei-coach > links **iOS-app** onder "Distributie" (App Store-tab) > **+ Versie of platform** > iOS > versienummer **0.8.0** (gelijk aan de build; Apple vraagt een puntgetal, 0.8.0 mag; wil je met 1.0 starten, start dan `ios-testflight` opnieuw nadat `versionName` is aangepast, zie `docs/ios/testflight.md`).
-2. Scroll naar **Build** > **Voeg build toe** > kies de recentste build van versie 0.8.0 (status "Gereed om in te dienen"; wacht tot Apple hem heeft verwerkt, 5 tot 30 minuten na de upload).
+1. App Store Connect > **Apps** > Roei-coach > links **iOS-app** onder "Distributie" (App Store-tab) > **+ Versie of platform** > iOS > versienummer **1.0.0** (typ precies dit, met alle drie de cijfers: het is `CFBundleShortVersionString` van de build en komt uit `versionName` in `android/app/build.gradle.kts`). Staat er nog geen build met versie 1.0.0 op TestFlight, start dan eerst de workflow `ios-testflight` (zie `docs/ios/testflight.md`); een build van 0.8.x kun je niet kiezen.
+2. Scroll naar **Build** > **Voeg build toe** > kies de recentste build van versie 1.0.0 (status "Gereed om in te dienen"; wacht tot Apple hem heeft verwerkt, 5 tot 30 minuten na de upload).
 3. **Exportconformiteit:** de build zet `ITSAppUsesNonExemptEncryption = NO`, dus Apple vraagt niets meer. Verschijnt er toch een vraag: "Gebruikt de app encryptie?" > Ja, maar alleen standaard (HTTPS/Apple-systeembibliotheken) > "vrijgesteld"; de app gebruikt geen eigen encryptie. (Er is zelfs geen netwerkgebruik.)
 
-## 2. Versiepagina (links: "0.8.0 Voorbereiden op indienen")
+## 2. Versiepagina (links: "1.0.0 Voorbereiden op indienen")
 
 1. **Schermafbeeldingen:** kies bij "iPhone" de groep **6,9-inch scherm** en sleep de zes `01`..`06` JPEG's erin (volgorde zoals de bestandsnamen). Als Apple vraagt om 6,5-inch: die wordt automatisch van de 6,9-inch afgeleid, upload niets extra's. iPad: niet nodig (de app is iPhone-only).
 2. **Promotietekst:** plak uit `store-listing.md` (161 tekens).
@@ -58,12 +58,22 @@ De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de ap
 2. **Voeg toe voor beoordeling** > **Dien in voor beoordeling**. De beoordeling duurt meestal 1 tot 2 dagen.
 3. Wijst Apple af, dan staat de reden in "Beoordelingsberichten" en per e-mail. Meest voorkomend voor deze app: de beoordelaar kan Live niet beproeven (zie `review-notes.md`), of een tekst/privacy-URL klopt niet. Antwoord in de "Resolution Center" en dien opnieuw in; een nieuwe build is meestal niet nodig.
 
+## De zes schermafbeeldingen (wat ze tonen)
+
+1. `01-speler`: de speler op een getekende roeier met het skelet dat de app berekent, het tempo (SPM), de tijdlijn met haalmarkeringen en de grafiek "Krachtbron" (benen, rug, armen) met het verloop van de haal.
+2. `02-o-diagram`: het O-diagram (snelheid van handvat, benen, rug en armen over de haal) met de tempo-grafiek erboven.
+3. `03-ploeg`: de ploeganalyse van een 2x met beide skeletten en de tijdlijn per haal ten opzichte van de slag.
+4. `04-krachtcurve`: de ergometerkaart met de gemiddelde krachtcurve (PM5-demo) en de bevindingen (late piek, deuk).
+5. `05-kerngetallen`: de kerngetallen (tempo, stuwtijd, recover, haallengte, aandeel benen/rug/armen) en de conclusies.
+6. `06-start`: het beginscherm met de vier standen (Live, Opname analyseren, Ergometer, Analyse).
+
 ## Bekende beperkingen van de schermafbeeldingen (lees dit)
 
-- De CI heeft geen echte roeier (geen foto's of video's van echte mensen in de repository). De zes schermen tonen daarom **gegenereerde demodata** (stokfiguur, nepsessies). Ze zijn eerlijk (zo ziet de app eruit met die data) maar minder aantrekkelijk dan beelden van een echte analyse.
-- De schermafbeelding van "de speler" toont een stokfiguur op een donkere achtergrond, zonder O-diagram en web (de nepdata levert geen betrouwbare halen). Wil je mooiere beelden, maak dan zelf met je iPhone schermafbeeldingen van een echte sessie (met toestemming van de roeier; geen herkenbare minderjarigen) en upload die: de iPhone 6,9-inch Pro Max maakt precies 1320 x 2868; andere iPhones moet je op die afmeting brengen (6,5-inch 1242 x 2688 of 1284 x 2778 wordt ook geaccepteerd).
-- De Live-schermafbeelding ontbreekt bewust: in de simulator is er geen camera en de testbeelden tonen een oude portretfoto, wat niet geschikt is voor de Store.
-- Apple eist dat schermafbeeldingen de app tonen zoals hij werkt (richtlijn 2.3): gebruik geen bewerkte beelden die functies tonen die er niet zijn.
+- Er staat bewust geen echt persoon in de beelden (geen foto's of video's van echte mensen in de repository). De roeier is een getekende illustratie (`iosApp/scripts/render-demo-rower.py`); de invoer van de analyse is synthetisch (een bewegende figuur), de waarden en grafieken zijn wat de app daaruit berekent. Dat is eerlijk (zo ziet de app er uit met zulke invoer) maar het zijn geen metingen van een echte roeier. Noem dat niet anders in de beschrijving.
+- De sessienamen ("Techniek 24 spm" enzovoort) en de ergometer ("Demo PM5") komen uit demodata; de demo-ergometer is een gesimuleerde PM5.
+- De Live-stand staat er niet bij: in de simulator is er geen camera en een getekende roeier wordt door het posemodel niet betrouwbaar herkend. Wil je Live tonen, maak dan zelf een schermafbeelding op je iPhone (alleen met toestemming van de roeier; geen herkenbare minderjarigen).
+- In het O-diagram staan bij "Inpik" en "Uitpik" kleine vierkantjes (een ontbrekend symbool in het lettertype van de iOS-weergave van de kaart). Dat is een bekende kleinigheid; kies zo nodig `03`, `04` of `05` eerst.
+- Apple eist dat schermafbeeldingen de app tonen zoals hij werkt (richtlijn 2.3): gebruik geen bewerkte beelden die functies tonen die er niet zijn. Andere iPhones maken andere afmetingen; 6,9 inch is 1320 x 2868 (6,5 inch 1242 x 2688 of 1284 x 2778 wordt ook geaccepteerd).
 
 ## Na goedkeuring
 

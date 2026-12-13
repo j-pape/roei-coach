@@ -48,6 +48,13 @@ jobs:
           brew install ffmpeg
           ./scripts/fetch-models.sh
           ./scripts/fetch-test-assets.sh
+      - name: Render the cartoon rower videos for the store screenshots (illustration, no real people; not in git)
+        working-directory: iosApp
+        run: |
+          python3 -m pip install --quiet pillow || python3 -m pip install --quiet --break-system-packages pillow
+          python3 scripts/render-demo-rower.py Resources/demo-rower.mp4 30 24
+          python3 scripts/render-demo-rower.py Resources/demo-crew.mp4 30 24 crew
+          ls -l Resources/demo-rower.mp4 Resources/demo-crew.mp4
       - name: Install XcodeGen and generate the Xcode project
         working-directory: iosApp
         run: |
@@ -121,25 +128,37 @@ jobs:
             running || { echo "The app is not running at '$name'"; cat "../store-screenshots/logs/$name.log"; exit 1; }
             if grep -qiE "Uncaught Kotlin exception|Fatal error" "../store-screenshots/logs/$name.log"; then cat "../store-screenshots/logs/$name.log"; exit 1; fi
           }
-          # the six screens for the store, in order, then a few extra candidates
-          shot 01-start
-          shot 02-analyses -screen sessions -demo YES
-          shot 03-kerngetallen -screen report -demo YES
-          shot 04-ploeg -screen crew -demo YES
-          shot 05-speler -screen player -demo YES
-          shot 06-ergometer -screen erg -demo YES
-          shot x-erg-rapport -screen report-erg -demo YES
-          shot x-hulp -screen help
-          shot x-instellingen -screen settings
+          # Candidates: the synthetic rower sessions of `ScreenshotData` (`-screenshotdata YES`: computed by the app from an animated figure, drawn on the cartoon video) on several
+          # screens and scroll positions. The six for the store are chosen below (SELECT); all candidates stay in the artifact.
+          D="-demo YES -screenshotdata YES"
+          V="-demovideo YES -demovideoname demo-rower"
+          shot c-home
+          shot c-sessions -screen sessions $D
+          shot c-player-a -screen player $D $V -demoseek 5.5
+          shot c-player-b -screen player $D $V -demoseek 6.0
+          shot c-player-c -screen player $D $V -demoseek 8.0
+          for y in 0 1000 4200 5200 5900 6100 6600; do shot "c-report-$y" -screen report $D -scrolly $y; done
+          for y in 0 4200 4800 5050 5400; do shot "c-report-erg-$y" -screen report-erg $D -scrolly $y; done
+          shot c-crew -screen crew $D
+          shot c-erg -screen erg -demo YES
+          # the choice of the six for the store, in order (first two matter most); format: <number>-<name>=<candidate>
+          SELECT="01-speler=c-player-b 02-o-diagram=c-report-6100 03-ploeg=c-crew 04-krachtcurve=c-report-erg-5050 05-kerngetallen=c-report-0 06-start=c-home"
+          mkdir -p ../store-screenshots/candidates
           # App Store Connect wants 1320x2868 (6.9 inch) without transparency: the simulator screenshot is a PNG with an alpha channel, so convert to JPEG (flat)
           for f in ../store-screenshots/raw/*.png; do
             b="$(basename "$f" .png)"
-            sips -s format jpeg -s formatOptions 100 "$f" --out "../store-screenshots/6.9-inch/$b.jpeg" > /dev/null
+            sips -s format jpeg -s formatOptions 100 "$f" --out "../store-screenshots/candidates/$b.jpeg" > /dev/null
           done
-          for f in ../store-screenshots/6.9-inch/*.jpeg; do
-            w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}'); h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}')
-            echo "$f: ${w}x${h}"
-            [ "$w" = 1320 ] && [ "$h" = 2868 ] || { echo "Wrong size (expected 1320x2868)"; exit 1; }
+          for pair in $SELECT; do
+            cp "../store-screenshots/candidates/${pair#*=}.jpeg" "../store-screenshots/6.9-inch/${pair%%=*}.jpeg"
+          done
+          # every symbol in the chart labels must have come from some font (no empty boxes): the app logs CHART_GLYPH_FALLBACK (found elsewhere) or CHART_GLYPH_MISSING (nowhere)
+          grep -h "CHART_GLYPH" ../store-screenshots/logs/*.log | sort -u || true
+          if grep -q "CHART_GLYPH_MISSING" ../store-screenshots/logs/*.log; then echo "A chart symbol has no glyph in any font"; exit 1; fi
+          for f in ../store-screenshots/6.9-inch/*.jpeg ../store-screenshots/candidates/*.jpeg; do
+            w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}'); h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}'); a=$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}')
+            echo "$f: ${w}x${h} alpha=$a"
+            [ "$w" = 1320 ] && [ "$h" = 2868 ] && [ "$a" = no ] || { echo "Wrong size or alpha (expected 1320x2868, no alpha)"; exit 1; }
           done
       - name: "Network gate: the app makes no connection and no DNS lookup (video analysis, live camera, demo ergometer)"
         working-directory: iosApp
@@ -160,6 +179,7 @@ jobs:
           name: ios-store-screenshots
           path: |
             store-screenshots/6.9-inch/
+            store-screenshots/candidates/
             store-screenshots/logs/
             audit/
           if-no-files-found: warn

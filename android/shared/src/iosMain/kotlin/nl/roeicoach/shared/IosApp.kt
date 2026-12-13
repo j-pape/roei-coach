@@ -14,6 +14,7 @@ import nl.roeicoach.data.SessionStore
 import nl.roeicoach.data.openAppDatabase
 import nl.roeicoach.data.sessionsRoot
 import nl.roeicoach.demo.DemoData
+import nl.roeicoach.demo.ScreenshotData
 import nl.roeicoach.erg.ErgBlock
 import nl.roeicoach.erg.ErgChoice
 import nl.roeicoach.erg.ErgLiveHooks
@@ -83,7 +84,11 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
     val start = remember { StartScreen.entries.firstOrNull { it.name.equals(name?.substringBefore('-'), ignoreCase = true) } ?: StartScreen.Home }
     var ready by remember { mutableStateOf(false) }
     val defaults = NSUserDefaults.standardUserDefaults
-    val demoVideo = remember { if (defaults.boolForKey("demovideo")) NSBundle.mainBundle.pathForResource("demo-video", "mp4") else null }
+    // CI only: `-demovideoname <resource>` picks another video from the bundle (the rendered rower of the store screenshots: `demo-rower`, `demo-crew`)
+    val demoVideo = remember { if (defaults.boolForKey("demovideo")) NSBundle.mainBundle.pathForResource(defaults.stringForKey("demovideoname") ?: "demo-video", "mp4") else null }
+    // CI only (store screenshots): `-screenshotdata YES` seeds the synthetic rower sessions of `ScreenshotData` instead of the stick-figure sessions of `DemoData`; `-scrolly <px>` scrolls the report
+    val screenshotData = remember { defaults.boolForKey("screenshotdata") }
+    val debugScroll = remember { defaults.integerForKey("scrolly").toInt() }
     // CI only: `-screen live -livecamera debug` plays a test video as the camera (the simulator has none)
     val debugCamera = remember { if (name == "live" && defaults.stringForKey("livecamera") == "debug") DebugVideoCameraSource(live.engine, IosLiveRuntime, live) else null }
     val livePlatform = remember { IosLivePlatform(IosLiveRuntime, debugCamera) }
@@ -114,7 +119,7 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
                 runAnalyseDemo(gallery, store, defaults)
             } else if (demo) {
                 val t0 = nl.roeicoach.ui.elapsedMs()
-                val ids = DemoData.seed(store)
+                val ids = if (screenshotData) ScreenshotData.seed(store, NSBundle.mainBundle.pathForResource("demo-rower", "mp4") ?: DemoData.VIDEO_URI, NSBundle.mainBundle.pathForResource("demo-crew", "mp4") ?: DemoData.VIDEO_URI) else DemoData.seed(store)
                 logInfo("RoeiCoach", "DEMO_SEEDED ms=${nl.roeicoach.ui.elapsedMs() - t0}")
                 if (name == "pdf") writeDemoPdfs(store, ids, demoVideo, version)
                 when (name) {
@@ -148,7 +153,7 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
             showIosVideoPicker { gallery.onVideoPicked(it) }
         }
     }
-    CompositionLocalProvider(LocalVideoSurface provides iosVideoSurface, LocalPlatformActions provides IosPlatformActions) { RoeiCoachTheme {
+    CompositionLocalProvider(LocalVideoSurface provides iosVideoSurface, LocalPlatformActions provides IosPlatformActions, nl.roeicoach.ui.LocalDebugInitialScroll provides debugScroll) { RoeiCoachTheme {
         if (!ready) androidx.compose.material3.Text("Nepdata laden…", modifier = androidx.compose.ui.Modifier.padding(64.dp))
         else AppNav(
             version = version, settings = settings, gallery = gallery, sessions = sessions, erg = erg,
