@@ -25,28 +25,29 @@ private func name(_ o: UIInterfaceOrientation) -> String {
     }
 }
 
-/// Tells the view controllers of the key window (not just `windows.first`: that can be the keyboard or a share-sheet window) that the supported orientations changed.
+/// Tells the root view controller of every window of the scene that the supported orientations changed. (Only that: the earlier version of this also called
+/// `attemptRotationToDeviceOrientation()` and walked the presented controllers, and on a real iPhone held upright the camera screens then stayed in portrait.)
 private func refreshSupportedOrientations(_ scene: UIWindowScene) {
-    let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first
-    var vc = window?.rootViewController
-    while let v = vc {
-        v.setNeedsUpdateOfSupportedInterfaceOrientations()
-        vc = v.presentedViewController
-    }
-    window?.rootViewController?.children.forEach { $0.setNeedsUpdateOfSupportedInterfaceOrientations() }
-    UIViewController.attemptRotationToDeviceOrientation()
+    for w in scene.windows { w.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
 }
 
 final class SwiftOrientationBackend: NSObject, IosOrientationBackend {
     private var lastMask: UIInterfaceOrientationMask = .portrait
+    private var generation = 0
 
     override init() {
         super.init()
-        // back from the background (or the settings): apply the wanted mask again, so the interface never stays in an old orientation
+        // back from the background (or a system dialog): put the wanted mask back, so the interface never stays in an old orientation
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
             OrientationState.mask = self?.lastMask ?? .portrait
             refreshSupportedOrientations(scene)
+        }
+    }
+
+    private func request(_ scene: UIWindowScene, _ mask: UIInterfaceOrientationMask, _ label: String) {
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
+            print("ORIENTATION geometry request (\(label)) failed: \(error)")
         }
     }
 
@@ -61,20 +62,30 @@ final class SwiftOrientationBackend: NSObject, IosOrientationBackend {
                 default: mask = .landscape
                 }
             }
+            self.generation += 1
+            let gen = self.generation
             self.lastMask = mask
+            // order: the mask first (the app delegate answers with it), then tell the controllers, then ask for the rotation
             OrientationState.mask = mask
             print("ORIENTATION apply landscape=\(landscape) lock=\(lockCurrent) mask=\(mask.rawValue) interface=\(name(scene.interfaceOrientation))")
             refreshSupportedOrientations(scene)
-            if !lockCurrent {
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-                    print("ORIENTATION request failed: \(error)")
+            if !lockCurrent { self.request(scene, mask, "first") }
+            // what the interface really is a moment later; if a landscape was wanted and it is still portrait (an iPhone held upright), force one landscape side explicitly
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                guard gen == self.generation, let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+                if landscape && !lockCurrent && !s.interfaceOrientation.isLandscape {
+                    OrientationState.mask = .landscape
+                    refreshSupportedOrientations(s)
+                    self.request(s, .landscapeRight, "retry")
+                } else if !landscape && s.interfaceOrientation.isLandscape {
+                    refreshSupportedOrientations(s)
+                    self.request(s, .portrait, "retry")
                 }
             }
-            // what the interface really is a moment later (the CI and the TestFlight log read this)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                if let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
-                    print("ORIENTATION now interface=\(name(s.interfaceOrientation)) wantedLandscape=\(landscape)")
-                }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+                // only the newest request reports (an older one would describe a state that was already replaced)
+                guard gen == self.generation, let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+                print("ORIENTATION now interface=\(name(s.interfaceOrientation)) wantedLandscape=\(landscape) lock=\(lockCurrent)")
             }
         }
     }

@@ -134,6 +134,11 @@ jobs:
           shot erg -screen erg -demo YES -ergdemo YES
           # Bluetooth (phase 9c-5): the simulator has no Bluetooth, so a scan for a PM5 must end in a clear notice (not a crash or an endless "Zoeken")
           shot erg-scan -screen erg -ergscan YES -ergdemo NO
+          # The Ergometer camera ("Verder") must force landscape from a portrait start, whatever the camera permission says: the app starts in portrait, the log says what the interface really became
+          shot erg-camera -screen erg -demo YES -ergdemo YES -ergcamera YES
+          grep -E "ORIENTATION" app-console-erg-camera.log || true
+          grep -q "ORIENTATION apply landscape=true lock=false .* interface=portrait" app-console-erg-camera.log || { echo "the Ergometer camera did not start from portrait"; exit 1; }
+          grep -q "ORIENTATION now interface=landscape[A-Za-z]* wantedLandscape=true" app-console-erg-camera.log || { echo "the Ergometer camera screen is not landscape"; exit 1; }
           shot gallery -screen gallery -demo YES
           shot player -screen player -demo YES
           shot crew -screen crew -demo YES
@@ -390,6 +395,16 @@ jobs:
           o = re.findall(r"ORIENTATION request=(\w+)", log)
           print("orientation requests:", o)
           assert "LANDSCAPE_SENSOR" in o and "LANDSCAPE_LOCKED" in o, "the live screen must ask for landscape and lock it while recording"
+          # what the interface REALLY became (not only what was asked): every report must match what was wanted, landscape while in the camera screen, portrait after leaving it
+          applies = re.findall(r"ORIENTATION apply landscape=(\w+) lock=(\w+) mask=\d+ interface=(\w+)", log)
+          nows = re.findall(r"ORIENTATION now interface=(\w+) wantedLandscape=(\w+) lock=(\w+)", log)
+          print("orientation applies:", applies, "reports:", nows)
+          assert applies and applies[0][0] == "true" and applies[0][2] == "portrait", "the live screen must start from portrait and ask for landscape"
+          assert nows, "no orientation report: the interface orientation was never checked"
+          for iface, want, lock in nows:
+              assert (want == "true") == iface.startswith("landscape"), f"interface {iface} does not match wantedLandscape={want}"
+          assert nows[0][0].startswith("landscape") and nows[0][1] == "true", "after entering the live screen the interface must be landscape"
+          assert nows[-1][0] == "portrait" and nows[-1][1] == "false", "after leaving the live screen the interface must be portrait again"
           a = re.search(r"LIVE_ANALYSED ok=true", log)
           assert a, "the heavy analysis of the recording failed"
           print("LIVE_CHECK ok")

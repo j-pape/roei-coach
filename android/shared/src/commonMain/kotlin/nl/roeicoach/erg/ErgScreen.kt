@@ -68,7 +68,7 @@ fun ErgScreen(
     camera: (@Composable (onBack: () -> Unit, onAnalysis: (Long?) -> Unit) -> Unit)?, onBack: () -> Unit, onAnalysis: (Long?) -> Unit,
 ) {
     erg.sessionMode = true
-    var cameraOpen by remember { mutableStateOf(false) }
+    var cameraOpen by remember { mutableStateOf(erg.autoCamera) }
     val leave = { erg.disconnect(); onBack() }
     if (cameraOpen && camera != null) {
         camera({ cameraOpen = false }, { id -> erg.disconnect(); cameraOpen = false; onAnalysis(id) })
