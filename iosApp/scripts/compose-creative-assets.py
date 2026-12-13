@@ -6,7 +6,7 @@ Input: <plain dir>/01-speler.jpeg and 02-o-diagram.jpeg (1320 x 2868, from ios-s
 Output: header-3840x1646.png and search-3840x2560.png, RGB without alpha (sRGB). With --debug also header-debug.png and search-debug.png with the art safe areas drawn in.
 
 Apple art safe areas (centred): header 1646 x 661 at (1097, 493); search results 2168 x 1030 at (836, 765). Everything outside is only atmosphere
-(gradient, glow, water lines) because those parts are cropped on some devices. Text and the app UI stay inside the safe area.
+(gradient, glow, water lines) because those parts are cropped on some devices. Text and the key app UI stay inside the safe area; the phones run on below it and fade out softly (no cut line).
 The skeleton motif is drawn as vectors from the joint positions of the app icon (iosApp/Assets.xcassets/AppIcon.appiconset), not scaled up from the PNG.
 Fonts, colours and wrap() come from compose-store-captions.py. No photos and no real people: illustration and synthetic app UI only. Requires Pillow, fontTools and brotli.
 """
@@ -15,7 +15,7 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 _here = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location("captions", os.path.join(_here, "compose-store-captions.py"))
@@ -134,22 +134,26 @@ def header(fonts):
     return img
 
 
-def phone(shot, width, crop_top, visible_h):
-    """RGBA phone body (bezel, edge) with the screenshot from `crop_top` (original pixels) on, cut off after `visible_h` px (must be shorter than the scaled screen)."""
+def phone(shot, width, fade_from):
+    """RGBA phone (bezel, edge, the whole screenshot) that fades out towards its bottom from `fade_from` px on, so there is no hard cut line."""
     bez = 12
     sw = width - 2 * bez
-    scale = sw / shot.width
-    screen = shot.crop((0, crop_top, shot.width, shot.height)).resize((sw, round((shot.height - crop_top) * scale)), Image.LANCZOS)
-    ph = visible_h
+    screen = shot.resize((sw, round(shot.height * sw / shot.width)), Image.LANCZOS)
+    ph = screen.height + bez
     r_out, r_in = 92, 80
     big = Image.new("RGBA", (width * SS, (ph + 400) * SS), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(big)
-    bd.rounded_rectangle([0, 0, width * SS - 1, (ph + 400) * SS - 1], r_out * SS, fill=(8, 14, 24, 255), outline=(52, 72, 98, 255), width=3 * SS)
+    ImageDraw.Draw(big).rounded_rectangle([0, 0, width * SS - 1, (ph + 400) * SS - 1], r_out * SS, fill=(8, 14, 24, 255), outline=(52, 72, 98, 255), width=3 * SS)
     body = big.resize((width, ph + 400), Image.LANCZOS)
-    m = Image.new("L", (sw * SS, (screen.height) * SS), 0)
+    m = Image.new("L", (sw * SS, screen.height * SS), 0)
     ImageDraw.Draw(m).rounded_rectangle([0, 0, sw * SS - 1, screen.height * SS - 1], r_in * SS, fill=255)
     body.paste(screen, (bez, bez), m.resize(screen.size, Image.LANCZOS))
-    return body.crop((0, 0, width, ph))
+    body = body.crop((0, 0, width, ph))
+    fade = Image.new("L", (width, ph), 255)
+    fd = ImageDraw.Draw(fade)
+    for y in range(fade_from, ph):
+        fd.line([(0, y), (width, y)], fill=round(255 * (1 - (y - fade_from) / (ph - fade_from)) ** 1.5))
+    body.putalpha(ImageChops.multiply(body.getchannel("A"), fade))
+    return body
 
 
 def search(fonts, plain):
@@ -158,20 +162,20 @@ def search(fonts, plain):
     img = background(size, (size[0] * 0.6, size[1] / 2, 700))
     waves(img, [180, 300, 420, 540, 2020, 2140, 2260, 2380], 26, 1100, 34)
     d = ImageDraw.Draw(img)
-    pw = 600
+    pw = 640
     shot1 = Image.open(os.path.join(plain, "01-speler.jpeg")).convert("RGB")
     shot2 = Image.open(os.path.join(plain, "02-o-diagram.jpeg")).convert("RGB")
     overlap = 90
     phones_w = 2 * pw - overlap
     inset = 50
     text_w = sw - phones_w - 90 - inset
-    # phones: the top of the safe area down to its bottom edge (cut off there), second one lower and behind
-    p2 = phone(shot2, pw, 0, sh - 70)
-    p1 = phone(shot1, pw, 0, sh)
+    # phones: top, left and right inside the safe area; they run on below it and fade out softly (the part inside the safe area is complete)
+    p2 = phone(shot2, pw, sh - 70)
+    p1 = phone(shot1, pw, sh)
     px = sx + sw - phones_w
     for ph_img, x, y in ((p2, px, sy + 70), (p1, px + pw - overlap, sy)):
         shadow = Image.new("L", size, 0)
-        ImageDraw.Draw(shadow).rounded_rectangle([x - 10, y, x + ph_img.width + 10, y + ph_img.height], 92, fill=200)
+        ImageDraw.Draw(shadow).rounded_rectangle([x - 10, y, x + ph_img.width + 10, y + ph_img.height * 0.5], 92, fill=200)
         shadow = shadow.filter(ImageFilter.GaussianBlur(36))
         img.paste(Image.new("RGB", size, (2, 10, 22)), (0, 0), shadow.crop((0, 0) + size))
         img.paste(ph_img, (x, y), ph_img)
@@ -193,7 +197,7 @@ def search(fonts, plain):
         y += 80
     widest = max([d.textlength(l, font=f_title) for l in t_lines] + [d.textlength(l, font=f_sub) for l in s_lines])
     check_inside((sx + inset, top, sx + inset + widest, y), safe, "search text")
-    check_inside((px, sy, sx + sw, sy + sh), safe, "search phones")
+    check_inside((px, sy, sx + sw, sy + 1), safe, "search phones (top, left, right)")
     return img
 
 
