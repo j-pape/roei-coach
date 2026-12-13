@@ -137,12 +137,12 @@ jobs:
           shot c-player-a -screen player $D $V -demoseek 5.5
           shot c-player-b -screen player $D $V -demoseek 6.0
           shot c-player-c -screen player $D $V -demoseek 8.0
-          for y in 0 1000 4200 5200 5900 6600; do shot "c-report-$y" -screen report $D -scrolly $y; done
+          for y in 0 1000 4200 5200 5900 6100 6600; do shot "c-report-$y" -screen report $D -scrolly $y; done
           for y in 0 4200 4800 5050 5400; do shot "c-report-erg-$y" -screen report-erg $D -scrolly $y; done
           shot c-crew -screen crew $D
           shot c-erg -screen erg -demo YES
           # the choice of the six for the store, in order (first two matter most); format: <number>-<name>=<candidate>
-          SELECT="01-speler=c-player-b 02-o-diagram=c-report-5900 03-ploeg=c-crew 04-krachtcurve=c-report-erg-5050 05-kerngetallen=c-report-0 06-start=c-home"
+          SELECT="01-speler=c-player-b 02-o-diagram=c-report-6100 03-ploeg=c-crew 04-krachtcurve=c-report-erg-5050 05-kerngetallen=c-report-0 06-start=c-home"
           mkdir -p ../store-screenshots/candidates
           # App Store Connect wants 1320x2868 (6.9 inch) without transparency: the simulator screenshot is a PNG with an alpha channel, so convert to JPEG (flat)
           for f in ../store-screenshots/raw/*.png; do
@@ -152,6 +152,9 @@ jobs:
           for pair in $SELECT; do
             cp "../store-screenshots/candidates/${pair#*=}.jpeg" "../store-screenshots/6.9-inch/${pair%%=*}.jpeg"
           done
+          # every symbol in the chart labels must have come from some font (no empty boxes): the app logs CHART_GLYPH_FALLBACK (found elsewhere) or CHART_GLYPH_MISSING (nowhere)
+          grep -h "CHART_GLYPH" ../store-screenshots/logs/*.log | sort -u || true
+          if grep -q "CHART_GLYPH_MISSING" ../store-screenshots/logs/*.log; then echo "A chart symbol has no glyph in any font"; exit 1; fi
           for f in ../store-screenshots/6.9-inch/*.jpeg ../store-screenshots/candidates/*.jpeg; do
             w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}'); h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}'); a=$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}')
             echo "$f: ${w}x${h} alpha=$a"

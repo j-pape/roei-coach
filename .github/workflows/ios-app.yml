@@ -193,6 +193,9 @@ jobs:
           done
           grep -q "DEMO_READY" app-console-pdf.log || { echo "Timeout waiting for DEMO_READY"; cat app-console-pdf.log; exit 1; }
           cp app-console-pdf.log ../screenshots/
+          # the chart labels in the PDF pages (Compose bitmaps) use the same label() as the screens: no symbol may be missing in every font
+          grep -h CHART_GLYPH app-console-pdf.log | sort -u || true
+          ! grep -q CHART_GLYPH_MISSING app-console-pdf.log
           grep -E "PDF_DEMO|E/RoeiCoach" app-console-pdf.log
           test "$(grep -c 'PDF_DEMO name=' app-console-pdf.log)" -eq 5
           DATA="$(xcrun simctl get_app_container "$UDID" nl.roeicoach data)/Library/Application Support/pdf-demo"
