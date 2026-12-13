@@ -364,6 +364,7 @@ jobs:
           frames = d["frames"]
           with_person = sum(1 for f in frames if f["p"])
           print("sidecar: schema", d["schemaVersion"], "frames", len(frames), "with a person", with_person, "device", d["device"], d["android"], "video", d["video"], "duration", d["durationSec"], "strokes", len(d["strokes"]), "gps points", len(d["gps"]), "device samples", len(d["device"]))
+          print("frames without a person (index:time):", [(i, round(f.get("t", -1), 2)) for i, f in enumerate(frames) if not f["p"]])
           assert d["format"] == "roei-coach-live-sidecar" and d["schemaVersion"] == 2 and "clock" in d
           assert d["video"]["fileName"].endswith(".mp4") and d["video"]["width"] == 1920 and d["video"]["height"] == 1080
           assert d["model"] == "pose_landmarker_full"

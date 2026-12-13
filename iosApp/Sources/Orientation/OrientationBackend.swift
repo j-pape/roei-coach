@@ -5,6 +5,12 @@ import Shared
 // Orientation of the app (phase 9c-4): portrait everywhere, landscape in the live screen (like Android, where the coach films the boat from the bank with the phone sideways).
 // During a recording the current landscape is locked. Kotlin asks for it through `OrientationBridge` (see IosLivePlatform.kt in :shared).
 
+/// `print` to a pipe is buffered and lost when the CI terminates the app; the console log of the CI is what proves the orientation, so flush every line.
+private func olog(_ line: String) {
+    print(line)
+    fflush(stdout)
+}
+
 enum OrientationState {
     static var mask: UIInterfaceOrientationMask = .portrait
 }
@@ -47,7 +53,7 @@ final class SwiftOrientationBackend: NSObject, IosOrientationBackend {
 
     private func request(_ scene: UIWindowScene, _ mask: UIInterfaceOrientationMask, _ label: String) {
         scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
-            print("ORIENTATION geometry request (\(label)) failed: \(error)")
+            olog("ORIENTATION geometry request (\(label)) failed: \(error)")
         }
     }
 
@@ -67,7 +73,7 @@ final class SwiftOrientationBackend: NSObject, IosOrientationBackend {
             self.lastMask = mask
             // order: the mask first (the app delegate answers with it), then tell the controllers, then ask for the rotation
             OrientationState.mask = mask
-            print("ORIENTATION apply landscape=\(landscape) lock=\(lockCurrent) mask=\(mask.rawValue) interface=\(name(scene.interfaceOrientation))")
+            olog("ORIENTATION apply landscape=\(landscape) lock=\(lockCurrent) mask=\(mask.rawValue) interface=\(name(scene.interfaceOrientation))")
             refreshSupportedOrientations(scene)
             if !lockCurrent { self.request(scene, mask, "first") }
             // what the interface really is a moment later; if a landscape was wanted and it is still portrait (an iPhone held upright), force one landscape side explicitly
@@ -85,7 +91,7 @@ final class SwiftOrientationBackend: NSObject, IosOrientationBackend {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
                 // only the newest request reports (an older one would describe a state that was already replaced)
                 guard gen == self.generation, let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-                print("ORIENTATION now interface=\(name(s.interfaceOrientation)) wantedLandscape=\(landscape) lock=\(lockCurrent)")
+                olog("ORIENTATION now interface=\(name(s.interfaceOrientation)) wantedLandscape=\(landscape) lock=\(lockCurrent)")
             }
         }
     }
