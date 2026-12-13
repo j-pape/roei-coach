@@ -76,6 +76,9 @@ interface ErgHost {
 class ErgViewModel(val host: ErgHost) : ViewModel() {
     var open by mutableStateOf(false)
 
+    /** CI only (iOS `-ergcamera YES`): the Ergometer screen goes straight to the camera, as if "Verder" was tapped. */
+    var autoCamera by mutableStateOf(false)
+
     /** The Ergometer mode (ErgScreen) is open. */
     var screenOpen by mutableStateOf(false)
     var choice by mutableStateOf(ErgChoice.PM5)

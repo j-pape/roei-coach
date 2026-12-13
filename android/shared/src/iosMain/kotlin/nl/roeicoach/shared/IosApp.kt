@@ -129,7 +129,7 @@ fun IosApp(startScreen: String?, version: String, demo: Boolean) {
                     "gallery" -> gallery.galleryOpen = true
                     "player" -> store.open(ids[0])?.let { o -> gallery.showResult(demoVideo ?: o.entity.videoUri, o.result); gallery.galleryOpen = true }
                     "crew" -> store.openCrew(ids[3])?.let { c -> gallery.showCrew(c.entity.videoUri, c.crew, ids[3], c.entity.boatType ?: ""); gallery.galleryOpen = true }
-                    "erg" -> { erg.sessionMode = true; erg.screenOpen = true; erg.choice = ErgChoice.DEMO_PM5; erg.connect(null) }
+                    "erg" -> { erg.sessionMode = true; erg.choice = ErgChoice.DEMO_PM5; erg.connect(null); erg.autoCamera = defaults.boolForKey("ergcamera"); erg.screenOpen = true }
                 }
             } else when (name) {
                 "sessions" -> sessions.open = true
