@@ -10,6 +10,7 @@ Roei-Coach is a rowing-technique coaching app. The Android app (Kotlin/Compose) 
 
 ## Workflow
 - Work on a branch and open a pull request against `main`. **Never merge pull requests**; the owner merges them.
+- **Open every pull request as a draft** (`gh pr create --draft`). Only mark it ready for review (`gh pr ready`) after all CI checks are green and the work has been reviewed (by the lead, when a lead delegates to developers). Developers never mark a PR ready themselves. A draft means: do not merge yet.
 - Do not touch `lab/` or `website/` unless the task is explicitly about them; they are worked on in separate sessions.
 - Wait for CI on the pull request to finish and fix failures. A run cancelled by concurrency or by a macOS runner that never started is not a code failure: re-run it (`gh run rerun`).
 - Update `docs/fase-9b-plan.md` (Dutch) with an outcome section when finishing an iOS step.
