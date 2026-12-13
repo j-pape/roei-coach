@@ -62,3 +62,6 @@ iosApp/build/
 iosApp/DerivedData/
 xcuserdata/
 iosApp/Resources/
+
+# preview of generated store creative assets (local only)
+/store-creative-preview/
