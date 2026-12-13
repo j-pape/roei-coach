@@ -171,6 +171,18 @@ jobs:
             [ "$w" = 1320 ] && [ "$h" = 2868 ] && [ "$a" = no ] || { echo "Wrong size or alpha (expected 1320x2868, no alpha)"; exit 1; }
           done
           test "$(ls ../store-screenshots/6.9-inch-captioned/*.jpeg | wc -l)" -eq 6
+      - name: Creative assets for App Store Connect (header and search results, optional)
+        working-directory: iosApp
+        run: |
+          python3 scripts/compose-creative-assets.py ../store-screenshots/6.9-inch ../store-screenshots/creative ../store-screenshots/fonts --debug
+          check() {
+            f="../store-screenshots/creative/$1"
+            w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}'); h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}'); a=$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}'); fmt=$(sips -g format "$f" | awk '/format/ {print $2}')
+            echo "$f: ${w}x${h} alpha=$a format=$fmt"
+            [ "$w" = "$2" ] && [ "$h" = "$3" ] && [ "$a" = no ] && [ "$fmt" = png ] || { echo "Wrong size, alpha or format (expected $2x$3 PNG, no alpha)"; exit 1; }
+          }
+          check header-3840x1646.png 3840 1646
+          check search-3840x2560.png 3840 2560
       - name: "Network gate: the app makes no connection and no DNS lookup (video analysis, live camera, demo ergometer)"
         working-directory: iosApp
         run: ./scripts/network-gate.sh "$UDID" ../audit/network-gate
@@ -191,6 +203,7 @@ jobs:
           path: |
             store-screenshots/6.9-inch/
             store-screenshots/6.9-inch-captioned/
+            store-screenshots/creative/
             store-screenshots/candidates/
             store-screenshots/logs/
             audit/
