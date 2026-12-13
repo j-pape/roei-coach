@@ -14,6 +14,7 @@ sudo tcpdump -i any -nn -l 'udp port 53 or tcp port 53' > "$OUT/dns.txt" 2>/dev/
 TCPDUMP=$!
 ( while true; do lsof -nP -i 2>/dev/null | awk '/RoeiCoach/' >> "$OUT/sockets.txt"; sleep 0.5; done ) &
 SAMPLER=$!
+disown "$SAMPLER" 2>/dev/null || true # no job-control message when it is stopped
 cleanup() { kill "$SAMPLER" 2>/dev/null || true; sudo kill "$TCPDUMP" 2>/dev/null || true; }
 trap cleanup EXIT
 
@@ -47,7 +48,9 @@ awk '{for(i=1;i<=NF;i++) if($i=="A?"||$i=="AAAA?"||$i=="HTTPS?") print $(i+1)}' 
 
 bad=0
 if [ -s "$OUT/sockets.txt" ]; then echo "NETWORK_GATE_FAIL: the app process had an internet socket"; bad=1; fi
-if grep -qiE "google|gstatic|mediapipe|googleapis" "$OUT/dns.txt"; then echo "NETWORK_GATE_FAIL: a Google or MediaPipe name was resolved"; bad=1; fi
+# `dns.google` is the DNS-over-HTTPS bootstrap of macOS itself (not the app): ignore that one name
+NAMES="$(awk '{for(i=1;i<=NF;i++) if($i=="A?"||$i=="AAAA?"||$i=="HTTPS?") print $(i+1)}' "$OUT/dns.txt" | grep -viE '^dns\.google\.?$' || true)"
+if echo "$NAMES" | grep -qiE "google|gstatic|mediapipe"; then echo "NETWORK_GATE_FAIL: a Google or MediaPipe name was resolved"; bad=1; fi
 [ "$rc" -eq 0 ] || { echo "NETWORK_GATE_FAIL: a scenario did not run to its end"; bad=1; }
 if [ "$bad" -eq 0 ]; then echo "NETWORK_GATE_OK: no connection and no DNS lookup by the app"; fi
 exit "$bad"
