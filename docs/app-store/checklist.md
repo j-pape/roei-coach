@@ -12,7 +12,7 @@ De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de ap
 2. **Hulppagina:** controleer dat https://roei-coach.nl/hulp/ opent (ondersteunings-URL).
 3. **Nieuwe build:** zorg dat de TestFlight-build die je indient na de samenvoeging van PR #29 (opslaan van opnames in Foto's, toestemming "alleen toevoegen") en PR #28 is gemaakt; de beoordelaar ziet anders andere toestemmingsvragen dan in `review-notes.md`.
 4. **Test de app op je iPhone** via TestFlight met de testlijsten in `docs/fase-9b-plan.md` (Uitkomst 9c-1 tot en met 9c-6): vooral Live met echte camera, GPS en een echte PM5 of WaterRower. Dien niet in voordat Live en de ergometer op een echt toestel zijn geprobeerd; Apple probeert ze ook.
-5. **Schermafbeeldingen ophalen:** GitHub > Actions > workflow **ios-screenshots** > **Run workflow** (tak `main`; na het samenvoegen van deze PR). Download na ca. 30 minuten het artefact **ios-store-screenshots** (zip). Daarin staat `6.9-inch/` met de zes voor de Store, in volgorde (`01-speler` tot en met `06-start`), en `candidates/` met alle andere opnames (andere scrollposities en schermen) als je een ander beeld wilt. Elk bestand is 1320 x 2868, JPEG zonder transparantie. De beelden tonen een getekende roeier (illustratie, geen echt persoon) met door de app berekende waarden. Zie "Bekende beperkingen" onderaan.
+5. **Schermafbeeldingen ophalen:** GitHub > Actions > workflow **ios-screenshots** > **Run workflow** (tak `main`; na het samenvoegen van deze PR). Download na ca. 30 minuten het artefact **ios-store-screenshots** (zip). Daarin staat `6.9-inch-captioned/` (**dit is de map om te uploaden**: dezelfde zes schermen, elk met een Nederlandse kop, een blauwe huisstijlachtergrond en een getekend telefoonkader), `6.9-inch/` met dezelfde zes zonder kop (`01-speler` tot en met `06-start`), en `candidates/` met alle andere opnames (andere scrollposities en schermen) als je een ander beeld wilt. Elk bestand is 1320 x 2868, JPEG zonder transparantie. De beelden tonen een getekende roeier (illustratie, geen echt persoon) met door de app berekende waarden. Zie "Bekende beperkingen" onderaan.
 
 ## 1. Build kiezen
 
@@ -22,7 +22,7 @@ De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de ap
 
 ## 2. Versiepagina (links: "1.0 Prepare for Submission", na het wijzigen van de versie "1.0.1 Prepare for Submission")
 
-1. **Schermafbeeldingen:** kies bij "iPhone" de groep **6,9-inch scherm** en sleep de zes `01`..`06` JPEG's erin (volgorde zoals de bestandsnamen). Als Apple vraagt om 6,5-inch: die wordt automatisch van de 6,9-inch afgeleid, upload niets extra's. iPad: niet nodig (de app is iPhone-only).
+1. **Schermafbeeldingen:** App Store Connect > de app > links de versie 1.0.0 > sectie **App-previews en schermafbeeldingen** > groep **6,9-inch scherm** voor iPhone. Staan daar al de platte beelden (zonder kop) van een eerdere upload, verwijder die dan eerst (kruisje bij elk beeld) en sleep de zes JPEG's uit `6.9-inch-captioned/` erin (volgorde zoals de bestandsnamen `01`..`06`; de volgorde is te wijzigen door te slepen). Als Apple vraagt om 6,5-inch: die wordt automatisch van de 6,9-inch afgeleid, upload niets extra's. iPad: niet nodig (de app is iPhone-only).
 2. **Promotietekst:** plak uit `store-listing.md` (161 tekens).
 3. **Beschrijving:** plak het blok uit `store-listing.md`.
 4. **Trefwoorden:** plak de regel uit `store-listing.md` (97 tekens).
@@ -59,6 +59,18 @@ De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de ap
 3. Wijst Apple af, dan staat de reden in "Beoordelingsberichten" en per e-mail. Meest voorkomend voor deze app: de beoordelaar kan Live niet beproeven (zie `review-notes.md`), of een tekst/privacy-URL klopt niet. Antwoord in de "Resolution Center" en dien opnieuw in; een nieuwe build is meestal niet nodig.
 
 ## De zes schermafbeeldingen (wat ze tonen)
+
+Koppen in de map `6.9-inch-captioned/` (kop / regel eronder; ze komen uit `iosApp/scripts/compose-store-captions.py` en zijn afgestemd op `store-listing.md` en `app-privacy.md`):
+
+1. Zie hoe de haal wordt opgebouwd / Benen, rug en armen per haal, uit je eigen video
+2. Elke haal in één diagram / Het O-diagram laat zien wie wanneer werk doet
+3. Ook voor ploegen / Vergelijk de timing van alle roeiers in de boot
+4. Krachtcurve naast de video / Concept2 PM5 en WaterRower via Bluetooth
+5. Alle kerngetallen op een rij / Tempo, stuwtijd, haallengte en meer
+6. Alles blijft op je iPhone / Geen account, geen advertenties, geen internet nodig
+
+Wat het app-scherm zelf toont:
+
 
 1. `01-speler`: de speler op een getekende roeier met het skelet dat de app berekent, het tempo (SPM), de tijdlijn met haalmarkeringen en de grafiek "Krachtbron" (benen, rug, armen) met het verloop van de haal.
 2. `02-o-diagram`: het O-diagram (snelheid van handvat, benen, rug en armen over de haal) met de tempo-grafiek erboven.
