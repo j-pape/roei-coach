@@ -41,18 +41,6 @@ object OrientationBridge {
     var backend: IosOrientationBackend? = null
 }
 
-@OptIn(ExperimentalForeignApi::class)
-private fun interfaceRotation(): Int? {
-    val scene = UIApplication.sharedApplication.connectedScenes.firstOrNull { it is UIWindowScene } as? UIWindowScene ?: return null
-    // the back camera delivers its frames as if the phone is in landscape with the home indicator on the right (UIInterfaceOrientationLandscapeRight): no rotation
-    return when (scene.interfaceOrientation) {
-        UIInterfaceOrientationLandscapeRight -> 0
-        UIInterfaceOrientationLandscapeLeft -> 180
-        UIInterfaceOrientationPortraitUpsideDown -> 270
-        else -> 90
-    }
-}
-
 private fun openAppSettings() {
     NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let { UIApplication.sharedApplication.openURL(it, options = emptyMap<Any?, Any?>(), completionHandler = null) }
 }
@@ -74,7 +62,7 @@ class IosLivePlatform(private val rt: LiveRuntime, private val debug: DebugVideo
             onDispose { orientation.leave() }
         }
         // the interface orientation is read on the main thread; the camera thread only reads the result
-        LaunchedEffect(Unit) { while (true) { interfaceRotation()?.let { IosLiveOrientation.rotation = it }; delay(200) } }
+        LaunchedEffect(Unit) { while (true) { IosLiveOrientation.refresh(); delay(100) } }
     }
 
     @Composable

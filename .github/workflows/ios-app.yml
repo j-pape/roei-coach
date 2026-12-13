@@ -391,6 +391,10 @@ jobs:
           assert t.group(7) == "pose_landmarker_full"
           s = re.search(r"LIVE_SAVED name=(\S+) frames=(\d+) durationSec=([\d.]+) sessionId=(\d+)", log)
           assert s, "the recording was not saved as a session"
+          # the camera rotation follows the real interface orientation (the preview layer, the pose input and the recording transform all use it): it must have turned from portrait (90) to a landscape side (0 or 180)
+          rot = re.findall(r"LIVE_ROTATION interface=(\w+) rotation=(\d+)", log)
+          print("LIVE_ROTATION sequence:", rot)
+          assert any(i.startswith("Landscape") and r in ("0", "180") for i, r in rot), "no landscape rotation was seen"
           assert re.search(r"PHOTOS_SAVE result=Saved ", log), "the recording was not added to the Photos library"
           assert re.search(r"LIVE_SESSIONS count=1 pending=1", log), "the session must be in the overview, not yet analysed"
           o = re.findall(r"ORIENTATION request=(\w+)", log)

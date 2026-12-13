@@ -59,11 +59,6 @@ import kotlin.math.PI
 import kotlin.math.roundToLong
 import kotlin.time.TimeSource
 
-/** The rotation (degrees, clockwise) that the camera frames need to be upright on the screen: follows the interface orientation, kept by the platform ([IosLivePlatform]). */
-object IosLiveOrientation {
-    @Volatile var rotation = 0
-}
-
 /** The folder of the recorded videos: the same one as the copies of chosen videos, so that a session keeps its video and the cleanup leaves it alone. */
 internal fun iosVideosDir(): String = appSupportDir().toString() + "/videos"
 

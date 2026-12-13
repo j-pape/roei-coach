@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.interop.UIKitView
 import kotlinx.cinterop.ExperimentalForeignApi
 import nl.roeicoach.ui.fmt
+import nl.roeicoach.ui.logInfo
 import nl.roeicoach.ui.logWarn
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
 import platform.AVFoundation.AVCaptureAudioDataOutput
@@ -50,6 +51,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.tan
+import kotlin.time.TimeSource
 
 /**
  * The live camera on iOS (phase 9c-4): `AVCaptureSession` with one back camera (wide, ultra-wide or telephoto, each as its own lens as far as the device has it), 1080p at 30 fps in 420f,
@@ -66,7 +68,7 @@ class IosLiveCamera(engine: LiveEngine, rt: LiveRuntime) {
     private val sessionQueue = dispatch_queue_create("nl.roeicoach.live.session", null)
     private val videoDelegate = VideoDelegate(core)
     private val audioDelegate = AudioDelegate(core)
-    private var device: AVCaptureDevice? = null
+    @Volatile private var device: AVCaptureDevice? = null
     private var onZoom: ((Float) -> Unit)? = null
 
     private class VideoDelegate(val core: IosCaptureCore) : NSObject(), AVCaptureVideoDataOutputSampleBufferDelegateProtocol {
@@ -106,38 +108,73 @@ class IosLiveCamera(engine: LiveEngine, rt: LiveRuntime) {
         }.sortedBy { it.equivMm }
     }
 
-    /** Sets up the session for this lens and starts it; `onBound` (main thread) with what the device can do, or `onError`. */
+    // all of this lives on the session queue
+    private var videoInput: AVCaptureDeviceInput? = null
+    private var micInput: AVCaptureDeviceInput? = null
+    private var videoOutput: AVCaptureVideoDataOutput? = null
+    private var audioOutput: AVCaptureAudioDataOutput? = null
+    /** Counts the bind requests: an answer to an older one (the coach tapped another lens meanwhile) is dropped. Main thread. */
+    private var generation = 0
+
+    /**
+     * Sets up the session for this lens and starts it, without blocking the main thread: the work runs on the session queue and `onBound` / `onError` come back on the main thread.
+     * The session is configured once and then only reconfigured: a lens switch swaps the camera input between `beginConfiguration` and `commitConfiguration` and leaves the outputs, the microphone and the
+     * running session alone (before: the session was stopped and started again and the outputs were rebuilt, on the main thread, which took seconds).
+     */
     fun bind(cfg: Config, withAudio: Boolean, onZoomChanged: (Float) -> Unit, onBound: (CameraCaps) -> Unit, onError: (String) -> Unit) {
         onZoom = onZoomChanged
+        core.zoomHandler = { z -> applyZoom(z) }
+        val gen = ++generation
+        dispatch_async(sessionQueue) {
+            val started = TimeSource.Monotonic.markNow()
+            var caps: CameraCaps? = null
+            var error: String? = null
+            try { caps = configure(cfg, withAudio) } catch (t: Throwable) { error = t.message ?: "camera" }
+            val ms = started.elapsedNow().inWholeMilliseconds
+            dispatch_async(dispatch_get_main_queue()) {
+                if (gen != generation) return@dispatch_async
+                logInfo("RoeiCoach", "LIVE_CAMERA_BOUND ms=$ms lens=${cfg.lensId} ok=${caps != null}")
+                val c = caps
+                if (c != null) onBound(c) else onError(error ?: "camera")
+            }
+        }
+    }
+
+    private fun configure(cfg: Config, withAudio: Boolean): CameraCaps {
         val devices = backDevices()
-        if (devices.isEmpty()) { onError("geen camera"); return }
+        if (devices.isEmpty()) error("geen camera")
         val dev = devices.firstOrNull { it.uniqueID == cfg.lensId } ?: devices.firstOrNull { it.deviceType == AVCaptureDeviceTypeBuiltInWideAngleCamera } ?: devices.first()
         device = dev
         val lenses = lensList(devices)
         session.beginConfiguration()
         try {
-            for (i in session.inputs.toList()) session.removeInput(i as platform.AVFoundation.AVCaptureInput)
-            for (o in session.outputs.toList()) session.removeOutput(o as AVCaptureOutput)
             if (session.canSetSessionPreset(AVCaptureSessionPreset1920x1080)) session.sessionPreset = AVCaptureSessionPreset1920x1080
-            val input = AVCaptureDeviceInput.deviceInputWithDevice(dev, null) ?: run { onError("camera kan niet worden geopend"); return }
-            if (!session.canAddInput(input)) { onError("camera kan niet worden gebruikt"); return }
+            videoInput?.let { session.removeInput(it) }
+            videoInput = null
+            val input = AVCaptureDeviceInput.deviceInputWithDevice(dev, null) ?: error("camera kan niet worden geopend")
+            check(session.canAddInput(input)) { "camera kan niet worden gebruikt" }
             session.addInput(input)
-            val video = AVCaptureVideoDataOutput()
-            video.alwaysDiscardsLateVideoFrames = true
-            // 420f = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange; the key is the value of kCVPixelBufferPixelFormatTypeKey
-            video.videoSettings = mapOf<Any?, Any?>("PixelFormatType" to NSNumber.numberWithUnsignedInt(0x34323066u))
-            video.setSampleBufferDelegate(videoDelegate, queue)
-            if (!session.canAddOutput(video)) { onError("videobeeld kan niet worden gebruikt"); return }
-            session.addOutput(video)
+            videoInput = input
+            var video = videoOutput
+            if (video == null) {
+                video = AVCaptureVideoDataOutput()
+                video.alwaysDiscardsLateVideoFrames = true
+                // 420f = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange; the key is the value of kCVPixelBufferPixelFormatTypeKey
+                video.videoSettings = mapOf<Any?, Any?>("PixelFormatType" to NSNumber.numberWithUnsignedInt(0x34323066u))
+                video.setSampleBufferDelegate(videoDelegate, queue)
+                check(session.canAddOutput(video)) { "videobeeld kan niet worden gebruikt" }
+                session.addOutput(video)
+                videoOutput = video
+            }
             video.connectionWithMediaType(AVMediaTypeVideo)?.let { c ->
                 if (dev.activeFormat.isVideoStabilizationModeSupported(AVCaptureVideoStabilizationModeAuto)) c.preferredVideoStabilizationMode = if (cfg.stabilization) AVCaptureVideoStabilizationModeAuto else AVCaptureVideoStabilizationModeOff
             }
-            if (withAudio) {
+            if (withAudio && micInput == null) {
                 AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeAudio)?.let { mic ->
-                    AVCaptureDeviceInput.deviceInputWithDevice(mic, null)?.let { mi -> if (session.canAddInput(mi)) session.addInput(mi) }
+                    AVCaptureDeviceInput.deviceInputWithDevice(mic, null)?.let { mi -> if (session.canAddInput(mi)) { session.addInput(mi); micInput = mi } }
                     val ao = AVCaptureAudioDataOutput()
                     ao.setSampleBufferDelegate(audioDelegate, queue)
-                    if (session.canAddOutput(ao)) session.addOutput(ao)
+                    if (session.canAddOutput(ao)) { session.addOutput(ao); audioOutput = ao }
                 }
             }
         } finally {
@@ -151,11 +188,10 @@ class IosLiveCamera(engine: LiveEngine, rt: LiveRuntime) {
                 dev.videoZoomFactor = 1.0
             } finally { dev.unlockForConfiguration() }
         }
-        core.zoomHandler = { z -> applyZoom(z) }
-        dispatch_async(sessionQueue) { if (!session.running) session.startRunning() }
+        if (!session.running) session.startRunning()
         val stab = dev.activeFormat.isVideoStabilizationModeSupported(AVCaptureVideoStabilizationModeAuto)
         val maxZoom = min(dev.maxAvailableVideoZoomFactor.toDouble(), 10.0).toFloat()
-        onBound(CameraCaps(lenses, false, stab, false, 1f, maxZoom, 1f, FrameSize(1920, 1080), "1080p"))
+        return CameraCaps(lenses, false, stab, false, 1f, maxZoom, 1f, FrameSize(1920, 1080), "1080p")
     }
 
     private fun applyZoom(ratio: Float) {
@@ -167,7 +203,9 @@ class IosLiveCamera(engine: LiveEngine, rt: LiveRuntime) {
         }
     }
 
-    fun release() {
+    /** Leaving the screen: the session stops (a pending bind is dropped). */
+    fun stop() {
+        generation++
         core.zoomHandler = null
         if (core.isRecording) core.stopRecording()
         dispatch_async(sessionQueue) { if (session.running) session.stopRunning() }
@@ -188,16 +226,31 @@ private class CameraPreviewView(session: AVCaptureSession) : UIView(frame = CGRe
         layer.addSublayer(previewLayer)
     }
 
+    private val onRotation: () -> Unit = { applyAngle() }
+
+    /** Turns the picture to the interface orientation, from the real orientation of the window scene (main thread). Called at every layout and whenever the orientation changes. */
+    fun applyAngle() {
+        val angle = IosLiveOrientation.refresh().toDouble()
+        previewLayer.connection?.let { c ->
+            if (c.isVideoRotationAngleSupported(angle)) {
+                if (c.videoRotationAngle != angle) logInfo("RoeiCoach", "LIVE_PREVIEW_ANGLE angle=${angle.toInt()}")
+                c.videoRotationAngle = angle
+            }
+        }
+    }
+
+    override fun didMoveToWindow() {
+        super.didMoveToWindow()
+        if (window != null) { IosLiveOrientation.addListener(onRotation); applyAngle() } else IosLiveOrientation.removeListener(onRotation)
+    }
+
     override fun layoutSubviews() {
         super.layoutSubviews()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         previewLayer.setFrame(bounds)
         CATransaction.commit()
-        previewLayer.connection?.let { c ->
-            val angle = IosLiveOrientation.rotation.toDouble()
-            if (c.isVideoRotationAngleSupported(angle)) c.videoRotationAngle = angle
-        }
+        applyAngle()
     }
 }
 
@@ -206,7 +259,7 @@ private class CameraPreviewView(session: AVCaptureSession) : UIView(frame = CGRe
 class IosLiveCameraUi(vm: LiveViewModel, rt: LiveRuntime) : LiveCameraUi {
     private val camera = IosLiveCamera(vm.engine, rt)
     override val source: CameraSource get() = camera.core
-    @Volatile private var preview: UIView? = null
+    @Volatile private var preview: CameraPreviewView? = null
 
     @Composable
     override fun Preview(modifier: Modifier) {
@@ -215,6 +268,8 @@ class IosLiveCameraUi(vm: LiveViewModel, rt: LiveRuntime) : LiveCameraUi {
 
     @Composable
     override fun Bind(vm: LiveViewModel) {
+        // the session lives as long as the screen: it is not stopped when the lens changes
+        DisposableEffect(Unit) { onDispose { camera.stop(); vm.zoomSetter = null } }
         DisposableEffect(vm.lensId, vm.stabilization) {
             vm.cameraError = null
             val audio = AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeAudio) == AVAuthorizationStatusAuthorized
@@ -230,7 +285,7 @@ class IosLiveCameraUi(vm: LiveViewModel, rt: LiveRuntime) : LiveCameraUi {
                 },
                 onError = { msg -> logWarn("RoeiCoach", "live: camera: $msg"); vm.cameraError = msg },
             )
-            onDispose { camera.release(); vm.zoomSetter = null }
+            onDispose { }
         }
     }
 }
