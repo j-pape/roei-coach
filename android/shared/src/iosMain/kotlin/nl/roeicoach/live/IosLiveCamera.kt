@@ -124,6 +124,8 @@ class IosLiveCamera(engine: LiveEngine, rt: LiveRuntime) {
     fun bind(cfg: Config, withAudio: Boolean, onZoomChanged: (Float) -> Unit, onBound: (CameraCaps) -> Unit, onError: (String) -> Unit) {
         onZoom = onZoomChanged
         core.zoomHandler = { z -> applyZoom(z) }
+        // the lens and stabilisation settings are disabled during a recording; this makes sure: swapping the input under a running AVAssetWriter is not done
+        if (core.isRecording) { logInfo("RoeiCoach", "LIVE_CAMERA_BIND ignored: recording"); return }
         val gen = ++generation
         dispatch_async(sessionQueue) {
             val started = TimeSource.Monotonic.markNow()
@@ -281,6 +283,8 @@ class IosLiveCameraUi(vm: LiveViewModel, rt: LiveRuntime) : LiveCameraUi {
                     vm.displayRotationText = IosLiveOrientation.rotation.toString()
                     vm.zoomSetter = { z -> camera.core.setZoom(z) }
                     vm.onZoomChanged(1f)
+                    // swapping the camera input made AVFoundation create new connections with default rotation; neither the bounds nor the orientation changed, so nothing else would set the angle again
+                    preview?.applyAngle()
                     preview?.setNeedsLayout()
                 },
                 onError = { msg -> logWarn("RoeiCoach", "live: camera: $msg"); vm.cameraError = msg },
