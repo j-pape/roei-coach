@@ -30,11 +30,11 @@ docker compose --profile build run --rm app-release     # :app:bundleRelease en 
 
 ## versionCode en versionName
 
-`versionName` (in `android/app/build.gradle.kts`, nu 0.8.1) is de bron; `versionCode` wordt eruit afgeleid:
+`versionName` (in `android/app/build.gradle.kts`, nu 1.0.1) is de bron; `versionCode` wordt eruit afgeleid:
 
 `versionCode = major * 1.000.000 + minor * 10.000 + patch * 100 + herbouwnummer`
 
-- 0.5.1 geeft 50100, 0.6.0 geeft 60000, 1.0.0 geeft 1000000.
+- 0.5.1 geeft 50100, 0.6.0 geeft 60000, 1.0.0 geeft 1000000, 1.0.1 geeft 1000100.
 - Het herbouwnummer (0 tot 99) is voor een tweede upload van dezelfde versie (Play weigert een versionCode die al is gebruikt): `docker compose --profile tools run --rm gradle :app:bundleRelease :app:assembleRelease -PversionBuild=1` (de `app-release`-service heeft vaste taken; een eigen opdracht vervangt ze).
 - Een nieuwe upload moet altijd een hogere versionCode hebben dan alle eerdere. Elke versieverhoging van `versionName` doet dat vanzelf.
 - Max. toegestaan door Play: 2.100.000.000.
@@ -53,6 +53,15 @@ Als een toekomstige functie netwerk nodig heeft (bijvoorbeeld modeldownload): ve
 ## Bluetooth en de PM5-schrijfactie (0.7.0)
 
 Sinds 0.7.0 staan er Bluetooth-machtigingen in het manifest: `BLUETOOTH_SCAN` met `usesPermissionFlags="neverForLocation"`, `BLUETOOTH_CONNECT`, en `BLUETOOTH` en `BLUETOOTH_ADMIN` met `maxSdkVersion="30"`. `ACCESS_FINE_LOCATION` was er al en is niet beperkt (Android 10 en 11 eisen die voor BLE-scans). `uses-feature bluetooth_le` is `required=false`, zodat de app ook op toestellen zonder BLE installeerbaar blijft. De app **schrijft één ding naar een apparaat**: bij een PM5 characteristic 0x0034 (meldfrequentie van de stroke-gegevens, 250 ms); naar een FTMS-roeier wordt nooit geschreven. Vermeld dat bij vragen van Play-review over Bluetooth. Controle na het bouwen: `aapt2 dump permissions app-release.apk` (geen INTERNET).
+
+## Controle van 1.0.1 (2026-12-13)
+
+Getekende release-APK van 1.0.1 (versionCode 1000100):
+
+- Machtigingen ongewijzigd t.o.v. 0.8.x (`aapt2 dump permissions`): CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION, BLUETOOTH_SCAN, BLUETOOTH_CONNECT, BLUETOOTH en BLUETOOTH_ADMIN (maxSdkVersion 30), WAKE_LOCK en de interne `nl.roeicoach.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; geen INTERNET, geen ACCESS_NETWORK_STATE.
+- `zipalign -c -P 16 -v 4`: 16 KB-uitlijning in orde.
+- Ondertekening: APK-handtekening schema v2 aanwezig.
+- Op de eigen telefoon getest als update over 0.8.1 via de interne testtrack (zie `CHANGELOG.md`).
 
 ## Debug-functies in release
 

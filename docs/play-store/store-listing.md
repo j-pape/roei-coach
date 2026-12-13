@@ -1,6 +1,6 @@
 # Play Store-vermelding (Nederlands)
 
-Bijgewerkt voor versie 0.7.0. Concept voor de Play Console (Store-aanwezigheid > Hoofdvermelding). Engelse vertaling volgt later. Lengtes gecontroleerd met `wc -m`.
+Bijgewerkt voor versie 1.0.1 (teksten gecontroleerd tegen de app op 2026-12-13). Concept voor de Play Console (Store-aanwezigheid > Hoofdvermelding). Engelse vertaling volgt later. Lengtes gecontroleerd met `wc -m`.
 
 ## Naam en teksten
 
@@ -16,16 +16,15 @@ Bijgewerkt voor versie 0.7.0. Concept voor de Play Console (Store-aanwezigheid >
 ## Volledige beschrijving (max. 4000 tekens)
 
 ```
-Roei-coach is een gratis hulpmiddel voor roeicoaches. Je ziet met de camera van je telefoon het skelet van de roeier, de app telt de slagfrequentie en laat zien of de haal goed wordt opgebouwd: eerst benen, dan rug, dan armen. Op een roei-ergometer leg je de gegevens van de ergometer naast de video.
+Roei-coach is een gratis hulpmiddel voor roeicoaches. Je filmt de roeier met de camera van je telefoon; de app herkent het skelet, telt de slagfrequentie en laat zien of de haal goed wordt opgebouwd: eerst benen, dan rug, dan armen. Op een roei-ergometer leg je de gegevens van de ergometer naast de video.
 
 Alles gebeurt op je eigen toestel. Geen account, geen advertenties, geen tracking en geen internetverbinding nodig.
 
 LIVE
-• Camera met skelet over de roeier
-• Slagfrequentie (SPM) per haal
-• Snelheid en splittijd per 500 m via gps (alleen terwijl de app open is)
-• Volgcamera: het beeld blijft op de roeier, ook als de boot door beeld vaart
+• Camerabeeld om te richten, met groot de slagfrequentie (SPM) en de splittijd per 500 m via gps (alleen terwijl de app open is)
+• Optioneel automatisch zoomen op de roeier; lens, 4K en beeldstabilisatie instelbaar
 • Opnemen van de sessie als video, met een begeleidend bestand met de analysegegevens
+• Na het stoppen analyseer je de opname meteen of later: dan zie je het skelet, de haalopbouw en de kentallen
 
 GALERIJ
 • Kies een opname uit je galerij, tik op de roeier en laat de app de hele video analyseren
@@ -36,8 +35,8 @@ GALERIJ
 ERGOMETER
 • Stand Ergometer: film de roeier op een Concept2 PM5 of een WaterRower en lees de gegevens van de ergometer mee via Bluetooth
 • Handen vrij: de app kiest de roeier, begint bij de eerste haal en stopt vanzelf
-• Krachtcurve (PM5), vermogen, split en tempo naast de video, met een bevindingenkaart (bijvoorbeeld een late piek of een deuk in de curve) en stilstaande beelden in het PDF-rapport
-• Demo-ergometers om de functie uit te proberen zonder apparaat (aan te zetten in Instellingen)
+• Tijdens het roeien zie je split en tempo (bij de PM5 ook de verhouding haal : recover); de analyse achteraf legt krachtcurve (PM5), vermogen en hartslag naast de video, met een bevindingenkaart (bijvoorbeeld een late piek of een deuk in de curve) en stilstaande beelden in het PDF-rapport
+• Demo-ergometers om de functie uit te proberen zonder apparaat (aan te zetten in Instellingen met "Demo-ergometers tonen")
 
 ANALYSE
 • Bewaarde sessies met tempo, O-diagram, bewegingsvolgorde en kentallen per haal
