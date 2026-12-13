@@ -43,6 +43,9 @@ private fun faceFor(cp: Int): Typeface? {
 /** Last resort for a code point that no font on the device has: a plain look-alike instead of an empty box. */
 private fun lookAlike(cp: Int): String = when (cp) { 0x25C2, 0x25C0 -> "<"; 0x25B8, 0x25B6 -> ">"; 0x25B2 -> "^"; 0x25BC -> "v"; 0x2212 -> "-"; else -> "?" }
 
+/** The advance of a run including trailing spaces (`measureTextWidth` leaves them out, which made "Uitpik " overlap the triangle after it). */
+private fun Font.advance(t: String): Float = measureTextWidth(t + "|") - measureTextWidth("|")
+
 private class Run(val text: String, val face: Typeface?)
 
 /** The label cut into runs that each have one typeface that can draw all of it. */
@@ -72,7 +75,7 @@ actual fun DrawScope.label(s: String, x: Float, y: Float, color: Color, sizePx: 
     drawIntoCanvas { c ->
         val runs = runsOf(s).map { it to Font(it.face, sizePx) }
         val paint = Paint().apply { this.color = color.toArgb(); isAntiAlias = true }
-        val w = runs.sumOf { (r, f) -> f.measureTextWidth(r.text).toDouble() }.toFloat()
+        val w = runs.sumOf { (r, f) -> f.advance(r.text).toDouble() }.toFloat()
         val left = when (align) { LabelAlign.LEFT -> x; LabelAlign.CENTER -> x - w / 2f; LabelAlign.RIGHT -> x - w }
         val halo = if (glow) Paint().apply { this.color = 0xFFFFFFFF.toInt(); isAntiAlias = true } else null
         var px = left
@@ -80,7 +83,7 @@ actual fun DrawScope.label(s: String, x: Float, y: Float, color: Color, sizePx: 
             if (halo != null) for (dx in listOf(-1.5f, 1.5f)) for (dy in listOf(-1.5f, 1.5f)) c.nativeCanvas.drawString(r.text, px + dx, y + dy, f, halo)
             c.nativeCanvas.drawString(r.text, px, y, f, paint)
             if (bold) c.nativeCanvas.drawString(r.text, px + sizePx * 0.05f, y, f, paint)
-            px += f.measureTextWidth(r.text)
+            px += f.advance(r.text)
         }
     }
 }
