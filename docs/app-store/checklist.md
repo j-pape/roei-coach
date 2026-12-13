@@ -16,11 +16,11 @@ De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de ap
 
 ## 1. Build kiezen
 
-1. App Store Connect > **Apps** > Roei-coach > links **iOS-app** onder "Distributie" (App Store-tab) > **+ Versie of platform** > iOS > versienummer **1.0.1** (typ precies dit, met alle drie de cijfers: het is `CFBundleShortVersionString` van de build en komt uit `versionName` in `android/app/build.gradle.kts`). Staat er nog geen build met versie 1.0.0 op TestFlight, start dan eerst de workflow `ios-testflight` (zie `docs/ios/testflight.md`); een build van 0.8.x kun je niet kiezen.
-2. Scroll naar **Build** > **Voeg build toe** > kies de recentste build van versie 1.0.1 (status "Gereed om in te dienen"; wacht tot Apple hem heeft verwerkt, 5 tot 30 minuten na de upload).
+1. **Versienummer instellen (1.0.1).** App Store Connect (Engelse interface) > **Apps** > Roei-coach > links onder "Distribution" > **iOS App** > de versie die Apple zelf heeft aangemaakt: **"1.0 Prepare for Submission"**. Scroll op die versiepagina omlaag naar de sectie **General App Information**, veld **Version**: wijzig **1.0** in **1.0.1** (typ precies dit, met alle drie de cijfers) en klik rechtsboven op **Save**. Het versienummer van de gekozen build moet hiermee gelijk zijn: dat is `CFBundleShortVersionString`, afkomstig uit `versionName` in `android/app/build.gradle.kts`. Een 1.0.0-build past er dus niet bij. Staat er nog geen build 1.0.1 op TestFlight, start dan op main de workflow `ios-testflight` (zie `docs/ios/testflight.md`) en wacht tot Apple de build heeft verwerkt; de eerdere 1.0.0-build is niet bruikbaar (die toont de demo-ergometers nog standaard).
+2. Scroll op dezelfde versiepagina naar **Build** > **Add Build** > kies de recentste build met versie **1.0.1** (status "Ready to Submit"; wacht tot Apple hem heeft verwerkt, 5 tot 30 minuten na de upload). Test die 1.0.1-build eerst in TestFlight.
 3. **Exportconformiteit:** de build zet `ITSAppUsesNonExemptEncryption = NO`, dus Apple vraagt niets meer. Verschijnt er toch een vraag: "Gebruikt de app encryptie?" > Ja, maar alleen standaard (HTTPS/Apple-systeembibliotheken) > "vrijgesteld"; de app gebruikt geen eigen encryptie. (Er is zelfs geen netwerkgebruik.)
 
-## 2. Versiepagina (links: "1.0.1 Voorbereiden op indienen")
+## 2. Versiepagina (links: "1.0 Prepare for Submission", na het wijzigen van de versie "1.0.1 Prepare for Submission")
 
 1. **Schermafbeeldingen:** kies bij "iPhone" de groep **6,9-inch scherm** en sleep de zes `01`..`06` JPEG's erin (volgorde zoals de bestandsnamen). Als Apple vraagt om 6,5-inch: die wordt automatisch van de 6,9-inch afgeleid, upload niets extra's. iPad: niet nodig (de app is iPhone-only).
 2. **Promotietekst:** plak uit `store-listing.md` (161 tekens).
