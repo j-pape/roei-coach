@@ -16,11 +16,11 @@ De netwerkpoort in CI (`ios-screenshots`, stap "Network gate") bewaakt dat de ap
 
 ## 1. Build kiezen
 
-1. App Store Connect > **Apps** > Roei-coach > links **iOS-app** onder "Distributie" (App Store-tab) > **+ Versie of platform** > iOS > versienummer **1.0.0** (typ precies dit, met alle drie de cijfers: het is `CFBundleShortVersionString` van de build en komt uit `versionName` in `android/app/build.gradle.kts`). Staat er nog geen build met versie 1.0.0 op TestFlight, start dan eerst de workflow `ios-testflight` (zie `docs/ios/testflight.md`); een build van 0.8.x kun je niet kiezen.
-2. Scroll naar **Build** > **Voeg build toe** > kies de recentste build van versie 1.0.0 (status "Gereed om in te dienen"; wacht tot Apple hem heeft verwerkt, 5 tot 30 minuten na de upload).
+1. App Store Connect > **Apps** > Roei-coach > links **iOS-app** onder "Distributie" (App Store-tab) > **+ Versie of platform** > iOS > versienummer **1.0.1** (typ precies dit, met alle drie de cijfers: het is `CFBundleShortVersionString` van de build en komt uit `versionName` in `android/app/build.gradle.kts`). Staat er nog geen build met versie 1.0.0 op TestFlight, start dan eerst de workflow `ios-testflight` (zie `docs/ios/testflight.md`); een build van 0.8.x kun je niet kiezen.
+2. Scroll naar **Build** > **Voeg build toe** > kies de recentste build van versie 1.0.1 (status "Gereed om in te dienen"; wacht tot Apple hem heeft verwerkt, 5 tot 30 minuten na de upload).
 3. **Exportconformiteit:** de build zet `ITSAppUsesNonExemptEncryption = NO`, dus Apple vraagt niets meer. Verschijnt er toch een vraag: "Gebruikt de app encryptie?" > Ja, maar alleen standaard (HTTPS/Apple-systeembibliotheken) > "vrijgesteld"; de app gebruikt geen eigen encryptie. (Er is zelfs geen netwerkgebruik.)
 
-## 2. Versiepagina (links: "1.0.0 Voorbereiden op indienen")
+## 2. Versiepagina (links: "1.0.1 Voorbereiden op indienen")
 
 1. **Schermafbeeldingen:** kies bij "iPhone" de groep **6,9-inch scherm** en sleep de zes `01`..`06` JPEG's erin (volgorde zoals de bestandsnamen). Als Apple vraagt om 6,5-inch: die wordt automatisch van de 6,9-inch afgeleid, upload niets extra's. iPad: niet nodig (de app is iPhone-only).
 2. **Promotietekst:** plak uit `store-listing.md` (161 tekens).

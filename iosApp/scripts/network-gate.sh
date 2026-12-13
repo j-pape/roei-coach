@@ -36,7 +36,7 @@ scenario() { # name, marker (regex), max seconds, launch arguments...
 rc=0
 scenario analyse "DEMO_SEEK want_ms=1500" 420 -screen analyse -analysevideo analyse-test -demoseek 1.5 || rc=1
 scenario live "LIVE_SESSIONS" 420 -screen live -livecamera debug -livegps debug -livevideo analyse-live -livedebug YES -liveholdms 6000 || rc=1
-scenario erg "DEMO_READY" 300 -screen erg -demo YES || rc=1
+scenario erg "DEMO_READY" 300 -screen erg -demo YES -ergdemo YES || rc=1
 xcrun simctl terminate "$UDID" nl.roeicoach >/dev/null 2>&1 || true
 cleanup
 trap - EXIT

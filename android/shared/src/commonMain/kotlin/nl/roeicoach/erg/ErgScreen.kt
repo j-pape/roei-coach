@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,8 @@ fun ErgScreen(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ErgConnectStage(vm: ErgViewModel, settings: AppSettings, bluetooth: @Composable (onResult: () -> Unit) -> BluetoothAccess, onBack: () -> Unit, onContinue: (() -> Unit)?) {
+    // the demos are only for those who switched them on: if the setting is off (again), a leftover demo choice goes back to the PM5
+    LaunchedEffect(settings.showDemoErgs) { if (!settings.showDemoErgs && vm.isDemo) { vm.disconnect(); vm.choice = ErgChoice.PM5 } }
     val state by vm.state.collectAsState()
     val scanState by vm.scanState.collectAsState()
     val devices by vm.scanner.devices.collectAsState()
@@ -103,7 +106,7 @@ private fun ErgConnectStage(vm: ErgViewModel, settings: AppSettings, bluetooth: 
                 Text(stringResource(Res.string.erg_disclaimer), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 AppCard(stringResource(Res.string.erg_device)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (c in ErgChoice.entries) AppChip(vm.choice == c, { vm.disconnect(); vm.choice = c }, if (c.demo) c.label + " (" + stringResource(Res.string.erg_demo_label) + ")" else c.label)
+                        for (c in ErgChoice.available(settings.showDemoErgs)) AppChip(vm.choice == c, { vm.disconnect(); vm.choice = c }, if (c.demo) c.label + " (" + stringResource(Res.string.erg_demo_label) + ")" else c.label)
                     }
                     if (vm.isDemo) {
                         Text(stringResource(Res.string.erg_demo_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

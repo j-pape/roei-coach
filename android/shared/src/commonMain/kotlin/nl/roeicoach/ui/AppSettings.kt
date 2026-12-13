@@ -29,6 +29,10 @@ class AppSettings(
     var ergSounds by mutableStateOf(store.getBoolean(ERG_SOUNDS, true))
         private set
 
+    /** Erg mode: also offer the two demo ergometers (simulated PM5 and WaterRower) when choosing a device. Off by default, for everyone. */
+    var showDemoErgs by mutableStateOf(store.getBoolean(ERG_DEMOS, false))
+        private set
+
     /** Experimental: catch and finish on the blade ([nl.roeicoach.core.EventDefinition.BLADE]) instead of the hand extremes. Off by default. */
     var bladeEvents by mutableStateOf(store.getBoolean(BLADE, false))
         private set
@@ -37,6 +41,7 @@ class AppSettings(
     val eventDefinition: nl.roeicoach.core.EventDefinition get() = if (bladeEvents) nl.roeicoach.core.EventDefinition.BLADE else nl.roeicoach.core.EventDefinition.HAND_EXTREMA
 
     fun updateBladeEvents(v: Boolean) { bladeEvents = v; store.putBoolean(BLADE, v) }
+    fun updateShowDemoErgs(v: Boolean) { showDemoErgs = v; store.putBoolean(ERG_DEMOS, v) }
     fun updateErgSounds(v: Boolean) { ergSounds = v; store.putBoolean(ERG_SOUNDS, v) }
     fun updateGpu(v: Boolean) { useGpu = v; store.putBoolean(GPU, v) }
     fun updateHeight(cm: Int) { heightCm = cm; store.putInt(HEIGHT, cm) }
@@ -46,7 +51,7 @@ class AppSettings(
     fun defaultHeightOrNull(): Int? = heightCm.takeIf { it in 100..230 }
 
     companion object {
-        private const val BLADE = "bladeEvents"; private const val GPU = "gpu"; private const val HEIGHT = "height"; private const val TRAIL = "trail"; private const val ERG_SOUNDS = "ergSounds";
+        private const val BLADE = "bladeEvents"; private const val GPU = "gpu"; private const val HEIGHT = "height"; private const val TRAIL = "trail"; private const val ERG_SOUNDS = "ergSounds"; private const val ERG_DEMOS = "ergDemos";
         /** The single instance of this process (on Android with the Context, on iOS with [IosPlatformContext]). */
         fun get(context: PlatformContext): AppSettings = sharedAppSettings(context)
     }
