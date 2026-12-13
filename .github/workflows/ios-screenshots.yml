@@ -160,6 +160,17 @@ jobs:
             echo "$f: ${w}x${h} alpha=$a"
             [ "$w" = 1320 ] && [ "$h" = 2868 ] && [ "$a" = no ] || { echo "Wrong size or alpha (expected 1320x2868, no alpha)"; exit 1; }
           done
+      - name: Captioned store screenshots (headline, brand background, self-drawn phone frame)
+        working-directory: iosApp
+        run: |
+          python3 -m pip install --quiet fonttools brotli || python3 -m pip install --quiet --break-system-packages fonttools brotli
+          python3 scripts/compose-store-captions.py ../store-screenshots/6.9-inch ../store-screenshots/6.9-inch-captioned ../store-screenshots/fonts
+          for f in ../store-screenshots/6.9-inch-captioned/*.jpeg; do
+            w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}'); h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}'); a=$(sips -g hasAlpha "$f" | awk '/hasAlpha/ {print $2}')
+            echo "$f: ${w}x${h} alpha=$a"
+            [ "$w" = 1320 ] && [ "$h" = 2868 ] && [ "$a" = no ] || { echo "Wrong size or alpha (expected 1320x2868, no alpha)"; exit 1; }
+          done
+          test "$(ls ../store-screenshots/6.9-inch-captioned/*.jpeg | wc -l)" -eq 6
       - name: "Network gate: the app makes no connection and no DNS lookup (video analysis, live camera, demo ergometer)"
         working-directory: iosApp
         run: ./scripts/network-gate.sh "$UDID" ../audit/network-gate
@@ -179,6 +190,7 @@ jobs:
           name: ios-store-screenshots
           path: |
             store-screenshots/6.9-inch/
+            store-screenshots/6.9-inch-captioned/
             store-screenshots/candidates/
             store-screenshots/logs/
             audit/

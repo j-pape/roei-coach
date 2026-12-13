@@ -125,5 +125,5 @@ Hoger dan 4+ komt niet voor: er is geen enkele reden om de leeftijd te verhogen.
 - **Exportconformiteit:** de build zet `ITSAppUsesNonExemptEncryption = NO`; de vraag verschijnt dan niet meer bij elke build. Zie `checklist.md`.
 - **Gezondheidsapp / medisch hulpmiddel (nieuwe EU/Apple-vragen):** nee.
 - **Regelgevers:** de app valt niet onder financiele of overheidsdiensten.
-- **Schermafbeeldingen:** zie `checklist.md` (artefact `ios-store-screenshots`, 6,9 inch, 1320 x 2868).
+- **Schermafbeeldingen:** zie `checklist.md` (artefact `ios-store-screenshots`, map `6.9-inch-captioned/`: zes beelden van 1320 x 2868 met een Nederlandse kop, brand-achtergrond en getekend telefoonkader; zonder kop staan ze in `6.9-inch/`). De koppen staan in `iosApp/scripts/compose-store-captions.py` en zeggen niets dat de beschrijving niet ook zegt: kop 6 ("Alles blijft op je iPhone", "Geen account, geen advertenties, geen internet nodig") volgt `app-privacy.md` (Gegevens niet verzameld, geen netwerkverbinding; de netwerkpoort in CI bewaakt dat), kop 4 noemt alleen de ergometers die de beschrijving noemt.
 - **App-voorbeeldvideo:** niet nodig.
