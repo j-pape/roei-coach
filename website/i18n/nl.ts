@@ -23,6 +23,11 @@ export const nl = {
     available: 'Download in de Google Play Store'
   },
   home: {
+    donate: {
+      title: 'Bijdragen',
+      text: "Deze app is gratis en zonder advertenties. Wil je bijdragen aan de kosten? Dat is vrijwillig en gaat naar Jos Pape persoonlijk, geen goed doel. Je krijgt er niets extra's voor.",
+      button: 'Doneer via PayPal'
+    },
     seoTitle: 'Roei-coach: roeitechniek analyseren met je telefoon',
     seoDescription:
       'Gratis Android-app voor roeicoaches: skelet, slagfrequentie, snelheid en bewegingsvolgorde (benen, rug, armen) uit video. Geen account, geen advertenties, de analyse draait op je telefoon.',

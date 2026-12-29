@@ -68,6 +68,10 @@ section { padding: 2.5rem 0; }
 .card li { margin-bottom: 0.4rem; }
 .card .lead { color: var(--muted); margin-bottom: 0.4rem; }
 .alt { background: #eaf1f8; }
+/* Donation block: deliberately quieter than the Play Store button. */
+.donate { border-top: 1px solid var(--line); padding: 1.5rem 0 0.5rem; }
+.donate h2 { font-size: 1.15rem; margin-top: 0; }
+.donate .btn { font-size: 0.95rem; padding: 0.5rem 1.1rem; border: 1px solid var(--line); }
 .reliability li { margin-bottom: 0.8rem; }
 .gallery { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); margin: 1.2rem 0 0; padding: 0; list-style: none; }
 .gallery figure { margin: 0; height: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }

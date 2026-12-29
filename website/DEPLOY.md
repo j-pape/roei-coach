@@ -35,6 +35,16 @@ nginx -t && systemctl reload nginx
 
 Controle: `curl -sI https://roei-coach.nl/analyse/mediapipe/vision_wasm_internal.wasm` geeft `200`, `Content-Type: application/wasm` en `Cache-Control`. De CSP laat nog steeds geen externe bronnen toe.
 
+## Volgorde bij het donatieblok
+
+Google Play verbiedt app-links naar pagina's die uiteindelijk naar een donatie- of betaalmethode leiden, en de apps openen `/privacy/`. Rol daarom in twee stappen uit:
+
+1. Eerst alleen de kale privacypagina (branch `website/bare-privacy-page`) mergen en uitrollen.
+2. Controleer live dat `https://roei-coach.nl/privacy` (zo opent de app hem) geen menu, voettekst of andere link heeft dan het contactadres. Bijvoorbeeld: `curl -sL https://roei-coach.nl/privacy | grep -o '<a [^>]*>'` geeft alleen de `mailto:`-link.
+3. Pas daarna de branch met het donatieblok (`website/donation-block`) mergen en uitrollen, en alleen met akkoord van Jos.
+
+Rol je later terug, ga dan niet terug naar een release van vóór de kale privacypagina zolang het donatieblok live kan staan.
+
 ## Indeling op de VPS
 
 ```

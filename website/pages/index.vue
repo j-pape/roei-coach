@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { SHOTS } from '~/data/screenshots'
+import { SITE } from '~/i18n/site'
 const t = useStrings()
 const h = t.home
 usePageSeo(h.seoTitle, h.seoDescription, '/')
@@ -89,6 +90,15 @@ const hero = SHOTS.find((s) => s.id === 'home')!
           <NuxtLink to="/schermafbeeldingen/">{{ h.ctaLinks.shots }}</NuxtLink>
           <NuxtLink to="/hulp/">{{ h.ctaLinks.help }}</NuxtLink>
         </p>
+      </div>
+    </section>
+
+    <!-- Homepage only: the apps may not link to any page that leads here (see README). -->
+    <section class="donate" aria-labelledby="h-donate">
+      <div class="wrap prose">
+        <h2 id="h-donate">{{ h.donate.title }}</h2>
+        <p class="note">{{ h.donate.text }}</p>
+        <a class="btn light" :href="SITE.donateUrl" rel="noopener noreferrer" data-testid="donate">{{ h.donate.button }}</a>
       </div>
     </section>
   </div>
