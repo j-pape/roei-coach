@@ -5,6 +5,10 @@ video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeel
 Geen cookies, geen analyse, geen externe lettertypen of scripts (Ubuntu Sans zelf gehost uit `public/fonts/`, WOFF2 Latin + Latin Extended, variabel 100-800, `font-display: swap`, licentie Ubuntu Font Licence 1.0 meegeleverd; Google Fonts Ubuntu Sans staat onder die licentie, niet OFL); de Nginx-CSP laat alleen eigen bronnen toe
 (plus `blob:` voor de lokale video en `'wasm-unsafe-eval'` voor MediaPipe).
 
+## `/privacy/` moet kaal blijven
+
+De Android- en iPhone-app openen `https://roei-coach.nl/privacy` (scherm Hulp). Google Play verbiedt app-links naar pagina's die uiteindelijk naar een donatie- of betaalmethode leiden. Daarom is `/privacy/` een doodlopende pagina: geen menu, geen voettekst, geen skip-link en geen enkele link naar de homepage, een andere pagina of een andere site. De enige link is het `mailto:`-contactadres. Dat regelt `definePageMeta({ bare: true })` in `pages/privacy.vue` (zie `app.vue`); `tests/browser/site.spec.ts` bewaakt het. Andere pagina's mogen wel naar `/privacy/` linken. Opent een nieuwe app-versie nog een andere pagina, maak die dan ook kaal.
+
 ## Draaien (Docker, alleen 127.0.0.1)
 
 ```sh
