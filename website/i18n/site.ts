@@ -8,5 +8,5 @@ export const SITE = {
   playStoreUrl: '',
   // Datum van de laatste wijziging van de privacyverklaring (nalopen voor publicatie).
   privacyUpdated: '13 december 2026',
-  appVersion: '0.7.0'
+  appVersion: '1.0.1'
 }
