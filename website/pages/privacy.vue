@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { SITE } from '~/i18n/site'
+// The Android and iOS apps open this page. Google Play forbids app links to pages that eventually lead to a
+// donation or payment method, so this page must stay a dead end: no menu, no footer, no links except mailto.
+definePageMeta({ bare: true })
 const t = useStrings()
 const p = t.privacy
 usePageSeo(p.seoTitle, p.seoDescription, '/privacy/')

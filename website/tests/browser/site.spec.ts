@@ -149,3 +149,49 @@ test('analyse: eerst een melding over het modelgewicht (31 MB), pas na bevestigi
   await req
   await page.getByTestId('cancel').click()
 })
+
+// The apps open /privacy, so it must be a dead end (Google Play payment policy, see README).
+const mailto = 'mailto:jospape@hotmail.com'
+for (const path of ['/privacy/', '/privacy']) {
+  test(`${path} is kaal: geen menu of voettekst, alleen de mailto-link`, async ({ page }) => {
+    // raw server response (static HTML, without JavaScript)
+    const res = await page.request.get(path)
+    expect(res.status()).toBe(200)
+    const html = await res.text()
+    expect(html).not.toMatch(/<(header|nav|footer)[\s>]/i)
+    expect([...html.matchAll(/<a\s[^>]*>/gi)].map((m) => m[0].match(/\shref="([^"]*)"/)?.[1])).toEqual([mailto])
+    expect(html).not.toMatch(/<area[\s>]/i)
+    // hydrated DOM
+    await page.goto(path, { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => '__vue_app__' in document.getElementById('__nuxt')!)
+    await expect(page.locator('h1')).toHaveText('Privacyverklaring')
+    await expect(page.locator('header, nav, footer, .skip')).toHaveCount(0)
+    expect(await page.locator('a, area').evaluateAll((els) => els.map((e) => e.getAttribute('href')))).toEqual([mailto])
+  })
+}
+
+test('de andere pagina\'s houden menu en voettekst', async ({ page }) => {
+  for (const p of [...pages.filter((p) => p.name !== 'privacy'), { path: '/analyse/' }]) {
+    await page.goto(p.path, { waitUntil: 'networkidle' })
+    await expect(page.locator('header.site-header nav')).toHaveCount(1)
+    await expect(page.locator('footer.site-footer')).toHaveCount(1)
+    await expect(page.locator('.skip')).toHaveCount(1)
+  }
+})
+
+test('navigatie van / naar /privacy/ en terug: menu en voettekst verdwijnen en komen terug', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'networkidle' })
+  await page.evaluate(() => { (window as any).sameDocument = true })
+  await page.getByRole('navigation').getByRole('link', { name: 'Privacy' }).click()
+  await expect(page).toHaveURL(/\/privacy\/$/)
+  await expect(page.locator('h1')).toHaveText('Privacyverklaring')
+  await expect(page.locator('header, nav, footer, .skip')).toHaveCount(0)
+  await expect(page.locator('a')).toHaveCount(1)
+  await page.goBack()
+  await expect(page.locator('h1')).toHaveText(pages[0]!.h1)
+  await expect(page.locator('header.site-header nav')).toHaveCount(1)
+  await expect(page.locator('footer.site-footer')).toHaveCount(1)
+  await expect(page.locator('.skip')).toHaveCount(1)
+  // client-side navigation, not a full page load
+  expect(await page.evaluate(() => (window as any).sameDocument)).toBe(true)
+})
