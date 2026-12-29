@@ -5,6 +5,10 @@ const seen = new Map()
 const queue = ['/']
 const errors = []
 const externals = new Set()
+// The only external link on the site: the donation link, and only on the homepage.
+const allowedExternal = {
+  '/': 'https://www.paypal.com/donate/?business=P6846Q29HZSME&no_recurring=1&item_name=Een+kop+koffie+%281%2C50%29+helpt+al+om+alle+apps+up-and-running+te+houden+zonder+advertenties&currency_code=EUR'
+}
 const refs = (html) => [...html.matchAll(/\s(?:href|src)="([^"]+)"/g)].map((m) => m[1])
 const ids = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))
 const pages = new Map()
@@ -19,7 +23,7 @@ while (queue.length) {
   pages.set(path, html)
   for (const r of refs(html)) {
     if (/^(mailto:|tel:|data:|javascript:)/.test(r)) continue
-    if (/^https?:\/\//.test(r)) { if (!r.startsWith(base) && !r.startsWith('https://roei-coach.nl/')) externals.add(`${path} -> ${r}`); continue }
+    if (/^https?:\/\//.test(r)) { if (!r.startsWith(base) && !r.startsWith('https://roei-coach.nl/') && r.replaceAll('&amp;', '&') !== allowedExternal[path]) externals.add(`${path} -> ${r}`); continue }
     const u = new URL(r, base + path)
     queue.push(u.pathname)
   }

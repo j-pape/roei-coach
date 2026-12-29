@@ -195,3 +195,33 @@ test('navigatie van / naar /privacy/ en terug: menu en voettekst verdwijnen en k
   // client-side navigation, not a full page load
   expect(await page.evaluate(() => (window as any).sameDocument)).toBe(true)
 })
+
+// Donation block: homepage only (Google Play payment policy, see README).
+const donateUrl = 'https://www.paypal.com/donate/?business=P6846Q29HZSME&no_recurring=1&item_name=Een+kop+koffie+%281%2C50%29+helpt+al+om+alle+apps+up-and-running+te+houden+zonder+advertenties&currency_code=EUR'
+
+test('homepage: donatieblok onderaan met exacte tekst en link', async ({ page }) => {
+  const html = await (await page.request.get('/')).text()
+  expect(html).toContain(`href="${donateUrl.replaceAll('&', '&amp;')}"`)
+  expect(html).not.toContain('&amp;amp;')
+  await page.goto('/', { waitUntil: 'networkidle' })
+  const section = page.getByRole('region', { name: 'Bijdragen' })
+  await expect(section.locator('p')).toHaveText("Deze app is gratis en zonder advertenties. Wil je bijdragen aan de kosten? Dat is vrijwillig en gaat naar Jos Pape persoonlijk, geen goed doel. Je krijgt er niets extra's voor.")
+  const link = section.getByRole('link', { name: 'Doneer via PayPal', exact: true })
+  await expect(link).toHaveAttribute('href', donateUrl)
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  expect(await link.getAttribute('target')).toBeNull()
+  await expect(page.locator('a[href*="paypal"]')).toHaveCount(1)
+  // last section of the page, without image, script or frame
+  await expect(page.locator('main section').last()).toHaveAttribute('aria-labelledby', 'h-donate')
+  await expect(section.locator('img, script, iframe, svg')).toHaveCount(0)
+})
+
+test('PayPal staat op geen enkele andere pagina', async ({ page }) => {
+  for (const path of ['/video/', '/schermafbeeldingen/', '/hulp/', '/privacy/', '/analyse/', '/bestaat-niet']) {
+    const res = await page.request.get(path)
+    expect(res.status()).toBe(path === '/bestaat-niet' ? 404 : 200)
+    expect(await res.text()).not.toMatch(/paypal/i)
+    await page.goto(path, { waitUntil: 'networkidle' })
+    expect(await page.content()).not.toMatch(/paypal/i)
+  }
+})
