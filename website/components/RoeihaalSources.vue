@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The start page passes its own content in the same shape.
 const props = defineProps<{ content?: ReturnType<typeof useStrings>['roeistart']['sources'] }>()
-const s = props.content ?? useStrings().roeihaal.sources
+const t = useStrings()
+const s = props.content ?? t.roeihaal.sources
 </script>
 <template>
   <section id="bronnen" class="rh-sources alt" aria-labelledby="h-bronnen">
@@ -25,8 +26,9 @@ const s = props.content ?? useStrings().roeihaal.sources
       <h3>{{ s.compareTitle }}</h3>
       <p v-for="p in s.compare" :key="p">{{ p }}</p>
       <h3>{{ s.literatureTitle }}</h3>
+      <p class="note">{{ t.site.newTabNote }}</p>
       <ol>
-        <li v-for="(l, i) in s.literature" :id="`bron-${i + 1}`" :key="l.url">{{ l.authors }} <a :href="l.url" rel="noopener noreferrer">{{ l.title }}</a>{{ l.rest }}</li>
+        <li v-for="(l, i) in s.literature" :id="`bron-${i + 1}`" :key="l.url">{{ l.authors }} <a :href="l.url" target="_blank" rel="noopener noreferrer">{{ l.title }}</a>{{ l.rest }}</li>
       </ol>
     </div>
   </section>

@@ -245,3 +245,16 @@ test('mobile menu takes at most two rows and keeps usable tap targets', async ({
     if (shotDir) await page.screenshot({ path: `${shotDir}/nav-${width}.png`, clip: { x: 0, y: 0, width, height: 320 } })
   }
 })
+
+test('literature links open in a new tab', async ({ page }) => {
+  for (const [path, count] of [['/roeihaal/', 3], ['/roeihaal/start/', 13]] as const) {
+    await page.goto(path, { waitUntil: 'networkidle' })
+    const links = page.locator('#bronnen ol a[href^="https://"]')
+    await expect(links).toHaveCount(count)
+    for (const a of await links.all()) {
+      await expect(a).toHaveAttribute('target', '_blank')
+      await expect(a).toHaveAttribute('rel', 'noopener noreferrer')
+    }
+    await expect(page.locator('#bronnen')).toContainText('De links openen in een nieuw tabblad.')
+  }
+})
