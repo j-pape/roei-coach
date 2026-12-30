@@ -13,6 +13,7 @@ export const nl = {
     footerPrivacy: 'Privacyverklaring',
     footerHelp: 'Hulp en handleiding',
     footerAnalyse: 'Analyseer een video',
+    newTabNote: 'De links openen in een nieuw tabblad.',
     notFoundTitle: 'Pagina niet gevonden',
     notFoundText: 'Deze pagina bestaat niet (meer).',
     notFoundBack: 'Terug naar de startpagina'
