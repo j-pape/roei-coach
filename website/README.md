@@ -1,14 +1,26 @@
 # Website roei-coach.nl
 
 Promotiesite van de app: Nuxt 4, statisch gegenereerd (zelfde aanpak als `../jospape`), Nederlandstalig. Pagina's: home (`/`),
-video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeeldingen/`), de roeihaal per boottype (`/roeihaal/`), hulp (`/hulp/`), privacyverklaring (`/privacy/`).
+video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeeldingen/`), de roeihaal per boottype (`/roeihaal/`) met daaronder de start per boottype (`/roeihaal/start/`), hulp (`/hulp/`), privacyverklaring (`/privacy/`).
 Geen cookies, geen analysediensten van anderen (wel eenvoudige bezoekcijfers uit het Nginx-accesslog met ingekort IP-adres, zie `DEPLOY.md`), geen externe lettertypen of scripts (Ubuntu Sans zelf gehost uit `public/fonts/`, WOFF2 Latin + Latin Extended, variabel 100-800, `font-display: swap`, licentie Ubuntu Font Licence 1.0 meegeleverd; Google Fonts Ubuntu Sans staat onder die licentie, niet OFL); de Nginx-CSP laat alleen eigen bronnen toe
 (plus `blob:` voor de lokale video en `'wasm-unsafe-eval'` voor MediaPipe).
 
 ## Roeihaal-pagina (`/roeihaal/`)
 
-Interactieve uitleg van de haal per boottype, overgezet van de eigen pagina van de coach. `lib/roeihaal/model.js` is de rekenkern, letterlijk overgenomen (alleen de teksten eruit): wijzig geen getallen of formules; `tests/browser/roeihaal.spec.ts` bewaakt de uitkomsten.
+Interactieve uitleg van de haal per boottype, overgezet van de eigen pagina van de coach. `lib/roeihaal/model.js` is de rekenkern, letterlijk overgenomen (alleen de teksten eruit): wijzig geen getallen of formules; `tests/browser/roeihaal.spec.ts` bewaakt de uitkomsten. Uitzondering op verzoek van de eigenaar: `hull()` en `at()` nemen een roeiersgewicht aan (standaard 80 kg, dan bit voor bit gelijk aan het origineel); de weerstand schaalt met de wortel uit het totale gewicht (aanname) en het bladmodel verandert niet.
 `draw.js` tekent de canvassen, `tables.js` maakt de tabelrijen, teksten staan in `i18n/nl.ts` onder `roeihaal`. De drie literatuurlinks zijn de enige externe links van de pagina (vaste lijst in `scripts/check-links.mjs`).
+
+## Startpagina (`/roeihaal/start/`)
+
+De start vanuit stilstand, haal voor haal. `lib/roeihaal/start.js` is de rekenkern (bovenop `model.js`, dat er alleen een paar exports voor kreeg): de kracht op het blad versnelt de boot, met romp en roeiers als één massa. Kracht per haal is een array (`forces`), zodat die per haal kan verschillen. De weerstand schaalt hier met de wortel uit het totale gewicht (aanname; bij 80 kg gelijk aan `model.js`).
+`components/RoeihaalWeight.vue` is "Lichte of zware roeier" (`weightRows`): dezelfde start voor 60 tot 100 kg, met drie keuzes voor hoe het vermogen met het gewicht meegroeit.
+`components/RoeihaalSprint.vue` is "De eerste 20 seconden" met het startplan (`startPlan`): een schatting, met de aannames in de bronnen op de pagina.
+De vermogensbalken zijn verdeeld naar energiebron (`energySplit` in `start.js`, een schatting; legenda en tabel in `components/RoeihaalEnergy.vue`).
+`components/RoeihaalTraining.vue` bevat "Zo voelt het in je benen" (kracht aan de handle als squatkilo's, `squatKg`) en het trainingsvoorstel; de veiligheidstekst daar is letterlijk voorgeschreven en staat altijd zichtbaar. `tests/browser/roeistart.spec.ts` bewaakt de referentiewaarden.
+`start-draw.js` tekent de twee canvassen, `components/RoeihaalStart.vue` is de pagina, teksten staan in `i18n/nl.ts` onder `roeistart`.
+De krachtvormen met de minste slip worden niet in de browser geoptimaliseerd: `node scripts/roeihaal-start-shapes.mjs` schrijft ze naar `lib/roeihaal/start-shapes.js` (ongeveer 40 s; `--check` vergelijkt met vormen berekend bij andere krachten). Draai het opnieuw als `model.js` of de startberekening verandert.
+
+In het menu staat de pagina onder "Roeihaal" (`components/NavSubmenu.vue`): in de statische HTML een `<details>` dat ook zonder JavaScript werkt, na hydratie een knop met `aria-expanded`, Escape en klik-erbuiten (`tests/browser/submenu.spec.ts`).
 
 ## `/privacy/` moet kaal blijven
 

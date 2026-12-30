@@ -8,7 +8,7 @@ export const nl = {
     tagline: 'Technieksanalyse voor roeicoaches, gratis op je telefoon',
     skip: 'Direct naar de inhoud',
     navLabel: 'Hoofdmenu',
-    nav: { home: 'Home', analyse: 'Analyseer een video', video: "Video's", roeihaal: 'Roeihaal', shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
+    nav: { home: 'Home', analyse: 'Analyseer een video', video: "Video's", roeihaal: 'Roeihaal', roeihaalBoat: 'Haal per boottype', roeihaalStart: 'De start', shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
     footerLine: 'Roei-coach is gratis, zonder account en zonder advertenties. De analyse gebeurt op je eigen telefoon of, op de pagina Analyseer een video, in je eigen browser.',
     footerPrivacy: 'Privacyverklaring',
     footerHelp: 'Hulp en handleiding',
@@ -210,6 +210,16 @@ export const nl = {
       handleSpeed: 'Handlesnelheid',
       back: 'terug'
     },
+    weight: {
+      label: 'Gewicht per roeier',
+      kg: (m: number) => `${m} kg`,
+      line: (mass: number, metres: number, cm: number) => {
+        const where = metres === 0 ? 'gelijk' : `${Math.abs(metres)} m ${metres < 0 ? 'achter' : 'voor'}`
+        const pitch = `${Math.abs(cm).toFixed(1).replace('.', ',')} cm ${cm < 0 ? 'minder' : 'meer'}`
+        return `Met ${mass} kg en hetzelfde vermogen als een roeier van 80 kg: ${where} over 2000 m, en boeg en hek dompen ${pitch}.`
+      },
+      blade: 'Haaltijd, slipverlies, handlesnelheid en krachtcurve zijn gerekend bij de standaard bootsnelheid en veranderen niet met het gewicht.'
+    },
     table: {
       catchHead: ['Inpik', 'Romp bij begin haal', '2000 m, tempo zakt', '2000 m, gelijk tempo'],
       recoveryHead: ['Herstel', 'Romp, laagste en hoogste', 'Top op de slide', 'Over 2000 m'],
@@ -242,6 +252,11 @@ export const nl = {
       handleTitle: 'Handlesnelheid:',
       handleText: 'de stippellijn is de snelheid waarbij het blad alleen met het water meeloopt. Pas als je handle sneller gaat, ontstaat er druk. De ruimte tussen de lijnen is de slip. In een snellere boot ligt die drempel hoger, ook al bij de inpik.'
     },
+    startLink: {
+      title: 'Vanuit stilstand',
+      text: 'Bij de start versnelt de boot en gaat er in de eerste halen veel meer verloren aan slip.',
+      link: 'Bekijk de start per boottype.'
+    },
     curves: {
       title: 'Hoe groter en sneller de boot, hoe vroeger de druk',
       text: 'De vorm blijft een volle heuvel. Alleen de opbouw en de plaats van de piek verschuiven. De stippellijn is steeds de skiff.'
@@ -260,7 +275,7 @@ export const nl = {
       calculated: ['Bladbaan, haaltijd, handlesnelheid en slipverlies, bij constante bootsnelheid', 'Rompsnelheid en alle verschillen over 2000 m', 'Dompen, alleen uit gewicht en rompmaat'],
       calculatedNote: 'Blad- en rompmodel zijn niet gekoppeld. Lift, wervels, lucht achter het blad, golven en extra weerstand door dompen ontbreken.',
       assumedTitle: 'Aangenomen',
-      assumed: ['De vorm van elke krachtcurve en het verschil per boot: richtlijnen, geen normen', 'Bootsnelheid op stevig clubniveau, riemhoeken en rompmaten', 'Roeiers van 80 kg die 0,6 m heen en weer bewegen, herstel van 1,5 s', 'De vier herstelstijlen, 0,10 en 0,25 s wachten, en 10% gemiste haal'],
+      assumed: ['De vorm van elke krachtcurve en het verschil per boot: richtlijnen, geen normen', 'Bootsnelheid op stevig clubniveau, riemhoeken en rompmaten', 'Roeiers van 80 kg, of het gewicht dat je instelt, die 0,6 m heen en weer bewegen; herstel van 1,5 s', 'Een zwaardere roeier legt de boot dieper: de weerstand stijgt met de wortel uit het totale gewicht. Een aanname, niet per boottype gemeten', 'De vier herstelstijlen, 0,10 en 0,25 s wachten, en 10% gemiste haal'],
       compareTitle: 'Wat je eerlijk kunt vergelijken',
       compare: [
         'Bij kracht, herstel en late inpik levert de roeier per haal evenveel arbeid. Te late kracht geeft dan geen extra slip, maar vraagt een hogere piek; te piekerige kracht kost ongeveer één procentpunt extra slip. Bij te vroeg trappen blijft de piekkracht gelijk en is de haal korter: daar levert de roeier dus ook minder arbeid.',
@@ -271,6 +286,278 @@ export const nl = {
         { authors: 'Kleshnev, V. (1999).', title: 'Propulsive efficiency of rowing', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753', rest: '. ISBS-congres, p. 69–72. Metingen aan 21 ploegen. Volledig gelezen.' },
         { authors: 'Warmenhoven e.a. (2020).', title: 'Studie naar dolkracht en riemhoek bij skiffs en tweezonders', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831', rest: '. Frontiers in Sports and Active Living. Alleen via een samenvatting geraadpleegd.' },
         { authors: 'Grift, Tummers en Westerweel (2021).', title: 'Hydrodynamics of rowing propulsion', url: 'https://www.cambridge.org/core/product/C2B6C018FF1B7A677A1A1EC5FAE5B458', rest: '. Journal of Fluid Mechanics 918, A29. Deels gelezen.' }
+      ]
+    }
+  },
+  roeistart: {
+    seoTitle: 'De start per boottype | Roei-coach',
+    seoDescription:
+      'Reken de roeistart haal voor haal uit per boottype: kies vermogen, gewicht, starttempo, haallengtes en krachtcurve en zie de tijd over 50 en 100 meter, het slipverlies en de kracht per haal.',
+    title: 'De start per boottype',
+    lead: 'Vanuit stilstand, haal voor haal. Stel de boot, de roeiers en de start in en kijk wat het met de eerste 100 meter doet.',
+    backText: 'De haal op snelheid zie je bij',
+    backLink: 'de haal per boottype.',
+    controls: {
+      boat: 'Boot',
+      preset: 'Startlengtes',
+      side: 'Inkorten',
+      curve: 'Krachtcurve',
+      force: 'Kracht per haal',
+      power: 'Vermogen per roeier',
+      mass: 'Gewicht per roeier',
+      rate: 'Starttempo',
+      best: 'Beste start',
+      lengthsTitle: 'Lengte per haal',
+      length: (n: number) => `Haal ${n}`,
+      forceTitle: 'Kracht per haal, ten opzichte van op snelheid',
+      forceLength: (n: number) => `Kracht haal ${n}`,
+      massNote: 'Bij dezelfde watts is een zwaardere roeier langzamer, maar zwaardere roeiers kunnen meestal meer watts leveren.'
+    },
+    forces: { equal: 'Elke haal gelijk', build: 'Oplopend (80 tot 100%)', custom: 'Zelf instellen' },
+    presets: { long: 'Meteen lang', build: 'Oplopend', half: 'Half, half, driekwart', five: 'Vijf halve halen', custom: 'Zelf instellen' },
+    sides: { both: 'inpik en uitpik', catch: 'alleen bij de inpik' },
+    slipCurve: 'Minste slip',
+    units: {
+      watt: (w: number) => `${w} W`,
+      power: (w: number, n: number) => `${w} W (${n} N)`,
+      kg: (m: number) => `${m} kg`,
+      rate: (r: number) => `${r} halen per minuut`,
+      percent: (p: number) => `${p}%`,
+      seconds: (s: string) => `${s} s`
+    },
+    best: {
+      gain: (name: string, gain: string) => `Beste start: ${name}. Over 100 meter ${gain} s sneller dan Meteen lang.`,
+      none: (name: string) => `Snelste start: ${name}. Het verschil met Meteen lang is kleiner dan 0,1 s: dat scheelt praktisch niets.`,
+      long: 'Snelste start: Meteen lang. Korter beginnen levert met deze instellingen niets op.',
+      equalForce: 'Gerekend met de goede haal en elke haal even hard.'
+    },
+    result: {
+      title: 'Jouw start',
+      powerNote: 'Het vermogen is wat elke roeier op snelheid levert met volle, goede halen, gemiddeld over de hele cyclus (haal en herstel) en gemeten aan de handle. Daaruit volgt de piekkracht op snelheid. Een andere lengte of krachtcurve gebruikt dezelfde kracht; met Kracht per haal trek je in de eerste vijf halen harder of zachter.',
+      force: 'Piekkracht aan de handle',
+      split: '500 m-tijd op snelheid',
+      t50: 'Eerste 50 meter',
+      t100: 'Eerste 100 meter',
+      rate: 'Tempo op snelheid',
+      strokes: 'Tot 95% van de eindsnelheid',
+      strokeCount: (n: number) => `${n} halen`,
+      rateLimit: (set: number, real: string) => `Tempo ${set} haal je niet: haal en herstel duren te lang. Op snelheid kom je op tempo ${real}.`
+    },
+    compare: {
+      title: 'Alle startvormen vergeleken',
+      head: ['Start', '50 m', '100 m', 'Slip haal 1'],
+      custom: 'Zelf ingesteld',
+      note: 'Met jouw boot, vermogen, gewicht, tempo, krachtcurve en kracht per haal. Verschillen van een paar tienden zijn ongeveer de onzekerheid van het model. Het op en neer rijden van je eigen lichaam kost ook energie; dat zit er niet in, dus veel korte halen komen te gunstig uit.'
+    },
+    strokes: {
+      title: 'Haal voor haal',
+      text: 'De gemiddelde snelheid per haal (met de 500 m-tijd), het slipverlies en het vermogen dat je in die haal werkelijk levert. Watt cyclus is dat vermogen gemiddeld over de hele cyclus (haal en herstel), aan de handle; watt haal is gemiddeld over alleen de haal, en dus veel hoger. In de eerste haal is het veel minder: de boot ligt nog stil, dus je handle gaat langzaam. De haaltijden komen uit het model en zijn niet met gemeten starts vergeleken.',
+      chart: { speed: 'Snelheid (m/s), met 500 m-tijd', slip: 'Slipverlies (%)', watts: 'Vermogen per roeier (W)', stroke: 'haal' },
+      youTitle: 'Wat jij doet',
+      youHead: ['Haal', 'Lengte', 'Haaltijd', 'Handle m/s', 'Piek N', 'Gem. N'],
+      boatTitle: 'Wat de boot doet',
+      boatHead: ['Haal', 'Slip', 'Watt cyclus', 'Watt haal', 'm/s', '500 m'],
+      chartAlt: (first: string, last: string) => `Grafiek van snelheid, slipverlies en vermogen voor haal 1 tot en met 12. Haal 1: ${first}. Haal 12: ${last}. Alle waarden staan in de tabellen eronder.`,
+      strokeAlt: (split: string, slip: string, watts: number) => `500 m-tijd ${split}, slipverlies ${slip}, ${watts} watt`
+    },
+    shape: {
+      title: 'Goede haal of minste slip',
+      text: 'Hoe zou de kracht eruit moeten zien om bij dezelfde arbeid per haal zo weinig mogelijk aan slip te verliezen? Vergelijk dat met de goede haal.',
+      group: 'Welke haal',
+      strokeButton: (n: number) => `Haal ${n}`,
+      steadyButton: 'Op snelheid',
+      good: 'goede haal',
+      best: 'minste slip',
+      force: 'Kracht aan de handle per roeier',
+      slipLine: (parts: string[]) => `Slipverlies: ${parts.join(', ')}.`,
+      part: (name: string, slip: string) => `${name} ${slip}`,
+      steadyNote: (speed: string) => `Op snelheid houdt de boot steeds ${speed} aan, zoals bij de haal per boottype. Je instellingen tellen hier niet mee.`,
+      warning: 'Dit is geen techniekadvies. Minste slip kijkt alleen naar het verlies in het water: het model weet niet hoe benen, rug en armen kracht leveren. Gemeten skiffeurs hebben hun piek rond 20° vóór dwars.',
+      notes: [
+        'Bij de start loopt de kracht voor de minste slip tijdens de haal op, met de piek ruim voorbij dwars, omdat de boot tijdens de haal versnelt. De winst is klein: in de eerste haal van de skiff van 52% naar 50% slip, bij haal 5 nog maar zo’n 0,2 procentpunt, en in geen enkele boot veel meer dan 2 procentpunt.',
+        'Minste slip is niet hetzelfde als snelst. Zo’n haal duurt langer, en over 100 meter win je er in dit model niets mee: vaak ben je juist later.',
+        'Bij een constante bootsnelheid is de vorm met de minste slip symmetrisch: de kracht volgt het kwadraat van de cosinus van de riemhoek, met de piek recht dwars. In de skiff gaat het slipverlies dan van 21,5% naar 20,8%, in de acht van 18,6% naar 17,7%.'
+      ],
+      alt: (which: string, lines: string[]) => `Kracht tegen riemhoek, ${which}. ${lines.join('. ')}.`,
+      altLine: (name: string, force: number, angle: string, slip: string) => `${name}: piek ${force} newton ${angle}, slipverlies ${slip}`
+    },
+    weight: {
+      title: 'Lichte of zware roeier',
+      text: (power: number) => `Dezelfde start voor roeiers van 60 tot 100 kg, met jouw boot en startinstellingen. ${power} W van de schuif hoort hier bij een roeier van 80 kg.`,
+      group: 'Vermogen van lichtere en zwaardere roeiers',
+      scales: { watts: 'Evenveel watt', between: 'Daartussenin', perKg: 'Evenveel watt per kilo' },
+      explain: {
+        watts: 'Elke roeier levert evenveel watt.',
+        between: 'Het vermogen groeit met het gewicht tot de macht 2/3. Dat is een vuistregel en niet bij roeiers gemeten.',
+        perKg: 'Elke roeier levert evenveel watt per kilo.'
+      },
+      head: ['Roeier', 'Vermogen', '10 m', '100 m', '500 m'],
+      note: 'Zwaardere roeiers kunnen meestal meer watts leveren. Hoeveel precies verschilt per roeier.',
+      kg: (m: number) => `${m} kg`,
+      at10: 'Over de eerste 10 meter',
+      at100: 'Over 100 meter',
+      atSpeed: 'Op snelheid (500 m-tijd)',
+      faster: (where: string, best: number, diff: string, worst: number) => `${where} is de roeier van ${best} kg het snelst, ${diff} s sneller dan die van ${worst} kg.`,
+      equal: (where: string) => `${where} maakt het gewicht vrijwel niets uit.`,
+      lightEverywhere: 'De lichtste roeier is hier overal de snelste.',
+      heavyEverywhere: 'De zwaarste roeier is hier overal de snelste.',
+      lightFirst: 'De lichtste roeier is eerder weg, de zwaarste is op snelheid sneller.',
+      heavyFirst: 'De zwaarste roeier is eerder weg, de lichtste is op snelheid sneller.'
+    },
+    sprint: {
+      title: 'De eerste 20 seconden: snelle energie',
+      store: 'In je spieren zit een kleine, snelle energievoorraad: fosfocreatine. Die is echt, maar “20 seconden zonder verzuring” niet. In een sprint van 6 seconden op de fiets was er al 57% van weg, en de glycolyse leverde ongeveer de helft van de anaerobe energie.',
+      empty: 'Na 30 seconden voluit is er nog maar weinig van over.',
+      acid: '“Verzuren” is de gangbare naam voor zware, brandende benen. Bij zeer zware inspanning hopen onder meer fosfaat en zuur (H+) zich op in de spier, en samen maken die je spieren tijdelijk minder krachtig.',
+      use: 'Zo gebruik je die voorraad: start hard maar beheerst, ongeveer 10 tot 15 seconden, en zak dan bewust naar je racevermogen. Ons advies: let meer op tijdig terugschakelen dan op nog harder starten.',
+      elite: 'Toproeiers varen de eerste 500 meter sneller dan de rest van hun race.',
+      budget: 'Het is geen extra energie bovenop je race: je geeft vooral een deel van hetzelfde budget eerder uit. Over 2000 m scheelt het in dit model weinig: in de skiff een paar tienden, in de acht tot ongeveer een seconde. Dat valt binnen de onzekerheid.',
+      pacing: 'In onderzoek hielp een snelle start bij een inspanning van 3 minuten op de fiets, maar niet bij een van 6 minuten.',
+      planTitle: 'Startplan (schatting)',
+      inputs: 'Boot, gewicht, tempo en startlengtes komen uit de balk bovenaan. Het tempo blijft in dit plan gelijk, met de goede haal.',
+      seconds: 'Hard starten',
+      secondsValue: (n: number) => `${n} s`,
+      power: 'Racevermogen per roeier',
+      ratio: 'Startvermogen ten opzichte van racevermogen',
+      ratioValue: (r: string, w: number) => `${r} × (${w} W)`,
+      settle: 'Terugschakelen in',
+      strokes: (n: number) => `${n} halen`,
+      advice: (chosen: number, n: number, hard: string) => `${chosen} s: dat zijn ${n === 1 ? '1 haal' : `${n} halen`} (${hard} s).`,
+      settled: (z: number, total: string, watts: number) => `Zak daarna in ${z} halen naar racevermogen: na ${total} s zit je op ${watts} W.`,
+      bands: { below: 'ruim binnen', within: 'ongeveer gelijk aan', above: 'meer dan' },
+      used: (used: string, band: string, budget: string, low: string, high: string, mass: number) => `Extra werk in dit plan, harde halen en terugschakelen samen: ${used} kJ. Dat is ${band} de geschatte snelle voorraad van ${budget} kJ (marge ${low} tot ${high} kJ) voor ${mass} kg.`,
+      above: 'Het extra komt dan vooral uit het proces dat lactaat maakt.',
+      lactate: 'Ook binnen de voorraad maak je lactaat: de glycolyse doet vanaf het begin mee.',
+      meter: (used: string, low: string, high: string) => `Extra werk ${used} kJ; geschatte voorraad ${low} tot ${high} kJ.`,
+      meterLegend: 'Balk: het extra werk. Gearceerd: de marge van de geschatte voorraad.',
+      hint: (seconds: string, n: number) => `Bij de middelste schatting van de voorraad past ongeveer ${seconds} s hard starten (${n === 1 ? '1 haal' : `${n} halen`}).`,
+      hintNone: 'Bij de middelste schatting van de voorraad past in dit plan niet eens één harde haal.',
+      take: 'Neem dit over',
+      women: 'De schatting komt uit een sprintmodel; voor vrouwen is de voorraad ongeveer 23 J per kg, de onderkant van de marge. Het meet niet jouw eigen voorraad.',
+      caption: (w: number) => `Vermogen per haal in dit plan. De streep is het racevermogen, ${w} W.`,
+      head: ['Haal', 'Na', 'Vermogen'],
+      standstill: 'De eerste halen kunnen onder het racevermogen liggen: de boot ligt dan nog stil.'
+    },
+    energy: {
+      parts: { aerobic: 'met zuurstof', fast: 'snelle voorraad', lactate: 'zonder zuurstof, met lactaat' },
+      estimate: (race: number) => `Schatting: berekend en niet gemeten, met het racevermogen van ${race} W uit het startplan. De drie energiebronnen werken vanaf de eerste haal tegelijk.`,
+      chartSettings: (power: number) => `De hoogte van de balken volgt de balk bovenaan (${power} W per roeier op snelheid); de kleuren gebruiken ook het racevermogen van het startplan.`,
+      planSettings: 'Balken en kleuren volgen de instellingen van het startplan. De streep is het racevermogen.',
+      summary: 'Verdeling per haal in procenten',
+      head: ['Haal', 'Met zuurstof', 'Snelle voorraad', 'Met lactaat', 'Voorraad over'],
+      alt: (first: string, last: string) => `De vermogensbalken zijn verdeeld naar energiebron. Haal 1: ${first}. Haal 12: ${last}.`,
+      share: (a: number, f: number, l: number) => `${a}% met zuurstof, ${f}% snelle voorraad, ${l}% met lactaat`
+    },
+    feel: {
+      title: 'Zo voelt het in je benen',
+      intro: 'De piekkracht aan je handle, vertaald naar een stang met kilo’s bij een squat: zo weet je hoe een haal voelt. Het is dezelfde soort belasting, maar een andere beweging: een haal is sneller, gaat horizontaal en eindigt met rug en armen.',
+      method: 'We vergelijken de piekkracht op je voeten met het gewicht dat je in een squat omhoog houdt: de stang plus het deel van je lichaam dat meebeweegt, ongeveer 88%. Aan de handle heb je 60 tot 70% van de kracht op het voetenbord. Dat is gemeten bij gelijkmatig roeien, niet bij starts, dus het is een schatting. Het vertaalt kracht en schrijft niet voor wat je moet tillen.',
+      safety: 'Deze gewichten zijn een trainingsvoorstel, geen meting van wat je in de boot doet. Gebruik ze alleen als je minstens een jaar ervaring hebt met krachttraining en de squat technisch goed beheerst, bij voorkeur met begeleiding. Train met veiligheidssteunen of een spotter. Stop de serie zodra je rug bol trekt of de stang duidelijk langzamer gaat. Heb je rugpijn, of had je die kort geleden? Doe deze training dan niet en overleg eerst met een (sport)fysiotherapeut of arts. Bij uitstralende pijn, krachtverlies of een doof gevoel: stop en neem contact op met een arts. Bij problemen met plassen of een doof gevoel rond het zitvlak: zoek direct spoedhulp. Ben je jonger dan 18? Gebruik deze kilo’s niet; train onder begeleiding van een trainer, met techniek eerst.',
+      caption: (mass: number) => `Van piekkracht naar squat, voor een roeier van ${mass} kg`,
+      head: ['Piekkracht aan de handle', 'Squat (stang)', 'Marge'],
+      newton: (n: number) => `${n} N`,
+      nearest: (n: number) => `dichtst bij jouw ${n} N op snelheid`,
+      kilos: (kg: number) => `${kg} kg`,
+      range: (low: number, high: number) => `${low}–${high} kg`,
+      ownWeight: 'je eigen gewicht is genoeg',
+      body: (kg: number) => `In een squat til je ook ongeveer 88% van je eigen gewicht mee: voor deze roeier ${kg} kg, bovenop de stang.`,
+      listTitle: 'Jouw start, haal voor haal',
+      stroke: (n: number) => `Haal ${n}`,
+      atSpeed: 'Op snelheid',
+      about: (kg: number) => `ongeveer ${kg} kg`,
+      up: (time: string) => `omhoog in ${time}`,
+      detail: (force: number, range: string) => (range ? `${force} N, marge ${range}` : `${force} N`),
+      longer: 'In haal 1 ligt de boot nog stil, dus daar duurt dezelfde kracht veel langer.'
+    },
+    training: {
+      title: 'Trainen op de start',
+      intro: 'Een voorstel om de eerste vijf halen te trainen. Het is in deze vorm niet in onderzoek getest: de volgorde komt uit het model, de hoeveelheden zijn een inschatting als coach. Algemene krachttraining heeft maar een klein effect op de roeiprestatie.',
+      barTitle: 'Startserie met de stang',
+      bar: [
+        'Eén squat per haal, in de volgorde van de eerste vijf halen, met de kilo’s hierboven als richtlijn. Nooit zwaarder dan wat je met goede techniek minstens 3 tot 5 keer kunt tillen.',
+        'Laat de stang beheerst zakken en kom zo snel mogelijk omhoog.',
+        '15 tot 30 seconden om schijven te wisselen, 3 tot 4 minuten rust tussen de series.',
+        'Begin met 3 series en bouw op tot 5, één keer per week en niet de dag na een zware beentraining. Stop als de stang duidelijk langzamer gaat.',
+        'Eenvoudige versie: 2 herhalingen op 80% van je maximum, 2 op 60% en 1 à 2 sprongen met alleen je lichaamsgewicht.'
+      ],
+      ergoTitle: 'Op de ergometer',
+      ergo: '3 tot 5 keer 5 tot 7 maximale halen vanuit een stilstaand vliegwiel, met 4 minuten rust en je gewone, vaste drag factor. De monitor kan in de eerste halen te weinig aangeven.',
+      ergoStrength: 'Over kracht en snelheid bij vijf en tien maximale halen op de ergometer is apart onderzoek gedaan.',
+      waterTitle: 'Op het water',
+      water: '4 tot 6 starts van 5 halen, later van 10, met 3 tot 4 minuten rustig roeien ertussen. Begin op ongeveer 80% inzet.',
+      strengthTitle: 'Basiskracht',
+      strength: 'Eén keer per week squat of leg press, 3 tot 4 series van 4 tot 6 herhalingen op 75 tot 80% van je maximum, en bench pull 3 tot 4 series van 5.',
+      duration: 'Houd het hele plan 6 tot 8 weken aan, met elke vierde week rustiger.',
+      fastTitle: 'De snelle voorraad trainen',
+      fastSprints: '4 tot 6 keer 10 seconden voluit vanuit stilstand (6 tot 7 halen), met 3 tot 4 minuten heel rustig ertussen. Het bewijs is indirect en komt van fietsen, niet van roeien.',
+      fastPlan: '4 tot 5 keer het startplan: terugschakelen, dan 45 tot 60 seconden op racevermogen, met 5 minuten rustig ertussen. Dit is een keuze als coach. Probeer na het terugschakelen binnen 5% van je racevermogen te blijven.',
+      fastWarmup: 'Warm eerst goed op, met ook wat hard werk, en rond dat ruim voor de start af.',
+      fastSafety: 'Doe dit alleen als je gezond en goed opgewarmd bent. Stop en zoek medische hulp bij pijn op de borst, flauwvallen of ongewoon benauwd zijn.'
+    },
+    lessons: {
+      title: 'Wat de start laat zien',
+      points: [
+        'Meer vermogen versnelt altijd sneller. Er is geen ideaal wattage om weg te komen.',
+        'In de eerste haal gaat ongeveer de helft van je arbeid verloren aan slip, daarna ongeveer 30%, 25% en 22%, en vanaf de vijfde haal ongeveer 20%. Rustig beginnen bespaart geen slip: het verlies hangt nauwelijks af van hoe hard je trekt, je komt alleen langzamer op gang.',
+        'Helemaal zonder slip kan niet: het blad moet door het water bewegen om kracht te maken.',
+        'Een paar kortere eerste halen kunnen een paar tienden opleveren. Alleen bij de inpik inkorten werkt in dit model beter dan aan beide kanten en geeft in de eerste haal veel minder extra slip. Blijf je halve halen maken, dan ben je langzamer.',
+        'Het starttempo is een maximum. Een korte haal levert minder arbeid, en bij hetzelfde tempo haal je dat niet in.'
+      ]
+    },
+    sources: {
+      title: 'Bronnen: gemeten, berekend of aangenomen',
+      measuredTitle: 'Gemeten in onderzoek',
+      measured: [
+        { text: 'Weerstand per boottype', ref: 1 },
+        { text: 'Slipverlies in de skiff, 21,5%: hierop is het bladmodel geijkt', ref: 1 },
+        { text: 'Piek rond 20° vóór dwars bij mannen in de skiff', ref: 2 },
+        { text: 'De kracht aan de handle is in de boot 30 tot 40% lager dan op het voetenbord (gelijkmatig roeien, 5 vrouwen)', ref: 3 },
+        { text: 'Kracht, snelheid en vermogen bij vijf en tien maximale halen op de ergometer', ref: 4 },
+        { text: 'Overzicht van krachttesten en krachttraining voor roeiers', ref: 5 },
+        { text: 'De Concept2-monitor geeft in de eerste halen te weinig vermogen aan', ref: 6 },
+        { text: 'Fosfocreatine en glycolyse bij een sprint van 6 seconden op de fiets', ref: 7 },
+        { text: 'Fosfocreatine na een fietssprint van 30 seconden', ref: 8 },
+        { text: 'Grootte van de snelle voorraad uit een sprintmodel voor hardlopen: 376 J per kg bij mannen, 259 bij vrouwen', ref: 9 },
+        { text: 'Tempoverdeling van toproeiers over 2000 m', ref: 10 },
+        { text: 'Snelle start bij 3 en bij 6 minuten fietsen', ref: 11 },
+        { text: 'Fosfaat en H+ verminderen samen de kracht van spieren', ref: 12 },
+        { text: 'Sprintjes van 10 seconden op de fiets verbeteren het prestatievermogen', ref: 13 }
+      ],
+      calculatedTitle: 'Berekend met mijn model',
+      calculated: ['De verdeling van het vermogen per haal over zuurstof, snelle voorraad en lactaat (schatting)', 'Het startplan: vermogen per haal en het extra werk (schatting)', 'De vertaling van kracht aan de handle naar squatkilo’s', 'De start vanuit stilstand, haal voor haal: de kracht op het blad versnelt de boot, met romp en roeiers als één massa', 'Tijden, 500 m-tijden, slipverlies, haaltijd, handlesnelheid en vermogen per haal', 'De krachtvorm met de minste slip'],
+      calculatedNote: 'De weerstand stijgt met het totale gewicht van boot en roeiers. Lift, wervels, lucht achter het blad, golven en het dompen van de boot ontbreken.',
+      assumedTitle: 'Aangenomen',
+      assumed: [
+        'De vorm van de krachtcurves: richtlijnen, geen normen',
+        'Geen wind, golven of vermoeidheid',
+        'Een zwaardere roeier legt de boot dieper: de weerstand stijgt met de wortel uit het totale gewicht. Dat verband is een aanname en niet per boottype gemeten; golf- en luchtweerstand zijn niet apart geschaald',
+        'Voor de squatkilo’s: de verhouding tussen handle en voetenbord geldt ook bij de start, en ongeveer 88% van je lichaam beweegt mee',
+        'Herstel van minstens 0,65 s na een volle haal en iets korter na een korte haal, en nooit sneller dan het starttempo',
+        'Het bladmodel is geijkt op snelheid en niet vanuit stilstand: de eerste halen zijn het minst zeker',
+        'De energie om je eigen lichaam over de slide te bewegen ontbreekt: veel korte halen komen daardoor te gunstig uit',
+        'Startplan: een voorraad voor extra werk van 33 J per kg (marge 23 tot 50), uit 376 J per kg × 22% rendement × 40% beschikbaar voor extra werk. Die 40% is onze eigen aanname',
+        'Startplan: startvermogen 1,3 tot 1,7 keer het racevermogen (r), terugschakelen in 3 tot 8 halen (z), steeds hetzelfde tempo',
+        'Startplan: 13 seconden hard starten is een gekozen beginwaarde',
+        'Energieverdeling: met zuurstof loopt het vermogen met een tijdconstante van 27 s op tot hooguit 86% van het racevermogen; de snelle voorraad is 376 J per kg × 22% en levert 0,7 keer het deel dat er nog in zit van wat zonder zuurstof nodig is, zonder aanvulling. De 0,7 komt uit een fietssprint van 6 seconden (Gaitanos); de 27 s, de 86% en het toepassen op een roeistart zijn aannames',
+        'Niet vergeleken met gemeten starts, ook de haaltijden niet; de 500 m-tijden zijn waarschijnlijk wat optimistisch, het meest in de acht'
+      ],
+      compareTitle: 'Wat je eerlijk kunt vergelijken',
+      compare: ['Vergelijk instellingen met elkaar, niet de tijden met je eigen stopwatch. Verschillen van een paar tienden zijn ongeveer de onzekerheid van het model.'],
+      literatureTitle: 'Literatuur',
+      literature: [
+        { authors: 'Kleshnev, V. (1999).', title: 'Propulsive efficiency of rowing', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753', rest: '. ISBS-congres, p. 69–72. Metingen aan 21 ploegen. Volledig gelezen.' },
+        { authors: 'Warmenhoven e.a. (2020).', title: 'Studie naar dolkracht en riemhoek bij skiffs en tweezonders', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831', rest: '. Frontiers in Sports and Active Living. Alleen via een samenvatting geraadpleegd.' },
+        { authors: 'Kleshnev, V. (2005).', title: 'Comparison of on-water rowing with its simulation on Concept2 and RowPerfect machines', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/853/779', rest: '. ISBS-congres, p. 130–133. Metingen bij 5 vrouwen. Volledig gelezen.' },
+        { authors: 'Hartmann e.a. (1993).', title: 'Peak force, velocity, and power during five and ten maximal rowing ergometer strokes by world class female and male rowers', url: 'https://europepmc.org/article/MED/8262708', rest: '. International Journal of Sports Medicine. Alleen samenvatting gelezen.' },
+        { authors: 'Lawton e.a. (2011).', title: 'Strength testing and training of rowers: a review', url: 'https://europepmc.org/article/MED/21510717', rest: '. Sports Medicine. Alleen samenvatting gelezen.' },
+        { authors: 'Treff e.a. (2021).', title: 'Initial evaluation of the Concept-2 rowing ergometer’s accuracy using a motorized test rig', url: 'https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2021.801617/full', rest: '. Frontiers in Sports and Active Living 3 (online januari 2022). Deels gelezen.' },
+        { authors: 'Gaitanos e.a. (1993).', title: 'Human muscle metabolism during intermittent maximal exercise', url: 'https://europepmc.org/article/MED/8226473', rest: '. Journal of Applied Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Bogdanis e.a. (1996).', title: 'Contribution of phosphocreatine and aerobic metabolism to energy supply during repeated sprint exercise', url: 'https://europepmc.org/article/MED/8964751', rest: '. Journal of Applied Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Briand e.a. (2025).', title: 'Quantifying metabolic energy contributions in sprint running: a novel bioenergetic model', url: 'https://europepmc.org/article/MED/40536521', rest: '. European Journal of Applied Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Garland, S.W. (2005).', title: 'An analysis of the pacing strategy adopted by elite competitors in 2000 m rowing', url: 'https://europepmc.org/article/MED/15618339', rest: '. British Journal of Sports Medicine. Alleen samenvatting gelezen.' },
+        { authors: 'Bailey e.a. (2011).', title: 'Fast-start strategy improves VO2 kinetics and high-intensity exercise performance', url: 'https://europepmc.org/article/MED/20689463', rest: '. Medicine and Science in Sports and Exercise. Alleen samenvatting gelezen.' },
+        { authors: 'Sundberg en Fitts (2019).', title: 'Bioenergetic basis of skeletal muscle fatigue', url: 'https://europepmc.org/article/MED/31342000', rest: '. Current Opinion in Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Hazell e.a. (2010).', title: '10 or 30-s sprint interval training bouts enhance both aerobic and anaerobic performance', url: 'https://europepmc.org/article/MED/20424855', rest: '. European Journal of Applied Physiology. Alleen samenvatting gelezen.' }
       ]
     }
   },

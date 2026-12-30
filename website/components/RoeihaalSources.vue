@@ -1,6 +1,7 @@
 <script setup lang="ts">
-const t = useStrings()
-const s = t.roeihaal.sources
+// The start page passes its own content in the same shape.
+const props = defineProps<{ content?: ReturnType<typeof useStrings>['roeistart']['sources'] }>()
+const s = props.content ?? useStrings().roeihaal.sources
 </script>
 <template>
   <section id="bronnen" class="rh-sources alt" aria-labelledby="h-bronnen">

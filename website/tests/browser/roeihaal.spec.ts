@@ -113,7 +113,8 @@ test('animation runs, stops on leaving and resumes after navigating back without
   const nav = page.getByRole('navigation', { name: 'Hoofdmenu' })
   const drawing = async () => { await clearTexts(page); await expect.poll(async () => (await texts(page)).length).toBeGreaterThan(100) }
   for (let i = 0; i < 2; i++) {
-    await nav.getByRole('link', { name: 'Roeihaal' }).click()
+    await nav.getByRole('button', { name: 'Roeihaal' }).click()
+    await nav.getByRole('link', { name: 'Haal per boottype' }).click()
     await expect(page.locator('h1')).toHaveText('De haal per boottype')
     await drawing()
     await nav.getByRole('link', { name: 'Hulp' }).click()
@@ -148,5 +149,50 @@ test('control bar sticks on a large screen only, nav fits and nothing scrolls si
   if (shotDir) {
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
     await page.screenshot({ path: `${shotDir}/roeihaal-top-${info.project.name}.png` })
+  }
+})
+
+test('rower weight: heavier is slower and pitches more, the reset goes back to 80 kg', async ({ page }) => {
+  await hook(page)
+  await open(page)
+  const weight = page.getByRole('slider', { name: 'Gewicht per roeier' })
+  const line = page.getByTestId('weight-line')
+  const reset = page.getByRole('button', { name: 'Alles goed' })
+  await expect(line).toHaveCount(0)
+  const at80 = await page.getByTestId('recovery-table').innerText()
+  await weight.fill('90')
+  await expect(line).toContainText('Met 90 kg en hetzelfde vermogen als een roeier van 80 kg: 33 m achter over 2000 m, en boeg en hek dompen 0,')
+  await expect(line).toContainText('cm meer.')
+  await expect(line).toContainText('veranderen niet met het gewicht.')
+  await expect(reset).toBeEnabled()
+  await weight.fill('60')
+  await expect(line).toContainText('80 m voor over 2000 m')
+  await expect(line).toContainText('cm minder.')
+  // drive time and slip belong to the blade model: unchanged
+  await clearTexts(page)
+  await weight.fill('100')
+  await expect.poll(async () => (await texts(page)).map((t) => t.s)).toEqual(expect.arrayContaining(['0,79 s', '21,5%']))
+  await reset.click()
+  await expect(weight).toHaveValue('80')
+  await expect(line).toHaveCount(0)
+  await expect(reset).toBeDisabled()
+  expect(await page.getByTestId('recovery-table').innerText()).toBe(at80)
+  await weight.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(weight).toHaveAttribute('aria-valuetext', '81 kg')
+  await expect(line).toContainText('Met 81 kg')
+})
+
+test('control bar with the weight stays low enough to leave the animation visible', async ({ page }, info) => {
+  const sizes = info.project.name === 'mobile' ? [[320, 700], [355, 760], [390, 844], [430, 932]] : [[900, 700], [1100, 800]]
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width: width!, height: height! })
+    await page.goto('/roeihaal/', { waitUntil: 'networkidle' })
+    await page.getByRole('slider', { name: 'Gewicht per roeier' }).fill('105')
+    const bar = await page.locator('.rh-bar').evaluate((e) => ({ height: e.getBoundingClientRect().height, sticky: getComputedStyle(e).position === 'sticky' }))
+    console.log(`control bar at ${width}x${height}: ${Math.round(bar.height)} px, sticky ${bar.sticky}`)
+    if (bar.sticky) expect(bar.height).toBeLessThan(height! * .3)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    if (shotDir) await page.screenshot({ path: `${shotDir}/haal-bar-${width}.png` })
   }
 })

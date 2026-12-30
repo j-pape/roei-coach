@@ -6,6 +6,7 @@ const pages = [
   { path: '/', name: 'home', h1: /Zie wat een roeier doet/ },
   { path: '/video/', name: 'video', h1: /^Video's$/ },
   { path: '/roeihaal/', name: 'roeihaal', h1: /De haal per boottype/ },
+  { path: '/roeihaal/start/', name: 'roeihaal-start', h1: /De start per boottype/ },
   { path: '/schermafbeeldingen/', name: 'schermafbeeldingen', h1: /Zo ziet de app eruit/ },
   { path: '/hulp/', name: 'hulp', h1: /Hulp en handleiding/ },
   { path: '/privacy/', name: 'privacy', h1: /Privacyverklaring/ }
@@ -218,7 +219,7 @@ test('homepage: donatieblok onderaan met exacte tekst en link', async ({ page })
 })
 
 test('PayPal staat op geen enkele andere pagina', async ({ page }) => {
-  for (const path of ['/video/', '/roeihaal/', '/schermafbeeldingen/', '/hulp/', '/privacy/', '/analyse/', '/bestaat-niet']) {
+  for (const path of ['/video/', '/roeihaal/', '/roeihaal/start/', '/schermafbeeldingen/', '/hulp/', '/privacy/', '/analyse/', '/bestaat-niet']) {
     const res = await page.request.get(path)
     expect(res.status()).toBe(path === '/bestaat-niet' ? 404 : 200)
     expect(await res.text()).not.toMatch(/paypal/i)
@@ -235,7 +236,8 @@ test('mobile menu takes at most two rows and keeps usable tap targets', async ({
     // room taken by a classic scrollbar, as in a narrow desktop window
     await page.addStyleTag({ content: 'body { margin-right: 17px !important; }' })
     await page.evaluate(() => document.fonts.ready)
-    const boxes = await page.locator('.nav a').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), height: r.height } }))
+    // the seven top level items; the submenu toggle counts, its closed panel does not
+    const boxes = await page.locator('.nav > li > a, .nav .toggle').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), height: r.height } }))
     expect(boxes).toHaveLength(7)
     expect(new Set(boxes.map((b) => b.top)).size, `rows at ${width}px`).toBeLessThanOrEqual(2)
     for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(30)

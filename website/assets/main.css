@@ -43,10 +43,26 @@ p { margin: 0 0 1em; }
 .nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; list-style: none; margin: 0; padding: 0; }
 .nav a { color: #fff; text-decoration: none; padding: 0.4rem 0.1rem; display: inline-block; border-bottom: 2px solid transparent; }
 .nav a:hover, .nav a[aria-current='page'] { border-bottom-color: var(--sky); }
+/* Submenu (NavSubmenu.vue): the toggle looks like a menu link, the panel lies over the page. */
+.nav .sub { position: relative; }
+.nav .toggle { display: inline-block; list-style: none; cursor: pointer; font: inherit; color: #fff; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; margin: 0; padding: 0.4rem 0.1rem; white-space: nowrap; }
+.nav .toggle::-webkit-details-marker { display: none; }
+.nav .toggle:hover, .nav .toggle.active { border-bottom-color: var(--sky); }
+.nav .caret { display: inline-block; margin-left: 0.15em; vertical-align: 0.15em; border: 0.25em solid transparent; border-bottom: 0; border-top-color: currentColor; }
+.nav .panel { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 13rem; list-style: none; margin: 0; padding: 0.3rem 0; background: var(--navy); border: 1px solid #3d6490; border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.nav .panel a { display: block; padding: 0.55rem 1rem; border: 0; white-space: nowrap; }
+.nav .panel a:hover, .nav .panel a[aria-current='page'] { background: #14477a; }
 /* Phones: the seven menu items fit on two rows from 320 px wide, also with a scrollbar. */
 @media (max-width: 40rem) {
   .site-header .wrap { padding-top: 0.5rem; padding-bottom: 0.35rem; row-gap: 0.15rem; }
   .brand img { width: 2rem; height: 2rem; }
+  /* The panel spans the screen below its item, so it never leaves the viewport. */
+  .site-header .wrap { position: relative; }
+  .nav .sub { position: static; }
+  .nav .panel { top: auto; left: 1rem; right: 1rem; }
+  /* No room for a caret beside the word on the tightest row: it sits under it, inside the padding. */
+  .nav .toggle { position: relative; }
+  .nav .caret { position: absolute; left: 50%; bottom: 0; margin: 0 0 0 -0.25em; border-width: 0.22em 0.25em 0; }
   .nav { gap: 0 clamp(0.3rem, 8vw - 1.35rem, 0.85rem); font-size: clamp(0.8rem, 3.9vw, 0.92rem); }
 }
 main { display: block; }

@@ -51,21 +51,24 @@ const cats=[{id:'op',d:0},{id:'laat',d:.1},{id:'veel',d:.25},{id:'trap',d:0}],wa
 const KM={'1x':[3.19,17],'2x':[4.98,32],'2-':[4.98,32],'4x':[6.68,60],'4-':[6.68,58],'8+':[10.29,165]},RIDER=80,AMP=.6,DT=.01,hc={};
 const BEAM={'1x':.28,'2x':.36,'2-':.36,'4x':.44,'4-':.44,'8+':.57}; // beam at the waterline, m
 const DR=x=>S01(x/.3)*S01((1-x)/.3)/.7;
-function hull(b,mode,rid,cid='op',same=false){ // same: keep the rate equal by sliding forward faster
-  const key=[b.id,mode,rid,cid,same].join();if(hc[key])return hc[key];
-  const sim=simOf(b.id,mode,cid),r=recs.find(x=>x.id===rid),[k,mh]=KM[b.id],mr=b.n*RIDER,M=mr+mh,d=wait(cid),tr=same?TR-d:TR,Tc=sim.Td+tr+d,N=Math.round(Tc/DT),F=[],rel=[];
+// m: rower mass (kg). A heavier crew sinks the hull deeper: drag grows with the square root of the total mass (assumption).
+// The blade part (simulate) stays at the standard boat speed and does not depend on m.
+function hull(b,mode,rid,cid='op',same=false,m=RIDER){ // same: keep the rate equal by sliding forward faster
+  const key=[b.id,mode,rid,cid,same,m].join();if(hc[key])return hc[key];
+  const sim=simOf(b.id,mode,cid),r=recs.find(x=>x.id===rid),[k80,mh]=KM[b.id],mr=b.n*m,M=mr+mh,k=k80*Math.sqrt(M/(b.n*RIDER+mh)),d=wait(cid),tr=same?TR-d:TR,Tc=sim.Td+tr+d,N=Math.round(Tc/DT),F=[],rel=[];
   for(let i=0;i<N;i++){const t=(i+.5)*DT;if(t<sim.Td){const q=sim.s[Math.min(sim.s.length-1,Math.round(t/.002))];F.push(q.F*Math.cos(q.th));rel.push(AMP*DR(t/sim.Td)/sim.Td)}
     else{F.push(0);const z=(t-sim.Td)/tr;rel.push(z<1?-AMP*r.G(z)/tr:0)}}
   const run=a=>{let u=b.v,v=[];for(let c=0;c<25;c++){v=[];for(let i=0;i<N;i++){const h=u-mr/M*rel[i];v.push(h);u+=(a*F[i]-k*h*Math.abs(h))/M*DT}}
     return{v,mean:v.reduce((x,y)=>x+y)/N,E:v.reduce((x,y)=>x+k*Math.abs(y)**3,0)*DT}};
   const solve=(goal,of)=>{let lo=0,hi=20000,o;for(let i=0;i<36;i++){const m=(lo+hi)/2;o=run(m);o.a=m;of(o)<goal?lo=m:hi=m}return o};
-  // every stroke does the same work; when driving too early the same force over a shorter stroke
-  const o=cid==='trap'?run(hull(b,mode,rid).a):mode==='goed'&&rid==='even'&&cid==='op'?solve(b.v,x=>x.mean):solve(hull(b,'goed','even').E,x=>x.E);o.Tc=Tc;
+  // every stroke does the same work as the good, even, on time stroke at 80 kg (which defines the boat speed);
+  // when driving too early the same force over a shorter stroke
+  const o=cid==='trap'?run(hull(b,mode,rid,'op',false,m).a):mode==='goed'&&rid==='even'&&cid==='op'&&m===RIDER?solve(b.v,x=>x.mean):solve(hull(b,'goed','even').E,x=>x.E);o.Tc=Tc;
   let sb=0;o.s=rel.map(x=>sb+=x*DT/AMP);const B=BEAM[b.id],I=.5*B*b.len**3/12;o.trim=mr*AMP/(1000*I);
   o.min=Math.min(...o.v);o.max=Math.max(...o.v);o.slide=-Math.min(...rel);o.nd=Math.round(sim.Td/DT);
   o.X=[0];for(let i=o.nd;i<N;i++)o.X.push(o.X[o.X.length-1]+o.v[i]*DT);o.dist=b.v*sim.Td+o.X[o.X.length-1];
   return hc[key]=o}
-function at(sim,tau,rid,cid){const q=at0(sim,tau,rid,cid),o=hull(sim.b,sim.mode,rid,cid);q.dist=o.dist;
+function at(sim,tau,rid,cid,m=RIDER){const q=at0(sim,tau,rid,cid),o=hull(sim.b,sim.mode,rid,cid,false,m);q.dist=o.dist;
   q.X=q.k*o.dist+(q.drive?sim.b.v*q.t:sim.b.v*sim.Td+o.X[Math.min(o.X.length-1,Math.round((q.t-sim.Td)/DT))]);
   q.s=Math.min(1,Math.max(0,o.s[Math.min(o.s.length-1,Math.floor(q.t/DT))]));q.trim=o.trim*(q.s-.5);q.vh=o.v[Math.min(o.v.length-1,Math.floor(q.t/DT))];return q}
 function at0(sim,tau,rid,cid){
@@ -75,3 +78,4 @@ function at0(sim,tau,rid,cid){
   const t=sim.Td+(r-td)*FAST,z=Math.min(1,(t-sim.Td)/TR),a=sim.b.a,rc=recs.find(x=>x.id===rid),e=.004,z0=Math.max(0,z-e),z1=Math.min(1,z+e);
   return{k,t,drive:false,rc,F:0,u:0,hv:(a[1]-a[0])*rad*(rc.hand(z1)-rc.hand(z0))/(z1-z0)/TR*IN(sim.b),p:1-z,z,th:(a[1]+(a[0]-a[1])*rc.hand(z))*rad}}
 export{boats,modes,recs,cats,TR,SLOW,FAST,rad,IN,MISS,S01,DT,sims,simOf,wait,dur,hull,at};
+export{KM,RIDER};export const CC=()=>C; // for start.js; C is the calibrated blade coefficient
