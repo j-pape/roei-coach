@@ -35,6 +35,22 @@ nginx -t && systemctl reload nginx
 
 Controle: `curl -sI https://roei-coach.nl/analyse/mediapipe/vision_wasm_internal.wasm` geeft `200`, `Content-Type: application/wasm` en `Cache-Control`. De CSP laat nog steeds geen externe bronnen toe.
 
+## Bezoekcijfers (accesslog)
+
+De HTTPS-vhost voor `roei-coach.nl` schrijft naar `/var/log/nginx/roei-coach.access.log` in het formaat `anon` (hostnaam en ingekort IP-adres). Dat formaat staat niet in deze repo maar op de VPS in `/etc/nginx/conf.d/stats-logformat.conf`; zonder dat bestand faalt `nginx -t`. De omleidingsblokken (http en `www`) houden het standaardlog. Logrotate bewaart de logs ongeveer twee weken (dagelijks, 14 stuks).
+
+GoAccess en de weekmail gebruiken op de VPS een vaste lijst met sites (`/usr/local/bin/goaccess-stats-update` en `/usr/local/bin/weekly-summary`). Alleen het log aanzetten is dus niet genoeg: `roei-coach` moet ook in beide lijsten staan. GoAccess bewaart de cijfers 400 dagen.
+
+**Volgorde:** eerst de site uitrollen, zodat de privacyverklaring de bezoekcijfers noemt, en daarna pas de Nginx-config installeren. `deploy.sh` installeert de config niet. Als root op de VPS, met `nginx-https.conf` uit `deploy/` in de huidige map:
+
+```sh
+cp /etc/nginx/sites-available/roei-coach /root/roei-coach.nginx.bak
+install -m 0644 nginx-https.conf /etc/nginx/sites-available/roei-coach
+nginx -t && systemctl reload nginx
+```
+
+Terugdraaien van alleen de config: `install -m 0644 /root/roei-coach.nginx.bak /etc/nginx/sites-available/roei-coach && nginx -t && systemctl reload nginx`.
+
 ## Volgorde bij het donatieblok
 
 Google Play verbiedt app-links naar pagina's die uiteindelijk naar een donatie- of betaalmethode leiden, en de apps openen `/privacy/`. Rol daarom in twee stappen uit:
