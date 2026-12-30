@@ -371,6 +371,29 @@ export const nl = {
       alt: (which: string, lines: string[]) => `Kracht tegen riemhoek, ${which}. ${lines.join('. ')}.`,
       altLine: (name: string, force: number, angle: string, slip: string) => `${name}: piek ${force} newton ${angle}, slipverlies ${slip}`
     },
+    weight: {
+      title: 'Lichte of zware roeier',
+      text: (power: number) => `Dezelfde start voor roeiers van 60 tot 100 kg, met jouw boot en startinstellingen. ${power} W van de schuif hoort hier bij een roeier van 80 kg.`,
+      group: 'Vermogen van lichtere en zwaardere roeiers',
+      scales: { watts: 'Evenveel watt', between: 'Daartussenin', perKg: 'Evenveel watt per kilo' },
+      explain: {
+        watts: 'Elke roeier levert evenveel watt.',
+        between: 'Het vermogen groeit met het gewicht tot de macht 2/3. Dat is een vuistregel en niet bij roeiers gemeten.',
+        perKg: 'Elke roeier levert evenveel watt per kilo.'
+      },
+      head: ['Roeier', 'Vermogen', '10 m', '100 m', '500 m'],
+      note: 'Zwaardere roeiers kunnen meestal meer watts leveren. Hoeveel precies verschilt per roeier.',
+      kg: (m: number) => `${m} kg`,
+      at10: 'Over de eerste 10 meter',
+      at100: 'Over 100 meter',
+      atSpeed: 'Op snelheid (500 m-tijd)',
+      faster: (where: string, best: number, diff: string, worst: number) => `${where} is de roeier van ${best} kg het snelst, ${diff} s sneller dan die van ${worst} kg.`,
+      equal: (where: string) => `${where} maakt het gewicht vrijwel niets uit.`,
+      lightEverywhere: 'De lichtste roeier is hier overal de snelste.',
+      heavyEverywhere: 'De zwaarste roeier is hier overal de snelste.',
+      lightFirst: 'De lichtste roeier is eerder weg, de zwaarste is op snelheid sneller.',
+      heavyFirst: 'De zwaarste roeier is eerder weg, de lichtste is op snelheid sneller.'
+    },
     feel: {
       title: 'Zo voelt het in je benen',
       intro: 'De piekkracht aan je handle, vertaald naar een stang met kilo’s bij een squat: zo weet je hoe een haal voelt. Het is dezelfde soort belasting, maar een andere beweging: een haal is sneller, gaat horizontaal en eindigt met rug en armen.',

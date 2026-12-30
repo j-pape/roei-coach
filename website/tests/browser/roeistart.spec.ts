@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { MASS, POWER, PRESETS, bestStart, compareSteady, compareStroke, forcesFor, simulate, solveForce, squatKg } from '../../lib/roeihaal/start.js'
+import { MASS, POWER, PRESETS, bestStart, compareSteady, compareStroke, forcesFor, simulate, solveForce, squatKg, weightRows } from '../../lib/roeihaal/start.js'
 
 const shotDir = process.env.SHOT_DIR
 const build = [.6, .7, .8, .9]
@@ -91,6 +91,37 @@ test.describe('start model', () => {
       expect(500 / r.speed).toBeCloseTo(end, 0)
       expect(Math.abs(500 / r.speed - end)).toBeLessThan(.1)
       expect(r.t100).toBeCloseTo(t100, 1)
+    }
+  })
+
+  // Computed independently (wkg.mjs): single, constant 0.65 s recovery, 386 W for an 80 kg rower.
+  test('light or heavy rower: equal watts, equal watts per kg and in between', () => {
+    const config = { boat: '1x', lengths: build, recovery: () => .65 }
+    const expected: [number, number[], number[]][] = [
+      [0, [386, 4.46, 23.8, 104.4], [386, 5.28, 26.3, 112.3]],
+      [1, [290, 5.03, 26.2, 114.5], [483, 4.80, 24.4, 104.6]],
+      [2 / 3, [319, 4.83, 25.4, 111.0], [448, 4.95, 25.0, 107.1]]
+    ]
+    for (const [exponent, light, heavy] of expected) {
+      const rows = weightRows(config, 386, exponent)
+      for (const [row, [watts, t10, t100, end]] of [[rows[0]!, light], [rows[4]!, heavy]] as const) {
+        expect(Math.round(row.watts)).toBe(watts)
+        expect(Math.abs(row.t10 - t10!)).toBeLessThan(.011)
+        expect(Math.abs(row.t100 - t100!)).toBeLessThan(.06)
+        expect(Math.abs(500 / row.speed - end!)).toBeLessThan(.1)
+      }
+    }
+  })
+
+  test('at equal watts the lighter rower is faster over 10 and 100 m in every boat', () => {
+    for (const boat of ['1x', '2x', '2-', '4x', '4-', '8+']) {
+      for (const power of [200, 600]) {
+        const rows = weightRows({ boat, lengths: build, rate: 40 }, power, 0)
+        for (let i = 1; i < rows.length; i++) {
+          expect(rows[i]!.t10).toBeGreaterThan(rows[i - 1]!.t10)
+          expect(rows[i]!.t100).toBeGreaterThan(rows[i - 1]!.t100)
+        }
+      }
     }
   })
 
@@ -215,6 +246,28 @@ test.describe('start page', () => {
     await expect(page.getByTestId('squat-table').locator('caption')).toContainText('100 kg')
     await page.getByRole('button', { name: 'Beste start' }).click()
     await expect(page.getByRole('combobox', { name: 'Kracht per haal' })).toHaveValue('equal')
+  })
+
+  test('light or heavy rower: table and conclusions follow the settings', async ({ page }) => {
+    const rows = page.getByTestId('weight-table').locator('tbody tr')
+    const lines = page.getByTestId('weight-conclusions').locator('li')
+    await expect(rows).toHaveCount(5)
+    await expect(page.getByRole('button', { name: 'Daartussenin' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(rows.nth(2).locator('td').first()).toHaveText('80 kg')
+    await expect(rows.nth(2).locator('td').nth(1)).toHaveText('350 W')
+    await page.getByRole('button', { name: 'Evenveel watt', exact: true }).click()
+    await expect(rows.nth(4).locator('td').nth(1)).toHaveText('350 W')
+    await expect(lines.last()).toHaveText('De lichtste roeier is hier overal de snelste.')
+    await page.getByRole('button', { name: 'Evenveel watt per kilo' }).click()
+    await expect(rows.nth(4).locator('td').nth(1)).toHaveText('438 W')
+    await expect(lines.nth(1)).toContainText('Over 100 meter is de roeier van 100 kg het snelst')
+    await set(page, 'Vermogen per roeier', 400)
+    await expect(rows.nth(2).locator('td').nth(1)).toHaveText('400 W')
+    // the weight of the control bar does not change this table
+    const before = await rows.allInnerTexts()
+    await set(page, 'Gewicht per roeier', 100)
+    await page.waitForTimeout(400)
+    expect(await rows.allInnerTexts()).toEqual(before)
   })
 
   test('keyboard: sliders, boat and shape buttons', async ({ page }) => {

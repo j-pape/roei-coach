@@ -13,6 +13,7 @@ Interactieve uitleg van de haal per boottype, overgezet van de eigen pagina van 
 ## Startpagina (`/roeihaal/start/`)
 
 De start vanuit stilstand, haal voor haal. `lib/roeihaal/start.js` is de rekenkern (bovenop `model.js`, dat er alleen een paar exports voor kreeg): de kracht op het blad versnelt de boot, met romp en roeiers als één massa. Kracht per haal is een array (`forces`), zodat die per haal kan verschillen. De weerstand schaalt hier met de wortel uit het totale gewicht (aanname; bij 80 kg gelijk aan `model.js`).
+`components/RoeihaalWeight.vue` is "Lichte of zware roeier" (`weightRows`): dezelfde start voor 60 tot 100 kg, met drie keuzes voor hoe het vermogen met het gewicht meegroeit.
 `components/RoeihaalTraining.vue` bevat "Zo voelt het in je benen" (kracht aan de handle als squatkilo's, `squatKg`) en het trainingsvoorstel; de veiligheidstekst daar is letterlijk voorgeschreven en staat altijd zichtbaar. `tests/browser/roeistart.spec.ts` bewaakt de referentiewaarden.
 `start-draw.js` tekent de twee canvassen, `components/RoeihaalStart.vue` is de pagina, teksten staan in `i18n/nl.ts` onder `roeistart`.
 De krachtvormen met de minste slip worden niet in de browser geoptimaliseerd: `node scripts/roeihaal-start-shapes.mjs` schrijft ze naar `lib/roeihaal/start-shapes.js` (ongeveer 40 s; `--check` vergelijkt met vormen berekend bij andere krachten). Draai het opnieuw als `model.js` of de startberekening verandert.

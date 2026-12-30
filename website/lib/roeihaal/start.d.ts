@@ -27,7 +27,7 @@ export interface Stroke {
   n: number; length: number; arc: Arc; driveTime: number; handleSpeed: number; peakForce: number; meanForce: number
   work: number; watts: number; driveWatts: number; slip: number; v: number; x: number; T: number; speed: number; rate: number; distance: number; time: number
 }
-export interface Start { strokes: Stroke[]; watts: number; speed: number; rate: number; t50: number; t100: number; n95: number }
+export interface Start { strokes: Stroke[]; watts: number; speed: number; rate: number; t10: number; t50: number; t100: number; n95: number }
 export interface Config {
   boat: string; forces: number[]; mass?: number; rate?: number; lengths?: number[]; side?: Side; curve?: Curve; count?: number
   recovery?: (arcShare: number) => number
@@ -41,6 +41,11 @@ export function area(f: (p: number) => number): number
 export function curveFor(id: string, curve: Curve, n: number, length?: number, side?: Side): (p: number) => number
 export function simulate(config: Config): Start
 export function solveForce(boat: string, watts: number, mass?: number, rate?: number): number
+export type ScaleId = 'watts' | 'between' | 'perKg'
+export const WEIGHTS: number[]
+export const POWER_SCALES: { id: ScaleId; exponent: number }[]
+export interface WeightRow { mass: number; watts: number; t10: number; t100: number; speed: number }
+export function weightRows(config: Omit<Config, 'forces' | 'mass'> & { factors?: number[] }, power: number, exponent: number): WeightRow[]
 export function bestStart(config: Config): { preset: PresetId; side: Side; t100: number; gain: number }
 export function drive(b: Boat, v: number, f: (p: number) => number, arc: Arc, work: number, mass?: number): { v: number; loss: number }
 export function compareStroke(result: Start, n: number, config: Config): Comparison

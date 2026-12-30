@@ -93,6 +93,7 @@ const figures = computed(() => [
   { id: 'n95', label: s.result.strokes, value: s.result.strokeCount(result.value.n95) }
 ])
 const atSpeed = computed(() => result.value.strokes[result.value.strokes.length - 1]!)
+const weightConfig = computed(() => ({ boat: boat.value, rate: rate.value, lengths: lengths.value, side: side.value, curve: curve.value, factors: factors.value }))
 const rateLimited = computed(() => result.value.rate < rate.value - .5)
 
 const compareRows = computed(() => {
@@ -256,6 +257,8 @@ onBeforeUnmount(() => {
       </div>
       <p>{{ s.compare.note }}</p>
     </section>
+
+    <RoeihaalWeight :config="weightConfig" :power="watts" />
 
     <section aria-labelledby="h-strokes">
       <h2 id="h-strokes">{{ s.strokes.title }}</h2>

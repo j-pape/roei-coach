@@ -113,7 +113,7 @@ export function simulate({ boat, forces, mass = RIDER, rate = RATE.initial, leng
     const i = strokes.findIndex(s => s.distance >= d), p = strokes[i - 1] ?? { distance: 0, time: 0 }
     return i < 0 ? NaN : p.time + (d - p.distance) / (strokes[i].distance - p.distance) * strokes[i].T
   }
-  return { strokes, watts: end.watts, speed: end.speed, rate: end.rate, t50: timeTo(50), t100: timeTo(100), n95: strokes.findIndex(s => s.speed >= .95 * end.speed) + 1 }
+  return { strokes, watts: end.watts, speed: end.speed, rate: end.rate, t10: timeTo(10), t50: timeTo(50), t100: timeTo(100), n95: strokes.findIndex(s => s.speed >= .95 * end.speed) + 1 }
 }
 
 // The peak handle force (good curve, full strokes) that gives this power per rower once up to speed (secant method), cached for the sliders.
@@ -129,6 +129,19 @@ export function solveForce(boat, watts, mass = RIDER, rate = RATE.initial) {
   }
   solved.set(key, x1)
   return x1
+}
+
+// Light or heavy rower: the same start for several weights. The power P belongs to an 80 kg rower; how it
+// changes with weight is chosen with the exponent: 0 = same watts, 1 = same watts per kg, 2/3 = a rule of thumb in between.
+export const WEIGHTS = [60, 70, 80, 90, 100]
+export const POWER_SCALES = [{ id: 'watts', exponent: 0 }, { id: 'between', exponent: 2 / 3 }, { id: 'perKg', exponent: 1 }]
+export function weightRows({ factors = [], ...config }, power, exponent) {
+  return WEIGHTS.map(mass => {
+    const watts = power * (mass / RIDER) ** exponent
+    const forces = forcesFor(solveForce(config.boat, watts, mass, config.rate), factors)
+    const r = simulate({ ...config, forces, mass, count: STEADY + 10 })
+    return { mass, watts, t10: r.t10, t100: r.t100, speed: r.speed }
+  })
 }
 
 // Fastest preset over 100 m with the good curve. gain = seconds faster than full length from the first stroke.
