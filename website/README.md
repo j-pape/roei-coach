@@ -2,7 +2,7 @@
 
 Promotiesite van de app: Nuxt 4, statisch gegenereerd (zelfde aanpak als `../jospape`), Nederlandstalig. Pagina's: home (`/`),
 video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeeldingen/`), hulp (`/hulp/`), privacyverklaring (`/privacy/`).
-Geen cookies, geen analyse, geen externe lettertypen of scripts (Ubuntu Sans zelf gehost uit `public/fonts/`, WOFF2 Latin + Latin Extended, variabel 100-800, `font-display: swap`, licentie Ubuntu Font Licence 1.0 meegeleverd; Google Fonts Ubuntu Sans staat onder die licentie, niet OFL); de Nginx-CSP laat alleen eigen bronnen toe
+Geen cookies, geen analysediensten van anderen (wel eenvoudige bezoekcijfers uit het Nginx-accesslog met ingekort IP-adres, zie `DEPLOY.md`), geen externe lettertypen of scripts (Ubuntu Sans zelf gehost uit `public/fonts/`, WOFF2 Latin + Latin Extended, variabel 100-800, `font-display: swap`, licentie Ubuntu Font Licence 1.0 meegeleverd; Google Fonts Ubuntu Sans staat onder die licentie, niet OFL); de Nginx-CSP laat alleen eigen bronnen toe
 (plus `blob:` voor de lokale video en `'wasm-unsafe-eval'` voor MediaPipe).
 
 ## `/privacy/` moet kaal blijven
