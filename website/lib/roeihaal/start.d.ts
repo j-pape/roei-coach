@@ -46,6 +46,16 @@ export const WEIGHTS: number[]
 export const POWER_SCALES: { id: ScaleId; exponent: number }[]
 export interface WeightRow { mass: number; watts: number; t10: number; t100: number; speed: number }
 export function weightRows(config: Omit<Config, 'forces' | 'mass'> & { factors?: number[] }, power: number, exponent: number): WeightRow[]
+export const PLAN: { power: Range; ratio: Range; settle: Range; seconds: Range; store: { low: number; mid: number; high: number } }
+export interface Fit { hardStrokes: number; hardSeconds: number }
+export interface Plan {
+  hardStrokes: number; strokes: Stroke[]; hardSeconds: number; settledSeconds: number; settledWatts: number; extra: number
+  budget: { low: number; mid: number; high: number }; band: 'below' | 'within' | 'above'; fits: { low?: Fit; mid?: Fit; high?: Fit }
+}
+export function startPlan(config: { boat: string; power: number; ratio: number; settle: number; seconds?: number; mass?: number; rate?: number; lengths?: number[]; side?: Side }): Plan
+export const ENERGY: { share: number; tau: number; fast: number; storePerKg: number }
+export interface Energy { aerobic: number; fast: number; lactate: number; left: number }
+export function energySplit(strokes: { T: number; time: number; watts: number }[], racePower: number, mass?: number): Energy[]
 export function bestStart(config: Config): { preset: PresetId; side: Side; t100: number; gain: number }
 export function drive(b: Boat, v: number, f: (p: number) => number, arc: Arc, work: number, mass?: number): { v: number; loss: number }
 export function compareStroke(result: Start, n: number, config: Config): Comparison

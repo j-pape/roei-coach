@@ -1,14 +1,31 @@
 // Canvas drawing of the start page. Text goes through the txt helper of draw.js; colours as in assets/main.css.
 import { FONT, INK, WATER, RED, MUTE } from './draw.js'
 
-const GRID = '#d5dfea', AXIS = '#8a99a8', BAR = '#8a99a8'
+const GRID = '#d5dfea', AXIS = '#8a99a8'
 
 function baseline(c, x0, x1, y) {
   c.strokeStyle = AXIS; c.lineWidth = 1; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke()
 }
 
+// Energy sources of the power bars: they differ in lightness, and lactate is hatched as well. Red means slip elsewhere.
+export const ENERGY_COLOURS = { aerobic: '#0b2a4a', fast: '#b86e00', lactate: '#8259ad' }
+function stack(c, x, base, width, scale, parts) {
+  let y = base
+  for (const [name, colour] of Object.entries(ENERGY_COLOURS)) {
+    const h = parts[name] * scale
+    c.fillStyle = colour; c.fillRect(x, y - h, width, h)
+    if (name === 'lactate') {
+      c.save(); c.beginPath(); c.rect(x, y - h, width, h); c.clip(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath()
+      for (let d = -h; d < width; d += 5) { c.moveTo(x + d, y); c.lineTo(x + d + h, y - h) }
+      c.stroke(); c.restore()
+    }
+    y -= h
+    c.fillStyle = '#fff'; if (h > 2) c.fillRect(x, y, width, 1)
+  }
+}
+
 // Three panels above each other, one column per stroke: speed with the split, slip and power.
-// rows: { n, speed (m/s), split (text), slip (%), watts }
+// rows: { n, speed (m/s), split (text), slip (%), watts, energy: { aerobic, fast, lactate } (watts) }
 export function drawStrokes(txt, labels, c, w, h, rows) {
   c.clearRect(0, 0, w, h)
   const narrow = w < 560, x0 = 30, col = (w - x0 - 6) / rows.length, X = i => x0 + (i + .5) * col, size = narrow ? 11 : 13
@@ -26,19 +43,20 @@ export function drawStrokes(txt, labels, c, w, h, rows) {
     if (rows[i + 1]?.speed - r.speed > .4) txt(c, r.split, X(i) + 5, Y(r.speed) + 14, size, INK, 600)
     else txt(c, r.split, X(i), Y(r.speed) + (narrow && i % 2 ? 18 : -9), size, INK, 600, 'center')
   })
-  const bars = (title, ytop, height, value, colour) => {
+  const bars = (title, ytop, height, value, colour, parts) => {
     txt(c, title, 0, ytop, 13, INK, 700)
     const base = ytop + 20 + height, max = Math.max(...rows.map(value))
     rows.forEach((r, i) => {
       const bh = value(r) / max * height, bw = Math.max(6, col * .6)
-      c.fillStyle = colour; c.fillRect(X(i) - bw / 2, base - bh, bw, bh)
+      if (parts) stack(c, X(i) - bw / 2, base, bw, height / max, parts(r))
+      else { c.fillStyle = colour; c.fillRect(X(i) - bw / 2, base - bh, bw, bh) }
       txt(c, Math.round(value(r)), X(i), base - bh - 4, size, INK, 600, 'center')
     })
     baseline(c, x0, w, base)
     return base
   }
   const slipBase = bars(labels.slip, y0 + 30, 62, r => r.slip, '#e0867f')
-  const wattBase = bars(labels.watts, slipBase + 28, 62, r => r.watts, BAR)
+  const wattBase = bars(labels.watts, slipBase + 28, 62, r => r.watts, undefined, r => r.energy)
   rows.forEach((r, i) => txt(c, r.n, X(i), wattBase + 16, 12, MUTE, 500, 'center'))
   txt(c, labels.stroke, 0, wattBase + 16, 12, MUTE)
 }

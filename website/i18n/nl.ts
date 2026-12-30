@@ -404,6 +404,50 @@ export const nl = {
       lightFirst: 'De lichtste roeier is eerder weg, de zwaarste is op snelheid sneller.',
       heavyFirst: 'De zwaarste roeier is eerder weg, de lichtste is op snelheid sneller.'
     },
+    sprint: {
+      title: 'De eerste 20 seconden: snelle energie',
+      store: 'In je spieren zit een kleine, snelle energievoorraad: fosfocreatine. Die is echt, maar “20 seconden zonder verzuring” niet. In een sprint van 6 seconden op de fiets was er al 57% van weg, en de glycolyse leverde ongeveer de helft van de anaerobe energie.',
+      empty: 'Na 30 seconden voluit is er nog maar weinig van over.',
+      acid: '“Verzuren” is de gangbare naam voor zware, brandende benen, maar lactaat zelf is niet de boosdoener. Bij zeer zware inspanning hopen onder meer fosfaat en zuur (H+) zich op in de spier, en samen maken die je spieren tijdelijk minder krachtig.',
+      use: 'Zo gebruik je die voorraad: start hard maar beheerst, ongeveer 10 tot 15 seconden, en zak dan bewust naar je racevermogen. Op tijd terugschakelen is belangrijker dan nog harder gaan.',
+      elite: 'Toproeiers varen de eerste 500 meter sneller dan de rest van hun race.',
+      budget: 'Het is geen extra energie bovenop je race: je geeft vooral een deel van hetzelfde budget eerder uit. Over 2000 m maakt het in dit model weinig uit.',
+      pacing: 'In onderzoek hielp een snelle start bij een inspanning van 3 minuten op de fiets, maar niet bij een van 6 minuten.',
+      planTitle: 'Startplan (schatting)',
+      inputs: 'Boot, gewicht, tempo en startlengtes komen uit de balk bovenaan. Het tempo blijft in dit plan gelijk, met de goede haal.',
+      seconds: 'Hard starten',
+      secondsValue: (n: number) => `${n} s`,
+      power: 'Racevermogen per roeier',
+      ratio: 'Startvermogen ten opzichte van racevermogen',
+      ratioValue: (r: string, w: number) => `${r} × (${w} W)`,
+      settle: 'Terugschakelen in',
+      strokes: (n: number) => `${n} halen`,
+      advice: (chosen: number, n: number, hard: string) => `${chosen} s: dat zijn ${n === 1 ? '1 haal' : `${n} halen`} (${hard} s).`,
+      settled: (z: number, total: string, watts: number) => `Zak daarna in ${z} halen naar racevermogen: na ${total} s zit je op ${watts} W.`,
+      bands: { below: 'ruim binnen', within: 'ongeveer gelijk aan', above: 'meer dan' },
+      used: (used: string, band: string, budget: string, low: string, high: string, mass: number) => `Extra werk in dit plan, harde halen en terugschakelen samen: ${used} kJ. Dat is ${band} de geschatte snelle voorraad van ${budget} kJ (marge ${low} tot ${high} kJ) voor ${mass} kg.`,
+      above: 'Het extra komt dan vooral uit het proces dat lactaat maakt.',
+      lactate: 'Ook binnen de voorraad maak je lactaat: de glycolyse doet vanaf het begin mee.',
+      meter: (used: string, low: string, high: string) => `Extra werk ${used} kJ; geschatte voorraad ${low} tot ${high} kJ.`,
+      meterLegend: 'Balk: het extra werk. Gearceerd: de marge van de geschatte voorraad.',
+      hint: (seconds: string, n: number) => `Bij de middelste schatting van de voorraad past ongeveer ${seconds} s hard starten (${n === 1 ? '1 haal' : `${n} halen`}).`,
+      hintNone: 'Bij de middelste schatting van de voorraad past in dit plan niet eens één harde haal.',
+      take: 'Neem dit over',
+      women: 'De schatting komt uit een sprintmodel; voor vrouwen is de voorraad ongeveer 23 J per kg, de onderkant van de marge. Het meet niet jouw eigen voorraad.',
+      caption: (w: number) => `Vermogen per haal in dit plan. De streep is het racevermogen, ${w} W.`,
+      head: ['Haal', 'Na', 'Vermogen'],
+      standstill: 'De eerste halen kunnen onder het racevermogen liggen: de boot ligt dan nog stil.'
+    },
+    energy: {
+      parts: { aerobic: 'met zuurstof', fast: 'snelle voorraad', lactate: 'zonder zuurstof, met lactaat' },
+      estimate: (race: number) => `Schatting: berekend en niet gemeten, met het racevermogen van ${race} W uit het startplan. De drie energiebronnen werken vanaf de eerste haal tegelijk.`,
+      chartSettings: (power: number) => `De hoogte van de balken volgt de balk bovenaan (${power} W per roeier op snelheid); de kleuren gebruiken ook het racevermogen van het startplan.`,
+      planSettings: 'Balken en kleuren volgen de instellingen van het startplan. De streep is het racevermogen.',
+      summary: 'Verdeling per haal in procenten',
+      head: ['Haal', 'Met zuurstof', 'Snelle voorraad', 'Met lactaat', 'Voorraad over'],
+      alt: (first: string, last: string) => `De vermogensbalken zijn verdeeld naar energiebron. Haal 1: ${first}. Haal 12: ${last}.`,
+      share: (a: number, f: number, l: number) => `${a}% met zuurstof, ${f}% snelle voorraad, ${l}% met lactaat`
+    },
     feel: {
       title: 'Zo voelt het in je benen',
       intro: 'De piekkracht aan je handle, vertaald naar een stang met kilo’s bij een squat: zo weet je hoe een haal voelt. Het is dezelfde soort belasting, maar een andere beweging: een haal is sneller, gaat horizontaal en eindigt met rug en armen.',
@@ -443,7 +487,12 @@ export const nl = {
       water: '4 tot 6 starts van 5 halen, later van 10, met 3 tot 4 minuten rustig roeien ertussen. Begin op ongeveer 80% inzet.',
       strengthTitle: 'Basiskracht',
       strength: 'Eén keer per week squat of leg press, 3 tot 4 series van 4 tot 6 herhalingen op 75 tot 80% van je maximum, en bench pull 3 tot 4 series van 5.',
-      duration: 'Houd het hele plan 6 tot 8 weken aan, met elke vierde week rustiger.'
+      duration: 'Houd het hele plan 6 tot 8 weken aan, met elke vierde week rustiger.',
+      fastTitle: 'De snelle voorraad trainen',
+      fastSprints: '4 tot 6 keer 10 seconden voluit vanuit stilstand (6 tot 7 halen), met 3 tot 4 minuten heel rustig ertussen. Het bewijs is indirect en komt van fietsen, niet van roeien.',
+      fastPlan: '4 tot 5 keer het startplan: terugschakelen, dan 45 tot 60 seconden op racevermogen, met 5 minuten rustig ertussen. Dit is een keuze als coach. Probeer na het terugschakelen binnen 5% van je racevermogen te blijven.',
+      fastWarmup: 'Warm eerst goed op, met ook wat hard werk, en rond dat ruim voor de start af.',
+      fastSafety: 'Doe dit alleen als je gezond en goed opgewarmd bent. Stop en zoek medische hulp bij pijn op de borst, flauwvallen of ongewoon benauwd zijn.'
     },
     lessons: {
       title: 'Wat de start laat zien',
@@ -465,10 +514,17 @@ export const nl = {
         { text: 'De kracht aan de handle is in de boot 30 tot 40% lager dan op het voetenbord (gelijkmatig roeien, 5 vrouwen)', ref: 3 },
         { text: 'Kracht, snelheid en vermogen bij vijf en tien maximale halen op de ergometer', ref: 4 },
         { text: 'Overzicht van krachttesten en krachttraining voor roeiers', ref: 5 },
-        { text: 'De Concept2-monitor geeft in de eerste halen te weinig vermogen aan', ref: 6 }
+        { text: 'De Concept2-monitor geeft in de eerste halen te weinig vermogen aan', ref: 6 },
+        { text: 'Fosfocreatine en glycolyse bij een sprint van 6 seconden op de fiets', ref: 7 },
+        { text: 'Fosfocreatine na een fietssprint van 30 seconden', ref: 8 },
+        { text: 'Grootte van de snelle voorraad uit een sprintmodel voor hardlopen: 376 J per kg bij mannen, 259 bij vrouwen', ref: 9 },
+        { text: 'Tempoverdeling van toproeiers over 2000 m', ref: 10 },
+        { text: 'Snelle start bij 3 en bij 6 minuten fietsen', ref: 11 },
+        { text: 'Fosfaat en H+ verminderen samen de kracht van spieren', ref: 12 },
+        { text: 'Sprintjes van 10 seconden op de fiets verbeteren het prestatievermogen', ref: 13 }
       ],
       calculatedTitle: 'Berekend met mijn model',
-      calculated: ['De vertaling van kracht aan de handle naar squatkilo’s', 'De start vanuit stilstand, haal voor haal: de kracht op het blad versnelt de boot, met romp en roeiers als één massa', 'Tijden, 500 m-tijden, slipverlies, haaltijd, handlesnelheid en vermogen per haal', 'De krachtvorm met de minste slip'],
+      calculated: ['De verdeling van het vermogen per haal over zuurstof, snelle voorraad en lactaat (schatting)', 'Het startplan: vermogen per haal en het extra werk (schatting)', 'De vertaling van kracht aan de handle naar squatkilo’s', 'De start vanuit stilstand, haal voor haal: de kracht op het blad versnelt de boot, met romp en roeiers als één massa', 'Tijden, 500 m-tijden, slipverlies, haaltijd, handlesnelheid en vermogen per haal', 'De krachtvorm met de minste slip'],
       calculatedNote: 'De weerstand stijgt met het totale gewicht van boot en roeiers. Lift, wervels, lucht achter het blad, golven en het dompen van de boot ontbreken.',
       assumedTitle: 'Aangenomen',
       assumed: [
@@ -479,6 +535,10 @@ export const nl = {
         'Herstel van minstens 0,65 s na een volle haal en iets korter na een korte haal, en nooit sneller dan het starttempo',
         'Het bladmodel is geijkt op snelheid en niet vanuit stilstand: de eerste halen zijn het minst zeker',
         'De energie om je eigen lichaam over de slide te bewegen ontbreekt: veel korte halen komen daardoor te gunstig uit',
+        'Startplan: een voorraad voor extra werk van 33 J per kg (marge 23 tot 50), uit 376 J per kg × 22% rendement × 40% beschikbaar voor extra werk. Die 40% is onze eigen aanname',
+        'Startplan: startvermogen 1,3 tot 1,7 keer het racevermogen (r), terugschakelen in 3 tot 8 halen (z), steeds hetzelfde tempo',
+        'Startplan: 13 seconden hard starten is een gekozen beginwaarde',
+        'Energieverdeling: met zuurstof loopt het vermogen met een tijdconstante van 27 s op tot hooguit 86% van het racevermogen; de snelle voorraad is 376 J per kg × 22% en levert 0,7 keer het deel dat er nog in zit van wat zonder zuurstof nodig is, zonder aanvulling. De 0,7 komt uit een fietssprint van 6 seconden (Gaitanos); de 27 s, de 86% en het toepassen op een roeistart zijn aannames',
         'Niet vergeleken met gemeten starts, ook de haaltijden niet; de 500 m-tijden zijn waarschijnlijk wat optimistisch, het meest in de acht'
       ],
       compareTitle: 'Wat je eerlijk kunt vergelijken',
@@ -490,7 +550,14 @@ export const nl = {
         { authors: 'Kleshnev, V. (2005).', title: 'Comparison of on-water rowing with its simulation on Concept2 and RowPerfect machines', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/853/779', rest: '. ISBS-congres, p. 130–133. Metingen bij 5 vrouwen. Volledig gelezen.' },
         { authors: 'Hartmann e.a. (1993).', title: 'Peak force, velocity, and power during five and ten maximal rowing ergometer strokes by world class female and male rowers', url: 'https://europepmc.org/article/MED/8262708', rest: '. International Journal of Sports Medicine. Alleen samenvatting gelezen.' },
         { authors: 'Lawton e.a. (2011).', title: 'Strength testing and training of rowers: a review', url: 'https://europepmc.org/article/MED/21510717', rest: '. Sports Medicine. Alleen samenvatting gelezen.' },
-        { authors: 'Treff e.a. (2021).', title: 'Initial evaluation of the Concept-2 rowing ergometer’s accuracy using a motorized test rig', url: 'https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2021.801617/full', rest: '. Frontiers in Sports and Active Living 3 (online januari 2022). Deels gelezen.' }
+        { authors: 'Treff e.a. (2021).', title: 'Initial evaluation of the Concept-2 rowing ergometer’s accuracy using a motorized test rig', url: 'https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2021.801617/full', rest: '. Frontiers in Sports and Active Living 3 (online januari 2022). Deels gelezen.' },
+        { authors: 'Gaitanos e.a. (1993).', title: 'Human muscle metabolism during intermittent maximal exercise', url: 'https://europepmc.org/article/MED/8226473', rest: '. Journal of Applied Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Bogdanis e.a. (1996).', title: 'Contribution of phosphocreatine and aerobic metabolism to energy supply during repeated sprint exercise', url: 'https://europepmc.org/article/MED/8964751', rest: '. Journal of Applied Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Briand e.a. (2025).', title: 'Quantifying metabolic energy contributions in sprint running: a novel bioenergetic model', url: 'https://europepmc.org/article/MED/40536521', rest: '. European Journal of Applied Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Garland, S.W. (2005).', title: 'An analysis of the pacing strategy adopted by elite competitors in 2000 m rowing', url: 'https://europepmc.org/article/MED/15618339', rest: '. British Journal of Sports Medicine. Alleen samenvatting gelezen.' },
+        { authors: 'Bailey e.a. (2011).', title: 'Fast-start strategy improves VO2 kinetics and high-intensity exercise performance', url: 'https://europepmc.org/article/MED/20689463', rest: '. Medicine and Science in Sports and Exercise. Alleen samenvatting gelezen.' },
+        { authors: 'Sundberg en Fitts (2019).', title: 'Bioenergetic basis of skeletal muscle fatigue', url: 'https://europepmc.org/article/MED/31342000', rest: '. Current Opinion in Physiology. Alleen samenvatting gelezen.' },
+        { authors: 'Hazell e.a. (2010).', title: '10 or 30-s sprint interval training bouts enhance both aerobic and anaerobic performance', url: 'https://europepmc.org/article/MED/20424855', rest: '. European Journal of Applied Physiology. Alleen samenvatting gelezen.' }
       ]
     }
   },

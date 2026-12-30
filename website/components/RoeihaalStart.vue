@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { boats } from '~/lib/roeihaal/model.js'
 import { createDraw } from '~/lib/roeihaal/draw.js'
-import { CURVES, CUSTOM_STROKES, FACTOR, FORCE_PRESETS, LENGTH, MASS, POWER, PRESETS, RATE, SIDES, bestStart, compareSteady, compareStroke, forcesFor, simulate, solveForce } from '~/lib/roeihaal/start.js'
+import { CURVES, CUSTOM_STROKES, FACTOR, FORCE_PRESETS, LENGTH, MASS, PLAN, POWER, PRESETS, RATE, SIDES, bestStart, energySplit, compareSteady, compareStroke, forcesFor, simulate, solveForce } from '~/lib/roeihaal/start.js'
 import type { Curve, ForceId, PresetId, Side, Start } from '~/lib/roeihaal/start.js'
 import { drawShapes, drawStrokes } from '~/lib/roeihaal/start-draw.js'
 import type { ShapeLine } from '~/lib/roeihaal/start-draw.js'
@@ -24,6 +24,7 @@ const custom = ref([.6, .7, .8, .9, 1])
 const forcePreset = ref<ForceId | 'custom'>('equal')
 const customForce = ref([1, 1, 1, 1, 1])
 const which = ref<number | 'steady'>(1)
+const racePower = ref(PLAN.power.initial) // set in the start plan, also colours the power bars
 const choices = [1, 3, 5, 'steady'] as const
 
 const boatName = (id: string) => t.boats[id as keyof typeof t.boats].name
@@ -94,6 +95,7 @@ const figures = computed(() => [
 ])
 const atSpeed = computed(() => result.value.strokes[result.value.strokes.length - 1]!)
 const weightConfig = computed(() => ({ boat: boat.value, rate: rate.value, lengths: lengths.value, side: side.value, curve: curve.value, factors: factors.value }))
+const sprintConfig = computed(() => ({ boat: boat.value, mass: mass.value, rate: rate.value, lengths: lengths.value, side: side.value }))
 const rateLimited = computed(() => result.value.rate < rate.value - .5)
 
 const compareRows = computed(() => {
@@ -104,13 +106,19 @@ const compareRows = computed(() => {
   return rows
 })
 
-const rows = computed(() => result.value.strokes.slice(0, SHOWN).map((x) => ({
+const energy = computed(() => energySplit(result.value.strokes.slice(0, SHOWN), racePower.value, mass.value))
+const rows = computed(() => result.value.strokes.slice(0, SHOWN).map((x, i) => ({
+  energy: energy.value[i]!,
   n: x.n, speed: x.speed, split: split(x.speed), slip: x.slip * 100, watts: x.watts,
   you: [String(x.n), s.units.percent(Math.round(x.length * 100)), seconds(x.driveTime, 2), decimal(x.handleSpeed, 2), String(Math.round(x.peakForce)), String(Math.round(x.meanForce))],
   boat: [String(x.n), percent(x.slip), s.units.watt(Math.round(x.watts)), s.units.watt(Math.round(x.driveWatts)), decimal(x.speed, 2), split(x.speed)]
 })))
 const rowText = (r: (typeof rows.value)[number]) => s.strokes.strokeAlt(r.split, `${Math.round(r.slip)}%`, Math.round(r.watts))
-const strokesAlt = computed(() => s.strokes.chartAlt(rowText(rows.value[0]!), rowText(rows.value[SHOWN - 1]!)))
+const shares = (i: number) => {
+  const e = energy.value[i]!, w = rows.value[i]!.watts
+  return strings.roeistart.energy.share(Math.round((e.aerobic / w) * 100), Math.round((e.fast / w) * 100), Math.round((e.lactate / w) * 100))
+}
+const strokesAlt = computed(() => `${s.strokes.chartAlt(rowText(rows.value[0]!), rowText(rows.value[SHOWN - 1]!))} ${s.energy.alt(shares(0), shares(SHOWN - 1))}`)
 
 const comparison = computed(() => (which.value === 'steady' ? compareSteady(boat.value) : compareStroke(result.value, which.value, config.value)))
 const shapeLines = computed(() => {
@@ -264,6 +272,8 @@ onBeforeUnmount(() => {
       <h2 id="h-strokes">{{ s.strokes.title }}</h2>
       <p>{{ s.strokes.text }}</p>
       <canvas ref="strokesCanvas" class="strokes" role="img" :aria-label="strokesAlt" />
+      <p class="settings">{{ s.energy.chartSettings(watts) }}</p>
+      <RoeihaalEnergy :energy="energy" :race-power="racePower" test-id="energy-chart" />
       <h3>{{ s.strokes.youTitle }}</h3>
       <div class="table-wrap">
         <table data-testid="you-table">
@@ -297,6 +307,8 @@ onBeforeUnmount(() => {
       <h2 id="h-lessons">{{ s.lessons.title }}</h2>
       <ul class="points"><li v-for="p in s.lessons.points" :key="p">{{ p }}</li></ul>
     </section>
+
+    <RoeihaalSprint v-model:power="racePower" :config="sprintConfig" />
 
     <RoeihaalTraining :strokes="result.strokes.slice(0, CUSTOM_STROKES)" :at-speed="atSpeed" :mass="mass" />
   </div>
@@ -337,6 +349,7 @@ td:not(:first-child) { white-space: nowrap; }
 .choice { max-width: 34rem; }
 .choice button { flex: 1 1 auto; min-width: 0; }
 .slip { font-weight: 700; }
+.settings { font-size: 0.95rem; color: var(--muted); }
 .warning { background: var(--warn-bg); color: var(--warn-ink); border-radius: var(--radius); padding: 0.7rem 1rem; }
 @media (max-width: 600px) {
   .fld.preset { flex-basis: 100%; }

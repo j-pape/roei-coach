@@ -144,6 +144,67 @@ export function weightRows({ factors = [], ...config }, power, exponent) {
   })
 }
 
+// Start plan for the first seconds: hard strokes for a chosen time, then down to race power. The extra work above race
+// power is compared with an estimate of the fast energy store (J per kg): the maximal alactic capacity of a sprint model
+// (376 J/kg, men; Briand 2025) times 0.22 efficiency times 0.40 available for extra work. The 0.40 is our own assumption.
+export const PLAN = {
+  power: { min: 150, max: 600, step: 5, initial: 315 },
+  ratio: { min: 1.3, max: 1.7, step: .05, initial: 1.6 },
+  settle: { min: 3, max: 8, step: 1, initial: 5 },
+  seconds: { min: 5, max: 20, step: 1, initial: 13 }, // the hard strokes; the default is the owner's choice
+  store: { low: 23, mid: 33, high: 50 }
+}
+const PLAN_STROKES = 30 // more than 20 s of strokes at the highest rate
+
+// n hard strokes (the n whose end is closest to `seconds`), then `settle` strokes linearly down to the force of race power.
+// Extra work = whole-cycle power above race power times cycle time, over those strokes.
+export function startPlan({ boat, power, ratio, settle, seconds = PLAN.seconds.initial, mass = RIDER, rate = RATE.initial, lengths = [], side = 'both' }) {
+  const race = solveForce(boat, power, mass, rate), hard = solveForce(boat, power * ratio, mass, rate)
+  const cache = []
+  const run = n => cache[n] ??= (() => {
+    const forces = [...Array(n).fill(hard), ...Array.from({ length: settle }, (_, i) => hard + (race - hard) * (i + 1) / settle)]
+    const { strokes } = simulate({ boat, forces, mass, rate, lengths, side, count: n + settle + 1 })
+    return {
+      hardStrokes: n, strokes, hardSeconds: strokes[n - 1].time, settledSeconds: strokes[n + settle - 1].time,
+      settledWatts: strokes[n + settle - 1].watts,
+      extra: strokes.slice(0, n + settle).reduce((sum, s) => sum + Math.max(0, s.watts - power) * s.T, 0)
+    }
+  })()
+  let n = 1
+  while (n < PLAN_STROKES && Math.abs(run(n + 1).hardSeconds - seconds) < Math.abs(run(n).hardSeconds - seconds)) n++
+  const budget = { low: mass * PLAN.store.low, mid: mass * PLAN.store.mid, high: mass * PLAN.store.high }
+  // Hint: the longest hard phase whose extra work still fits each estimate of the store (none: not even one stroke).
+  const fits = joule => {
+    let m = 0
+    while (m < PLAN_STROKES && run(m + 1).extra <= joule) m++
+    return m ? { hardStrokes: m, hardSeconds: run(m).hardSeconds } : undefined
+  }
+  const plan = run(n)
+  const band = plan.extra < budget.low ? 'below' : plan.extra > budget.high ? 'above' : 'within'
+  return { ...plan, budget, band, fits: { low: fits(budget.low), mid: fits(budget.mid), high: fits(budget.high) } }
+}
+
+// Which energy a stroke uses: an estimate over its whole-cycle watts, integrated in small time steps.
+// Aerobic power rises exponentially towards at most 86% of race power. Of the rest, the fast store (phosphocreatine) delivers
+// 0.7 times the share it has left and glycolysis the remainder; no refill. 0.7: in a 6 s sprint the store fell to 43%, so it was
+// about 0.7 full on average (Gaitanos 1993). The 27 s, the 86% and using a cycling sprint for a rowing start are assumptions.
+export const ENERGY = { share: .86, tau: 27, fast: .7, storePerKg: 376 * .22 }
+export function energySplit(strokes, racePower, mass = RIDER) {
+  const full = mass * ENERGY.storePerKg
+  let store = full
+  return strokes.map(s => {
+    const steps = Math.ceil(s.T / .02), dt = s.T / steps, start = s.time - s.T
+    let aerobic = 0, fast = 0
+    for (let i = 0; i < steps; i++) {
+      const oxygen = Math.min(s.watts, ENERGY.share * racePower * (1 - Math.exp(-(start + (i + .5) * dt) / ENERGY.tau)))
+      const used = Math.min(store, ENERGY.fast * store / full * (s.watts - oxygen) * dt)
+      store -= used; aerobic += oxygen * dt; fast += used
+    }
+    aerobic /= s.T; fast /= s.T
+    return { aerobic, fast, lactate: Math.max(0, s.watts - aerobic - fast), left: store / full }
+  })
+}
+
 // Fastest preset over 100 m with the good curve. gain = seconds faster than full length from the first stroke.
 export function bestStart({ boat, forces, mass, rate }) {
   let best, long

@@ -68,6 +68,13 @@ const list = computed(() => [...props.strokes.map((x) => ({ name: f.stroke(x.n),
     <h3>{{ tr.strengthTitle }}</h3>
     <p>{{ tr.strength }}</p>
     <p>{{ tr.duration }}</p>
+    <h3>{{ tr.fastTitle }}</h3>
+    <ul>
+      <li>{{ tr.fastSprints }} <a href="#bron-13">[13]</a></li>
+      <li>{{ tr.fastPlan }}</li>
+    </ul>
+    <p>{{ tr.fastWarmup }}</p>
+    <p class="safety">{{ tr.fastSafety }}</p>
   </section>
 </template>
 <style scoped>

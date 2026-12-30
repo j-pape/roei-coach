@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { MASS, POWER, PRESETS, bestStart, compareSteady, compareStroke, forcesFor, simulate, solveForce, squatKg, weightRows } from '../../lib/roeihaal/start.js'
+import { MASS, POWER, PRESETS, bestStart, compareSteady, compareStroke, energySplit, forcesFor, simulate, solveForce, squatKg, startPlan, weightRows } from '../../lib/roeihaal/start.js'
 
 const shotDir = process.env.SHOT_DIR
 const build = [.6, .7, .8, .9]
@@ -121,6 +121,48 @@ test.describe('start model', () => {
           expect(rows[i]!.t10).toBeGreaterThan(rows[i - 1]!.t10)
           expect(rows[i]!.t100).toBeGreaterThan(rows[i - 1]!.t100)
         }
+      }
+    }
+  })
+
+  test('start plan: the chosen seconds give the strokes, the store is a comparison', () => {
+    const config = { boat: '1x', power: 315, ratio: 1.6, settle: 5, lengths: build }
+    const plan = startPlan(config)
+    expect([plan.hardStrokes, +plan.hardSeconds.toFixed(1), Math.round(plan.settledWatts), plan.band]).toEqual([8, 12.3, 315, 'within'])
+    expect(plan.budget).toEqual({ low: 1840, mid: 2640, high: 4000 })
+    // n is the number of strokes whose end is closest to the chosen time
+    for (let seconds = 5; seconds <= 20; seconds++) expect(Math.abs(startPlan({ ...config, seconds }).hardSeconds - seconds)).toBeLessThan(1)
+    // the hint is the longest hard phase that fits the middle estimate
+    expect(plan.fits.mid).toMatchObject({ hardStrokes: 9 })
+    expect(startPlan({ ...config, seconds: 14 }).extra).toBeLessThanOrEqual(2640)
+    // a flat plateau of 189 W above race power would fill the store in 14.0 s
+    expect(plan.budget.mid / (315 * .6)).toBeCloseTo(14, 1)
+    // strokes 1 and 2: the boat stands still
+    expect(plan.strokes[0]!.watts).toBeLessThan(315)
+    expect(startPlan({ ...config, seconds: 5 }).band).toBe('below')
+    expect(startPlan({ ...config, seconds: 20, ratio: 1.7, settle: 8 }).band).toBe('above')
+  })
+
+  test('energy split adds up to the watts, the store only empties', () => {
+    const run = simulate({ boat: '1x', forces: [solveForce('1x', 350)], lengths: build })
+    const start = energySplit(run.strokes, 315, 80)[0]!
+    expect(start.fast / run.strokes[0]!.watts).toBeGreaterThan(.6)
+    for (const mass of [55, 80, 105]) {
+      for (const [watts, race] of [[350, 315], [900, 150], [200, 600]] as const) {
+        const { strokes } = simulate({ boat: '1x', forces: [solveForce('1x', watts, mass)], mass, lengths: build })
+        const split = energySplit(strokes, race, mass)
+        let left = 1
+        split.forEach((e, i) => {
+          expect(e.aerobic + e.fast + e.lactate).toBeCloseTo(strokes[i]!.watts, 6)
+          for (const part of [e.aerobic, e.fast, e.lactate]) expect(part).toBeGreaterThanOrEqual(0)
+          expect(e.left).toBeLessThanOrEqual(left)
+          expect(e.left).toBeGreaterThanOrEqual(0)
+          left = e.left
+        })
+        // stroke 1: mainly the fast store, and lactate is already there
+        const first = split[0]!
+        expect(first.fast).toBeGreaterThan(Math.max(first.aerobic, first.lactate))
+        expect(first.lactate / strokes[0]!.watts).toBeGreaterThan(.2)
       }
     }
   })
@@ -270,8 +312,55 @@ test.describe('start page', () => {
     expect(await rows.allInnerTexts()).toEqual(before)
   })
 
+  test('first 20 seconds: explanation, start plan and sources', async ({ page }) => {
+    const plan = page.getByTestId('plan')
+    const slider = page.getByRole('slider', { name: 'Hard starten' })
+    await expect(slider).toHaveValue('13')
+    await expect(plan.locator('.advice')).toHaveText('13 s: dat zijn 8 halen (12,3 s).')
+    await expect(plan).toContainText('Zak daarna in 5 halen naar racevermogen: na 19,8 s zit je op 315 W.')
+    await expect(page.getByTestId('plan-store')).toContainText('2,1 kJ. Dat is ongeveer gelijk aan de geschatte snelle voorraad van 2,6 kJ (marge 1,8 tot 4,0 kJ) voor 80 kg.')
+    await expect(page.getByTestId('plan-store')).not.toContainText('lactaat maakt')
+    await expect(page.getByTestId('plan-table').locator('tbody tr')).toHaveCount(14)
+    await set(page, 'Hard starten', 5)
+    await expect(page.getByTestId('plan-store')).toContainText('ruim binnen')
+    await set(page, 'Hard starten', 20)
+    await set(page, 'Terugschakelen in', 8)
+    await set(page, 'Startvermogen ten opzichte van racevermogen', 1.7)
+    await expect(page.getByTestId('plan-store')).toContainText('meer dan de geschatte snelle voorraad')
+    await expect(page.getByTestId('plan-store')).toContainText('Het extra komt dan vooral uit het proces dat lactaat maakt.')
+    await set(page, 'Terugschakelen in', 5)
+    await set(page, 'Startvermogen ten opzichte van racevermogen', 1.6)
+    await expect(page.getByTestId('plan-hint')).toContainText('13,8 s')
+    await page.getByRole('button', { name: 'Neem dit over' }).click()
+    await expect(slider).toHaveValue('14')
+    await expect(plan.locator('.advice')).toContainText('14 s: dat zijn 9 halen')
+    await set(page, 'Racevermogen per roeier', 250)
+    await expect(plan).toContainText(/zit je op 25\d W/)
+    const headings = await page.locator('main h2').allInnerTexts()
+    const at = (text: string) => headings.findIndex((h) => h.startsWith(text))
+    expect(at('Wat de start laat zien')).toBeLessThan(at('De eerste 20 seconden'))
+    expect(at('De eerste 20 seconden')).toBeLessThan(at('Zo voelt het in je benen'))
+    await expect(page.locator('#bronnen ol li')).toHaveCount(13)
+  })
+
+  test('energy colours: legend, percentages as text, race power of the start plan', async ({ page }) => {
+    const chart = page.getByTestId('energy-chart')
+    await expect(chart.locator('.legend li')).toHaveText(['met zuurstof', 'snelle voorraad', 'zonder zuurstof, met lactaat'])
+    await expect(chart).toContainText('Schatting: berekend en niet gemeten, met het racevermogen van 315 W uit het startplan.')
+    await chart.locator('summary').click()
+    const rows = chart.locator('tbody tr')
+    await expect(rows).toHaveCount(12)
+    const first = await rows.first().innerText()
+    await set(page, 'Racevermogen per roeier', 450)
+    await expect(chart).toContainText('racevermogen van 450 W')
+    await expect.poll(() => rows.nth(9).innerText()).not.toBe(first)
+    await page.getByTestId('energy-plan').locator('summary').click()
+    await expect(page.getByTestId('energy-plan').locator('tbody tr')).toHaveCount(await page.getByTestId('plan-table').locator('tbody tr').count())
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  })
+
   test('keyboard: sliders, boat and shape buttons', async ({ page }) => {
-    const watts = page.getByRole('slider', { name: 'Vermogen per roeier' })
+    const watts = page.getByRole('slider', { name: 'Vermogen per roeier', exact: true })
     await watts.focus()
     await page.keyboard.press('ArrowRight')
     await expect(watts).toHaveValue('360')
