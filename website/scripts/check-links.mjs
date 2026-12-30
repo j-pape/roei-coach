@@ -14,7 +14,11 @@ const allowedExternal = {
   ],
   '/roeihaal/start/': [
     'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753',
-    'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831'
+    'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831',
+    'https://ojs.ub.uni-konstanz.de/cpa/article/view/853/779',
+    'https://europepmc.org/article/MED/8262708',
+    'https://europepmc.org/article/MED/21510717',
+    'https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2021.801617/full'
   ],
   '/': ['https://www.paypal.com/donate/?business=P6846Q29HZSME&no_recurring=1&item_name=Een+kop+koffie+%281%2C50%29+helpt+al+om+alle+apps+up-and-running+te+houden+zonder+advertenties&currency_code=EUR']
 }

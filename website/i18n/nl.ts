@@ -291,19 +291,25 @@ export const nl = {
       boat: 'Boot',
       preset: 'Startlengtes',
       side: 'Inkorten',
-      curve: 'Kracht',
+      curve: 'Krachtcurve',
+      force: 'Kracht per haal',
       power: 'Vermogen per roeier',
       mass: 'Gewicht per roeier',
       rate: 'Starttempo',
       best: 'Beste start',
       lengthsTitle: 'Lengte per haal',
-      length: (n: number) => `Haal ${n}`
+      length: (n: number) => `Haal ${n}`,
+      forceTitle: 'Kracht per haal, ten opzichte van op snelheid',
+      forceLength: (n: number) => `Kracht haal ${n}`,
+      massNote: 'Bij dezelfde watts is een zwaardere roeier langzamer, maar zwaardere roeiers kunnen meestal meer watts leveren.'
     },
+    forces: { equal: 'Elke haal gelijk', build: 'Oplopend (80 tot 100%)', custom: 'Zelf instellen' },
     presets: { long: 'Meteen lang', build: 'Oplopend', half: 'Half, half, driekwart', five: 'Vijf halve halen', custom: 'Zelf instellen' },
     sides: { both: 'inpik en uitpik', catch: 'alleen bij de inpik' },
     slipCurve: 'Minste slip',
     units: {
       watt: (w: number) => `${w} W`,
+      power: (w: number, n: number) => `${w} W (${n} N)`,
       kg: (m: number) => `${m} kg`,
       rate: (r: number) => `${r} halen per minuut`,
       percent: (p: number) => `${p}%`,
@@ -312,11 +318,12 @@ export const nl = {
     best: {
       gain: (name: string, gain: string) => `Beste start: ${name}. Over 100 meter ${gain} s sneller dan Meteen lang.`,
       none: (name: string) => `Snelste start: ${name}. Het verschil met Meteen lang is kleiner dan 0,1 s: dat scheelt praktisch niets.`,
-      long: 'Snelste start: Meteen lang. Korter beginnen levert met deze instellingen niets op.'
+      long: 'Snelste start: Meteen lang. Korter beginnen levert met deze instellingen niets op.',
+      equalForce: 'Gerekend met de goede haal en elke haal even hard.'
     },
     result: {
       title: 'Jouw start',
-      powerNote: 'Het vermogen is wat elke roeier op snelheid levert met volle, goede halen, gemiddeld over de hele cyclus (haal en herstel) en gemeten aan de handle. Daaruit volgt hoe hard je trekt; een andere lengte of krachtcurve gebruikt dezelfde kracht.',
+      powerNote: 'Het vermogen is wat elke roeier op snelheid levert met volle, goede halen, gemiddeld over de hele cyclus (haal en herstel) en gemeten aan de handle. Daaruit volgt de piekkracht op snelheid. Een andere lengte of krachtcurve gebruikt dezelfde kracht; met Kracht per haal trek je in de eerste vijf halen harder of zachter.',
       force: 'Piekkracht aan de handle',
       split: '500 m-tijd op snelheid',
       t50: 'Eerste 50 meter',
@@ -330,7 +337,7 @@ export const nl = {
       title: 'Alle startvormen vergeleken',
       head: ['Start', '50 m', '100 m', 'Slip haal 1'],
       custom: 'Zelf ingesteld',
-      note: 'Met jouw boot, vermogen, gewicht, tempo en krachtcurve. Verschillen van een paar tienden zijn ongeveer de onzekerheid van het model. Het op en neer rijden van je eigen lichaam kost ook energie; dat zit er niet in, dus veel korte halen komen te gunstig uit.'
+      note: 'Met jouw boot, vermogen, gewicht, tempo, krachtcurve en kracht per haal. Verschillen van een paar tienden zijn ongeveer de onzekerheid van het model. Het op en neer rijden van je eigen lichaam kost ook energie; dat zit er niet in, dus veel korte halen komen te gunstig uit.'
     },
     strokes: {
       title: 'Haal voor haal',
@@ -364,6 +371,47 @@ export const nl = {
       alt: (which: string, lines: string[]) => `Kracht tegen riemhoek, ${which}. ${lines.join('. ')}.`,
       altLine: (name: string, force: number, angle: string, slip: string) => `${name}: piek ${force} newton ${angle}, slipverlies ${slip}`
     },
+    feel: {
+      title: 'Zo voelt het in je benen',
+      intro: 'De piekkracht aan je handle, vertaald naar een stang met kilo’s bij een squat: zo weet je hoe een haal voelt. Het is dezelfde soort belasting, maar een andere beweging: een haal is sneller, gaat horizontaal en eindigt met rug en armen.',
+      method: 'We vergelijken de piekkracht op je voeten met het gewicht dat je in een squat omhoog houdt: de stang plus het deel van je lichaam dat meebeweegt, ongeveer 88%. Aan de handle heb je 60 tot 70% van de kracht op het voetenbord. Dat is gemeten bij gelijkmatig roeien, niet bij starts, dus het is een schatting. Het vertaalt kracht en schrijft niet voor wat je moet tillen.',
+      safety: 'Deze gewichten zijn een trainingsvoorstel, geen meting van wat je in de boot doet. Gebruik ze alleen als je minstens een jaar ervaring hebt met krachttraining en de squat technisch goed beheerst, bij voorkeur met begeleiding. Train met veiligheidssteunen of een spotter. Stop de serie zodra je rug bol trekt of de stang duidelijk langzamer gaat. Heb je rugpijn, of had je die kort geleden? Doe deze training dan niet en overleg eerst met een (sport)fysiotherapeut of arts. Bij uitstralende pijn, krachtverlies of een doof gevoel: stop en neem contact op met een arts. Bij problemen met plassen of een doof gevoel rond het zitvlak: zoek direct spoedhulp. Ben je jonger dan 18? Gebruik deze kilo’s niet; train onder begeleiding van een trainer, met techniek eerst.',
+      caption: (mass: number) => `Van piekkracht naar squat, voor een roeier van ${mass} kg`,
+      head: ['Piekkracht aan de handle', 'Squat (stang)', 'Marge'],
+      newton: (n: number) => `${n} N`,
+      nearest: (n: number) => `dichtst bij jouw ${n} N op snelheid`,
+      kilos: (kg: number) => `${kg} kg`,
+      range: (low: number, high: number) => `${low}–${high} kg`,
+      ownWeight: 'je eigen gewicht is genoeg',
+      body: (kg: number) => `In een squat til je ook ongeveer 88% van je eigen gewicht mee: voor deze roeier ${kg} kg, bovenop de stang.`,
+      listTitle: 'Jouw start, haal voor haal',
+      stroke: (n: number) => `Haal ${n}`,
+      atSpeed: 'Op snelheid',
+      about: (kg: number) => `ongeveer ${kg} kg`,
+      up: (time: string) => `omhoog in ${time}`,
+      detail: (force: number, range: string) => (range ? `${force} N, marge ${range}` : `${force} N`),
+      longer: 'In haal 1 ligt de boot nog stil, dus daar duurt dezelfde kracht veel langer.'
+    },
+    training: {
+      title: 'Trainen op de start',
+      intro: 'Een voorstel om de eerste vijf halen te trainen. Het is in deze vorm niet in onderzoek getest: de volgorde komt uit het model, de hoeveelheden zijn een inschatting als coach. Algemene krachttraining heeft maar een klein effect op de roeiprestatie.',
+      barTitle: 'Startserie met de stang',
+      bar: [
+        'Eén squat per haal, in de volgorde van de eerste vijf halen, met de kilo’s hierboven als richtlijn. Nooit zwaarder dan wat je met goede techniek minstens 3 tot 5 keer kunt tillen.',
+        'Laat de stang beheerst zakken en kom zo snel mogelijk omhoog.',
+        '15 tot 30 seconden om schijven te wisselen, 3 tot 4 minuten rust tussen de series.',
+        'Begin met 3 series en bouw op tot 5, één keer per week en niet de dag na een zware beentraining. Stop als de stang duidelijk langzamer gaat.',
+        'Eenvoudige versie: 2 herhalingen op 80% van je maximum, 2 op 60% en 1 à 2 sprongen met alleen je lichaamsgewicht.'
+      ],
+      ergoTitle: 'Op de ergometer',
+      ergo: '3 tot 5 keer 5 tot 7 maximale halen vanuit een stilstaand vliegwiel, met 4 minuten rust en je gewone, vaste drag factor. De monitor kan in de eerste halen te weinig aangeven.',
+      ergoStrength: 'Over kracht en snelheid bij vijf en tien maximale halen op de ergometer is apart onderzoek gedaan.',
+      waterTitle: 'Op het water',
+      water: '4 tot 6 starts van 5 halen, later van 10, met 3 tot 4 minuten rustig roeien ertussen. Begin op ongeveer 80% inzet.',
+      strengthTitle: 'Basiskracht',
+      strength: 'Eén keer per week squat of leg press, 3 tot 4 series van 4 tot 6 herhalingen op 75 tot 80% van je maximum, en bench pull 3 tot 4 series van 5.',
+      duration: 'Houd het hele plan 6 tot 8 weken aan, met elke vierde week rustiger.'
+    },
     lessons: {
       title: 'Wat de start laat zien',
       points: [
@@ -380,15 +428,21 @@ export const nl = {
       measured: [
         { text: 'Weerstand per boottype', ref: 1 },
         { text: 'Slipverlies in de skiff, 21,5%: hierop is het bladmodel geijkt', ref: 1 },
-        { text: 'Piek rond 20° vóór dwars bij mannen in de skiff', ref: 2 }
+        { text: 'Piek rond 20° vóór dwars bij mannen in de skiff', ref: 2 },
+        { text: 'De kracht aan de handle is in de boot 30 tot 40% lager dan op het voetenbord (gelijkmatig roeien, 5 vrouwen)', ref: 3 },
+        { text: 'Kracht, snelheid en vermogen bij vijf en tien maximale halen op de ergometer', ref: 4 },
+        { text: 'Overzicht van krachttesten en krachttraining voor roeiers', ref: 5 },
+        { text: 'De Concept2-monitor geeft in de eerste halen te weinig vermogen aan', ref: 6 }
       ],
       calculatedTitle: 'Berekend met mijn model',
-      calculated: ['De start vanuit stilstand, haal voor haal: de kracht op het blad versnelt de boot, met romp en roeiers als één massa', 'Tijden, 500 m-tijden, slipverlies, haaltijd, handlesnelheid en vermogen per haal', 'De krachtvorm met de minste slip'],
-      calculatedNote: 'Lift, wervels, lucht achter het blad, golven en het dompen van de boot ontbreken.',
+      calculated: ['De vertaling van kracht aan de handle naar squatkilo’s', 'De start vanuit stilstand, haal voor haal: de kracht op het blad versnelt de boot, met romp en roeiers als één massa', 'Tijden, 500 m-tijden, slipverlies, haaltijd, handlesnelheid en vermogen per haal', 'De krachtvorm met de minste slip'],
+      calculatedNote: 'De weerstand stijgt met het totale gewicht van boot en roeiers. Lift, wervels, lucht achter het blad, golven en het dompen van de boot ontbreken.',
       assumedTitle: 'Aangenomen',
       assumed: [
         'De vorm van de krachtcurves: richtlijnen, geen normen',
-        'Elke haal heeft dezelfde piekkracht; geen wind, golven of vermoeidheid',
+        'Geen wind, golven of vermoeidheid',
+        'Een zwaardere roeier legt de boot dieper: de weerstand stijgt met de wortel uit het totale gewicht. Dat verband is een aanname en niet per boottype gemeten; golf- en luchtweerstand zijn niet apart geschaald',
+        'Voor de squatkilo’s: de verhouding tussen handle en voetenbord geldt ook bij de start, en ongeveer 88% van je lichaam beweegt mee',
         'Herstel van minstens 0,65 s na een volle haal en iets korter na een korte haal, en nooit sneller dan het starttempo',
         'Het bladmodel is geijkt op snelheid en niet vanuit stilstand: de eerste halen zijn het minst zeker',
         'De energie om je eigen lichaam over de slide te bewegen ontbreekt: veel korte halen komen daardoor te gunstig uit',
@@ -399,7 +453,11 @@ export const nl = {
       literatureTitle: 'Literatuur',
       literature: [
         { authors: 'Kleshnev, V. (1999).', title: 'Propulsive efficiency of rowing', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753', rest: '. ISBS-congres, p. 69–72. Metingen aan 21 ploegen. Volledig gelezen.' },
-        { authors: 'Warmenhoven e.a. (2020).', title: 'Studie naar dolkracht en riemhoek bij skiffs en tweezonders', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831', rest: '. Frontiers in Sports and Active Living. Alleen via een samenvatting geraadpleegd.' }
+        { authors: 'Warmenhoven e.a. (2020).', title: 'Studie naar dolkracht en riemhoek bij skiffs en tweezonders', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831', rest: '. Frontiers in Sports and Active Living. Alleen via een samenvatting geraadpleegd.' },
+        { authors: 'Kleshnev, V. (2005).', title: 'Comparison of on-water rowing with its simulation on Concept2 and RowPerfect machines', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/853/779', rest: '. ISBS-congres, p. 130–133. Metingen bij 5 vrouwen. Volledig gelezen.' },
+        { authors: 'Hartmann e.a. (1993).', title: 'Peak force, velocity, and power during five and ten maximal rowing ergometer strokes by world class female and male rowers', url: 'https://europepmc.org/article/MED/8262708', rest: '. International Journal of Sports Medicine. Alleen samenvatting gelezen.' },
+        { authors: 'Lawton e.a. (2011).', title: 'Strength testing and training of rowers: a review', url: 'https://europepmc.org/article/MED/21510717', rest: '. Sports Medicine. Alleen samenvatting gelezen.' },
+        { authors: 'Treff e.a. (2021).', title: 'Initial evaluation of the Concept-2 rowing ergometer’s accuracy using a motorized test rig', url: 'https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2021.801617/full', rest: '. Frontiers in Sports and Active Living 3 (online januari 2022). Deels gelezen.' }
       ]
     }
   },

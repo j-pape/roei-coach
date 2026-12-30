@@ -6,7 +6,7 @@
 import { boats, sims, IN, KM, RIDER, rad, CC } from './model.js'
 import { shapes } from './start-shapes.js'
 
-export const POWER = { min: 200, max: 600, step: 10, initial: 350 }
+export const POWER = { min: 200, max: 900, step: 10, initial: 350 }
 export const MASS = { min: 55, max: 105, step: 1, initial: RIDER }
 export const RATE = { min: 32, max: 48, step: 1, initial: 40 }
 export const LENGTH = { min: .4, max: 1, step: .05 }
@@ -18,6 +18,20 @@ export const PRESETS = [
   { id: 'half', lengths: [.5, .5, .75, .9] },
   { id: 'five', lengths: [.5, .5, .5, .5, .5, .75] }
 ]
+// Force per stroke relative to the force at speed, for the first strokes; every later stroke is 100%.
+export const FACTOR = { min: .5, max: 1.3, step: .05 }
+export const FORCE_PRESETS = [{ id: 'equal', factors: [] }, { id: 'build', factors: [.8, .85, .9, .95] }]
+export const forcesFor = (force, factors) => Array.from({ length: CUSTOM_STROKES + 1 }, (_, i) => force * (factors[i] ?? 1))
+
+// Force at the oar handle as squat weight: the same peak force on the feet. The handle force is 60-70% of the force on the
+// stretcher (Kleshnev 2005, steady rowing), and in a squat the moving part of the body (about 88%) is lifted with the bar.
+export const HANDLE_TO_FOOT = { low: .6, mid: .65, high: .7 }
+export const MOVING_BODY = .88
+export function squatKg(force, mass) {
+  const bar = r => force / (r * 9.81) - MOVING_BODY * mass
+  return { kg: bar(HANDLE_TO_FOOT.mid), low: bar(HANDLE_TO_FOOT.high), high: bar(HANDLE_TO_FOOT.low) }
+}
+
 export const SIDES = ['both', 'catch'] // shorten at catch and finish, or at the catch only
 export const CURVES = ['goed', 'laat', 'piek', 'slip']
 export const KNOTS = [0, .08, .2, .35, .5, .65, .8, .92, 1] // positions in the stroke of the least-slip shapes
@@ -30,8 +44,11 @@ export const scaledRecovery = arcShare => FULL_RECOVERY * (.4 + .6 * arcShare)
 const STEADY = 30, STROKES = 60
 export const boatOf = id => boats.find(b => b.id === id)
 function geo(b, mass = RIDER) {
-  const [k, hullMass] = KM[b.id]
-  return { L: sims[b.id + 'goed'].L, K: 500 * CC() * (b.sw ? .125 : .082), nb: b.sw ? 1 : 2, f: sims[b.id + 'goed'].f, k, M: b.n * mass + hullMass }
+  const [k, hullMass] = KM[b.id], M = b.n * mass + hullMass
+  // Heavier rowers sink the hull deeper. With a fixed hull length and a roughly round cross-section the wetted surface, and with it
+  // the friction drag, grows with the square root of the displaced mass. An assumption; unchanged at 80 kg, where k was measured.
+  const drag = k * Math.sqrt(M / (b.n * RIDER + hullMass))
+  return { L: sims[b.id + 'goed'].L, K: 500 * CC() * (b.sw ? .125 : .082), nb: b.sw ? 1 : 2, f: sims[b.id + 'goed'].f, k: drag, M }
 }
 
 export function arcOf(b, length = 1, side = 'both') {

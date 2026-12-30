@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { boats } from '~/lib/roeihaal/model.js'
 import { createDraw } from '~/lib/roeihaal/draw.js'
-import { CURVES, CUSTOM_STROKES, LENGTH, MASS, POWER, PRESETS, RATE, SIDES, bestStart, compareSteady, compareStroke, simulate, solveForce } from '~/lib/roeihaal/start.js'
-import type { Curve, PresetId, Side, Start } from '~/lib/roeihaal/start.js'
+import { CURVES, CUSTOM_STROKES, FACTOR, FORCE_PRESETS, LENGTH, MASS, POWER, PRESETS, RATE, SIDES, bestStart, compareSteady, compareStroke, forcesFor, simulate, solveForce } from '~/lib/roeihaal/start.js'
+import type { Curve, ForceId, PresetId, Side, Start } from '~/lib/roeihaal/start.js'
 import { drawShapes, drawStrokes } from '~/lib/roeihaal/start-draw.js'
 import type { ShapeLine } from '~/lib/roeihaal/start-draw.js'
 
@@ -21,6 +21,8 @@ const preset = ref<PresetId | 'custom'>('build')
 const side = ref<Side>('both')
 const curve = ref<Curve>('goed')
 const custom = ref([.6, .7, .8, .9, 1])
+const forcePreset = ref<ForceId | 'custom'>('equal')
+const customForce = ref([1, 1, 1, 1, 1])
 const which = ref<number | 'steady'>(1)
 const choices = [1, 3, 5, 'steady'] as const
 
@@ -49,33 +51,48 @@ const setLength = (i: number, e: Event) => {
   custom.value = custom.value.map((v, j) => (j === i ? Number((e.target as HTMLInputElement).value) / 100 : v))
 }
 
-const forces = computed(() => [solveForce(boat.value, watts.value, mass.value, rate.value)])
+// As with the lengths, "own force" starts from what was selected.
+function pickForce(e: Event) {
+  const next = (e.target as HTMLSelectElement).value as ForceId | 'custom'
+  if (next === 'custom' && forcePreset.value !== 'custom') customForce.value = Array.from({ length: CUSTOM_STROKES }, (_, i) => factors.value[i] ?? 1)
+  forcePreset.value = next
+}
+const setFactor = (i: number, e: Event) => {
+  customForce.value = customForce.value.map((v, j) => (j === i ? Number((e.target as HTMLInputElement).value) / 100 : v))
+}
+
+// Peak handle force at speed, and the force per stroke that follows from it.
+const force = computed(() => solveForce(boat.value, watts.value, mass.value, rate.value))
+const factors = computed(() => (forcePreset.value === 'custom' ? customForce.value : FORCE_PRESETS.find((p) => p.id === forcePreset.value)!.factors))
+const forces = computed(() => forcesFor(force.value, factors.value))
 const base = computed(() => ({ boat: boat.value, forces: forces.value, mass: mass.value, rate: rate.value, curve: curve.value }))
 const lengths = computed(() => (preset.value === 'custom' ? custom.value : PRESETS.find((p) => p.id === preset.value)!.lengths))
 const config = computed(() => ({ ...base.value, lengths: lengths.value, side: side.value }))
 const result = computed(() => simulate(config.value))
 
-const signature = () => [boat.value, watts.value, mass.value, rate.value, preset.value, side.value, curve.value].join()
+const signature = () => [boat.value, watts.value, mass.value, rate.value, preset.value, side.value, curve.value, forcePreset.value, ...factors.value].join()
 const best = ref<{ signature: string; text: string }>()
 const bestText = computed(() => (best.value?.signature === signature() ? best.value.text : ''))
 function pickBest() {
-  const found = bestStart({ boat: boat.value, forces: forces.value, mass: mass.value, rate: rate.value })
+  const found = bestStart({ boat: boat.value, forces: [force.value], mass: mass.value, rate: rate.value })
   preset.value = found.preset
   if (found.preset !== 'long') side.value = found.side
   curve.value = 'goed'
+  forcePreset.value = 'equal'
   const name = startName(found.preset, found.side)
   const text = found.preset === 'long' ? s.best.long : found.gain < .1 ? s.best.none(name) : s.best.gain(name, decimal(found.gain))
-  best.value = { signature: signature(), text }
+  best.value = { signature: signature(), text: `${text} ${s.best.equalForce}` }
 }
 
 const figures = computed(() => [
-  { id: 'force', label: s.result.force, value: `${Math.round(forces.value[0]!)} N` },
+  { id: 'force', label: s.result.force, value: `${Math.round(force.value)} N` },
   { id: 'split', label: s.result.split, value: split(result.value.speed) },
   { id: 't50', label: s.result.t50, value: seconds(result.value.t50) },
   { id: 't100', label: s.result.t100, value: seconds(result.value.t100) },
   { id: 'rate', label: s.result.rate, value: decimal(result.value.rate, 0) },
   { id: 'n95', label: s.result.strokes, value: s.result.strokeCount(result.value.n95) }
 ])
+const atSpeed = computed(() => result.value.strokes[result.value.strokes.length - 1]!)
 const rateLimited = computed(() => result.value.rate < rate.value - .5)
 
 const compareRows = computed(() => {
@@ -182,6 +199,12 @@ onBeforeUnmount(() => {
             <option v-for="x in SIDES" :key="x" :value="x">{{ s.sides[x] }}</option>
           </select>
         </label>
+        <label class="fld preset">{{ s.controls.force }}
+          <select id="rs-force" :value="forcePreset" @change="pickForce">
+            <option v-for="p in FORCE_PRESETS" :key="p.id" :value="p.id">{{ s.forces[p.id] }}</option>
+            <option value="custom">{{ s.forces.custom }}</option>
+          </select>
+        </label>
         <label class="fld">{{ s.controls.curve }}
           <select id="rs-curve" v-model="curve">
             <option v-for="c in CURVES" :key="c" :value="c">{{ curveName(c) }}</option>
@@ -189,10 +212,10 @@ onBeforeUnmount(() => {
         </label>
       </div>
       <div class="sliders">
-        <label><span>{{ s.controls.power }} <b>{{ s.units.watt(watts) }}</b></span>
-          <input v-model.number="watts" type="range" :min="POWER.min" :max="POWER.max" :step="POWER.step" :aria-label="s.controls.power" :aria-valuetext="s.units.watt(watts)" /></label>
+        <label><span>{{ s.controls.power }} <b data-testid="start-power">{{ s.units.power(watts, Math.round(force)) }}</b></span>
+          <input v-model.number="watts" type="range" :min="POWER.min" :max="POWER.max" :step="POWER.step" :aria-label="s.controls.power" :aria-valuetext="s.units.power(watts, Math.round(force))" /></label>
         <label><span>{{ s.controls.mass }} <b>{{ s.units.kg(mass) }}</b></span>
-          <input v-model.number="mass" type="range" :min="MASS.min" :max="MASS.max" :step="MASS.step" :aria-label="s.controls.mass" :aria-valuetext="s.units.kg(mass)" /></label>
+          <input v-model.number="mass" type="range" :min="MASS.min" :max="MASS.max" :step="MASS.step" :aria-label="s.controls.mass" :aria-valuetext="s.units.kg(mass)" aria-describedby="rs-mass-note" /></label>
         <label><span>{{ s.controls.rate }} <b>{{ rate }}</b></span>
           <input v-model.number="rate" type="range" :min="RATE.min" :max="RATE.max" :step="RATE.step" :aria-label="s.controls.rate" :aria-valuetext="s.units.rate(rate)" /></label>
         <button type="button" class="best" @click="pickBest">{{ s.controls.best }}</button>
@@ -202,10 +225,16 @@ onBeforeUnmount(() => {
   </div>
 
   <div ref="root" class="wrap rs">
+    <p id="rs-mass-note" class="massnote">{{ s.controls.massNote }}</p>
     <fieldset v-if="preset === 'custom'" class="custom">
       <legend>{{ s.controls.lengthsTitle }}</legend>
       <label v-for="(v, i) in custom" :key="i"><span>{{ s.controls.length(i + 1) }} <b>{{ s.units.percent(Math.round(v * 100)) }}</b></span>
         <input type="range" :min="LENGTH.min * 100" :max="LENGTH.max * 100" :step="LENGTH.step * 100" :value="Math.round(v * 100)" :aria-label="s.controls.length(i + 1)" :aria-valuetext="s.units.percent(Math.round(v * 100))" @input="setLength(i, $event)" /></label>
+    </fieldset>
+    <fieldset v-if="forcePreset === 'custom'" class="custom">
+      <legend>{{ s.controls.forceTitle }}</legend>
+      <label v-for="(v, i) in customForce" :key="i"><span>{{ s.controls.forceLength(i + 1) }} <b>{{ s.units.percent(Math.round(v * 100)) }}</b></span>
+        <input type="range" :min="FACTOR.min * 100" :max="FACTOR.max * 100" :step="FACTOR.step * 100" :value="Math.round(v * 100)" :aria-label="s.controls.forceLength(i + 1)" :aria-valuetext="s.units.percent(Math.round(v * 100))" @input="setFactor(i, $event)" /></label>
     </fieldset>
 
     <section aria-labelledby="h-result">
@@ -265,15 +294,19 @@ onBeforeUnmount(() => {
       <h2 id="h-lessons">{{ s.lessons.title }}</h2>
       <ul class="points"><li v-for="p in s.lessons.points" :key="p">{{ p }}</li></ul>
     </section>
+
+    <RoeihaalTraining :strokes="result.strokes.slice(0, CUSTOM_STROKES)" :at-speed="atSpeed" :mass="mass" />
   </div>
 </template>
 <style scoped src="../assets/controlbar.css"></style>
 <style scoped>
-.fld.preset { flex-basis: 13rem; }
+.fld.preset { flex-basis: 10rem; }
+@media (min-width: 900px) { .fld:not(.boats) { flex-basis: 8rem; } }
 select:disabled { border-color: var(--line); color: var(--muted); }
 .sliders { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: flex-end; padding-top: 0.4rem; }
 .sliders label { flex: 1 1 13rem; min-width: 0; display: grid; font-size: 0.95rem; color: var(--muted); }
 .sliders b, .custom b { color: var(--text); }
+.massnote { margin: 0.5rem 0 0; font-size: 0.9rem; color: var(--muted); }
 input[type='range'] { width: 100%; margin: 0; }
 .best { min-height: 44px; }
 .found { margin: 0.3rem 0 0; font-weight: 600; font-size: 0.95rem; }

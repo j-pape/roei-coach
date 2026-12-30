@@ -10,6 +10,13 @@ export type Side = 'both' | 'catch'
 export type Curve = 'goed' | 'laat' | 'piek' | 'slip'
 export const PRESETS: { id: PresetId; lengths: number[] }[]
 export const SIDES: Side[]
+export type ForceId = 'equal' | 'build'
+export const FACTOR: { min: number; max: number; step: number }
+export const FORCE_PRESETS: { id: ForceId; factors: number[] }[]
+export function forcesFor(force: number, factors: number[]): number[]
+export const HANDLE_TO_FOOT: { low: number; mid: number; high: number }
+export const MOVING_BODY: number
+export function squatKg(force: number, mass: number): { kg: number; low: number; high: number }
 export const CURVES: Curve[]
 export const KNOTS: number[]
 export const SHAPE_LENGTHS: number[]
