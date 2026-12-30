@@ -9,4 +9,5 @@ export function createDraw(strings: object): {
   height(w: number): number
   wide(w: number): boolean
   ms(v: number): string
+  txt(c: Ctx, s: string | number, x: number, y: number, size: number, col: string, weight?: number, align?: CanvasTextAlign): void
 }

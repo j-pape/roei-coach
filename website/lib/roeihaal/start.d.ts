@@ -1,0 +1,40 @@
+import type { Boat } from './model.js'
+export interface Range { min: number; max: number; step: number; initial: number }
+export const POWER: Range
+export const MASS: Range
+export const RATE: Range
+export const LENGTH: { min: number; max: number; step: number }
+export const CUSTOM_STROKES: number
+export type PresetId = 'long' | 'build' | 'half' | 'five'
+export type Side = 'both' | 'catch'
+export type Curve = 'goed' | 'laat' | 'piek' | 'slip'
+export const PRESETS: { id: PresetId; lengths: number[] }[]
+export const SIDES: Side[]
+export const CURVES: Curve[]
+export const KNOTS: number[]
+export const SHAPE_LENGTHS: number[]
+export const FULL_RECOVERY: number
+export function scaledRecovery(arcShare: number): number
+export type Arc = [number, number]
+export interface Stroke {
+  n: number; length: number; arc: Arc; driveTime: number; handleSpeed: number; peakForce: number; meanForce: number
+  work: number; watts: number; driveWatts: number; slip: number; v: number; x: number; T: number; speed: number; rate: number; distance: number; time: number
+}
+export interface Start { strokes: Stroke[]; watts: number; speed: number; rate: number; t50: number; t100: number; n95: number }
+export interface Config {
+  boat: string; forces: number[]; mass?: number; rate?: number; lengths?: number[]; side?: Side; curve?: Curve; count?: number
+  recovery?: (arcShare: number) => number
+}
+export interface Line { points: [number, number][]; loss: number }
+export interface Comparison { good: Line; best: Line; chosen?: Line; speed?: number }
+export function boatOf(id: string): Boat
+export function arcOf(b: Boat, length?: number, side?: Side): Arc
+export function shapeOf(inner: number[]): (p: number) => number
+export function area(f: (p: number) => number): number
+export function curveFor(id: string, curve: Curve, n: number, length?: number, side?: Side): (p: number) => number
+export function simulate(config: Config): Start
+export function solveForce(boat: string, watts: number, mass?: number, rate?: number): number
+export function bestStart(config: Config): { preset: PresetId; side: Side; t100: number; gain: number }
+export function drive(b: Boat, v: number, f: (p: number) => number, arc: Arc, work: number, mass?: number): { v: number; loss: number }
+export function compareStroke(result: Start, n: number, config: Config): Comparison
+export function compareSteady(id: string): Comparison

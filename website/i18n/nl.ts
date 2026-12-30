@@ -8,7 +8,7 @@ export const nl = {
     tagline: 'Technieksanalyse voor roeicoaches, gratis op je telefoon',
     skip: 'Direct naar de inhoud',
     navLabel: 'Hoofdmenu',
-    nav: { home: 'Home', analyse: 'Analyseer een video', video: "Video's", roeihaal: 'Roeihaal', shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
+    nav: { home: 'Home', analyse: 'Analyseer een video', video: "Video's", roeihaal: 'Roeihaal', roeihaalBoat: 'Haal per boottype', roeihaalStart: 'De start', shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
     footerLine: 'Roei-coach is gratis, zonder account en zonder advertenties. De analyse gebeurt op je eigen telefoon of, op de pagina Analyseer een video, in je eigen browser.',
     footerPrivacy: 'Privacyverklaring',
     footerHelp: 'Hulp en handleiding',
@@ -242,6 +242,11 @@ export const nl = {
       handleTitle: 'Handlesnelheid:',
       handleText: 'de stippellijn is de snelheid waarbij het blad alleen met het water meeloopt. Pas als je handle sneller gaat, ontstaat er druk. De ruimte tussen de lijnen is de slip. In een snellere boot ligt die drempel hoger, ook al bij de inpik.'
     },
+    startLink: {
+      title: 'Vanuit stilstand',
+      text: 'Bij de start versnelt de boot en gaat er in de eerste halen veel meer verloren aan slip.',
+      link: 'Bekijk de start per boottype.'
+    },
     curves: {
       title: 'Hoe groter en sneller de boot, hoe vroeger de druk',
       text: 'De vorm blijft een volle heuvel. Alleen de opbouw en de plaats van de piek verschuiven. De stippellijn is steeds de skiff.'
@@ -271,6 +276,130 @@ export const nl = {
         { authors: 'Kleshnev, V. (1999).', title: 'Propulsive efficiency of rowing', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753', rest: '. ISBS-congres, p. 69–72. Metingen aan 21 ploegen. Volledig gelezen.' },
         { authors: 'Warmenhoven e.a. (2020).', title: 'Studie naar dolkracht en riemhoek bij skiffs en tweezonders', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831', rest: '. Frontiers in Sports and Active Living. Alleen via een samenvatting geraadpleegd.' },
         { authors: 'Grift, Tummers en Westerweel (2021).', title: 'Hydrodynamics of rowing propulsion', url: 'https://www.cambridge.org/core/product/C2B6C018FF1B7A677A1A1EC5FAE5B458', rest: '. Journal of Fluid Mechanics 918, A29. Deels gelezen.' }
+      ]
+    }
+  },
+  roeistart: {
+    seoTitle: 'De start per boottype | Roei-coach',
+    seoDescription:
+      'Reken de roeistart haal voor haal uit per boottype: kies vermogen, gewicht, starttempo, haallengtes en krachtcurve en zie de tijd over 50 en 100 meter, het slipverlies en de kracht per haal.',
+    title: 'De start per boottype',
+    lead: 'Vanuit stilstand, haal voor haal. Stel de boot, de roeiers en de start in en kijk wat het met de eerste 100 meter doet.',
+    backText: 'De haal op snelheid zie je bij',
+    backLink: 'de haal per boottype.',
+    controls: {
+      boat: 'Boot',
+      preset: 'Startlengtes',
+      side: 'Inkorten',
+      curve: 'Kracht',
+      power: 'Vermogen per roeier',
+      mass: 'Gewicht per roeier',
+      rate: 'Starttempo',
+      best: 'Beste start',
+      lengthsTitle: 'Lengte per haal',
+      length: (n: number) => `Haal ${n}`
+    },
+    presets: { long: 'Meteen lang', build: 'Oplopend', half: 'Half, half, driekwart', five: 'Vijf halve halen', custom: 'Zelf instellen' },
+    sides: { both: 'inpik en uitpik', catch: 'alleen bij de inpik' },
+    slipCurve: 'Minste slip',
+    units: {
+      watt: (w: number) => `${w} W`,
+      kg: (m: number) => `${m} kg`,
+      rate: (r: number) => `${r} halen per minuut`,
+      percent: (p: number) => `${p}%`,
+      seconds: (s: string) => `${s} s`
+    },
+    best: {
+      gain: (name: string, gain: string) => `Beste start: ${name}. Over 100 meter ${gain} s sneller dan Meteen lang.`,
+      none: (name: string) => `Snelste start: ${name}. Het verschil met Meteen lang is kleiner dan 0,1 s: dat scheelt praktisch niets.`,
+      long: 'Snelste start: Meteen lang. Korter beginnen levert met deze instellingen niets op.'
+    },
+    result: {
+      title: 'Jouw start',
+      powerNote: 'Het vermogen is wat elke roeier op snelheid levert met volle, goede halen, gemiddeld over de hele cyclus (haal en herstel) en gemeten aan de handle. Daaruit volgt hoe hard je trekt; een andere lengte of krachtcurve gebruikt dezelfde kracht.',
+      force: 'Piekkracht aan de handle',
+      split: '500 m-tijd op snelheid',
+      t50: 'Eerste 50 meter',
+      t100: 'Eerste 100 meter',
+      rate: 'Tempo op snelheid',
+      strokes: 'Tot 95% van de eindsnelheid',
+      strokeCount: (n: number) => `${n} halen`,
+      rateLimit: (set: number, real: string) => `Tempo ${set} haal je niet: haal en herstel duren te lang. Op snelheid kom je op tempo ${real}.`
+    },
+    compare: {
+      title: 'Alle startvormen vergeleken',
+      head: ['Start', '50 m', '100 m', 'Slip haal 1'],
+      custom: 'Zelf ingesteld',
+      note: 'Met jouw boot, vermogen, gewicht, tempo en krachtcurve. Verschillen van een paar tienden zijn ongeveer de onzekerheid van het model. Het op en neer rijden van je eigen lichaam kost ook energie; dat zit er niet in, dus veel korte halen komen te gunstig uit.'
+    },
+    strokes: {
+      title: 'Haal voor haal',
+      text: 'De gemiddelde snelheid per haal (met de 500 m-tijd), het slipverlies en het vermogen dat je in die haal werkelijk levert. Watt cyclus is dat vermogen gemiddeld over de hele cyclus (haal en herstel), aan de handle; watt haal is gemiddeld over alleen de haal, en dus veel hoger. In de eerste haal is het veel minder: de boot ligt nog stil, dus je handle gaat langzaam. De haaltijden komen uit het model en zijn niet met gemeten starts vergeleken.',
+      chart: { speed: 'Snelheid (m/s), met 500 m-tijd', slip: 'Slipverlies (%)', watts: 'Vermogen per roeier (W)', stroke: 'haal' },
+      youTitle: 'Wat jij doet',
+      youHead: ['Haal', 'Lengte', 'Haaltijd', 'Handle m/s', 'Piek N', 'Gem. N'],
+      boatTitle: 'Wat de boot doet',
+      boatHead: ['Haal', 'Slip', 'Watt cyclus', 'Watt haal', 'm/s', '500 m'],
+      chartAlt: (first: string, last: string) => `Grafiek van snelheid, slipverlies en vermogen voor haal 1 tot en met 12. Haal 1: ${first}. Haal 12: ${last}. Alle waarden staan in de tabellen eronder.`,
+      strokeAlt: (split: string, slip: string, watts: number) => `500 m-tijd ${split}, slipverlies ${slip}, ${watts} watt`
+    },
+    shape: {
+      title: 'Goede haal of minste slip',
+      text: 'Hoe zou de kracht eruit moeten zien om bij dezelfde arbeid per haal zo weinig mogelijk aan slip te verliezen? Vergelijk dat met de goede haal.',
+      group: 'Welke haal',
+      strokeButton: (n: number) => `Haal ${n}`,
+      steadyButton: 'Op snelheid',
+      good: 'goede haal',
+      best: 'minste slip',
+      force: 'Kracht aan de handle per roeier',
+      slipLine: (parts: string[]) => `Slipverlies: ${parts.join(', ')}.`,
+      part: (name: string, slip: string) => `${name} ${slip}`,
+      steadyNote: (speed: string) => `Op snelheid houdt de boot steeds ${speed} aan, zoals bij de haal per boottype. Je instellingen tellen hier niet mee.`,
+      warning: 'Dit is geen techniekadvies. Minste slip kijkt alleen naar het verlies in het water: het model weet niet hoe benen, rug en armen kracht leveren. Gemeten skiffeurs hebben hun piek rond 20° vóór dwars.',
+      notes: [
+        'Bij de start loopt de kracht voor de minste slip tijdens de haal op, met de piek ruim voorbij dwars, omdat de boot tijdens de haal versnelt. De winst is klein: in de eerste haal van de skiff van 52% naar 50% slip, bij haal 5 nog maar zo’n 0,2 procentpunt, en in geen enkele boot veel meer dan 2 procentpunt.',
+        'Minste slip is niet hetzelfde als snelst. Zo’n haal duurt langer, en over 100 meter win je er in dit model niets mee: vaak ben je juist later.',
+        'Bij een constante bootsnelheid is de vorm met de minste slip symmetrisch: de kracht volgt het kwadraat van de cosinus van de riemhoek, met de piek recht dwars. In de skiff gaat het slipverlies dan van 21,5% naar 20,8%, in de acht van 18,6% naar 17,7%.'
+      ],
+      alt: (which: string, lines: string[]) => `Kracht tegen riemhoek, ${which}. ${lines.join('. ')}.`,
+      altLine: (name: string, force: number, angle: string, slip: string) => `${name}: piek ${force} newton ${angle}, slipverlies ${slip}`
+    },
+    lessons: {
+      title: 'Wat de start laat zien',
+      points: [
+        'Meer vermogen versnelt altijd sneller. Er is geen ideaal wattage om weg te komen.',
+        'In de eerste haal gaat ongeveer de helft van je arbeid verloren aan slip, daarna ongeveer 30%, 25% en 22%, en vanaf de vijfde haal ongeveer 20%. Rustig beginnen bespaart geen slip: het verlies hangt nauwelijks af van hoe hard je trekt, je komt alleen langzamer op gang.',
+        'Helemaal zonder slip kan niet: het blad moet door het water bewegen om kracht te maken.',
+        'Een paar kortere eerste halen kunnen een paar tienden opleveren. Alleen bij de inpik inkorten werkt in dit model beter dan aan beide kanten en geeft in de eerste haal veel minder extra slip. Blijf je halve halen maken, dan ben je langzamer.',
+        'Het starttempo is een maximum. Een korte haal levert minder arbeid, en bij hetzelfde tempo haal je dat niet in.'
+      ]
+    },
+    sources: {
+      title: 'Bronnen: gemeten, berekend of aangenomen',
+      measuredTitle: 'Gemeten in onderzoek',
+      measured: [
+        { text: 'Weerstand per boottype', ref: 1 },
+        { text: 'Slipverlies in de skiff, 21,5%: hierop is het bladmodel geijkt', ref: 1 },
+        { text: 'Piek rond 20° vóór dwars bij mannen in de skiff', ref: 2 }
+      ],
+      calculatedTitle: 'Berekend met mijn model',
+      calculated: ['De start vanuit stilstand, haal voor haal: de kracht op het blad versnelt de boot, met romp en roeiers als één massa', 'Tijden, 500 m-tijden, slipverlies, haaltijd, handlesnelheid en vermogen per haal', 'De krachtvorm met de minste slip'],
+      calculatedNote: 'Lift, wervels, lucht achter het blad, golven en het dompen van de boot ontbreken.',
+      assumedTitle: 'Aangenomen',
+      assumed: [
+        'De vorm van de krachtcurves: richtlijnen, geen normen',
+        'Elke haal heeft dezelfde piekkracht; geen wind, golven of vermoeidheid',
+        'Herstel van minstens 0,65 s na een volle haal en iets korter na een korte haal, en nooit sneller dan het starttempo',
+        'Het bladmodel is geijkt op snelheid en niet vanuit stilstand: de eerste halen zijn het minst zeker',
+        'De energie om je eigen lichaam over de slide te bewegen ontbreekt: veel korte halen komen daardoor te gunstig uit',
+        'Niet vergeleken met gemeten starts, ook de haaltijden niet; de 500 m-tijden zijn waarschijnlijk wat optimistisch, het meest in de acht'
+      ],
+      compareTitle: 'Wat je eerlijk kunt vergelijken',
+      compare: ['Vergelijk instellingen met elkaar, niet de tijden met je eigen stopwatch. Verschillen van een paar tienden zijn ongeveer de onzekerheid van het model.'],
+      literatureTitle: 'Literatuur',
+      literature: [
+        { authors: 'Kleshnev, V. (1999).', title: 'Propulsive efficiency of rowing', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753', rest: '. ISBS-congres, p. 69–72. Metingen aan 21 ploegen. Volledig gelezen.' },
+        { authors: 'Warmenhoven e.a. (2020).', title: 'Studie naar dolkracht en riemhoek bij skiffs en tweezonders', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831', rest: '. Frontiers in Sports and Active Living. Alleen via een samenvatting geraadpleegd.' }
       ]
     }
   },

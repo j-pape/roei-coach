@@ -1,0 +1,229 @@
+import { test, expect, type Page } from '@playwright/test'
+import { MASS, PRESETS, bestStart, compareSteady, compareStroke, simulate, solveForce } from '../../lib/roeihaal/start.js'
+
+const shotDir = process.env.SHOT_DIR
+const build = [.6, .7, .8, .9]
+const split = (speed: number) => { const s = Math.round(500 / speed); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }
+
+// Reference values of the start calculation, computed independently of start.js (constant 0.65 s recovery).
+test.describe('start model', () => {
+
+  test('reproduces the reference table with a constant 0.65 s recovery', () => {
+    const table: [number, number, string[], number][] = [
+      [400, 256, ['10:25', '3:06', '2:24', '2:06', '2:04'], 29.0],
+      [500, 322, ['9:08', '2:46', '2:11', '1:56', '1:55'], 26.7],
+      [600, 386, ['8:12', '2:33', '2:01', '1:49', '1:49'], 25.1],
+      [800, 515, ['6:55', '2:14', '1:49', '1:39', '1:39'], 22.8]
+    ]
+    for (const [force, watts, splits, t100] of table) {
+      const r = simulate({ boat: '1x', forces: [force], lengths: build, recovery: () => .65 })
+      expect(Math.round(r.watts)).toBe(watts)
+      expect([1, 3, 5, 10, 60].map((n) => split(r.strokes[n - 1]!.speed))).toEqual(splits)
+      expect(r.t100).toBeCloseTo(t100, 1)
+    }
+    for (const [boat, watts, end, t100] of [['2x', 394, '1:39', 23.4], ['4-', 428, '1:24', 20.9], ['8+', 445, '1:16', 19.8]] as const) {
+      const r = simulate({ boat, forces: [600], lengths: build, recovery: () => .65 })
+      expect([Math.round(r.watts), split(r.speed)]).toEqual([watts, end])
+      expect(r.t100).toBeCloseTo(t100, 1)
+    }
+  })
+
+  test('slip per stroke: half in the first, about 20% from the fifth, hardly depending on the force', () => {
+    for (const force of [300, 600, 900]) {
+      const slip = simulate({ boat: '1x', forces: [force], lengths: build }).strokes.map((s) => s.slip * 100)
+      expect(slip[0]).toBeCloseTo(51.6, 0)
+      expect(Math.abs(slip[1]! - 30)).toBeLessThan(1.5)
+      expect(Math.abs(slip[2]! - 25)).toBeLessThan(1.5)
+      expect(Math.abs(slip[3]! - 22)).toBeLessThan(1.5)
+      expect(Math.abs(slip[4]! - 21)).toBeLessThan(1.5)
+    }
+  })
+
+  test('least-slip shape: small gain at the start, cos^2 at constant speed', () => {
+    for (const [boat, good, best] of [['1x', 21.5, 20.8], ['8+', 18.6, 17.7]] as const) {
+      const c = compareSteady(boat)
+      expect(c.good.loss * 100).toBeCloseTo(good, 1)
+      expect(c.best.loss * 100).toBeCloseTo(best, 1)
+    }
+    const config = { boat: '1x', forces: [600], lengths: build }
+    const run = simulate(config)
+    const first = compareStroke(run, 1, config), fifth = compareStroke(run, 5, config)
+    expect(first.good.loss * 100).toBeCloseTo(51.6, 1)
+    expect(first.best.loss * 100).toBeCloseTo(49.9, 1)
+    expect((fifth.good.loss - fifth.best.loss) * 100).toBeLessThan(.3)
+    for (const boat of ['1x', '2x', '2-', '4x', '4-', '8+']) {
+      const c = { boat, forces: [600], lengths: build }, r = simulate(c)
+      for (const n of [1, 3, 5]) {
+        const x = compareStroke(r, n, c), gain = (x.good.loss - x.best.loss) * 100
+        expect(gain).toBeGreaterThan(0)
+        expect(gain).toBeLessThan(2.3)
+      }
+    }
+  })
+
+  test('the least-slip shape also beats the good curve for other lengths and at the catch only', () => {
+    for (const side of ['both', 'catch'] as const) {
+      const config = { boat: '1x', forces: [544], lengths: [.4, .5, .55, .75, .85], side }
+      const run = simulate(config)
+      for (const n of [1, 3, 5]) {
+        const x = compareStroke(run, n, config)
+        expect(x.best.loss).toBeLessThan(x.good.loss)
+      }
+    }
+  })
+
+  test('shorter first strokes: slightly faster, more slip on both sides; always half is slower', () => {
+    const forces = [solveForce('1x', 350)]
+    const run = (lengths: number[], side: 'both' | 'catch' = 'both') => simulate({ boat: '1x', forces, lengths, side })
+    const long = run([]), both = run(build), atCatch = run(build, 'catch')
+    expect(both.t100).toBeLessThan(long.t100)
+    expect(atCatch.t100).toBeLessThan(both.t100)
+    expect(both.strokes[0]!.slip).toBeGreaterThan(long.strokes[0]!.slip)
+    expect(atCatch.strokes[0]!.slip).toBeLessThan(both.strokes[0]!.slip)
+    expect(run(Array(60).fill(.5)).t100).toBeGreaterThan(long.t100 + 1)
+    expect(bestStart({ boat: '1x', forces, mass: MASS.initial, rate: 40 })).toMatchObject({ preset: 'build', side: 'catch' })
+  })
+
+  test('force per stroke can differ and is reported per stroke', () => {
+    const r = simulate({ boat: '1x', forces: [400, 600], count: 3 })
+    expect(r.strokes.map((s) => Math.round(s.peakForce))).toEqual([400, 600, 600])
+    for (const s of r.strokes) {
+      expect(s.meanForce).toBeLessThan(s.peakForce)
+      expect(s.driveWatts).toBeGreaterThan(s.watts)
+      expect(s.handleSpeed).toBeGreaterThan(0)
+    }
+  })
+})
+
+const set = (page: Page, name: string, value: number) => page.getByRole('slider', { name, exact: true }).fill(String(value))
+const figure = (page: Page, id: string) => page.getByTestId(`start-${id}`).locator('dd')
+
+test.describe('start page', () => {
+  const external: string[] = []
+  const errors: string[] = []
+  test.beforeEach(async ({ page }, info) => {
+    external.length = 0
+    errors.length = 0
+    page.on('request', (r) => { if (!r.url().startsWith(info.project.use.baseURL ?? 'http://site')) external.push(r.url()) })
+    page.on('pageerror', (e) => errors.push(String(e)))
+    page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()) })
+    await page.goto('/roeihaal/start/', { waitUntil: 'networkidle' })
+    await page.waitForFunction(() => '__vue_app__' in document.getElementById('__nuxt')!)
+  })
+  test.afterEach(() => {
+    expect(external).toEqual([])
+    expect(errors).toEqual([])
+  })
+
+  // boat, watts, preset, side, rate, mass -> peak force, end split, 50 m, 100 m, rate, strokes to 95% (computed independently)
+  test('slider positions give the independently computed values', async ({ page }) => {
+    const cases: [string, number, string, string, number, number, string[]][] = [
+      ['Skiff (1x)', 350, 'build', 'both', 40, 80, ['544 N', '1:52', '14,6 s', '25,8 s', '40', '7 halen']],
+      ['Skiff (1x)', 200, 'build', 'both', 40, 80, ['328 N', '2:14', '17,8 s', '31,3 s', '38', '8 halen']],
+      ['Skiff (1x)', 600, 'build', 'both', 40, 80, ['933 N', '1:34', '12,1 s', '21,6 s', '40', '6 halen']],
+      ['Acht (8+)', 350, 'build', 'both', 40, 80, ['472 N', '1:22', '12,9 s', '21,4 s', '40', '10 halen']],
+      ['Skiff (1x)', 350, 'long', 'both', 40, 80, ['544 N', '1:52', '14,8 s', '26,1 s', '40', '6 halen']],
+      ['Skiff (1x)', 350, 'half', 'catch', 40, 80, ['544 N', '1:52', '14,6 s', '25,8 s', '40', '6 halen']],
+      ['Vier zonder (4-)', 420, 'five', 'both', 36, 95, ['654 N', '1:25', '14,1 s', '22,8 s', '36', '11 halen']],
+      ['Skiff (1x)', 350, 'build', 'both', 48, 60, ['516 N', '1:52', '14,0 s', '25,2 s', '42', '6 halen']]
+    ]
+    for (const [boat, watts, preset, side, rate, mass, expected] of cases) {
+      await page.getByRole('button', { name: boat }).click()
+      await set(page, 'Vermogen per roeier', watts)
+      await set(page, 'Starttempo', rate)
+      await set(page, 'Gewicht per roeier', mass)
+      await page.getByRole('combobox', { name: 'Startlengtes' }).selectOption(preset)
+      if (preset !== 'long') await page.getByRole('combobox', { name: 'Inkorten' }).selectOption(side)
+      for (const [i, id] of ['force', 'split', 't50', 't100', 'rate', 'n95'].entries()) await expect(figure(page, id)).toHaveText(expected[i]!)
+    }
+    await expect(page.getByTestId('rate-limit')).toContainText('Tempo 48 haal je niet')
+  })
+
+  test('comparison table, best start and own lengths', async ({ page }) => {
+    const table = page.getByTestId('compare-table').locator('tbody tr')
+    await expect(table).toHaveCount(PRESETS.length * 2 - 1)
+    await expect(page.getByTestId('compare-long-both').locator('td')).toHaveText(['Meteen lang', '14,8 s', '26,1 s', '47%'])
+    await page.getByRole('button', { name: 'Beste start' }).click()
+    await expect(page.getByRole('status')).toHaveText('Beste start: Oplopend, alleen bij de inpik. Over 100 meter 0,3 s sneller dan Meteen lang.')
+    await expect(page.getByRole('combobox', { name: 'Inkorten' })).toHaveValue('catch')
+    await expect(table.and(page.locator('.on'))).toHaveAttribute('data-testid', 'compare-build-catch')
+    await set(page, 'Vermogen per roeier', 360)
+    await expect(page.getByRole('status')).toHaveText('')
+    await page.getByRole('combobox', { name: 'Startlengtes' }).selectOption('custom')
+    await expect(page.getByRole('slider', { name: 'Haal 1' })).toHaveValue('60')
+    await set(page, 'Haal 1', 45)
+    await expect(page.getByTestId('you-table').locator('tbody tr').first().locator('td').nth(1)).toHaveText('45%')
+    await expect(table).toHaveCount(PRESETS.length * 2)
+  })
+
+  test('keyboard: sliders, boat and shape buttons', async ({ page }) => {
+    const watts = page.getByRole('slider', { name: 'Vermogen per roeier' })
+    await watts.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(watts).toHaveValue('360')
+    await expect(watts).toHaveAttribute('aria-valuetext', '360 W')
+    const eight = page.getByRole('button', { name: 'Acht (8+)' })
+    await eight.focus()
+    await page.keyboard.press('Enter')
+    await expect(eight).toHaveAttribute('aria-pressed', 'true')
+    const steady = page.getByRole('button', { name: 'Op snelheid', exact: true })
+    await steady.focus()
+    await page.keyboard.press('Space')
+    await expect(steady).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('start-slip')).toHaveText('Slipverlies: goede haal 18,6%, minste slip 17,7%.')
+    await page.getByRole('button', { name: 'Haal 1', exact: true }).click()
+    await expect(page.getByTestId('start-slip')).toHaveText('Slipverlies: goede haal 55,5%, minste slip 53,3%.')
+    await expect(page.getByRole('img', { name: /Kracht tegen riemhoek, Haal 1\. goede haal: piek \d+ newton/ })).toBeVisible()
+    await page.getByRole('combobox', { name: 'Kracht' }).selectOption('piek')
+    await expect(page.getByTestId('start-slip')).toContainText('te piekerig')
+  })
+
+  test('canvases are drawn, text fits and nothing scrolls sideways', async ({ page }, info) => {
+    await page.evaluate(() => {
+      const w = window as any
+      w.outside = []
+      w.drawn = 0
+      const fill = CanvasRenderingContext2D.prototype.fillText
+      CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, s: string, x: number, y: number) {
+        const width = this.measureText(s).width
+        const left = this.textAlign === 'right' ? x - width : this.textAlign === 'center' ? x - width / 2 : x
+        w.drawn++
+        if (left < -0.5 || left + width > this.canvas.clientWidth + 0.5) w.outside.push(s)
+        return fill.call(this, s, x, y)
+      }
+    })
+    const widths = info.project.name === 'mobile' ? [320, 355, 390, 430] : [1100, 1440]
+    for (const [i, width] of widths.entries()) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.getByRole('combobox', { name: 'Kracht' }).selectOption(i % 2 ? 'piek' : 'laat')
+      await set(page, 'Vermogen per roeier', 200)
+      await set(page, 'Vermogen per roeier', 600)
+      await page.getByRole('combobox', { name: 'Startlengtes' }).selectOption('custom')
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `page at ${width}`).toBe(true)
+      for (const table of await page.locator('.table-wrap').all()) expect(await table.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `table fits at ${width}`).toBe(true)
+      await page.getByRole('combobox', { name: 'Startlengtes' }).selectOption('build')
+    }
+    expect(await page.evaluate(() => (window as any).drawn)).toBeGreaterThan(100)
+    expect(await page.evaluate(() => [...new Set((window as any).outside)])).toEqual([])
+  })
+
+  test('links between the two pages', async ({ page }) => {
+    await page.getByRole('main').getByRole('link', { name: 'de haal per boottype.' }).click()
+    await expect(page.locator('h1')).toHaveText('De haal per boottype')
+    await page.getByRole('main').getByRole('link', { name: 'Bekijk de start per boottype.' }).click()
+    await expect(page.locator('h1')).toHaveText('De start per boottype')
+  })
+})
+
+test('screenshots of the start page', async ({ page }, info) => {
+  test.skip(!shotDir || info.project.name !== 'desktop', 'only with SHOT_DIR')
+  for (const width of [355, 1100]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [path, name] of [['/roeihaal/start/', 'start'], ['/roeihaal/', 'haal']] as const) {
+      await page.goto(path, { waitUntil: 'networkidle' })
+      await page.evaluate(() => document.fonts.ready)
+      await page.waitForTimeout(500)
+      await page.screenshot({ path: `${shotDir}/${name}-${width}.png`, fullPage: true })
+    }
+  }
+})

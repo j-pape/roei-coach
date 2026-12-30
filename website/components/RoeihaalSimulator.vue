@@ -204,6 +204,13 @@ onBeforeUnmount(() => {
     </div>
   </section>
 
+  <section class="rh-startlink" aria-labelledby="h-startlink">
+    <div class="wrap">
+      <h2 id="h-startlink">{{ t.startLink.title }}</h2>
+      <p>{{ t.startLink.text }} <NuxtLink to="/roeihaal/start/">{{ t.startLink.link }}</NuxtLink></p>
+    </div>
+  </section>
+
   <section class="rh-curves" aria-labelledby="h-curves">
     <div class="wrap">
       <h2 id="h-curves">{{ t.curves.title }}</h2>
@@ -218,35 +225,9 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
+<style scoped src="../assets/controlbar.css"></style>
 <style scoped>
-.rh-bar { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 0.6rem 0 0.4rem; }
-.opts { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; }
-.fld { flex: 1 1 9.5rem; min-width: 0; display: grid; gap: 0.2rem; font-size: 0.95rem; color: var(--muted); }
-.fld.boats { flex: 0 1 auto; }
-.fld.recovery { flex-basis: 14.5rem; }
-.seg { display: flex; }
-button, select { font: inherit; font-size: 1rem; font-weight: 600; min-height: 44px; border: 2px solid var(--accent); background: var(--surface); color: var(--text); border-radius: 8px; }
-button { padding: 0 1rem; cursor: pointer; }
-button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
-.seg button { padding: 0 0.85rem; border-radius: 0; margin-left: -2px; }
-.seg button:first-child { border-radius: 8px 0 0 8px; margin: 0; }
-.seg button:last-child { border-radius: 0 8px 8px 0; }
-.seg button:focus-visible { position: relative; }
-select { width: 100%; padding: 0 0.6rem; }
-select.off { border-color: #b3261e; color: #b3261e; }
-option { color: var(--text); }
-.reset:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
-.ctl { display: flex; gap: 0.75rem; align-items: center; padding-top: 0.4rem; }
-.ctl label { flex: 1; display: flex; gap: 0.75rem; align-items: center; }
-.play { min-width: 6.5rem; }
-input[type='range'] { flex: 1; min-width: 0; min-height: 44px; accent-color: var(--accent); }
-/* The site header is not fixed, so the bar can stick to the very top. */
-@media (min-width: 900px) and (min-height: 700px) { .rh-bar { position: sticky; top: 0; z-index: 2; } }
-@media (max-width: 600px) {
-  .fld.boats { flex-basis: 100%; }
-  .seg button { flex: 1; padding: 0; }
-  .fld, .reset { flex: 1 1 40%; }
-}
+.rh-startlink { padding-bottom: 0; }
 .rh-film { max-width: var(--max); margin: 1rem auto 0; }
 .rh-film canvas { display: block; width: 100%; background: var(--surface); }
 @media (min-width: 680px) {
@@ -274,6 +255,6 @@ tr.on td { font-weight: 700; }
 </style>
 <style>
 @media (min-width: 900px) and (min-height: 700px) {
-  html:has(.rh-bar) { scroll-padding-top: 11rem; }
+  html:has(.roeihaal .rh-bar) { scroll-padding-top: 11rem; }
 }
 </style>

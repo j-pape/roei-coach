@@ -113,7 +113,8 @@ test('animation runs, stops on leaving and resumes after navigating back without
   const nav = page.getByRole('navigation', { name: 'Hoofdmenu' })
   const drawing = async () => { await clearTexts(page); await expect.poll(async () => (await texts(page)).length).toBeGreaterThan(100) }
   for (let i = 0; i < 2; i++) {
-    await nav.getByRole('link', { name: 'Roeihaal' }).click()
+    await nav.getByRole('button', { name: 'Roeihaal' }).click()
+    await nav.getByRole('link', { name: 'Haal per boottype' }).click()
     await expect(page.locator('h1')).toHaveText('De haal per boottype')
     await drawing()
     await nav.getByRole('link', { name: 'Hulp' }).click()

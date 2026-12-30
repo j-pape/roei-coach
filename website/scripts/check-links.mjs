@@ -5,12 +5,16 @@ const seen = new Map()
 const queue = ['/']
 const errors = []
 const externals = new Set()
-// The only external links on the site, per page: the donation link on the homepage and the literature of the stroke page.
+// The only external links on the site, per page: the donation link on the homepage and the literature of the two stroke pages.
 const allowedExternal = {
   '/roeihaal/': [
     'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753',
     'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831',
     'https://www.cambridge.org/core/product/C2B6C018FF1B7A677A1A1EC5FAE5B458'
+  ],
+  '/roeihaal/start/': [
+    'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753',
+    'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831'
   ],
   '/': ['https://www.paypal.com/donate/?business=P6846Q29HZSME&no_recurring=1&item_name=Een+kop+koffie+%281%2C50%29+helpt+al+om+alle+apps+up-and-running+te+houden+zonder+advertenties&currency_code=EUR']
 }

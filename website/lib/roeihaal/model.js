@@ -75,3 +75,4 @@ function at0(sim,tau,rid,cid){
   const t=sim.Td+(r-td)*FAST,z=Math.min(1,(t-sim.Td)/TR),a=sim.b.a,rc=recs.find(x=>x.id===rid),e=.004,z0=Math.max(0,z-e),z1=Math.min(1,z+e);
   return{k,t,drive:false,rc,F:0,u:0,hv:(a[1]-a[0])*rad*(rc.hand(z1)-rc.hand(z0))/(z1-z0)/TR*IN(sim.b),p:1-z,z,th:(a[1]+(a[0]-a[1])*rc.hand(z))*rad}}
 export{boats,modes,recs,cats,TR,SLOW,FAST,rad,IN,MISS,S01,DT,sims,simOf,wait,dur,hull,at};
+export{KM,RIDER};export const CC=()=>C; // for start.js; C is the calibrated blade coefficient

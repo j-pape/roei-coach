@@ -127,4 +127,4 @@ function frame(c,w,h,id,mode,tau,rid,cid){
   const y2=y+162+ph+46;txt(c,T.canvas.handleSpeed,x,y2,13,MUTE);txt(c,ms(q.hv)+(q.drive||q.wait?'':' '+T.canvas.back),x+pw,y2,17,INK,700,'right');
   speed(c,x,y2+12,pw,94,sim,q);
   const f=phase(q);txt(c,f[0],x,h-30,20,INK,700);txt(c,f[1],x,h-10,15,INK)}
-return{frame,zij,vaart,plot,height,wide,ms}}
+return{frame,zij,vaart,plot,height,wide,ms,txt}}

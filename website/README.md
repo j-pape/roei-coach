@@ -1,7 +1,7 @@
 # Website roei-coach.nl
 
 Promotiesite van de app: Nuxt 4, statisch gegenereerd (zelfde aanpak als `../jospape`), Nederlandstalig. Pagina's: home (`/`),
-video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeeldingen/`), de roeihaal per boottype (`/roeihaal/`), hulp (`/hulp/`), privacyverklaring (`/privacy/`).
+video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeeldingen/`), de roeihaal per boottype (`/roeihaal/`) met daaronder de start per boottype (`/roeihaal/start/`), hulp (`/hulp/`), privacyverklaring (`/privacy/`).
 Geen cookies, geen analysediensten van anderen (wel eenvoudige bezoekcijfers uit het Nginx-accesslog met ingekort IP-adres, zie `DEPLOY.md`), geen externe lettertypen of scripts (Ubuntu Sans zelf gehost uit `public/fonts/`, WOFF2 Latin + Latin Extended, variabel 100-800, `font-display: swap`, licentie Ubuntu Font Licence 1.0 meegeleverd; Google Fonts Ubuntu Sans staat onder die licentie, niet OFL); de Nginx-CSP laat alleen eigen bronnen toe
 (plus `blob:` voor de lokale video en `'wasm-unsafe-eval'` voor MediaPipe).
 
@@ -9,6 +9,14 @@ Geen cookies, geen analysediensten van anderen (wel eenvoudige bezoekcijfers uit
 
 Interactieve uitleg van de haal per boottype, overgezet van de eigen pagina van de coach. `lib/roeihaal/model.js` is de rekenkern, letterlijk overgenomen (alleen de teksten eruit): wijzig geen getallen of formules; `tests/browser/roeihaal.spec.ts` bewaakt de uitkomsten.
 `draw.js` tekent de canvassen, `tables.js` maakt de tabelrijen, teksten staan in `i18n/nl.ts` onder `roeihaal`. De drie literatuurlinks zijn de enige externe links van de pagina (vaste lijst in `scripts/check-links.mjs`).
+
+## Startpagina (`/roeihaal/start/`)
+
+De start vanuit stilstand, haal voor haal. `lib/roeihaal/start.js` is de rekenkern (bovenop `model.js`, dat er alleen een paar exports voor kreeg): de kracht op het blad versnelt de boot, met romp en roeiers als één massa. Kracht per haal is een array (`forces`), zodat die per haal kan verschillen. `tests/browser/roeistart.spec.ts` bewaakt de referentiewaarden.
+`start-draw.js` tekent de twee canvassen, `components/RoeihaalStart.vue` is de pagina, teksten staan in `i18n/nl.ts` onder `roeistart`.
+De krachtvormen met de minste slip worden niet in de browser geoptimaliseerd: `node scripts/roeihaal-start-shapes.mjs` schrijft ze naar `lib/roeihaal/start-shapes.js` (ongeveer 40 s; `--check` vergelijkt met vormen berekend bij andere krachten). Draai het opnieuw als `model.js` of de startberekening verandert.
+
+In het menu staat de pagina onder "Roeihaal" (`components/NavSubmenu.vue`): in de statische HTML een `<details>` dat ook zonder JavaScript werkt, na hydratie een knop met `aria-expanded`, Escape en klik-erbuiten (`tests/browser/submenu.spec.ts`).
 
 ## `/privacy/` moet kaal blijven
 
