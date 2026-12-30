@@ -226,3 +226,20 @@ test('PayPal staat op geen enkele andere pagina', async ({ page }) => {
     expect(await page.content()).not.toMatch(/paypal/i)
   }
 })
+
+test('mobile menu takes at most two rows and keeps usable tap targets', async ({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'mobile only')
+  for (const width of [320, 340, 355, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/', { waitUntil: 'networkidle' })
+    // room taken by a classic scrollbar, as in a narrow desktop window
+    await page.addStyleTag({ content: 'body { margin-right: 17px !important; }' })
+    await page.evaluate(() => document.fonts.ready)
+    const boxes = await page.locator('.nav a').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), height: r.height } }))
+    expect(boxes).toHaveLength(7)
+    expect(new Set(boxes.map((b) => b.top)).size, `rows at ${width}px`).toBeLessThanOrEqual(2)
+    for (const b of boxes) expect(b.height).toBeGreaterThanOrEqual(30)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    if (shotDir) await page.screenshot({ path: `${shotDir}/nav-${width}.png`, clip: { x: 0, y: 0, width, height: 320 } })
+  }
+})
