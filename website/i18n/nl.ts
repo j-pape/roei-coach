@@ -8,7 +8,7 @@ export const nl = {
     tagline: 'Technieksanalyse voor roeicoaches, gratis op je telefoon',
     skip: 'Direct naar de inhoud',
     navLabel: 'Hoofdmenu',
-    nav: { home: 'Home', analyse: 'Analyseer een video', video: "Video's", shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
+    nav: { home: 'Home', analyse: 'Analyseer een video', video: "Video's", roeihaal: 'Roeihaal', shots: 'Schermafbeeldingen', help: 'Hulp', privacy: 'Privacy' },
     footerLine: 'Roei-coach is gratis, zonder account en zonder advertenties. De analyse gebeurt op je eigen telefoon of, op de pagina Analyseer een video, in je eigen browser.',
     footerPrivacy: 'Privacyverklaring',
     footerHelp: 'Hulp en handleiding',
@@ -129,6 +129,149 @@ export const nl = {
       'opname-analyseren': { title: 'Een opname analyseren, stap voor stap', duration: '2:43', text: 'Een opname kiezen, de roeier aantikken, de speler met skelet en spoor, de krachtbron, de kerngetallen, de volgorde in de haal en het pdf-rapport.' },
       'o-diagram-lezen': { title: 'Het O-diagram lezen', duration: '1:50', text: 'De assen, hoe de lus ontstaat, wat de kleuren betekenen, welke volgorde je verwacht en hoe je een ploeg vergelijkt. De voorbeelden zijn getekend, niet gemeten.' },
       'onder-de-motorkap': { title: 'Onder de motorkap: hoe Roei-coach rekent', duration: '3:45', text: 'Van houdingsherkenning via het vinden van de halen naar de snelheden van benen, rug en armen, met boordroeien, de ergometerkoppeling en wat er met je video gebeurt.' }
+    }
+  },
+  roeihaal: {
+    seoTitle: 'Roeihaal per boottype | Roei-coach',
+    seoDescription:
+      'Geanimeerde uitleg van de roeihaal per boottype: kies skiff, dubbeltwee, twee zonder, vier of acht en zie hoe kracht, blad en rompsnelheid samen bewegen, ook bij een te late inpik of te vroeg trappen.',
+    title: 'De haal per boottype',
+    lead: 'Kies een boot en kijk hoe kracht en blad samen bewegen. De boot vaart naar rechts.',
+    controls: { boat: 'Boot', force: 'Kracht', catch: 'Inpik', recovery: 'Herstel', reset: 'Alles goed', play: 'Afspelen', pause: 'Pauze', stroke: 'Haal' },
+    alt: {
+      film: 'Bovenaanzicht van de boot met bladbaan en meelopende krachtcurve',
+      side: 'Zijaanzicht: de boot dompt mee met de gewichtsverplaatsing van de roeiers',
+      speed: 'Snelheid van de romp tijdens haal en herstel',
+      curve: (boat: string) => `Krachtcurve ${boat}`
+    },
+    boats: {
+      '1x': { name: 'Skiff (1x)', cue: 'Vloeiend opbouwen, niet rukken', why: 'De traagste boot: het water loopt rustig langs. Een ruk wordt hier meteen slip.' },
+      '2x': { name: 'Dubbeltwee (2x)', cue: 'Samen aanzetten, iets vlotter', why: 'Iets meer snelheid, dus iets eerder druk. Gelijk opbouwen telt zwaarder dan hard trekken.' },
+      '2-': { name: 'Twee zonder (2-)', cue: 'Gelijke curves houden koers', why: 'Een te felle inpik van één roeier draait de boot. Stem jullie opbouw op elkaar af.' },
+      '4x': { name: 'Dubbelvier (4x)', cue: 'Snel vastpakken, lang vasthouden', why: 'De boot loopt snel onder je weg. Een late inpik kost direct haallengte.' },
+      '4-': { name: 'Vier zonder (4-)', cue: 'Vlotte opbouw, druk doortrekken', why: 'Vlot druk opbouwen met de benen en die overnemen met de romp.' },
+      '8+': { name: 'Acht (8+)', cue: 'Direct druk, vroegste piek', why: 'De snelste boot: de meeste haast bij de inpik, en met acht man exact tegelijk.' }
+    },
+    handleMax: 'Handle: maximaal',
+    modes: {
+      goed: { name: 'Goede haal', cue: (_p: number) => '' },
+      laat: { name: 'Te laat', cue: (p: number) => `${p}% hogere piek voor dezelfde arbeid` },
+      piek: { name: 'Te piekerig', cue: (p: number) => `${p}% hogere piek en meer slip` }
+    },
+    cats: { op: 'op tijd', laat: 'te laat', veel: 'veel te laat', trap: 'te vroeg trappen' },
+    recs: {
+      even: { name: 'Gelijkmatig', say: 'Gelijk tempo naar voren' },
+      snel: { name: 'Versneld', say: 'Rustig beginnen, steeds sneller' },
+      kort: { name: 'Korte pauze, dan versneld', say: 'Rustig beginnen, steeds sneller' },
+      pauze: { name: 'Lange pauze', say: 'Sneller oprijden om de pauze in te halen' }
+    },
+    phases: {
+      early: ['Te vroeg getrapt', 'Benen trappen, blad nog in de lucht'],
+      late: ['Te late inpik', 'Stil voorin, blad nog boven water'],
+      hands: ['Herstel', 'Handen weg'],
+      pause: ['Pauze', 'Stilzitten, boot laten lopen'],
+      recovery: 'Herstel',
+      feather: ['Blad klippen', 'Blad verticaal, verder oprijden'],
+      ready: ['Klaar voor de inpik', 'Blad staat, direct plaatsen'],
+      catch: ['Inpik', 'Blad bedekken, druk zetten'],
+      legs: ['Benen', 'Doortrappen, romp stevig'],
+      body: ['Romp', 'Druk vloeiend overnemen'],
+      arms: ['Armen en uitpik', 'Druk houden, schoon eruit']
+    },
+    canvas: {
+      notInWater: 'nog niet in het water',
+      direction: 'Vaarrichting →',
+      catchAngle: 'inpik',
+      square: 'dwars',
+      finishAngle: 'uitpik',
+      down: 'omlaag',
+      up: 'omhoog',
+      stern: 'Hek',
+      bow: 'Boeg',
+      level: 'vlak',
+      magnified: (zoom: number) => `dompen ${zoom}× uitvergroot`,
+      missed: 'Mis',
+      still: 'Stil',
+      drive: 'Haal',
+      recovery: 'Herstel',
+      hullSpeed: 'Snelheid van de romp',
+      dashedOnTime: 'stippellijn: op tijd',
+      dashedEven: 'stippellijn: gelijkmatig',
+      dashedGood: 'stippellijn: goede haal',
+      lengthLost: (degrees: number) => `Te vroeg getrapt: ${degrees}° haallengte kwijt`,
+      lateCatch: (how: string) => `Inpik ${how}: wel weerstand, geen druk`,
+      peakAt: 'Piek op',
+      straight: 'recht dwars',
+      beforeSquare: 'vóór dwars',
+      afterSquare: 'ná dwars',
+      driveTime: 'Haaltijd',
+      slip: 'Slipverlies',
+      force: 'Kracht op het blad',
+      handleSpeed: 'Handlesnelheid',
+      back: 'terug'
+    },
+    table: {
+      catchHead: ['Inpik', 'Romp bij begin haal', '2000 m, tempo zakt', '2000 m, gelijk tempo'],
+      recoveryHead: ['Herstel', 'Romp, laagste en hoogste', 'Top op de slide', 'Over 2000 m'],
+      reference: 'referentie',
+      equal: 'gelijk',
+      behind: 'achter',
+      ahead: 'voor',
+      notApplicable: 'n.v.t.',
+      missedPart: '(10% van de haal mis)',
+      to: 'tot'
+    },
+    reaction: {
+      title: 'Zo reageert de boot op herstel en inpik',
+      catchTitle: 'Inpik',
+      catchText:
+        'Tijdens het oprijden loopt de romp extra hard door jouw beweging. Stop je voorin, dan valt dat weg. Is het blad er op dat moment nog niet, dan remt het water de boot verder af zonder dat er druk tegenover staat, en blijft het hek diep liggen. Je begint de volgende haal dus met een langzamere boot.',
+      catchNotes: [
+        { parts: [{ b: 'Tempo zakt:' }, { t: ' elke haal is even sterk, maar je maakt er minder per minuut. ' }, { b: 'Gelijk tempo:' }, { t: ' je haalt de wachttijd in door sneller op te rijden. Het verlies in meters is dan klein, maar je levert rust in. Het grootste verlies zit dus in de tijd zonder aandrijving.' }] },
+        { parts: [{ b: 'Te vroeg trappen:' }, { t: ' je benen strekken al terwijl het blad nog in de lucht is. Je duwt de romp naar achteren zonder dat het blad de boot vooruit helpt, en het eerste deel van je haal is weg. Je trekt even hard als bij een goede haal, maar over minder lengte. Je levert dus ook minder arbeid, waardoor dit verlies niet één-op-één te vergelijken is met de late inpik.' }] }
+      ],
+      recoveryTitle: 'Herstel',
+      recoveryNotes: [
+        { parts: [{ b: 'De verschillen zijn klein.' }, { t: ' Bij gelijk vermogen, tempo en een goede haal schelen de vier stijlen hooguit zo’n 3 meter op 2000 meter.' }] },
+        { parts: [{ b: 'Gelijkmatig:' }, { t: ' je rijdt het rustigst op en komt beheerst voorin aan. ' }, { b: 'Versneld:' }, { t: ' de rompsnelheid blijft het vlakst, maar je komt bijna twee keer zo snel aan. Dat afremmen kost energie die niet in de meters zit en die het voordeel kan opheffen. ' }, { b: 'Korte pauze, dan versneld:' }, { t: ' even stil na de uitpik met de handen weg, daarna opbouwen. ' }, { b: 'Lange pauze:' }, { t: ' de boot loopt eerst uit, daarna moet je de verloren tijd inhalen.' }] },
+        { parts: [{ b: 'Dompen:' }, { t: ' zit je achterin de haal, dan ligt je gewicht richting boeg en zakt die. Rijd je op, dan komt de boeg omhoog en zakt het hek. De stijl verandert vooral wanneer dat gebeurt: rustig verspreid, of in één keer vlak voor de inpik.' }] }
+      ],
+      arrow: 'De rode pijl is de kracht van het water op het blad. Het witte spoor is de weg van het blad door het water: hoe dikker, hoe meer druk. De haal loopt vier keer vertraagd, het herstel iets sneller.',
+      guideline: 'De krachtcurves zijn richtlijnen; de cijfers komen uit een model.',
+      sourcesLink: 'Bekijk wat gemeten, berekend en aangenomen is.',
+      handleTitle: 'Handlesnelheid:',
+      handleText: 'de stippellijn is de snelheid waarbij het blad alleen met het water meeloopt. Pas als je handle sneller gaat, ontstaat er druk. De ruimte tussen de lijnen is de slip. In een snellere boot ligt die drempel hoger, ook al bij de inpik.'
+    },
+    curves: {
+      title: 'Hoe groter en sneller de boot, hoe vroeger de druk',
+      text: 'De vorm blijft een volle heuvel. Alleen de opbouw en de plaats van de piek verschuiven. De stippellijn is steeds de skiff.'
+    },
+    sources: {
+      title: 'Bronnen: gemeten, berekend of aangenomen',
+      measuredTitle: 'Gemeten in onderzoek',
+      measured: [
+        { text: 'Weerstand per boottype', ref: 1 },
+        { text: 'Slipverlies in de skiff, 21,5%: hierop is het bladmodel geijkt', ref: 1 },
+        { text: 'Een volle krachtcurve hangt samen met een beter bladrendement', ref: 1 },
+        { text: 'Piek rond 20° vóór dwars bij mannen in de skiff', ref: 2 },
+        { text: 'Lift en weerstand wisselen elkaar af tijdens de haal', ref: 3 }
+      ],
+      calculatedTitle: 'Berekend met mijn model',
+      calculated: ['Bladbaan, haaltijd, handlesnelheid en slipverlies, bij constante bootsnelheid', 'Rompsnelheid en alle verschillen over 2000 m', 'Dompen, alleen uit gewicht en rompmaat'],
+      calculatedNote: 'Blad- en rompmodel zijn niet gekoppeld. Lift, wervels, lucht achter het blad, golven en extra weerstand door dompen ontbreken.',
+      assumedTitle: 'Aangenomen',
+      assumed: ['De vorm van elke krachtcurve en het verschil per boot: richtlijnen, geen normen', 'Bootsnelheid op stevig clubniveau, riemhoeken en rompmaten', 'Roeiers van 80 kg die 0,6 m heen en weer bewegen, herstel van 1,5 s', 'De vier herstelstijlen, 0,10 en 0,25 s wachten, en 10% gemiste haal'],
+      compareTitle: 'Wat je eerlijk kunt vergelijken',
+      compare: [
+        'Bij kracht, herstel en late inpik levert de roeier per haal evenveel arbeid. Te late kracht geeft dan geen extra slip, maar vraagt een hogere piek; te piekerige kracht kost ongeveer één procentpunt extra slip. Bij te vroeg trappen blijft de piekkracht gelijk en is de haal korter: daar levert de roeier dus ook minder arbeid.',
+        'In het echt bouw je de handlesnelheid bij de inpik vanaf stilstand op, en schiet de handle bij te vroeg trappen vaak sneller door. Dat zit er niet in.'
+      ],
+      literatureTitle: 'Literatuur',
+      literature: [
+        { authors: 'Kleshnev, V. (1999).', title: 'Propulsive efficiency of rowing', url: 'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753', rest: '. ISBS-congres, p. 69–72. Metingen aan 21 ploegen. Volledig gelezen.' },
+        { authors: 'Warmenhoven e.a. (2020).', title: 'Studie naar dolkracht en riemhoek bij skiffs en tweezonders', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831', rest: '. Frontiers in Sports and Active Living. Alleen via een samenvatting geraadpleegd.' },
+        { authors: 'Grift, Tummers en Westerweel (2021).', title: 'Hydrodynamics of rowing propulsion', url: 'https://www.cambridge.org/core/product/C2B6C018FF1B7A677A1A1EC5FAE5B458', rest: '. Journal of Fluid Mechanics 918, A29. Deels gelezen.' }
+      ]
     }
   },
   shots: {

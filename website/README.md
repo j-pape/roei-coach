@@ -1,9 +1,14 @@
 # Website roei-coach.nl
 
 Promotiesite van de app: Nuxt 4, statisch gegenereerd (zelfde aanpak als `../jospape`), Nederlandstalig. Pagina's: home (`/`),
-video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeeldingen/`), hulp (`/hulp/`), privacyverklaring (`/privacy/`).
+video analyseren in de browser (`/analyse/`), schermafbeeldingen (`/schermafbeeldingen/`), de roeihaal per boottype (`/roeihaal/`), hulp (`/hulp/`), privacyverklaring (`/privacy/`).
 Geen cookies, geen analysediensten van anderen (wel eenvoudige bezoekcijfers uit het Nginx-accesslog met ingekort IP-adres, zie `DEPLOY.md`), geen externe lettertypen of scripts (Ubuntu Sans zelf gehost uit `public/fonts/`, WOFF2 Latin + Latin Extended, variabel 100-800, `font-display: swap`, licentie Ubuntu Font Licence 1.0 meegeleverd; Google Fonts Ubuntu Sans staat onder die licentie, niet OFL); de Nginx-CSP laat alleen eigen bronnen toe
 (plus `blob:` voor de lokale video en `'wasm-unsafe-eval'` voor MediaPipe).
+
+## Roeihaal-pagina (`/roeihaal/`)
+
+Interactieve uitleg van de haal per boottype, overgezet van de eigen pagina van de coach. `lib/roeihaal/model.js` is de rekenkern, letterlijk overgenomen (alleen de teksten eruit): wijzig geen getallen of formules; `tests/browser/roeihaal.spec.ts` bewaakt de uitkomsten.
+`draw.js` tekent de canvassen, `tables.js` maakt de tabelrijen, teksten staan in `i18n/nl.ts` onder `roeihaal`. De drie literatuurlinks zijn de enige externe links van de pagina (vaste lijst in `scripts/check-links.mjs`).
 
 ## `/privacy/` moet kaal blijven
 

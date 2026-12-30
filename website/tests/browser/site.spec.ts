@@ -5,6 +5,7 @@ const shotDir = process.env.SHOT_DIR
 const pages = [
   { path: '/', name: 'home', h1: /Zie wat een roeier doet/ },
   { path: '/video/', name: 'video', h1: /^Video's$/ },
+  { path: '/roeihaal/', name: 'roeihaal', h1: /De haal per boottype/ },
   { path: '/schermafbeeldingen/', name: 'schermafbeeldingen', h1: /Zo ziet de app eruit/ },
   { path: '/hulp/', name: 'hulp', h1: /Hulp en handleiding/ },
   { path: '/privacy/', name: 'privacy', h1: /Privacyverklaring/ }
@@ -217,7 +218,7 @@ test('homepage: donatieblok onderaan met exacte tekst en link', async ({ page })
 })
 
 test('PayPal staat op geen enkele andere pagina', async ({ page }) => {
-  for (const path of ['/video/', '/schermafbeeldingen/', '/hulp/', '/privacy/', '/analyse/', '/bestaat-niet']) {
+  for (const path of ['/video/', '/roeihaal/', '/schermafbeeldingen/', '/hulp/', '/privacy/', '/analyse/', '/bestaat-niet']) {
     const res = await page.request.get(path)
     expect(res.status()).toBe(path === '/bestaat-niet' ? 404 : 200)
     expect(await res.text()).not.toMatch(/paypal/i)
