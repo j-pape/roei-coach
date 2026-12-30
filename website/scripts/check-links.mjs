@@ -5,9 +5,14 @@ const seen = new Map()
 const queue = ['/']
 const errors = []
 const externals = new Set()
-// The only external link on the site: the donation link, and only on the homepage.
+// The only external links on the site, per page: the donation link on the homepage and the literature of the stroke page.
 const allowedExternal = {
-  '/': 'https://www.paypal.com/donate/?business=P6846Q29HZSME&no_recurring=1&item_name=Een+kop+koffie+%281%2C50%29+helpt+al+om+alle+apps+up-and-running+te+houden+zonder+advertenties&currency_code=EUR'
+  '/roeihaal/': [
+    'https://ojs.ub.uni-konstanz.de/cpa/article/view/4054/3753',
+    'https://pmc.ncbi.nlm.nih.gov/articles/PMC7739831',
+    'https://www.cambridge.org/core/product/C2B6C018FF1B7A677A1A1EC5FAE5B458'
+  ],
+  '/': ['https://www.paypal.com/donate/?business=P6846Q29HZSME&no_recurring=1&item_name=Een+kop+koffie+%281%2C50%29+helpt+al+om+alle+apps+up-and-running+te+houden+zonder+advertenties&currency_code=EUR']
 }
 const refs = (html) => [...html.matchAll(/\s(?:href|src)="([^"]+)"/g)].map((m) => m[1])
 const ids = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))
@@ -23,7 +28,7 @@ while (queue.length) {
   pages.set(path, html)
   for (const r of refs(html)) {
     if (/^(mailto:|tel:|data:|javascript:)/.test(r)) continue
-    if (/^https?:\/\//.test(r)) { if (!r.startsWith(base) && !r.startsWith('https://roei-coach.nl/') && r.replaceAll('&amp;', '&') !== allowedExternal[path]) externals.add(`${path} -> ${r}`); continue }
+    if (/^https?:\/\//.test(r)) { if (!r.startsWith(base) && !r.startsWith('https://roei-coach.nl/') && !allowedExternal[path]?.includes(r.replaceAll('&amp;', '&'))) externals.add(`${path} -> ${r}`); continue }
     const u = new URL(r, base + path)
     queue.push(u.pathname)
   }
