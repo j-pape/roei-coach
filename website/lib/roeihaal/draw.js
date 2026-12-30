@@ -101,8 +101,8 @@ function zij(c,w,h,b,q){
   const hi=Math.abs(cm)<.05,f=v=>Math.abs(v).toFixed(1).replace('.',',')+' cm '+(v>0?T.canvas.down:T.canvas.up);
   txt(c,T.canvas.stern+' '+(hi?T.canvas.level:f(-cm)),12,h-16,15,'#fff',600);txt(c,T.canvas.bow+' '+(hi?T.canvas.level:f(cm)),w-12,h-16,15,'#fff',600,'right');
   if(w>560)txt(c,T.canvas.magnified(ZOOM),cx,h-16,13,'#fff',500,'center')}
-function vaart(c,w,h,b,mode,rid,cid,q){
-  c.clearRect(0,0,w,h);const sim=simOf(b.id,mode,cid),trap=cid==='trap',late=cid!=='op',o=hull(b,mode,rid,cid),ref=late?hull(b,mode,rid):hull(b,mode,'even'),all=recs.map(r=>hull(b,mode,r.id)).concat(o);
+function vaart(c,w,h,b,mode,rid,cid,q,m){
+  c.clearRect(0,0,w,h);const sim=simOf(b.id,mode,cid),trap=cid==='trap',late=cid!=='op',o=hull(b,mode,rid,cid,false,m),ref=late?hull(b,mode,rid,'op',false,m):hull(b,mode,'even','op',false,m),all=recs.map(r=>hull(b,mode,r.id,'op',false,m)).concat(o);
   const lo=Math.floor(Math.min(...all.map(a=>a.min))*2)/2,hi=Math.ceil(Math.max(...all.map(a=>a.max))*2)/2,x0=62,y0=34,pw=w-x0-4,ph=h-y0-28,X=t=>x0+t/o.Tc*pw,Y=v=>y0+ph-(v-lo)/(hi-lo)*ph;
   c.fillStyle='#eaf1f8';c.fillRect(X(0),y0,X(sim.Td)-X(0),ph);if(late){const l=trap?X(0):X(sim.Td+TR),r=trap?X(sim.tm):w-4;c.fillStyle='#f8dcda';c.fillRect(l,y0,r-l,ph);txt(c,w>560?(trap?T.canvas.missed:T.canvas.still):'',(l+r)/2,y0+ph+20,14,RED,600,'center')}
   c.lineWidth=1;for(let v=Math.ceil(lo);v<=hi;v++){c.strokeStyle='#c9d6e5';c.beginPath();c.moveTo(x0,Y(v));c.lineTo(w,Y(v));c.stroke();txt(c,v+' m/s',x0-8,Y(v)+5,13,MUTE,500,'right')}
@@ -112,8 +112,8 @@ function vaart(c,w,h,b,mode,rid,cid,q){
   c.strokeStyle=WATER;c.lineWidth=3;line(o);c.stroke();
   const d=X(q.t);c.strokeStyle=INK;c.lineWidth=1.5;c.beginPath();c.moveTo(d,y0);c.lineTo(d,y0+ph);c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(d,Y(q.vh),10,0,7);c.fill();c.fillStyle=WATER;c.beginPath();c.arc(d,Y(q.vh),7.5,0,7);c.fill();
   txt(c,T.canvas.hullSpeed+': '+ms(q.vh),x0,20,17,INK,700);if((late||rid!=='even')&&w>480)txt(c,late?T.canvas.dashedOnTime:T.canvas.dashedEven,w-4,20,13,MUTE,500,'right')}
-function frame(c,w,h,id,mode,tau,rid,cid){
-  const trap=cid==='trap',sim=simOf(id,mode,cid),ref=mode==='goed'?sims[id+mode]:sims[id+'goed'],q=at(sim,tau,rid,cid),W=wide(w),sw=W?w*.56:w,sh=W?h:w*.92;
+function frame(c,w,h,id,mode,tau,rid,cid,m){
+  const trap=cid==='trap',sim=simOf(id,mode,cid),ref=mode==='goed'?sims[id+mode]:sims[id+'goed'],q=at(sim,tau,rid,cid,m),W=wide(w),sw=W?w*.56:w,sh=W?h:w*.92;
   c.fillStyle='#fff';c.fillRect(0,0,w,h);scene(c,0,0,sw,sh,sim,q);
   const x=W?sw+26:16,y=W?0:sh-8,pw=w-x-(W?26:16),bad=mode!=='goed';
   txt(c,T.boats[sim.b.id].name,x,y+46,W?32:28,INK,700);

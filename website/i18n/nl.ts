@@ -210,6 +210,16 @@ export const nl = {
       handleSpeed: 'Handlesnelheid',
       back: 'terug'
     },
+    weight: {
+      label: 'Gewicht per roeier',
+      kg: (m: number) => `${m} kg`,
+      line: (mass: number, metres: number, cm: number) => {
+        const where = metres === 0 ? 'gelijk' : `${Math.abs(metres)} m ${metres < 0 ? 'achter' : 'voor'}`
+        const pitch = `${Math.abs(cm).toFixed(1).replace('.', ',')} cm ${cm < 0 ? 'minder' : 'meer'}`
+        return `Met ${mass} kg en hetzelfde vermogen als een roeier van 80 kg: ${where} over 2000 m, en boeg en hek dompen ${pitch}.`
+      },
+      blade: 'Haaltijd, slipverlies, handlesnelheid en krachtcurve zijn gerekend bij de standaard bootsnelheid en veranderen niet met het gewicht.'
+    },
     table: {
       catchHead: ['Inpik', 'Romp bij begin haal', '2000 m, tempo zakt', '2000 m, gelijk tempo'],
       recoveryHead: ['Herstel', 'Romp, laagste en hoogste', 'Top op de slide', 'Over 2000 m'],
@@ -265,7 +275,7 @@ export const nl = {
       calculated: ['Bladbaan, haaltijd, handlesnelheid en slipverlies, bij constante bootsnelheid', 'Rompsnelheid en alle verschillen over 2000 m', 'Dompen, alleen uit gewicht en rompmaat'],
       calculatedNote: 'Blad- en rompmodel zijn niet gekoppeld. Lift, wervels, lucht achter het blad, golven en extra weerstand door dompen ontbreken.',
       assumedTitle: 'Aangenomen',
-      assumed: ['De vorm van elke krachtcurve en het verschil per boot: richtlijnen, geen normen', 'Bootsnelheid op stevig clubniveau, riemhoeken en rompmaten', 'Roeiers van 80 kg die 0,6 m heen en weer bewegen, herstel van 1,5 s', 'De vier herstelstijlen, 0,10 en 0,25 s wachten, en 10% gemiste haal'],
+      assumed: ['De vorm van elke krachtcurve en het verschil per boot: richtlijnen, geen normen', 'Bootsnelheid op stevig clubniveau, riemhoeken en rompmaten', 'Roeiers van 80 kg, of het gewicht dat je instelt, die 0,6 m heen en weer bewegen; herstel van 1,5 s', 'Een zwaardere roeier legt de boot dieper: de weerstand stijgt met de wortel uit het totale gewicht. Een aanname, niet per boottype gemeten', 'De vier herstelstijlen, 0,10 en 0,25 s wachten, en 10% gemiste haal'],
       compareTitle: 'Wat je eerlijk kunt vergelijken',
       compare: [
         'Bij kracht, herstel en late inpik levert de roeier per haal evenveel arbeid. Te late kracht geeft dan geen extra slip, maar vraagt een hogere piek; te piekerige kracht kost ongeveer één procentpunt extra slip. Bij te vroeg trappen blijft de piekkracht gelijk en is de haal korter: daar levert de roeier dus ook minder arbeid.',

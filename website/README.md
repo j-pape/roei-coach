@@ -7,7 +7,7 @@ Geen cookies, geen analysediensten van anderen (wel eenvoudige bezoekcijfers uit
 
 ## Roeihaal-pagina (`/roeihaal/`)
 
-Interactieve uitleg van de haal per boottype, overgezet van de eigen pagina van de coach. `lib/roeihaal/model.js` is de rekenkern, letterlijk overgenomen (alleen de teksten eruit): wijzig geen getallen of formules; `tests/browser/roeihaal.spec.ts` bewaakt de uitkomsten.
+Interactieve uitleg van de haal per boottype, overgezet van de eigen pagina van de coach. `lib/roeihaal/model.js` is de rekenkern, letterlijk overgenomen (alleen de teksten eruit): wijzig geen getallen of formules; `tests/browser/roeihaal.spec.ts` bewaakt de uitkomsten. Uitzondering op verzoek van de eigenaar: `hull()` en `at()` nemen een roeiersgewicht aan (standaard 80 kg, dan bit voor bit gelijk aan het origineel); de weerstand schaalt met de wortel uit het totale gewicht (aanname) en het bladmodel verandert niet.
 `draw.js` tekent de canvassen, `tables.js` maakt de tabelrijen, teksten staan in `i18n/nl.ts` onder `roeihaal`. De drie literatuurlinks zijn de enige externe links van de pagina (vaste lijst in `scripts/check-links.mjs`).
 
 ## Startpagina (`/roeihaal/start/`)

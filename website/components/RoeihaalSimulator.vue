@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { at, boats, cats, dur, modes, recs, simOf, sims } from '~/lib/roeihaal/model.js'
+import { RIDER, at, boats, cats, dur, hull, modes, recs, simOf, sims } from '~/lib/roeihaal/model.js'
 import { createDraw } from '~/lib/roeihaal/draw.js'
 import { tableRows } from '~/lib/roeihaal/tables.js'
 
@@ -14,9 +14,18 @@ const boat = ref('1x')
 const mode = ref('goed')
 const cat = ref('op')
 const rec = ref('even')
+const mass = ref(RIDER)
 const playing = ref(false)
-const allGood = computed(() => mode.value === 'goed' && cat.value === 'op' && rec.value === 'even')
-const rows = computed(() => tableRows(t, boat.value, mode.value, cat.value, rec.value))
+const allGood = computed(() => mode.value === 'goed' && cat.value === 'op' && rec.value === 'even' && mass.value === RIDER)
+const rows = computed(() => tableRows(t, boat.value, mode.value, cat.value, rec.value, mass.value))
+// This weight against 80 kg at the same work per stroke: metres over 2000 m and the change in pitching.
+const weightLine = computed(() => {
+  if (mass.value === RIDER) return ''
+  const b = boats.find((x) => x.id === boat.value)!
+  const here = hull(b, mode.value, rec.value, cat.value, false, mass.value)
+  const usual = hull(b, mode.value, rec.value, cat.value)
+  return t.weight.line(mass.value, Math.round(2000 * (here.mean / usual.mean - 1)), (here.trim - usual.trim) * (b.len / 2) * 100)
+})
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const boatText = (id: string) => t.boats[id as BoatId]
 const modeName = (id: string) => t.modes[id as ModeId].name
@@ -56,9 +65,9 @@ function fit(el: HTMLCanvasElement, h: number) {
 function paint() {
   if (!filmW) return
   const b = boats.find((x) => x.id === boat.value)!
-  draw.frame(film.value!.getContext('2d')!, filmW, filmH, boat.value, mode.value, tau, rec.value, cat.value)
-  const q = at(simOf(boat.value, mode.value, cat.value), tau, rec.value, cat.value)
-  draw.vaart(speed.value!.getContext('2d')!, speedW, 270, b, mode.value, rec.value, cat.value, q)
+  draw.frame(film.value!.getContext('2d')!, filmW, filmH, boat.value, mode.value, tau, rec.value, cat.value, mass.value)
+  const q = at(simOf(boat.value, mode.value, cat.value), tau, rec.value, cat.value, mass.value)
+  draw.vaart(speed.value!.getContext('2d')!, speedW, 270, b, mode.value, rec.value, cat.value, q, mass.value)
   draw.zij(side.value!.getContext('2d')!, sideW, sideH, b, q)
   const D = duration()
   if (playing.value) scrub.value!.value = String(Math.floor(((tau % D) / D) * 1000))
@@ -93,7 +102,8 @@ const pickMode = (v: string) => change(() => { mode.value = v })
 const pickCat = (v: string) => change(() => { cat.value = v })
 const pickRec = (v: string) => change(() => { rec.value = v })
 const value = (e: Event) => (e.target as HTMLSelectElement).value
-const reset = () => change(() => { mode.value = 'goed'; cat.value = 'op'; rec.value = 'even' })
+const reset = () => change(() => { mode.value = 'goed'; cat.value = 'op'; rec.value = 'even'; mass.value = RIDER })
+const pickMass = (e: Event) => change(() => { mass.value = Number(value(e)) })
 function toggle() {
   playing.value = !playing.value
   paint()
@@ -167,6 +177,8 @@ onBeforeUnmount(() => {
       <div class="ctl">
         <button type="button" class="play" @click="toggle">{{ playing ? t.controls.pause : t.controls.play }}</button>
         <label>{{ t.controls.stroke }} <input ref="scrub" type="range" min="0" max="999" value="0" @input="onScrub" /></label>
+        <label class="mass"><span>{{ t.weight.label }} <b :class="{ off: mass !== RIDER }">{{ t.weight.kg(mass) }}</b></span>
+          <input type="range" min="55" max="105" step="1" :value="mass" :aria-label="t.weight.label" :aria-valuetext="t.weight.kg(mass)" @input="pickMass" /></label>
       </div>
     </div>
   </div>
@@ -178,6 +190,7 @@ onBeforeUnmount(() => {
       <h2 id="h-reaction">{{ t.reaction.title }}</h2>
       <canvas ref="side" class="side" role="img" :aria-label="t.alt.side" />
       <canvas ref="speed" class="speed" role="img" :aria-label="t.alt.speed" />
+      <p v-if="weightLine" data-testid="weight-line"><b>{{ weightLine }}</b> {{ t.weight.blade }}</p>
 
       <h3>{{ t.reaction.catchTitle }}</h3>
       <div class="table-wrap">
@@ -227,6 +240,14 @@ onBeforeUnmount(() => {
 </template>
 <style scoped src="../assets/controlbar.css"></style>
 <style scoped>
+.ctl .mass { flex: 0 1 20rem; min-width: 0; white-space: nowrap; font-size: 0.95rem; }
+.ctl .mass input { width: 0; }
+.ctl .mass b { display: inline-block; min-width: 3.6rem; }
+.ctl .mass b.off { color: #b3261e; }
+@media (max-width: 600px) {
+  .ctl { flex-wrap: wrap; row-gap: 0; }
+  .ctl .mass { flex: 1 1 100%; }
+}
 .rh-startlink { padding-bottom: 0; }
 .rh-film { max-width: var(--max); margin: 1rem auto 0; }
 .rh-film canvas { display: block; width: 100%; background: var(--surface); }
